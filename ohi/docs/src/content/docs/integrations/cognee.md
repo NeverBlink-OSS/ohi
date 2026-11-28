@@ -137,7 +137,7 @@ If no node has a green ring, check the start of Cognee's log. If there are no `O
 1. Find the latest version with `ohi inspect <ontology_id>`, for example `ohi inspect w3c/org`.
 2. Change the version in `ohi.yaml` and run `ohi sync`.
 3. The new version goes into a new folder, named after its version. Delete the old version's folder, so the script doesn't load both.
-4. Delete the old graph and build it again with the new terms: add `await cognee.forget(dataset="main_dataset")` at the start of `main()`. If you use Cognee inside an app that keeps running, restart it.
+4. Delete the old graph and build it again with the new terms: add `await cognee.forget(dataset="main_dataset")` at the start of `main()` and run the script. If you use Cognee inside an app that keeps running, restart it.
 
 ## Clean up
 
