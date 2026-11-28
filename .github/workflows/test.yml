@@ -111,7 +111,13 @@ jobs:
         with:
           node-version: 20
 
-      - name: Check installed ohi SDK packages on Python 3.10 and Node 20
+      - name: Set up Rust 1.85, the oldest the ohi SDK supports
+        if: matrix.java == 17
+        run: |
+          rustup toolchain install 1.85 --profile minimal --component rustfmt,clippy
+          rustup default 1.85
+
+      - name: Check installed ohi SDK packages on Python 3.10, Node 20 and Rust 1.85
         if: matrix.java == 17
         run: bash cli/check-sdks.sh
 
