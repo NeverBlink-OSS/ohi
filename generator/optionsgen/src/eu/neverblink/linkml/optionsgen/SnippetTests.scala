@@ -100,8 +100,6 @@ object SnippetTests {
        |
        |import org.scalatest.wordspec.AnyWordSpec
        |
-       |import java.io.{ByteArrayOutputStream, PrintStream}
-       |
        |/** Runs the command line and Scala examples on the generator and importer pages of the docs, in
        |  * the working directory, with the files of `model/converter/examples`.
        |  */
@@ -116,15 +114,12 @@ object SnippetTests {
        |      case "to" :: rest => "generate" :: rest
        |      case other => other
        |    }
-       |    val out = ByteArrayOutputStream()
-       |    val err = ByteArrayOutputStream()
-       |    val code =
-       |      try {
-       |        App(testMode = true, PrintStream(out, true, "UTF-8"), PrintStream(err, true, "UTF-8"))
-       |          .main(args.toArray)
-       |        0
-       |      } catch { case ExitException(code) => code }
-       |    assert(code == 0, err.toString("UTF-8"))
+       |    // Through the command, which captures its output, and not App, which doesn't
+       |    val cmd = App().commands.collectFirst {
+       |      case c: BaseCommand[?] if c.names.exists(args.startsWith(_)) => c
+       |    }.get
+       |    val (_, err, code) = cmd.runTestCommandWithExitCode(args)
+       |    assert(code == 0, err)
        |  }
        |
        |${tests.mkString("\n")}}

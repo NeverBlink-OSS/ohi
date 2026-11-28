@@ -82,7 +82,12 @@ jobs:
           # apache/ossie, for the upstream ontology validator
           ./mill --no-server generator.jvm.test.ossieRepo
 
-      - name: Build and test
+      # A separate Mill run, so that its compiler JVMs have exited before the tests start. Together
+      # they don't fit in the runner's memory, and a runner out of memory hangs.
+      - name: Build
+        run: ./mill --no-server -j 0 '__:TestModule.compile' + __.fastLinkJSTest
+
+      - name: Test
         # testForked, not test: otherwise tests in the `tests` module don't run...
         run: |
           ./mill --no-server -j 0 __.testForked

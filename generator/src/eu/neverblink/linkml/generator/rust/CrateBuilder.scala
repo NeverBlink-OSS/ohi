@@ -164,12 +164,20 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
   private lazy val anyClass: Option[ClassView] =
     anyClasses.sortBy(_.name != "Anything").headOption
 
+  private val slotsByClass = mutable.HashMap.empty[String, Seq[SlotView]]
+
   /** The slots of a class, own and inherited. */
-  private def classSlots(cls: ClassView): Seq[SlotView] = cls.sortedAttributeViews.map(_.slotView)
+  private def classSlots(cls: ClassView): Seq[SlotView] =
+    slotsByClass.getOrElseUpdate(cls.name, cls.sortedAttributeViews.map(_.slotView))
+
+  private val descendantsByClass = mutable.HashMap.empty[String, Seq[ClassView]]
 
   /** The descendants of a class, by `is_a` and mixins, depth first. */
   private def descendants(cls: ClassView): Seq[ClassView] =
-    cls.children.toSeq.flatMap(c => c +: descendants(c)).distinctBy(_.name)
+    descendantsByClass.getOrElseUpdate(
+      cls.name,
+      cls.children.toSeq.flatMap(c => c +: descendants(c)).distinctBy(_.name),
+    )
 
   /** The classes in the `OrSubtype` enum of a class: its descendants, and the class itself if it
     * can have instances. The class comes last, as serde and the Python bindings try the variants in
@@ -183,9 +191,14 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
     (slot.derivedRange.value +:
       (slot.slot.exactlyOneOf ++ slot.slot.anyOf).flatMap(_.range.map(_.value))).distinct
 
+  private val keyOrIdentifierByClass = mutable.HashMap.empty[String, Option[SlotView]]
+
   /** The identifier of a class, or else its key. */
   private def keyOrIdentifier(cls: ClassView): Option[SlotView] =
-    cls.identifier.orElse(classSlots(cls).find(_.slot.key))
+    keyOrIdentifierByClass.getOrElseUpdate(
+      cls.name,
+      cls.identifier.orElse(classSlots(cls).find(_.slot.key)),
+    )
 
   /** A class from [[anyClasses]] becomes the struct of [[anyClass]] or an alias of it. Every other
     * class, including a `linkml:Any` class with slots, becomes a struct with a field for each slot.
@@ -351,23 +364,31 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
     * `HashMap` keeps its items on the heap, so it doesn't count.
     */
   private def containsItself(cls: ClassView, slot: SlotView): Boolean = {
-    def held(slot: SlotView): Seq[String] =
-      ranges(slot).flatMap(sv.classes.get).flatMap(c => c +: descendants(c))
-        .map(_.name)
     val seen = mutable.HashSet.empty[String]
     val todo = mutable.Stack.from(if slotMode(slot)._1.isEmpty then held(slot) else Nil)
     while todo.nonEmpty && !seen(cls.name) do {
       val next = todo.pop()
-      if seen.add(next) then
-        sv.classes.get(next).foreach { c =>
-          classSlots(c).foreach { s =>
-            val direct = slotMode(s) == (None, SlotInline.Inline)
-            if direct && !canReach(ranges(s).head, c.name) then todo.pushAll(held(s))
-          }
-        }
+      if seen.add(next) then todo.pushAll(heldDirectly(next))
     }
     seen(cls.name)
   }
+
+  /** The classes that a value of [[slot]] can be: its class ranges and their descendants. */
+  private def held(slot: SlotView): Seq[String] =
+    ranges(slot).flatMap(sv.classes.get).flatMap(c => c +: descendants(c)).map(_.name)
+
+  private val heldByClass = mutable.HashMap.empty[String, Seq[String]]
+
+  /** The classes held by the fields of a class that [[containsItself]] follows. */
+  private def heldDirectly(cls: String): Seq[String] =
+    heldByClass.getOrElseUpdate(
+      cls,
+      sv.classes.get(cls).toSeq.flatMap { c =>
+        classSlots(c).filter { s =>
+          slotMode(s) == (None, SlotInline.Inline) && !canReach(ranges(s).head, c.name)
+        }.flatMap(held)
+      },
+    )
 
   private val keyValues = mutable.HashMap.empty[String, Option[KeyValue]]
 

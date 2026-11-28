@@ -1265,7 +1265,7 @@ class JsonSchemaGeneratorSpec extends AnyWordSpec, Matchers {
     "generate all catalogue models without errors" when {
       for entry <- ModelCatalogue.all do
         s"model '${entry.model.root.name}'" in {
-          assume(!skipModels.contains(entry.model.root.name))
+          skipModels.get(entry.model.root.name).foreach(cancel(_))
           val generator = JsonSchemaGenerator(using entry.model)
           val expected = encoderSchema(generator.generate(JsonSchemaGeneratorOptions())).noSpaces
           val result = generator.serialize(JsonSchemaGeneratorOptions(indentationStep = 0))

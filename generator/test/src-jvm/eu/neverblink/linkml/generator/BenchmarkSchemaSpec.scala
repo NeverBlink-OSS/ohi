@@ -118,32 +118,29 @@ class BenchmarkSchemaSpec extends AnyWordSpec, Matchers {
             SchemaIssues.orThrow(SchemaView.loadSchemaViewFromUri((dataset / "main.yaml").toString))
 
           "JSON Schema output parses as JSON" in {
-            assume(!skip.contains((name, "json-schema")), skip.getOrElse((name, "json-schema"), ""))
+            skip.get((name, "json-schema")).foreach(cancel(_))
             assertParsesAsJson(name, JsonSchemaGenerator(using sv).serialize())
           }
 
           "SHACL output parses as RDF" in {
-            assume(!skip.contains((name, "shacl")), skip.getOrElse((name, "shacl"), ""))
+            skip.get((name, "shacl")).foreach(cancel(_))
             assertParsesAsRdf(ShaclGenerator(using sv).serialize())
           }
 
           "RDFS output parses as RDF" in {
-            assume(!skip.contains((name, "rdfs")), skip.getOrElse((name, "rdfs"), ""))
+            skip.get((name, "rdfs")).foreach(cancel(_))
             assertParsesAsRdf(RdfsGenerator(using sv).serialize())
           }
 
           "data package output parses as JSON" in {
-            assume(
-              !skip.contains((name, "frictionless")),
-              skip.getOrElse((name, "frictionless"), ""),
-            )
+            skip.get((name, "frictionless")).foreach(cancel(_))
             // Every class becomes a table, so unlike the other generators this one does not care
             // whether the schema declares a tree_root.
             assertParsesAsJson(name, FrictionlessGenerator(using sv).serialize())
           }
 
           "LinkML (YAML) output parses as YAML" in {
-            assume(!skip.contains((name, "linkml-yaml")), skip.getOrElse((name, "linkml-yaml"), ""))
+            skip.get((name, "linkml-yaml")).foreach(cancel(_))
             assertLinkMl(
               name,
               LinkMlGenerator(using sv).serialize(
@@ -153,7 +150,7 @@ class BenchmarkSchemaSpec extends AnyWordSpec, Matchers {
           }
 
           "LinkML (JSON) output parses as JSON" in {
-            assume(!skip.contains((name, "linkml-json")), skip.getOrElse((name, "linkml-json"), ""))
+            skip.get((name, "linkml-json")).foreach(cancel(_))
             assertLinkMl(
               name,
               LinkMlGenerator(using sv).serialize(
@@ -163,12 +160,12 @@ class BenchmarkSchemaSpec extends AnyWordSpec, Matchers {
           }
 
           "GraphQL output is a well-formed GraphQL schema" in {
-            assume(!skip.contains((name, "graphql")), skip.getOrElse((name, "graphql"), ""))
+            skip.get((name, "graphql")).foreach(cancel(_))
             assertIsGraphQlSchema(name, GraphQlGenerator(using sv).serialize())
           }
 
           "Ossie ontology (YAML) output validates against the Ossie ontology schema" in {
-            assume(!skip.contains((name, "ossie-yaml")), skip.getOrElse((name, "ossie-yaml"), ""))
+            skip.get((name, "ossie-yaml")).foreach(cancel(_))
             assertIsOssieOntology(
               OssieGenerator(using sv).serialize(
                 OssieGeneratorOptions(format = JsonOutputFormat.Yaml),
@@ -178,7 +175,7 @@ class BenchmarkSchemaSpec extends AnyWordSpec, Matchers {
           }
 
           "Ossie ontology (JSON) output validates against the Ossie ontology schema" in {
-            assume(!skip.contains((name, "ossie-json")), skip.getOrElse((name, "ossie-json"), ""))
+            skip.get((name, "ossie-json")).foreach(cancel(_))
             assertIsOssieOntology(
               OssieGenerator(using sv).serialize(
                 OssieGeneratorOptions(format = JsonOutputFormat.Json),
@@ -188,7 +185,7 @@ class BenchmarkSchemaSpec extends AnyWordSpec, Matchers {
           }
 
           "ER diagram output is a well-formed Mermaid document" in {
-            assume(!skip.contains((name, "er-diagram")), skip.getOrElse((name, "er-diagram"), ""))
+            skip.get((name, "er-diagram")).foreach(cancel(_))
             val diagram =
               ErDiagramGenerator(using sv).serialize(
                 ErDiagramGeneratorOptions(pruningMode = PruningMode.Skip),
@@ -200,7 +197,7 @@ class BenchmarkSchemaSpec extends AnyWordSpec, Matchers {
           }
 
           "Scala output is non-empty" in {
-            assume(!skip.contains((name, "scala")), skip.getOrElse((name, "scala"), ""))
+            skip.get((name, "scala")).foreach(cancel(_))
             val files = ScalaGenerator(using sv).generate(
               ScalaGeneratorOptions(`package` = "eu.neverblink.linkml.generated"),
             ).toSeq
@@ -213,15 +210,16 @@ class BenchmarkSchemaSpec extends AnyWordSpec, Matchers {
           }
 
           "Rust output has the struct of each class" in {
-            assume(!skip.contains((name, "rust")), skip.getOrElse((name, "rust"), ""))
+            skip.get((name, "rust")).foreach(cancel(_))
             val lib = RustGenerator(using sv).generateFiles().toMap.apply("src/lib.rs")
-            sv.classes.values.filterNot(_.isAny).foreach { cls =>
-              lib should include(s"pub struct ${RustRenamer.className(cls)} {")
-            }
+            // One pass over the output: searching it once per class is slow for large schemas
+            val structs = structPattern.findAllMatchIn(lib).map(_.group(1)).toSet
+            val classes = sv.classes.values.filterNot(_.isAny).map(RustRenamer.className).toSet
+            classes.diff(structs) shouldBe empty
           }
 
           "validate" in {
-            assume(!skip.contains((name, "validation")), skip.getOrElse((name, "validation"), ""))
+            skip.get((name, "validation")).foreach(cancel(_))
             sv.validationProblems.map(_.infer().message) shouldBe empty
             // The URI that the LinkML output can't hold gets an `UnwritableUri` warning
             undeclaredPrefixUris.get(name).foreach { uri =>
@@ -236,6 +234,8 @@ class BenchmarkSchemaSpec extends AnyWordSpec, Matchers {
 }
 
 object BenchmarkSchemaSpec {
+
+  private val structPattern = """pub struct (\w+) \{""".r
 
   private val repoRoot: os.Path =
     Option(System.getenv("MILL_WORKSPACE_ROOT")).map(os.Path(_)).getOrElse(os.pwd)
