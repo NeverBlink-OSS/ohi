@@ -1340,7 +1340,7 @@
       "kind": "generator",
       "page": "generators/rust",
       "playground": "https://linkml.ohi.dev/playground/?ohi=w3c/prov-o@2013&target=rust",
-      "description": "Generate a Rust crate with a struct for each class and an enum for each enum, with serde and PyO3 support behind Cargo features. The files are `Cargo.toml`, `pyproject.toml` and the sources in `src/`.",
+      "description": "Generate a Rust crate with a struct for each class and an enum for each enum, with serde and PyO3 support behind Cargo features. The files are `Cargo.toml`, the sources in `src/`, and, with Python bindings, `pyproject.toml`.",
       "snippets": [
         {
           "sdk": "Cli",
@@ -1388,6 +1388,19 @@
           "scala": "crateName"
         },
         {
+          "name": "date_type",
+          "type": {
+            "kind": "enum",
+            "name": "RustDateType",
+            "collection": null
+          },
+          "required": false,
+          "default": "chrono",
+          "description": "The Rust types for `date` and `datetime` values.",
+          "cli": "--date-type",
+          "scala": "dateType"
+        },
+        {
           "name": "expand_subproperty_of",
           "type": {
             "kind": "type",
@@ -1414,17 +1427,30 @@
           "scala": "handwrittenLib"
         },
         {
-          "name": "pyo3",
+          "name": "metadata_language",
           "type": {
             "kind": "type",
-            "name": "boolean",
+            "name": "string",
             "collection": null
           },
           "required": false,
-          "default": "false",
-          "description": "Whether the `pyo3` feature of the crate is on by default, and the crate is a Python extension module with a `#[pymodule]` function. The PyO3 code of the classes is always generated.",
-          "cli": "--pyo3",
-          "scala": "pyo3"
+          "default": "en",
+          "description": "The language of the titles and descriptions in the output, for schemas with text in more than one language.",
+          "cli": "--metadata-language",
+          "scala": "metadataLanguage"
+        },
+        {
+          "name": "python",
+          "type": {
+            "kind": "enum",
+            "name": "RustPython",
+            "collection": null
+          },
+          "required": false,
+          "default": "none",
+          "description": "Which Python bindings to generate. PyO3 needs the serde code, so `pyo3` and `pyo3_stubs` also generate it.",
+          "cli": "--python",
+          "scala": "python"
         },
         {
           "name": "serde",
@@ -1434,23 +1460,10 @@
             "collection": null
           },
           "required": false,
-          "default": "false",
-          "description": "Whether the `serde` feature of the crate is on by default. The code for it is always generated.",
+          "default": "true",
+          "description": "Whether to generate the code that loads and dumps the data with serde. In a crate, it is behind the `serde` feature, which is on by default.",
           "cli": "--serde",
           "scala": "serde"
-        },
-        {
-          "name": "stubgen",
-          "type": {
-            "kind": "type",
-            "name": "boolean",
-            "collection": null
-          },
-          "required": false,
-          "default": "true",
-          "description": "Whether to generate the code for Python type stubs, behind the `stubgen` feature, and the `stub_gen` program that writes them.",
-          "cli": "--stubgen",
-          "scala": "stubgen"
         }
       ],
       "classes": []
@@ -2429,6 +2442,36 @@
         {
           "name": "nt",
           "description": "N-Triples, one statement per line."
+        }
+      ]
+    },
+    "RustDateType": {
+      "description": "The Rust types for `date` and `datetime` values.",
+      "values": [
+        {
+          "name": "chrono",
+          "description": "`chrono::NaiveDate` and `chrono::DateTime<FixedOffset>`. A `datetime` must have an offset, as in RFC 3339 and JSON Schema."
+        },
+        {
+          "name": "string",
+          "description": "`String`, with the text from the data, unchanged and unchecked. The crate doesn't depend on chrono."
+        }
+      ]
+    },
+    "RustPython": {
+      "description": "Which Python bindings to generate.",
+      "values": [
+        {
+          "name": "none",
+          "description": "No Python bindings."
+        },
+        {
+          "name": "pyo3",
+          "description": "Python classes for the structs, made with PyO3. The crate is a Python extension module, with a `#[pymodule]` function and a `pyproject.toml` that builds it with maturin. In a crate, this code is behind the `pyo3` feature, which is on by default."
+        },
+        {
+          "name": "pyo3_stubs",
+          "description": "The same as `pyo3`, plus the code for the Python type stubs (`.pyi` files) of the module, made with pyo3-stub-gen. In a crate, this code is behind the `stubgen` feature, and comes with a `stub_gen` program that writes the stubs."
         }
       ]
     },

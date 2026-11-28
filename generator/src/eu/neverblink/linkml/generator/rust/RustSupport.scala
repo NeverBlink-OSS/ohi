@@ -5,21 +5,16 @@ private[rust] object RustSupport {
 
   /** `serde_utils.rs`: reading and writing a class inlined as a list or a dict, and a multivalued
     * slot whose data is a single value. A dict entry is written in the short form `key: value` only
-    * if the object has no other fields set.
+    * if the object has no other fields set. The helpers first read the data into a
+    * `serde_json::Value`, which works for every serde format, not only JSON.
     */
   val serdeUtils: String =
     """#[cfg(feature = "serde")]
-      |use serde::{
-      |    de::{DeserializeOwned, IntoDeserializer},
-      |    Deserialize,
-      |    Deserializer,
-      |    Serialize,
-      |    Serializer,
-      |};
+      |use serde::{de::DeserializeOwned, Deserialize, Deserializer, Serialize, Serializer};
       |#[cfg(feature = "serde")]
       |use serde::de::Error;
       |#[cfg(feature = "serde")]
-      |use serde_value::{to_value, Value, ValueDeserializer};
+      |use serde_json::{to_value, Value};
       |#[cfg(feature = "serde")]
       |use std::collections::{BTreeMap, HashMap};
       |#[cfg(all(feature = "serde", feature = "pyo3"))]
@@ -29,12 +24,12 @@ private[rust] object RustSupport {
       |
       |#[cfg(feature = "serde")]
       |pub trait InlinedPair: Sized {
-      |    type Key: std::hash::Hash + Eq + serde::de::DeserializeOwned + Clone + Ord;
-      |    type Value: serde::de::DeserializeOwned;
+      |    type Key: std::hash::Hash + Eq + DeserializeOwned + Clone + Ord;
+      |    type Value: DeserializeOwned;
       |    type Error: std::fmt::Display;
       |
-      |    fn from_pair_mapping(k: Self::Key, v: Value) -> Result<Self,Self::Error>;
-      |    fn from_pair_simple(k: Self::Key, v: Value) -> Result<Self,Self::Error>;
+      |    fn from_pair_mapping(k: Self::Key, v: Value) -> Result<Self, Self::Error>;
+      |    fn from_pair_simple(k: Self::Key, v: Value) -> Result<Self, Self::Error>;
       |    fn extract_key(&self) -> &Self::Key;
       |
       |    fn simple_value(&self) -> Option<&Self::Value> {
@@ -47,28 +42,22 @@ private[rust] object RustSupport {
       |}
       |
       |#[cfg(feature = "serde")]
-      |impl<T> InlinedPair for Box<T>
-      |where
-      |    T: InlinedPair + ?Sized,           // allow unsized boxes too
-      |{
-      |    type Key   = T::Key;
+      |impl<T: InlinedPair> InlinedPair for Box<T> {
+      |    type Key = T::Key;
       |    type Value = T::Value;
       |    type Error = T::Error;
       |
-      |    #[inline]
       |    fn from_pair_mapping(k: Self::Key, v: Value) -> Result<Self, Self::Error> {
-      |        T::from_pair_mapping(k, v).map(|x| Box::new(x))
+      |        T::from_pair_mapping(k, v).map(Box::new)
       |    }
       |
-      |    #[inline]
-      |    fn from_pair_simple(k: Self::Key, v: Value) -> Result<Self, Self::Error>  {
-      |        T::from_pair_simple(k, v).map(|x| Box::new(x))
+      |    fn from_pair_simple(k: Self::Key, v: Value) -> Result<Self, Self::Error> {
+      |        T::from_pair_simple(k, v).map(Box::new)
       |    }
       |
-      |    #[inline]
       |    fn extract_key(&self) -> &Self::Key {
       |        T::extract_key(self)
-      |     }
+      |    }
       |
       |    fn simple_value(&self) -> Option<&Self::Value> {
       |        self.as_ref().simple_value()
@@ -77,92 +66,74 @@ private[rust] object RustSupport {
       |    fn compact_value(&self) -> Option<Value> {
       |        self.as_ref().compact_value()
       |    }
+      |}
       |
+      |/// Converts the key of a dict entry to the key type. Keys are always strings here, so a key
+      |/// whose type is a number or a boolean is parsed from its text.
+      |#[cfg(feature = "serde")]
+      |fn key<K: DeserializeOwned, E: Error>(key: String) -> Result<K, E> {
+      |    K::deserialize(Value::String(key.clone()))
+      |        .or_else(|e| serde_json::from_str(&key).map_err(|_| e))
+      |        .map_err(E::custom)
       |}
       |
       |#[cfg(feature = "serde")]
-      |#[allow(dead_code)]
       |pub fn deserialize_inlined_dict_list<'de, D, T>(de: D) -> Result<Vec<T>, D::Error>
       |where
       |    D: Deserializer<'de>,
       |    T: InlinedPair + Deserialize<'de>,
       |{
-      |    let ast: Value = Value::deserialize(de)?;
-      |    match ast {
-      |        Value::Map(m) => m.into_iter().map(|(k, v)| {
-      |            let key: T::Key = Deserialize::deserialize(ValueDeserializer::<D::Error>::new(k))?;
-      |            let obj = match v {
-      |                Value::Map(_) => T::from_pair_mapping(key, v),
-      |                other => T::from_pair_simple(key, other),
-      |            };
-      |            obj.map_err(D::Error::custom)
-      |        }).collect(),
-      |        Value::Seq(seq) => seq.into_iter()
-      |            .map(|v| T::deserialize(ValueDeserializer::<D::Error>::new(v)))
+      |    match Value::deserialize(de)? {
+      |        Value::Object(m) => m
+      |            .into_iter()
+      |            .map(|(k, v)| {
+      |                let k: T::Key = key(k)?;
+      |                let obj = match v {
+      |                    Value::Object(_) => T::from_pair_mapping(k, v),
+      |                    other => T::from_pair_simple(k, other),
+      |                };
+      |                obj.map_err(D::Error::custom)
+      |            })
       |            .collect(),
+      |        Value::Array(seq) => seq.into_iter().map(|v| T::deserialize(v).map_err(D::Error::custom)).collect(),
       |        _ => Err(D::Error::custom("expected mapping or sequence")),
       |    }
       |}
       |
       |#[cfg(feature = "serde")]
-      |pub fn deserialize_inlined_dict_map<'de, D, T>(
-      |    de: D,
-      |) -> Result<HashMap<T::Key, T>, D::Error>
+      |pub fn deserialize_inlined_dict_map<'de, D, T>(de: D) -> Result<HashMap<T::Key, T>, D::Error>
       |where
       |    D: Deserializer<'de>,
       |    T: InlinedPair + Deserialize<'de>,
       |{
-      |
-      |    // Parse into a generic AST once
-      |    let ast: Value = Value::deserialize(de)?;
-      |
-      |    match ast {
-      |        // ---------- { key : value } form ----------
-      |        Value::Map(m) => {
+      |    match Value::deserialize(de)? {
+      |        // The { key: value } form
+      |        Value::Object(m) => {
       |            let mut out = HashMap::with_capacity(m.len());
-      |            for (k_ast, v_ast) in m {
-      |                // 1) convert key and value separately
-      |                let key: T::Key = Deserialize::deserialize(
-      |                    ValueDeserializer::<D::Error>::new(k_ast)
-      |                ).map_err(D::Error::custom)?;
-      |
-      |
-      |                // ----------------- decide by the *value* shape
-      |                let obj = match v_ast {
-      |                    // (1) full object (mapping) -> deserialize directly
-      |                    Value::Map(_) => {
-      |                        let m: Value = Deserialize::deserialize(
-      |                            ValueDeserializer::<D::Error>::new(v_ast)
-      |                        ).map_err(D::Error::custom)?;
-      |                        T::from_pair_mapping(key.clone(), m).map_err(D::Error::custom)?
-      |                    }
-      |                    other => {
-      |                        T::from_pair_simple(key.clone(), other).map_err(D::Error::custom)?
-      |                    }
-      |                };
-      |
-      |
-      |                out.insert(key, obj);
+      |            for (k, v) in m {
+      |                let k: T::Key = key(k)?;
+      |                // A mapping is the whole object, and any other value is its simple value
+      |                let obj = match v {
+      |                    Value::Object(_) => T::from_pair_mapping(k.clone(), v),
+      |                    other => T::from_pair_simple(k.clone(), other),
+      |                }
+      |                .map_err(D::Error::custom)?;
+      |                out.insert(k, obj);
       |            }
       |            Ok(out)
       |        }
-      |
-      |        // ---------- [ value, ... ] form -------------
-      |        Value::Seq(seq) => {
+      |        // The [ value, ... ] form
+      |        Value::Array(seq) => {
       |            let mut out = HashMap::with_capacity(seq.len());
-      |            for v_ast in seq {
-      |                let val: T = Deserialize::deserialize(
-      |                    ValueDeserializer::<D::Error>::new(v_ast)
-      |                ).map_err(D::Error::custom)?;
-      |
-      |                let key = val.extract_key().clone();
-      |                if out.insert(key, val).is_some() {
+      |            for v in seq {
+      |                let val = T::deserialize(v).map_err(D::Error::custom)?;
+      |                let k = val.extract_key().clone();
+      |                if out.insert(k, val).is_some() {
       |                    return Err(D::Error::custom("duplicate key"));
       |                }
       |            }
       |            Ok(out)
       |        }
-      |
       |        _ => Err(D::Error::custom("expected mapping or sequence")),
       |    }
       |}
@@ -175,93 +146,62 @@ private[rust] object RustSupport {
       |    D: Deserializer<'de>,
       |    T: InlinedPair + Deserialize<'de>,
       |{
-      |    let ast: Value = Value::deserialize(de)?;
-      |    match ast {
-      |        Value::Unit => Ok(None),
-      |        Value::Map(_) | Value::Seq(_) => {
-      |            let map = deserialize_inlined_dict_map(ValueDeserializer::<D::Error>::new(ast))?;
-      |            Ok(Some(map))
+      |    match Value::deserialize(de)? {
+      |        Value::Null => Ok(None),
+      |        value @ (Value::Object(_) | Value::Array(_)) => {
+      |            deserialize_inlined_dict_map(value).map(Some).map_err(D::Error::custom)
       |        }
-      |        _ => Err(D::Error::custom("expected mapping, sequence, or unit")),
+      |        _ => Err(D::Error::custom("expected mapping, sequence, or null")),
       |    }
       |}
       |
-      |
       |#[cfg(feature = "serde")]
-      |#[allow(dead_code)]
-      |pub fn deserialize_inlined_dict_list_optional<'de, D, T>(
-      |    de: D,
-      |) -> Result<Option<Vec<T>>, D::Error>
+      |pub fn deserialize_inlined_dict_list_optional<'de, D, T>(de: D) -> Result<Option<Vec<T>>, D::Error>
       |where
       |    D: Deserializer<'de>,
       |    T: InlinedPair + Deserialize<'de>,
       |{
-      |    let ast: Value = Value::deserialize(de)?;
-      |    match ast {
-      |        Value::Unit => Ok(None),
-      |        Value::Map(_) => {
-      |            let list = deserialize_inlined_dict_list(ValueDeserializer::<D::Error>::new(ast))?;
-      |            Ok(Some(list))
+      |    match Value::deserialize(de)? {
+      |        Value::Null => Ok(None),
+      |        value @ (Value::Object(_) | Value::Array(_)) => {
+      |            deserialize_inlined_dict_list(value).map(Some).map_err(D::Error::custom)
       |        }
-      |        Value::Seq(seq) => {
-      |            let mut out = Vec::with_capacity(seq.len());
-      |            for v_ast in seq {
-      |                let val: T = Deserialize::deserialize(ValueDeserializer::<D::Error>::new(v_ast))
-      |                    .map_err(D::Error::custom)?;
-      |                out.push(val);
-      |            }
-      |            Ok(Some(out))
-      |        }
-      |        _ => Err(D::Error::custom("expected mapping, sequence, or unit")),
+      |        _ => Err(D::Error::custom("expected mapping, sequence, or null")),
       |    }
       |}
       |
-      |pub fn deserialize_primitive_list_or_single_value<'de, D, T>(
-      |    deserializer: D
-      |) -> Result<Vec<T>, D::Error>
+      |/// Reads a list. A single value is read as a list of one item.
+      |#[cfg(feature = "serde")]
+      |pub fn deserialize_primitive_list_or_single_value<'de, D, T>(de: D) -> Result<Vec<T>, D::Error>
       |where
       |    D: Deserializer<'de>,
       |    T: Deserialize<'de>,
       |{
-      |    let ast: Value = Value::deserialize(deserializer)?;
-      |    match ast {
-      |        Value::Seq(seq) => {
-      |            seq.into_iter()
-      |                .map(|v| T::deserialize(ValueDeserializer::<D::Error>::new(v)))
-      |                .collect()
-      |        }
-      |        Value::Unit => Ok(vec![]),
-      |        other => {
-      |            let single_value: T = Deserialize::deserialize(
-      |                ValueDeserializer::<D::Error>::new(other)
-      |            ).map_err(D::Error::custom)?;
-      |            Ok(vec![single_value])
-      |        }
+      |    match Value::deserialize(de)? {
+      |        Value::Array(seq) => seq.into_iter().map(|v| T::deserialize(v).map_err(D::Error::custom)).collect(),
+      |        Value::Null => Err(D::Error::custom("expected a list or a value, not null")),
+      |        other => T::deserialize(other).map(|v| vec![v]).map_err(D::Error::custom),
       |    }
       |}
       |
-      |
+      |#[cfg(feature = "serde")]
       |pub fn deserialize_primitive_list_or_single_value_optional<'de, D, T>(
-      |    deserializer: D
+      |    de: D,
       |) -> Result<Option<Vec<T>>, D::Error>
       |where
       |    D: Deserializer<'de>,
       |    T: Deserialize<'de>,
       |{
-      |    let ast: Value = Value::deserialize(deserializer)?;
-      |    match ast {
-      |        Value::Unit => Ok(None),
-      |        _ => {
-      |            let d = deserialize_primitive_list_or_single_value(ValueDeserializer::<D::Error>::new(ast))?;
-      |            Ok(Some(d))
-      |        }
+      |    match Value::deserialize(de)? {
+      |        Value::Null => Ok(None),
+      |        value => deserialize_primitive_list_or_single_value(value).map(Some).map_err(D::Error::custom),
       |    }
       |}
       |
       |#[cfg(all(feature = "serde", feature = "pyo3"))]
       |fn py_any_to_value(bound: &Bound<'_, PyAny>) -> PyResult<Value> {
       |    if bound.is_none() {
-      |        return Ok(Value::Unit);
+      |        return Ok(Value::Null);
       |    }
       |
       |    if let Ok(b) = bound.extract::<bool>() {
@@ -269,11 +209,11 @@ private[rust] object RustSupport {
       |    }
       |
       |    if let Ok(i) = bound.extract::<i64>() {
-      |        return Ok(Value::I64(i));
+      |        return Ok(Value::from(i));
       |    }
       |
       |    if let Ok(f) = bound.extract::<f64>() {
-      |        return Ok(Value::F64(f));
+      |        return Ok(Value::from(f));
       |    }
       |
       |    if let Ok(s) = bound.extract::<String>() {
@@ -282,24 +222,22 @@ private[rust] object RustSupport {
       |
       |    if let Ok(dict_obj) = bound.getattr("__dict__") {
       |        if let Ok(dict) = dict_obj.cast::<PyDict>() {
-      |            let mut map: BTreeMap<Value, Value> = BTreeMap::new();
+      |            let mut map = serde_json::Map::new();
       |            for (k, v) in dict.iter() {
       |                let key_str: String = k.extract()?;
-      |                let val = py_any_to_value(&v)?;
-      |                map.insert(Value::String(key_str), val);
+      |                map.insert(key_str, py_any_to_value(&v)?);
       |            }
-      |            return Ok(Value::Map(map));
+      |            return Ok(Value::Object(map));
       |        }
       |    }
       |
       |    if let Ok(dict) = bound.cast::<PyDict>() {
-      |        let mut map: BTreeMap<Value, Value> = BTreeMap::new();
+      |        let mut map = serde_json::Map::new();
       |        for (k, v) in dict.iter() {
       |            let key_str: String = k.extract()?;
-      |            let val = py_any_to_value(&v)?;
-      |            map.insert(Value::String(key_str), val);
+      |            map.insert(key_str, py_any_to_value(&v)?);
       |        }
-      |        return Ok(Value::Map(map));
+      |        return Ok(Value::Object(map));
       |    }
       |
       |    if let Ok(list) = bound.cast::<PyList>() {
@@ -307,7 +245,7 @@ private[rust] object RustSupport {
       |        for item in list.iter() {
       |            items.push(py_any_to_value(&item)?);
       |        }
-      |        return Ok(Value::Seq(items));
+      |        return Ok(Value::Array(items));
       |    }
       |
       |    if let Ok(tuple) = bound.cast::<PyTuple>() {
@@ -315,7 +253,7 @@ private[rust] object RustSupport {
       |        for item in tuple.iter() {
       |            items.push(py_any_to_value(&item)?);
       |        }
-      |        return Ok(Value::Seq(items));
+      |        return Ok(Value::Array(items));
       |    }
       |
       |    Err(PyErr::new::<pyo3::exceptions::PyTypeError, _>(
@@ -323,46 +261,43 @@ private[rust] object RustSupport {
       |    ))
       |}
       |
+      |/// Converts the objects of a dict to values. An object with only its simple value set is
+      |/// written in the short form `key: value`.
       |#[cfg(feature = "serde")]
-      |#[allow(dead_code)]
-      |pub fn serialize_inlined_dict_map<S, T>(
-      |    value: &HashMap<T::Key, T>,
-      |    serializer: S,
-      |) -> Result<S::Ok, S::Error>
+      |fn compact_entries<'a, S, T>(
+      |    entries: impl Iterator<Item = (T::Key, &'a T)>,
+      |) -> Result<BTreeMap<T::Key, Value>, S::Error>
       |where
       |    S: Serializer,
-      |    T: InlinedPair + Serialize,
-      |    T::Key: Serialize + Clone + Ord,
+      |    T: InlinedPair + Serialize + 'a,
       |    T::Value: Serialize,
       |{
-      |    let mut ordered: BTreeMap<T::Key, &T> = BTreeMap::new();
-      |    for (k, v) in value.iter() {
-      |        ordered.insert(k.clone(), v);
+      |    let mut as_values = BTreeMap::new();
+      |    for (k, v) in entries {
+      |        let value = match v.compact_value() {
+      |            Some(compact) => match v.simple_value() {
+      |                Some(simple) if matches!(&compact, Value::Object(m) if m.len() <= 1) => to_value(simple),
+      |                _ => Ok(compact),
+      |            },
+      |            None => to_value(v),
+      |        };
+      |        as_values.insert(k, value.map_err(<S::Error as serde::ser::Error>::custom)?);
       |    }
-      |
-      |    let mut as_values: BTreeMap<T::Key, Value> = BTreeMap::new();
-      |    for (k, v) in ordered.iter() {
-      |        if let Some(compact) = v.compact_value() {
-      |            // The short form `key: value` only if no other field is set
-      |            let only_value = matches!(&compact, Value::Map(m) if m.len() <= 1);
-      |            if let (true, Some(simple)) = (only_value, v.simple_value()) {
-      |                let val = to_value(simple)
-      |                    .map_err(|e| <S::Error as serde::ser::Error>::custom(e))?;
-      |                as_values.insert((*k).clone(), val);
-      |            } else {
-      |                as_values.insert((*k).clone(), compact);
-      |            }
-      |            continue;
-      |        }
-      |        let val = to_value(*v)
-      |            .map_err(|e| <S::Error as serde::ser::Error>::custom(e))?;
-      |        as_values.insert((*k).clone(), val);
-      |    }
-      |    as_values.serialize(serializer)
+      |    Ok(as_values)
       |}
       |
       |#[cfg(feature = "serde")]
-      |#[allow(dead_code)]
+      |pub fn serialize_inlined_dict_map<S, T>(value: &HashMap<T::Key, T>, serializer: S) -> Result<S::Ok, S::Error>
+      |where
+      |    S: Serializer,
+      |    T: InlinedPair + Serialize,
+      |    T::Key: Serialize,
+      |    T::Value: Serialize,
+      |{
+      |    compact_entries::<S, T>(value.iter().map(|(k, v)| (k.clone(), v)))?.serialize(serializer)
+      |}
+      |
+      |#[cfg(feature = "serde")]
       |pub fn serialize_inlined_dict_map_optional<S, T>(
       |    value: &Option<HashMap<T::Key, T>>,
       |    serializer: S,
@@ -370,7 +305,7 @@ private[rust] object RustSupport {
       |where
       |    S: Serializer,
       |    T: InlinedPair + Serialize,
-      |    T::Key: Serialize + Clone + Ord,
+      |    T::Key: Serialize,
       |    T::Value: Serialize,
       |{
       |    match value {
@@ -379,102 +314,13 @@ private[rust] object RustSupport {
       |    }
       |}
       |
-      |#[cfg(feature = "serde")]
-      |#[allow(dead_code)]
-      |pub fn serialize_inlined_dict_list<S, T>(
-      |    value: &Vec<T>,
-      |    serializer: S,
-      |) -> Result<S::Ok, S::Error>
-      |where
-      |    S: Serializer,
-      |    T: InlinedPair + Serialize,
-      |    T::Key: Serialize + Clone + Ord,
-      |    T::Value: Serialize,
-      |{
-      |    let mut ordered: BTreeMap<T::Key, &T> = BTreeMap::new();
-      |    for item in value.iter() {
-      |        ordered.insert(item.extract_key().clone(), item);
-      |    }
-      |
-      |    let mut as_values: BTreeMap<T::Key, Value> = BTreeMap::new();
-      |    for (k, v) in ordered.iter() {
-      |        if let Some(compact) = v.compact_value() {
-      |            // The short form `key: value` only if no other field is set
-      |            let only_value = matches!(&compact, Value::Map(m) if m.len() <= 1);
-      |            if let (true, Some(simple)) = (only_value, v.simple_value()) {
-      |                let val = to_value(simple)
-      |                    .map_err(|e| <S::Error as serde::ser::Error>::custom(e))?;
-      |                as_values.insert((*k).clone(), val);
-      |            } else {
-      |                as_values.insert((*k).clone(), compact);
-      |            }
-      |            continue;
-      |        }
-      |        let val = to_value(*v)
-      |            .map_err(|e| <S::Error as serde::ser::Error>::custom(e))?;
-      |        as_values.insert((*k).clone(), val);
-      |    }
-      |    as_values.serialize(serializer)
-      |}
-      |
-      |#[cfg(feature = "serde")]
-      |#[allow(dead_code)]
-      |pub fn serialize_inlined_dict_list_optional<S, T>(
-      |    value: &Option<Vec<T>>,
-      |    serializer: S,
-      |) -> Result<S::Ok, S::Error>
-      |where
-      |    S: Serializer,
-      |    T: InlinedPair + Serialize,
-      |    T::Key: Serialize + Clone + Ord,
-      |    T::Value: Serialize,
-      |{
-      |    match value {
-      |        Some(items) => serialize_inlined_dict_list(items, serializer),
-      |        None => serializer.serialize_none(),
-      |    }
-      |}
-      |
-      |#[cfg(feature = "serde")]
-      |#[allow(dead_code)]
-      |pub fn serialize_primitive_list_or_single_value<S, T>(
-      |    value: &Vec<T>,
-      |    serializer: S,
-      |) -> Result<S::Ok, S::Error>
-      |where
-      |    S: Serializer,
-      |    T: Serialize,
-      |{
-      |    match value.as_slice() {
-      |        [single] => single.serialize(serializer),
-      |        _ => value.serialize(serializer),
-      |    }
-      |}
-      |
-      |#[cfg(feature = "serde")]
-      |#[allow(dead_code)]
-      |pub fn serialize_primitive_list_or_single_value_optional<S, T>(
-      |    value: &Option<Vec<T>>,
-      |    serializer: S,
-      |) -> Result<S::Ok, S::Error>
-      |where
-      |    S: Serializer,
-      |    T: Serialize,
-      |{
-      |    match value {
-      |        Some(v) => serialize_primitive_list_or_single_value(v, serializer),
-      |        None => serializer.serialize_none(),
-      |    }
-      |}
-      |
       |#[cfg(all(feature = "serde", feature = "pyo3"))]
-      |pub fn deserialize_py_any<'py, T>(bound: &Bound<'py, PyAny>) -> PyResult<T>
+      |pub fn deserialize_py_any<T>(bound: &Bound<'_, PyAny>) -> PyResult<T>
       |where
       |    T: DeserializeOwned,
       |{
       |    let value = py_any_to_value(bound)?;
-      |    let de = value.into_deserializer();
-      |    match serde_path_to_error::deserialize(de) {
+      |    match serde_path_to_error::deserialize(value) {
       |        Ok(ok) => Ok(ok),
       |        Err(err) => Err(PyErr::new::<pyo3::exceptions::PyValueError, _>(
       |            format!("at `{}`: {}", err.path(), err.inner()),
@@ -1113,16 +959,15 @@ private[rust] object RustSupport {
       |}
       |""".stripMargin.replace("CRATE_NAME", crate)
 
-  /** The struct of a class with the `linkml:Any` URI and no slots. It wraps a `serde_value::Value`,
-    * so it reads any YAML or JSON value.
+  /** The struct of a class with the `linkml:Any` URI and no slots. It wraps a `serde_json::Value`,
+    * so it can hold any value.
     */
   def anything(name: String): String =
     """#[derive(Clone, PartialEq)]
       |pub struct Anything(
-      |    #[cfg(feature = "serde")] pub serde_value::Value,
+      |    #[cfg(feature = "serde")] pub serde_json::Value,
       |    #[cfg(not(feature = "serde"))] pub (),
       |);
-      |
       |
       |#[cfg(feature = "stubgen")]
       |impl ::pyo3_stub_gen::PyStubType for Anything {
@@ -1139,7 +984,6 @@ private[rust] object RustSupport {
       |    }
       |}
       |
-      |
       |#[cfg(feature = "serde")]
       |impl Serialize for Anything {
       |    fn serialize<S>(&self, to_ser: S) -> Result<S::Ok, S::Error>
@@ -1152,7 +996,7 @@ private[rust] object RustSupport {
       |impl<'de> Deserialize<'de> for Anything {
       |    fn deserialize<D>(de: D) -> Result<Self, D::Error>
       |    where D: serde::Deserializer<'de> {
-      |        <serde_value::Value as Deserialize>::deserialize(de).map(Anything)
+      |        <serde_json::Value as Deserialize>::deserialize(de).map(Anything)
       |    }
       |}
       |
@@ -1161,61 +1005,55 @@ private[rust] object RustSupport {
       |    type Error = PyErr;
       |    fn extract(obj: pyo3::Borrowed<'a, 'py, pyo3::types::PyAny>) -> pyo3::PyResult<Self> {
       |        use pyo3::types::{PyAny, PyDict, PyList, PyTuple};
-      |        use serde_value::Value;
+      |        use serde_json::Value;
       |
       |        fn py_to_value<'py>(o: &pyo3::Bound<'py, PyAny>) -> pyo3::PyResult<Value> {
-      |            // None -> Unit
       |            if o.is_none() {
-      |                return Ok(Value::Unit);
+      |                return Ok(Value::Null);
       |            }
       |
-      |            // Try simple primitives first.
-      |            // Order matters: Python's `bool` is a subclass of `int`, so `bool`
-      |            // must be tried before `i64`. Likewise, `i64` before `f64` so we
-      |            // don't widen integers to floats.
+      |            // Order matters: Python's `bool` is a subclass of `int`, so `bool` must be tried
+      |            // before `i64`. Likewise, `i64` before `f64` so we don't widen integers to floats.
       |            if let Ok(b) = o.extract::<bool>() {
       |                return Ok(Value::Bool(b));
       |            }
       |            if let Ok(i) = o.extract::<i64>() {
-      |                return Ok(Value::I64(i));
+      |                return Ok(Value::from(i));
       |            }
       |            if let Ok(f) = o.extract::<f64>() {
-      |                return Ok(Value::F64(f));
+      |                return Ok(Value::from(f));
       |            }
       |            if let Ok(s) = o.extract::<&str>() {
       |                return Ok(Value::String(s.to_string()));
       |            }
       |
-      |            // Sequences (list/tuple)
       |            if let Ok(list) = o.cast::<PyList>() {
       |                let mut out = Vec::with_capacity(list.len());
       |                for item in list.iter() {
       |                    out.push(py_to_value(&item)?);
       |                }
-      |                return Ok(Value::Seq(out));
+      |                return Ok(Value::Array(out));
       |            }
       |            if let Ok(t) = o.cast::<PyTuple>() {
       |                let mut out = Vec::with_capacity(t.len());
       |                for item in t.iter() {
       |                    out.push(py_to_value(&item)?);
       |                }
-      |                return Ok(Value::Seq(out));
+      |                return Ok(Value::Array(out));
       |            }
       |
-      |            // Mappings (dict with string-like keys)
       |            if let Ok(d) = o.cast::<PyDict>() {
-      |                let mut map = std::collections::BTreeMap::<Value, Value>::new();
+      |                let mut map = serde_json::Map::new();
       |                for (k, v) in d.iter() {
-      |                    // Only accept string-like keys for deterministic ordering
       |                    if let Ok(ks) = k.extract::<&str>() {
-      |                        map.insert(Value::String(ks.to_string()), py_to_value(&v)?);
+      |                        map.insert(ks.to_string(), py_to_value(&v)?);
       |                    } else {
       |                        return Err(pyo3::exceptions::PyTypeError::new_err(
       |                            "dict keys for Anything must be str",
       |                        ));
       |                    }
       |                }
-      |                return Ok(Value::Map(map));
+      |                return Ok(Value::Object(map));
       |            }
       |
       |            // Fallback: stringify unknown types
@@ -1227,7 +1065,6 @@ private[rust] object RustSupport {
       |    }
       |}
       |
-      |/* ---------- getter side ---------- */
       |#[cfg(all(feature = "pyo3", feature = "serde"))]
       |impl<'py> IntoPyObject<'py> for Anything {
       |    type Target = PyAny;
@@ -1235,45 +1072,34 @@ private[rust] object RustSupport {
       |    type Error = PyErr;
       |
       |    fn into_pyobject(self, py: Python<'py>) -> Result<Self::Output, Self::Error> {
-      |        use pyo3::types::{PyAny, PyBytes, PyDict, PyList, PyString};
-      |        use serde_value::Value;
+      |        use pyo3::types::{PyAny, PyDict, PyList, PyString};
+      |        use serde_json::Value;
       |
       |        fn value_to_py<'py>(py: Python<'py>, v: &Value) -> pyo3::PyResult<Bound<'py, PyAny>> {
       |            match v {
-      |                Value::Unit => Ok(py.None().into_bound(py)),
+      |                Value::Null => Ok(py.None().into_bound(py)),
       |                Value::Bool(b) => Ok(pyo3::types::PyBool::new(py, *b).to_owned().into_any()),
       |                Value::String(s) => Ok(PyString::new(py, s).into_any()),
-      |                Value::U8(n) => Ok(n.into_pyobject(py)?.into_any()),
-      |                Value::U16(n) => Ok(n.into_pyobject(py)?.into_any()),
-      |                Value::U32(n) => Ok(n.into_pyobject(py)?.into_any()),
-      |                Value::U64(n) => Ok(n.into_pyobject(py)?.into_any()),
-      |                Value::I8(n) => Ok(n.into_pyobject(py)?.into_any()),
-      |                Value::I16(n) => Ok(n.into_pyobject(py)?.into_any()),
-      |                Value::I32(n) => Ok(n.into_pyobject(py)?.into_any()),
-      |                Value::I64(n) => Ok(n.into_pyobject(py)?.into_any()),
-      |                Value::F32(n) => Ok(n.into_pyobject(py)?.into_any()),
-      |                Value::F64(n) => Ok(n.into_pyobject(py)?.into_any()),
-      |                Value::Char(c) => Ok(PyString::new(py, &c.to_string()).into_any()),
-      |                Value::Bytes(b) => Ok(PyBytes::new(py, b).into_any()),
-      |                Value::Option(opt) => match opt {
-      |                    Some(inner) => value_to_py(py, inner),
-      |                    None => Ok(py.None().into_bound(py)),
-      |                },
-      |                Value::Newtype(inner) => value_to_py(py, inner),
-      |                Value::Seq(seq) => {
+      |                Value::Number(n) => {
+      |                    if let Some(i) = n.as_i64() {
+      |                        Ok(i.into_pyobject(py)?.into_any())
+      |                    } else if let Some(u) = n.as_u64() {
+      |                        Ok(u.into_pyobject(py)?.into_any())
+      |                    } else {
+      |                        Ok(n.as_f64().unwrap_or(f64::NAN).into_pyobject(py)?.into_any())
+      |                    }
+      |                }
+      |                Value::Array(seq) => {
       |                    let list = PyList::empty(py);
       |                    for item in seq.iter() {
-      |                        let ob = value_to_py(py, item)?;
-      |                        list.append(ob)?;
+      |                        list.append(value_to_py(py, item)?)?;
       |                    }
       |                    Ok(list.into_any())
       |                }
-      |                Value::Map(map) => {
+      |                Value::Object(map) => {
       |                    let dict = PyDict::new(py);
       |                    for (k, v) in map.iter() {
-      |                        let pk = value_to_py(py, k)?;
-      |                        let pv = value_to_py(py, v)?;
-      |                        dict.set_item(pk, pv)?;
+      |                        dict.set_item(k, value_to_py(py, v)?)?;
       |                    }
       |                    Ok(dict.into_any())
       |                }
@@ -1284,17 +1110,20 @@ private[rust] object RustSupport {
       |    }
       |}
       |
+      |#[cfg(feature = "serde")]
       |impl std::fmt::Debug for Anything {
       |    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-      |        #[cfg(feature = "serde")]
-      |        return write!(f, "Anything({:?})", self.0);
+      |        write!(f, "Anything({:?})", self.0)
+      |    }
+      |}
       |
-      |        #[cfg(not(feature = "serde"))]
-      |        return f.write_str("Anything(<opaque>)");
+      |#[cfg(not(feature = "serde"))]
+      |impl std::fmt::Debug for Anything {
+      |    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+      |        f.write_str("Anything(<opaque>)")
       |    }
       |}
       |""".stripMargin.replace("Anything", name)
-
   final val localizedTextName = "LocalizedText"
 
   /** The enum for `langstring` values: a plain string, or a map from language tag to text. */

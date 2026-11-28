@@ -8,9 +8,9 @@ import eu.neverblink.linkml.schemaview.*
 import scala.collection.mutable
 
 /** Generates a Rust crate with a struct for each class, an enum for each enum and a type alias for
-  * each type and slot, with serde and PyO3 support behind Cargo features. Each class also gets a
-  * trait with a getter for each of its slots, which the structs of the class and its descendants
-  * implement.
+  * each type and slot, with serde and PyO3 support behind Cargo features. A single `.rs` file has
+  * no Cargo features: the options decide which code it includes. Each class also gets a trait with
+  * a getter for each of its slots, which the structs of the class and its descendants implement.
   *
   * This is a port of the Rust generator of LinkML-Py, written by Jonny Saunders and Frank Dekervel.
   * It generates mostly the same code, but some names of classes, enums and enum variants differ, as
@@ -124,8 +124,8 @@ object RustGenerator {
     "pyo3",
     "pyo3_stub_gen",
     "serde",
+    "serde_json",
     "serde_path_to_error",
-    "serde_value",
     "yaml_serde",
   )
 
@@ -159,22 +159,23 @@ object RustGenerator {
     "Result",
     "bool",
     "f64",
-    "isize",
+    "i64",
     "str",
     "HashMap",
     "BTreeMap",
     "Value",
     "Serialize",
     "Deserialize",
-    "IntoDeserializer",
     "FromPyObject",
     "Merge",
     "NaiveDate",
-    "NaiveDateTime",
+    "DateTime",
+    "FixedOffset",
     RustSupport.localizedTextName,
     "serde_utils",
     "poly",
     "poly_containers",
     "stub_utils",
+    "slots",
   )
 }
