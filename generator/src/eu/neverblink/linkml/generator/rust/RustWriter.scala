@@ -770,6 +770,9 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
         s"$feature = [${enabled.distinct.map(e => s"\"$e\"").mkString(", ")}]\n"
       }.mkString
     val crateType = if pyo3 then "[\"cdylib\", \"rlib\"]" else "[\"lib\"]"
+    // Without this, cargo builds stub_gen every time
+    val stubGenBin =
+      if stubgen then "\n[[bin]]\nname = \"stub_gen\"\nrequired-features = [\"stubgen\"]\n" else ""
     s"""${tomlHeader}
        |[package]
        |name = "${crate.name}"
@@ -779,7 +782,7 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
        |[lib]
        |name = "${crate.name}"
        |crate-type = $crateType
-       |
+       |$stubGenBin
        |[dependencies]
        |$dependencyLines
        |[features]

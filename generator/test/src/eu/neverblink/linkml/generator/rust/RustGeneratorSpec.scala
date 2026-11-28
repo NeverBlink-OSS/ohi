@@ -125,6 +125,12 @@ class RustGeneratorSpec extends AnyWordSpec, Matchers {
           |}
           |""".stripMargin,
       )
+      crate("Cargo.toml") should include(
+        """[[bin]]
+          |name = "stub_gen"
+          |required-features = ["stubgen"]
+          |""".stripMargin,
+      )
       crate("src/bin/stub_gen.rs") should include("let stub = zoo::stub_info()?;")
       crate("pyproject.toml") should startWith(
         "# This file is generated only once, so you can change it.",
