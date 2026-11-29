@@ -15,8 +15,17 @@ repository = "https://github.com/NeverBlink-OSS/ohi"
 readme = "README.md"
 keywords = ["linkml", "schema", "codegen", "shacl", "json-schema"]
 categories = ["api-bindings", "development-tools"]
-# checksums.txt is written by rust/package.sh, and is what lets build.rs download the library
-include = ["src/**/*.rs", "build.rs", "Cargo.toml", "README.md", "LICENSE", "checksums.txt"]
+# rust/package.sh writes checksums.txt and library-release.txt, which let build.rs download the
+# library
+include = [
+    "src/**/*.rs",
+    "build.rs",
+    "Cargo.toml",
+    "README.md",
+    "LICENSE",
+    "checksums.txt",
+    "library-release.txt",
+]
 
 [lib]
 name = "ohi_linkml"

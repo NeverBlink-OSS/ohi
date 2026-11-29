@@ -1,8 +1,9 @@
 //! Finds the ohi LinkML shared library, and tells the crate where it is.
 //!
 //! The library is the one `LINKML_SCALA_LIB` points at, a file or the directory containing it.
-//! Otherwise, with the `download` feature, it is the library of this crate's release, downloaded
-//! from GitHub and checked against the SHA-256 in `checksums.txt`.
+//! Otherwise, with the `download` feature, it is the library of the release in
+//! `library-release.txt`, downloaded from GitHub and checked against the SHA-256 in
+//! `checksums.txt`.
 //!
 //! The crate gets its path as `OHI_LINKML_LIB`, and a copy goes next to the binaries in the target
 //! directory, so a binary can be shipped with the library beside it.
@@ -14,6 +15,7 @@ use std::path::{Path, PathBuf};
 fn main() {
     println!("cargo:rerun-if-env-changed=LINKML_SCALA_LIB");
     println!("cargo:rerun-if-changed=checksums.txt");
+    println!("cargo:rerun-if-changed=library-release.txt");
 
     let out = PathBuf::from(env::var_os("OUT_DIR").expect("cargo sets OUT_DIR"));
     let library = match env::var_os("LINKML_SCALA_LIB") {
@@ -117,8 +119,9 @@ mod download {
             return Some(library);
         }
 
-        let version = env::var("CARGO_PKG_VERSION").expect("cargo sets CARGO_PKG_VERSION");
-        let url = format!("{RELEASES}/v{version}/{archive}");
+        let release = manifest_file("library-release.txt")
+            .expect("rust/package.sh writes library-release.txt with checksums.txt");
+        let url = format!("{RELEASES}/{}/{archive}", release.trim());
         let bytes = fetch(&url).unwrap_or_else(|error| {
             panic!("Could not download the ohi LinkML library from {url}: {error}{HINT}")
         });
@@ -165,12 +168,17 @@ mod download {
 
     /// The SHA-256 of `archive` in `checksums.txt`, which has the format of `sha256sum`.
     fn checksum(archive: &str) -> Option<String> {
-        let path = Path::new(&env::var_os("CARGO_MANIFEST_DIR")?).join("checksums.txt");
-        let text = fs::read_to_string(path).ok()?;
+        let text = manifest_file("checksums.txt")?;
         text.lines().find_map(|line| {
             let (hash, name) = line.split_once(char::is_whitespace)?;
             (name.trim_start().trim_start_matches('*') == archive).then(|| hash.to_lowercase())
         })
+    }
+
+    /// A file next to `Cargo.toml`, which `rust/package.sh` writes.
+    fn manifest_file(name: &str) -> Option<String> {
+        let path = Path::new(&env::var_os("CARGO_MANIFEST_DIR")?).join(name);
+        fs::read_to_string(path).ok()
     }
 
     fn fetch(url: &str) -> Result<Vec<u8>, ureq::Error> {
