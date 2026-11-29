@@ -1065,8 +1065,10 @@ class DocsGeneratorSpec extends AnyWordSpec, Matchers {
             val from =
               if style == DocsLinkStyle.Folder && path != "index.md" then path.stripSuffix(".md")
               else path.split('/').init.mkString("/")
+            // Without a folder, `file:////` would resolve to `//...` on Scala Native
+            val base = if from.isEmpty then "file:///" else s"file:///$from/"
             """\]\(([^)#:]+)\)""".r.findAllMatchIn(content).map(_.group(1)).foreach { link =>
-              val target = java.net.URI(s"file:///$from/").resolve(link).getPath.drop(1)
+              val target = java.net.URI(base).resolve(link).getPath.drop(1)
               val file =
                 if style == DocsLinkStyle.Folder then target.stripSuffix("/") + ".md" else target
               withClue(s"$path links to $link: ")(pages.keySet should contain(file))
