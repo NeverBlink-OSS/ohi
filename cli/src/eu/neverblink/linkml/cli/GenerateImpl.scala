@@ -472,8 +472,15 @@ object Docs extends SplitGenerate[DocsOptions] {
         val folder = dir / kind.dir
         if (os.isDir(folder))
           os.list(folder).filter { file =>
-            os.isFile(file) && file.ext == "md" &&
-            os.read.lines.stream(file).headOption.exists(GeneratedHeader.startsHeader(_, "<!--"))
+            os.isFile(file) && file.ext == "md" && {
+              // With `page_title: front_matter`, the header comes after the front matter
+              val lines = os.read.lines.stream(file).take(10).toSeq
+              val body =
+                if (lines.headOption.contains("---"))
+                  lines.drop(1).dropWhile(_ != "---").drop(1).dropWhile(_.isEmpty)
+                else lines
+              body.headOption.exists(GeneratedHeader.startsHeader(_, "<!--"))
+            }
           }
         else Nil
       }

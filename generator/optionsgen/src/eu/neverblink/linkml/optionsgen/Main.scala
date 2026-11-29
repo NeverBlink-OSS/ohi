@@ -8,7 +8,8 @@ import eu.neverblink.linkml.schemaview.{FileSystemImporter, SchemaIssues, Schema
   *   the root of the repository
   * @param part
   *   `cli` for the command line options, `bindings` for the C and Python bindings, `docs` for the
-  *   data of the generator and importer pages of the docs, and the tests of their examples
+  *   data of the generator and importer pages of the docs, the tests of their examples, and the
+  *   pages about the metamodel
   */
 @main def generateOptions(root: String, part: String): Unit = {
   val repo = os.Path(root)
@@ -47,6 +48,11 @@ import eu.neverblink.linkml.schemaview.{FileSystemImporter, SchemaIssues, Schema
         repo / "cli" / "test" / "src" / "eu" / "neverblink" / "linkml" / "cli" / "DocSnippetsSpec.scala",
         SnippetTests.scala(schema),
       )
+      val metamodel = repo / "website" / "src" / "content" / "docs" / "metamodel"
+      os.remove.all(metamodel)
+      MetamodelDocs().foreach { f =>
+        os.write(metamodel / os.RelPath(f.path), f.content, createFolders = true)
+      }
     case other => sys.error(s"Unknown part '$other', expected cli, bindings or docs")
   }
 }

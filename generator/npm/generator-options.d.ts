@@ -4,12 +4,22 @@
 /** Options of the Markdown documentation generator. */
 export interface DocsGeneratorOptions {
   /**
+   * How the pages link to each other. Has no effect with `single_file`.
+   * @defaultValue "file"
+   */
+  link_style?: DocsLinkStyle;
+  /**
    * The language of the titles and descriptions in the output, for schemas with text in more than one language.
    * @defaultValue "en"
    */
   metadata_language?: string;
   /** Write only the file with this path, such as `index.md` or `classes/person.md`, instead of all of them. Writing one page of a large schema is much faster than writing all of them. A path that is not one of the files gives no files. */
   only_file?: string;
+  /**
+   * Where each page has its title. Has no effect with `single_file`.
+   * @defaultValue "heading"
+   */
+  page_title?: DocsPageTitle;
   /**
    * The elements of the schema to include in the output.
    * @defaultValue "schema"
@@ -20,6 +30,11 @@ export interface DocsGeneratorOptions {
    * @defaultValue false
    */
   single_file?: boolean;
+  /**
+   * How the slots of a class and the parameters of a function are shown.
+   * @defaultValue "grouped"
+   */
+  slot_layout?: DocsSlotLayout;
   /** The class to use as the tree root, instead of the class with `tree_root: true` in the schema. Only for the `tree_root` pruning mode. */
   tree_root?: string;
 }
@@ -483,6 +498,22 @@ export interface TypeScriptGeneratorOptions {
   /** The class to use as the tree root, instead of the class with `tree_root: true` in the schema. Only for the `tree_root` pruning mode. */
   tree_root?: string;
 }
+
+/** How the pages link to each other. */
+export type DocsLinkStyle =
+  | "file"
+  | "folder";
+
+/** Where each page has its title. */
+export type DocsPageTitle =
+  | "heading"
+  | "front_matter";
+
+/** How the slots of a class and the parameters of a function are shown. */
+export type DocsSlotLayout =
+  | "list"
+  | "grouped"
+  | "table";
 
 /** The kind of Java classes to generate. */
 export type JavaStyle =

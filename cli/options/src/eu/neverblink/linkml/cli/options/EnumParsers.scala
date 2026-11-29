@@ -12,6 +12,31 @@ import eu.neverblink.linkml.generator.options.*
   */
 object EnumParsers {
 
+  given ArgParser[DocsLinkStyle] = parser(
+    "docs link style",
+    Seq(
+      DocsLinkStyle.File -> Seq("file"),
+      DocsLinkStyle.Folder -> Seq("folder"),
+    ),
+  )
+
+  given ArgParser[DocsPageTitle] = parser(
+    "docs page title",
+    Seq(
+      DocsPageTitle.Heading -> Seq("heading"),
+      DocsPageTitle.FrontMatter -> Seq("front_matter"),
+    ),
+  )
+
+  given ArgParser[DocsSlotLayout] = parser(
+    "docs slot layout",
+    Seq(
+      DocsSlotLayout.List -> Seq("list"),
+      DocsSlotLayout.Grouped -> Seq("grouped"),
+      DocsSlotLayout.Table -> Seq("table"),
+    ),
+  )
+
   given ArgParser[JavaStyle] = parser(
     "java style",
     Seq(

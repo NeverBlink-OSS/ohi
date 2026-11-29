@@ -23,14 +23,16 @@ With `--to` set to a folder, such as `--to docs/schema`, it writes:
 
 ```
 docs/schema/
-  index.md          the schema, and a table of its classes, slots, enums and types
+  index.md          the schema, and a table of its classes, slots, enums, types and subsets
   classes/<name>.md
   slots/<name>.md
   enums/<name>.md
   types/<name>.md
+  functions/<name>.md
+  subsets/<name>.md
 ```
 
-Before writing, it deletes the pages that an earlier run wrote in these four folders, so that the
+Before writing, it deletes the pages that an earlier run wrote in these folders, so that the
 pages of removed elements don't linger. It knows them by the comment they start with. Other files
 are kept.
 
@@ -53,10 +55,13 @@ to the index, and the Code tab shows the Markdown of the page.
 ## What the pages show
 
 Every page starts with a comment saying that it is generated, then a heading with the element's
-name, a deprecation notice if the element is deprecated, and its description. The description is
-Markdown, and is copied as it is, so a mistake in it, such as an unclosed `<pre>`, can hide the
-rest of the page. Only a code block that the description opens with a fence (```` ``` ```` or
-`~~~`) but doesn't close is closed after it. In a table that links to an element's page, only the first
+name, a deprecation notice if the element is deprecated, and its description. With `page_title:
+front_matter`, the title is in YAML front matter before the comment instead of in a heading. The
+description is Markdown, and is copied as it is, so a mistake in it, such as an unclosed `<pre>`,
+can hide the rest of the page. Only a code block that the description opens with a fence
+(```` ``` ```` or `~~~`) but doesn't close is closed after it. Links in descriptions and
+`see_also` to a documented element's URI, or to its name in the default prefix, go to its page.
+In a table or list that links to an element's page, only the first
 paragraph of its description is shown. The descriptions of permissible values and examples, which
 have no page of their own, are shown in full, with `<br><br>` between paragraphs.
 
@@ -80,23 +85,25 @@ when it is different from that name:
 In the table of permissible values, a value with an `alias` has it after the value, and a value
 with a `title` has it before its description.
 
-The **index page** has the schema's title, description, ID, version, license and tree root, then a
-table each of classes, slots, enums and types.
+The **index page** has the schema's title, description, ID, version, metamodel version, license
+and tree root, then a table each of classes, slots, enums and types.
 
 A **class page** has:
 
 - the class URI, its parent (`is_a`), mixins, and the classes that extend it,
 - an inheritance tree, from the topmost ancestor down to the direct children,
-- a table of all slots of the class, its own and inherited ones, with their range, cardinality,
-  description, and the class they are inherited from. Ranges with `slot_usage` applied are
-  shown as they are in this class. A class range that is a reference rather than inlined is
-  marked `(reference)`.
+- its slots, under a heading for each class they come from: its own first, then each ancestor's,
+  nearest first. Each slot has its name, range and whether it is required, with its description
+  under them. Ranges are shown with `slot_usage` applied, and a class range that is a reference
+  rather than inlined is marked `(reference)`. With `slot_layout: list`, the slots are in one
+  list, and with `table`, in a table.
 - its unique keys, with their slots, and how many `rules` it has, which the page doesn't show,
 - the slots of other classes that have this class as their range.
 
-A **slot page** has the slot URI, range, cardinality and constraints, and a table of the classes
-that declare the slot or change it with `slot_usage`, with the range and cardinality it has in
-each.
+A **slot page** has the slot URI, range, cardinality and constraints, then "Where you can use it":
+the classes that can have the slot, and the slots that hold each of them inlined, like `employees`
+of `Company`. Then comes a table of the classes that declare the slot or change it with
+`slot_usage`, with the range and cardinality it has in each.
 
 An **enum page** has a table of the permissible values with their meanings and descriptions, and
 the slots that use the enum. If the values also come from elsewhere, a "Values from" section says
@@ -106,9 +113,13 @@ where: the enums it `inherits`, the value sets it includes or excludes (`include
 A **type page** has the type URI, its parent type, base, and constraints like `pattern`, and the
 slots that use the type.
 
+A **subset page** has a table of its elements for each kind. Each element's page lists the
+subsets it is in.
+
 Cardinality is written as `1` (required), `0..1` (optional), `0..*` or `1..*` (multivalued), or
 with the explicit numbers from `exact_cardinality`, `minimum_cardinality` and
-`maximum_cardinality`, like `1..3`.
+`maximum_cardinality`, like `1..3`. Lists of slots write `list of` before the range of a
+multivalued slot, `*required*` after a required one, and explicit numbers like `1..3 values`.
 
 ### File names
 
@@ -123,8 +134,9 @@ change the file names of the others, and links to them from outside the document
 ## Adding sections
 
 From Scala, extend `DocsGenerator` and override `indexSections` or `elementSections` to add
-sections at the end of the index page or of each element's page. Write them with the `Markdown`
-writer they get:
+sections at the end of the index page or of each element's page, or `elementTopSections` to add
+them after the facts at the top of each element's page. Write them with the `Markdown` writer they
+get:
 
 - Headings get the right level, both on a page of its own and in one document. `heading` writes
   a fixed title. For a title from the schema, use `startHeading`, then `text`, then `endBlock`.
@@ -148,6 +160,9 @@ class DocsWithDiagram(using SchemaView) extends DocsGenerator {
 ```
 
 `DocsSite` tells which classes, slots, enums and types are documented, and how they are used.
+`pageOf` gives an element's page, and `appendHref` writes a link to it from another page.
+Override `classLabel` to name classes in "Where you can use it" by something other than their
+title or name.
 
 ## Publishing
 
@@ -179,3 +194,10 @@ The pages work as they are.
 
 The pages work as they are, but VitePress reads `{{ ... }}` in text as Vue code, so check the
 descriptions for it.
+
+### Astro and Starlight
+
+Set `link_style` to `folder`, as Astro serves `classes/person.md` at `classes/person/`, and
+`page_title` to `front_matter`, as Starlight takes the title from there. The
+[metamodel pages](/docs/metamodel/) are made this way, by
+`generator/optionsgen/src/eu/neverblink/linkml/optionsgen/MetamodelDocs.scala`.

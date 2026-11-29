@@ -57,34 +57,43 @@ class Generators:
     def docs(
         self,
         *,
+        link_style: Literal["file", "folder"] = "file",
         metadata_language: str = "en",
         only_file: str | None = None,
+        page_title: Literal["heading", "front_matter"] = "heading",
         pruning_mode: Literal["tree_root", "schema", "skip"] = "schema",
         single_file: bool = False,
+        slot_layout: Literal["list", "grouped", "table"] = "grouped",
         tree_root: str | None = None,
     ) -> dict[str, str]:
         """Generate Markdown documentation. The files are `index.md` plus a page for each class,
         slot, enum, type and function, such as `classes/<name>.md`, or only `docs.md` with
         `single_file`. With `only_file`, only that one file.
 
+        :param link_style: How the pages link to each other. Has no effect with `single_file`.
         :param metadata_language: The language of the titles and descriptions in the output, for
             schemas with text in more than one language.
         :param only_file: Write only the file with this path, such as `index.md` or
             `classes/person.md`, instead of all of them. Writing one page of a large schema is
             much faster than writing all of them. A path that is not one of the files gives no
             files.
+        :param page_title: Where each page has its title. Has no effect with `single_file`.
         :param pruning_mode: The elements of the schema to include in the output.
         :param single_file: Whether to write all pages as sections of one document, `docs.md`,
             instead of one file for each page.
+        :param slot_layout: How the slots of a class and the parameters of a function are shown.
         :param tree_root: The class to use as the tree root, instead of the class with
             `tree_root: true` in the schema. Only for the `tree_root` pruning mode.
         """
         return self._json(
             "linkml_docs",
+            link_style=link_style,
             metadata_language=metadata_language,
             only_file=only_file,
+            page_title=page_title,
             pruning_mode=pruning_mode,
             single_file=single_file,
+            slot_layout=slot_layout,
             tree_root=tree_root,
         )
 

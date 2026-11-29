@@ -37,7 +37,7 @@ class GenerateSpec extends AnyWordSpec, Matchers {
     (Java, "java", Seq("public class Root {", "private String name;")),
     (Rust, "rust", Seq("pub struct Root {", "pub name: Option<String>")),
     (ErDiagram, "er-diagram", Seq("erDiagram", "Root {", "string? name")),
-    (Docs, "docs", Seq("Class: Root", "| name | [string](")),
+    (Docs, "docs", Seq("Class: Root", "- **name** · [string](")),
     (Translation, "translation", Seq("\"Root\": \"root\"")),
     (Ossie, "ossie", Seq("concept: Root", "type: EntityType", "name: name")),
     (Owl, "owl", Seq("a owl:Class", "owl:onProperty")),
@@ -424,6 +424,26 @@ class GenerateSpec extends AnyWordSpec, Matchers {
             "classes/notes.md",
             "types/string.md",
           )
+        } finally os.remove.all(dir)
+      }
+
+      "remove the pages of an earlier run that have front matter" in {
+        val dir = os.temp.dir(prefix = "linkml-generate-docs")
+        try {
+          val site = dir / "site"
+          def run() = withSchemas(1, prunableSchema) { paths =>
+            Docs.runTestCommandWithExitCode(
+              List("generate", "docs", "--page-title", "front_matter", "--to", site.toString) ++
+                paths,
+            )
+          }
+          run()._3 shouldBe 0
+          val page = os.read(site / "classes" / "root.md")
+          page should startWith("---\ntitle: \"Class: Root\"\n---\n\n<!--")
+          os.write(site / "classes" / "removed.md", page.replace("Root", "Removed"))
+          val (_, err, code) = run()
+          withClue(s"stderr was: $err\n")(code shouldBe 0)
+          os.exists(site / "classes" / "removed.md") shouldBe false
         } finally os.remove.all(dir)
       }
 

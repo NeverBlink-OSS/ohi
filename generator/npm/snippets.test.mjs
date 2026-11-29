@@ -10,7 +10,9 @@ import { LinkML } from "@neverblink/linkml";
   const yaml = readFileSync("prov-o.linkml.yaml", "utf8");
   const { view, report } = LinkML.loadFromString(yaml, {});
   if (!view) throw new Error(JSON.stringify(report));
-  const files = view.docs({ single_file: true });
+  const files = view.docs(
+    { link_style: "folder", page_title: "front_matter", single_file: true, slot_layout: "table" },
+  );
   if (!files) throw new Error("docs gave nothing");
 }
 
