@@ -8,7 +8,9 @@ sidebar:
   label: Context Ontology Accelerator
 ---
 
-Use ohi to load standard ontologies into AWS [Context Ontology Accelerator](https://github.com/aws/context-ontology-accelerator) (COA). It builds an ontology from your data, and based on loaded reference ontologies reuses existing terms instead of making up new ones. Here we will use [W3C Organization](https://ohi.dev/o/w3c/org@2014) and [PROV-O](https://ohi.dev/o/w3c/prov-o@2013).
+Use ohi to load standard ontologies into AWS [Context Ontology Accelerator](https://github.com/aws/context-ontology-accelerator) (COA). It builds an ontology from your data, and based on loaded reference ontologies reuses existing terms instead of making up new ones. 
+
+ohi finds these ontologies, downloads them with their dependencies and pins their versions in a lock file. Everyone on your team then loads the same files. This guide uses [W3C Organization](https://ohi.dev/o/w3c/org@2014) and [PROV-O](https://ohi.dev/o/w3c/prov-o@2013).
 
 To use other ontologies, search on [ohi.dev](/docs/guides/search/) or use `ohi search`. 
 
@@ -90,7 +92,9 @@ If nothing links:
 
 ## Keep the ontologies up to date
 
-To move to a newer version, change it in `ohi.yaml` (`ohi inspect <ontology_id>` shows the latest) and run `ohi sync`. Upload the new files, delete the old ones on **Explorer** > **Ontologies**, and run induction again.
+1. Find the latest version with `ohi inspect <ontology_id>`, for example `ohi inspect w3c/org`.
+2. Change the version in `ohi.yaml` and run `ohi sync`.
+3. Upload the new files, delete the old ones on **Explorer** > **Ontologies**, and run induction again.
 
 ## Clean up
 

@@ -69,7 +69,10 @@ export default defineConfig({
         },
         {
           label: 'Integrations',
-          items: ['integrations/context-ontology-accelerator'],
+          items: [
+            'integrations/cognee',
+            'integrations/context-ontology-accelerator',
+          ],
         },
         {
           label: 'Reference',
