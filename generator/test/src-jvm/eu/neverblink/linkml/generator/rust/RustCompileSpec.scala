@@ -174,6 +174,9 @@ class RustCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
     val broken = errors.keySet ++ written.map(_.name).filter(n =>
       checkOutput.contains(s"could not compile `$n`"),
     )
+    // `cargo test` builds the `stub_gen` program of each crate, all to the same file, and fails
+    // when two builds write it at once. They have been checked above, so they are removed.
+    written.foreach(c => os.remove.all(dir / c.name / "src" / "bin"))
     // Without PyO3, as linking a test program with PyO3 needs the Python library
     val test = os.proc(
       cargo.get,

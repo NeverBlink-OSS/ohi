@@ -6,44 +6,45 @@ import eu.neverblink.linkml.tests.{ModelCatalogue, ModelCatalogueSpec}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
 
+import scala.collection.mutable
+import scala.util.{Success, Try}
+
 /** Checks that the code emitted by [[ScalaGenerator]] actually compiles, by running the Scala 3
   * compiler over it. JVM-only, as it needs the compiler and the file system.
+  *
+  * The code of all tests is compiled in one run, on first use, each test's in its own package.
   */
 class ScalaGeneratorCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
 
-  /** Compile the given Scala sources with the Scala 3 compiler. The test classpath is reused, so
-    * the generated code is checked against the real `runtime` module it depends on.
-    *
-    * @return
-    *   The compiler output if compilation failed, or None if it succeeded.
-    */
-  def compileScala(sources: Seq[os.Path]): Option[String] = {
-    val out = os.temp.dir(prefix = "linkml-scala-out")
-    val args = Array(
-      "-classpath",
-      System.getProperty("java.class.path"),
-      "-d",
-      out.toString,
-    ) ++ sources.map(_.toString)
-    val log = java.io.ByteArrayOutputStream()
-    val reporter = Console.withErr(log) {
-      Console.withOut(log)(dotty.tools.dotc.Driver().process(args))
-    }
-    Option.when(reporter.hasErrors)(log.toString)
-  }
+  /** The schema of each test and its generator options, by the test's name. */
+  private val cases = mutable.LinkedHashMap.empty[String, (() => SchemaView, ScalaGeneratorOptions)]
 
-  /** Generate [[sv]] with [[options]] and compile the result. */
-  private def compileModel(sv: SchemaView, options: ScalaGeneratorOptions): Unit = {
-    val dir = os.temp.dir(prefix = "linkml-scala-src")
-    val sources =
-      ScalaGenerator(using sv).generate(options).map { (name, content) =>
-        val file = dir / name
-        os.write(file, content)
-        file
-      }.toSeq
-    sources should not be empty
-    val failure = compileScala(sources)
-    withClue(s"compiler output:\n${failure.getOrElse("")}\n")(failure shouldBe None)
+  private lazy val generated: Map[String, Try[Iterable[(String, String)]]] =
+    cases.toMap.map { case (name, (sv, options)) =>
+      name -> Try(ScalaGenerator(using sv()).generate(options))
+    }
+
+  private lazy val compiled = ScalaBatchCompiler.compile(
+    generated.collect { case (name, Success(files)) if files.nonEmpty => name -> files }.toSeq,
+  )
+
+  /** Registers a test that [[sv]] generated with [[options]] compiles. The package of [[options]]
+    * is replaced by one of its own, unless [[ownPackage]].
+    */
+  private def compiles(
+      name: String,
+      sv: => SchemaView,
+      options: ScalaGeneratorOptions,
+      ownPackage: Boolean = false,
+      before: () => Unit = () => (),
+  ): Unit = {
+    val pkg = if ownPackage then options.`package` else s"generated.c${cases.size}"
+    cases(name) = (() => sv, options.copy(`package` = pkg))
+    name in {
+      before()
+      generated(name).get should not be empty
+      compiled.errors.get(name).foreach(e => fail(s"compiler output:\n$e"))
+    }
   }
 
   "ScalaGenerator" should {
@@ -52,38 +53,35 @@ class ScalaGeneratorCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpe
       skipLeafInterfaces <- Seq(true, false)
     do
       val variant = if skipLeafInterfaces then "" else " with leaf interfaces"
-      s"generate compilable code for model '${entry.name}'$variant" in {
-        processSkip(entry.name, "")
-        compileModel(
-          entry.model,
-          ScalaGeneratorOptions(`package` = "generated", skipLeafInterfaces = skipLeafInterfaces),
-        )
-      }
+      compiles(
+        s"generate compilable code for model '${entry.name}'$variant",
+        entry.model,
+        ScalaGeneratorOptions(skipLeafInterfaces = skipLeafInterfaces),
+        before = () => processSkip(entry.name, ""),
+      )
 
     // Only the models with functions
     for entry <- ModelCatalogue.all.filter(_.model.root.functions.nonEmpty) do
-      s"generate compilable code for model '${entry.name}' with errors as Either" in {
-        processSkip(entry.name, "")
-        compileModel(
-          entry.model,
-          ScalaGeneratorOptions(`package` = "generated", errorHandling = ScalaErrorHandling.Either),
-        )
-      }
-
-    "generate compilable code in a package with backticked parts" in {
-      compileModel(
-        ModelCatalogue.kitchenSink.model,
-        ScalaGeneratorOptions(`package` = "generated.`type`.`my-schema`"),
+      compiles(
+        s"generate compilable code for model '${entry.name}' with errors as Either",
+        entry.model,
+        ScalaGeneratorOptions(errorHandling = ScalaErrorHandling.Either),
+        before = () => processSkip(entry.name, ""),
       )
-    }
+
+    compiles(
+      "generate compilable code in a package with backticked parts",
+      ModelCatalogue.kitchenSink.model,
+      ScalaGeneratorOptions(`package` = "generated.`type`.`my-schema`"),
+      ownPackage = true,
+    )
 
     // A subclass, a mixin, cardinality, and an inlined class range
     for skipLeafInterfaces <- Seq(true, false) do
       val variant = if skipLeafInterfaces then "" else " with leaf interfaces"
-      s"generate compilable code for slots that don't narrow the parent's$variant" in {
-        val sv = SchemaIssues.orThrow(
-          SchemaView.loadSchemaViewFromString(
-            """id: https://example.org/narrowing/
+      lazy val sv = SchemaIssues.orThrow(
+        SchemaView.loadSchemaViewFromString(
+          """id: https://example.org/narrowing/
               |name: narrowing
               |default_prefix: https://example.org/narrowing/
               |imports:
@@ -140,13 +138,13 @@ class ScalaGeneratorCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpe
               |  ref:
               |    range: Other
               |""".stripMargin,
-          ),
-        )
-        sv.validationProblems should not be empty
-        compileModel(
-          sv,
-          ScalaGeneratorOptions(`package` = "generated", skipLeafInterfaces = skipLeafInterfaces),
-        )
-      }
+        ),
+      )
+      compiles(
+        s"generate compilable code for slots that don't narrow the parent's$variant",
+        sv,
+        ScalaGeneratorOptions(skipLeafInterfaces = skipLeafInterfaces),
+        before = () => sv.validationProblems should not be empty,
+      )
   }
 }

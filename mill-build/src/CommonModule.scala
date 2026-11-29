@@ -15,20 +15,26 @@ trait CommonBuildModule
       ScoverageModule {
   final def v: Version.type = Version
 
-  def jvmVersion = "17"
+  /** The JDK to build and test with: 17, the oldest supported one, unless `LINKML_JDK` names
+    * another.
+    */
+  def jvmVersion = Task.Input(Task.env.getOrElse("LINKML_JDK", "17"))
 
   final def scoverageVersion = "2.5.2"
 
   final def scalaVersion = v.scala
 
-  def scalacOptions = Seq(
-    "-release",
-    "17",
-    "-Wunused:all",
-    "-Xcheck-macros",
-    "-explain",
-    "-opt", // the scala 3 optimizer for libraries
+  /** Whether to run the Scala 3 optimizer. It makes compiling much slower, so on CI it only runs
+    * for releases.
+    */
+  def optimize = Task.Input(
+    !Task.env.contains("CI") || Task.env.get("GITHUB_REF_TYPE").contains("tag"),
   )
+
+  def scalacOptions = Task {
+    Seq("-release", "17", "-Wunused:all", "-Xcheck-macros", "-explain") ++
+      Option.when(optimize())("-opt")
+  }
 }
 
 trait CommonModule extends CommonBuildModule, GitVersionPublishModule {

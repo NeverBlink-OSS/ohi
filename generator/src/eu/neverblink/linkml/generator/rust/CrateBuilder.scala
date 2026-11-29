@@ -332,15 +332,20 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
   private def unionType(cls: ClassView, slot: SlotView): String =
     RustRenamer.unionModuleName(cls) + "::" + SlotUnion.name(RustRenamer.slotName(slot))
 
-  private val reachable = mutable.HashMap.empty[String, Set[String]]
+  private val reachable = mutable.HashMap.empty[String, collection.Set[String]]
+
+  private val boxes = mutable.HashMap.empty[(String, String), Boolean]
 
   /** Whether the field of [[slot]] in the struct of [[cls]] needs a `Box`: when its value can
     * contain an object of [[cls]], through the ranges of the slots of the classes in between, or
     * through a subclass in an `OrSubtype` enum.
     */
   private def boxNeeded(cls: ClassView, slot: SlotView): Boolean =
-    slotMode(slot)._2 == SlotInline.Inline &&
-      (canReach(ranges(slot).head, cls.name) || containsItself(cls, slot))
+    boxes.getOrElseUpdate(
+      (cls.name, slot.name),
+      slotMode(slot)._2 == SlotInline.Inline &&
+        (canReach(ranges(slot).head, cls.name) || containsItself(cls, slot)),
+    )
 
   /** Whether a value of [[range]] can contain an object of [[target]], through the ranges of the
     * slots of the classes in between.
@@ -348,28 +353,31 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
   private def canReach(range: String, target: String): Boolean =
     reachable.getOrElseUpdate(
       range, {
-        val seen = mutable.LinkedHashSet.empty[String]
+        val seen = mutable.HashSet(range)
         val todo = mutable.Stack(range)
-        while todo.nonEmpty do {
-          val next = todo.pop()
-          if seen.add(next) then
-            sv.classes.get(next).foreach(c => todo.pushAll(classSlots(c).map(_.derivedRange.value)))
-        }
-        seen.toSet
+        while todo.nonEmpty do slotRanges(todo.pop()).foreach(r => if seen.add(r) then todo.push(r))
+        seen
       },
     )(target)
+
+  private val rangesByClass = mutable.HashMap.empty[String, Seq[String]]
+
+  /** The ranges of the slots of a class, or none for a type or an enum. */
+  private def slotRanges(cls: String): Seq[String] =
+    rangesByClass.getOrElseUpdate(
+      cls,
+      sv.classes.get(cls).toSeq.flatMap(c => classSlots(c).map(_.derivedRange.value)).distinct,
+    )
 
   /** Whether a value of [[slot]] can contain an object of [[cls]] through fields that have a
     * single, inlined, unboxed value. Such a chain makes the struct infinitely large. A `Vec` or
     * `HashMap` keeps its items on the heap, so it doesn't count.
     */
   private def containsItself(cls: ClassView, slot: SlotView): Boolean = {
-    val seen = mutable.HashSet.empty[String]
-    val todo = mutable.Stack.from(if slotMode(slot)._1.isEmpty then held(slot) else Nil)
-    while todo.nonEmpty && !seen(cls.name) do {
-      val next = todo.pop()
-      if seen.add(next) then todo.pushAll(heldDirectly(next))
-    }
+    val seen = mutable.HashSet.from(if slotMode(slot)._1.isEmpty then held(slot) else Nil)
+    val todo = mutable.Stack.from(seen)
+    while todo.nonEmpty && !seen(cls.name) do
+      heldDirectly(todo.pop()).foreach(c => if seen.add(c) then todo.push(c))
     seen(cls.name)
   }
 
@@ -386,7 +394,7 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
       sv.classes.get(cls).toSeq.flatMap { c =>
         classSlots(c).filter { s =>
           slotMode(s) == (None, SlotInline.Inline) && !canReach(ranges(s).head, c.name)
-        }.flatMap(held)
+        }.flatMap(held).distinct
       },
     )
 

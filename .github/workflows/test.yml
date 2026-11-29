@@ -34,6 +34,9 @@ jobs:
     defaults:
       run:
         shell: bash
+    env:
+      # The JDK that Mill builds and tests with. JAVA_HOME only matters for starting Mill.
+      LINKML_JDK: ${{ matrix.java }}
 
     steps:
       - name: Checkout
@@ -116,8 +119,49 @@ jobs:
         if: matrix.java == 17
         run: bash cli/test-install.sh
 
+      - name: Publish Snapshot to Sonatype Central
+        if: matrix.java == 17 && github.ref == 'refs/heads/main' && github.event_name == 'push' && github.repository == 'NeverBlink-OSS/ohi'
+        env:
+          MILL_SONATYPE_USERNAME: ${{ secrets.SONATYPE_USERNAME }}
+          MILL_SONATYPE_PASSWORD: ${{ secrets.SONATYPE_PASSWORD }}
+          LINKML_NATIVE: "1"
+        run: |
+          ./mill --no-server mill.javalib.SonatypeCentralPublishModule/
+
+  # Its own job, so that it runs alongside the tests and not after them
+  regenerate:
+    name: Generated sources
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 256
+          fetch-tags: true
+
+      # Keeps extracted JDKs out of the cached coursier dir. See checks.yml
+      - name: Relocate the coursier archive cache
+        shell: bash
+        run: echo "COURSIER_ARCHIVE_CACHE=${{ runner.temp }}/cs-arc" >> "$GITHUB_ENV"
+
+      - name: Cache dependencies
+        uses: coursier/cache-action@v8
+        # Also hash the build files that declare dependencies: by default only build.mill and
+        # ./mill are hashed, so a new dependency would be downloaded again on every run.
+        with:
+          extraFiles: '["**/package.mill", "mill-build/src/**/*.scala", "!out/**", "!.bsp/**"]'
+
+      - name: Setup JVM
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
       - name: Re-generate the model-derived sources and check they are committed
-        if: matrix.java == 25
         run: |
           ./mill --no-server regenerate
           # The folders of the LinkMlModelModule modules, the npm package's model types, ohi, the
@@ -131,15 +175,6 @@ jobs:
             echo "generated sources are stale – run ./mill regenerate and commit the result"
             exit 1
           fi
-
-      - name: Publish Snapshot to Sonatype Central
-        if: matrix.java == 17 && github.ref == 'refs/heads/main' && github.event_name == 'push' && github.repository == 'NeverBlink-OSS/ohi'
-        env:
-          MILL_SONATYPE_USERNAME: ${{ secrets.SONATYPE_USERNAME }}
-          MILL_SONATYPE_PASSWORD: ${{ secrets.SONATYPE_PASSWORD }}
-          LINKML_NATIVE: "1"
-        run: |
-          ./mill --no-server mill.javalib.SonatypeCentralPublishModule/
 
   scala-native:
     name: Scala Native
