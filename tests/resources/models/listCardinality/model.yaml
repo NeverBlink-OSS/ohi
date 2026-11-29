@@ -1,0 +1,51 @@
+id: https://neverblink.eu/linkml/tests/listCardinality/
+name: listCardinality
+imports:
+  - linkml:types
+prefixes:
+  linkml: https://w3id.org/linkml/
+
+# Companion to the `cardinality` model, whose only required list is a list of strings.
+# This one covers required lists of objects, and a list of at most one item.
+
+classes:
+  Holder:
+    tree_root: true
+    slots:
+      - things
+      - keyed
+      - at_most_one_item
+  Thing:
+    attributes:
+      name:
+        range: string
+        required: true
+      count:
+        range: integer
+  Keyed:
+    attributes:
+      id:
+        identifier: true
+      label:
+        range: string
+      note:
+        range: string
+
+slots:
+  things:
+    rank: 1
+    range: Thing
+    multivalued: true
+    required: true
+    inlined_as_list: true
+  keyed:
+    rank: 2
+    range: Keyed
+    multivalued: true
+    required: true
+    inlined: true
+  at_most_one_item:
+    rank: 3
+    range: string
+    multivalued: true
+    maximum_cardinality: 1

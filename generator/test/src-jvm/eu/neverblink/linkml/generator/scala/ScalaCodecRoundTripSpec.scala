@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.scala
 
+import eu.neverblink.linkml.generator.DumpChecks.*
 import eu.neverblink.linkml.generator.options.ScalaGeneratorOptions
 import eu.neverblink.linkml.tests.{ModelCatalogue, ModelCatalogueSpec}
 import org.scalatest.matchers.should.Matchers
@@ -12,8 +13,10 @@ import scala.util.{Success, Try}
   *
   * For every model this generates the Scala sources, compiles them together with a small driver
   * that derives a [[eu.neverblink.linkml.yaml.LinkmlYamlCodec]] for the tree root, and then decodes
-  * each valid `data.json` with it. Unknown keys are rejected unless `extra_slots` allows them. All
-  * models are compiled in one run, each in its own package.
+  * each valid `data.json` with it. Unknown keys are rejected unless `extra_slots` allows them. The
+  * value must encode to JSON that is valid against the JSON Schema of the model, has the same
+  * content as the data, and decodes to the same value. Invalid data must not decode. All models are
+  * compiled in one run, each in its own package.
   *
   * JVM-only: it needs the Scala compiler.
   */
@@ -25,7 +28,7 @@ class ScalaCodecRoundTripSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec 
       "constraintsOnTypes" -> noCodecForType("float"),
     )
 
-  override val skipInstances: Map[(String, String), String] = Seq(
+  override val skipInstances: Map[(String, String), String] = invalidAccepted ++ Seq(
     "uri",
     "curie",
     "uriOrCurie",
@@ -38,6 +41,38 @@ class ScalaCodecRoundTripSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec 
         "document, which cannot be parsed back"
     ),
   ).toMap
+
+  /** Valid instances that encode to different JSON. */
+  private val notExact: Map[(String, String), String] = {
+    val falseDropped = "Bug: an optional boolean set to `false` is not written"
+    Map("library" -> "full" -> falseDropped, "typeDesignator2" -> "mixed" -> falseDropped)
+  }
+
+  /** Invalid instances that decode. */
+  private def invalidAccepted: Map[(String, String), String] = {
+    val constraints = "Not checked: constraints on values, such as ranges, patterns and lengths"
+    val numberAsString = "Not checked: a number where a string is expected is read as a string"
+    val itemCount = "Not checked: the number of items in a list"
+    Map(
+      "cardinalityExplicit" -> "exactlyTwoTooFew" -> itemCount,
+      "cardinalityExplicit" -> "exactlyTwoTooMany" -> itemCount,
+      "cardinalityExplicit" -> "oneToThreeTooMany" -> itemCount,
+      "listCardinality" -> "twoItems" -> itemCount,
+      "identifiedLangString" -> "tooLongPlain" -> constraints,
+      "identifiedLangString" -> "tooShort" -> constraints,
+      "identifiedLangString" -> "tooShortInLanguage" -> constraints,
+      "langString" -> "tooLongInLanguage" -> constraints,
+      "mixinFacets" -> "tooLarge" -> constraints,
+      "rangeOverride" -> "badPattern" -> constraints,
+      "typeDerivation" -> "excessiveCount" -> constraints,
+      "typeDerivation" -> "lowercaseCode" -> constraints,
+      "typeDerivation" -> "negativeCount" -> constraints,
+      "unionOf" -> "badPattern" -> constraints,
+      "unionOf" -> "negative" -> constraints,
+      "typeDerivation" -> "numericPayload" -> numberAsString,
+      "typeDesignator" -> "stringWithInt" -> numberAsString,
+    )
+  }
 
   private def noCodecForType(types: String*): String =
     s"LinkmlYamlCodec cannot be derived for the ${types.mkString(" and ")} " +
@@ -83,7 +118,7 @@ class ScalaCodecRoundTripSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec 
     val driver =
       s"""package $pkg
          |
-         |import eu.neverblink.linkml.yaml.LinkmlYamlCodec
+         |import eu.neverblink.linkml.yaml.{LinkmlYamlCodec, NodeJson}
          |import org.virtuslab.yaml.{NodeOps, parseYaml}
          |
          |object RoundTripDriver {
@@ -92,13 +127,15 @@ class ScalaCodecRoundTripSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec 
          |  def decode(input: String): AnyRef =
          |    codec.decode(parseYaml(input).toOption.get).asInstanceOf[AnyRef]
          |
-         |  def encode(x: AnyRef): String = codec.encode(x.asInstanceOf[$rootImpl]).asYaml
+         |  def encode(x: AnyRef): String = NodeJson.write(codec.encode(x.asInstanceOf[$rootImpl]))
          |}
          |""".stripMargin
     Right(generated ++ Seq("RoundTripDriver.scala" -> driver))
   }
 
-  private val models = ModelCatalogue.all.filter(_.validInstances.exists(_.json.isDefined))
+  private val models = ModelCatalogue.all.filter(e =>
+    (e.validInstances ++ e.invalidInstances).exists(_.json.isDefined),
+  )
 
   private def packageOf(entry: ModelCatalogue.Entry) = s"generated.m${models.indexOf(entry)}"
 
@@ -143,9 +180,27 @@ class ScalaCodecRoundTripSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec 
               case Right(_) =>
                 val (decode, encode) = driverFor(entry)
                 val decoded = decode(valid.json.get)
-                withClue(s"re-encoded as:\n${encode(decoded)}\n") {
-                  decode(encode(decoded)) shouldBe decoded
+                val dump = encode(decoded)
+                withClue(s"re-encoded as:\n$dump\n") {
+                  decode(dump) shouldBe decoded
+                  schemaErrors(jsonSchema(entry.model), dump) shouldBe empty
+                  if !notExact.contains((entry.name, valid.name)) then
+                    withClue("The dump differs from the input: ")(
+                      sameJson(dump, valid.json.get) shouldBe true,
+                    )
                 }
+            }
+          }
+        for invalid <- entry.invalidInstances.filter(_.json.isDefined).distinct do
+          s"reject invalid instance '${invalid.name}'" in {
+            processSkip(entry, invalid)
+            sources(entry.name).get match {
+              case Left(reason) => cancel(reason)
+              case Right(_) =>
+                val (decode, encode) = driverFor(entry)
+                Try(decode(invalid.json.get)).foreach(decoded =>
+                  fail(s"It decoded and encoded as:\n${encode(decoded)}"),
+                )
             }
           }
       }

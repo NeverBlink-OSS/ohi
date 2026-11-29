@@ -1,0 +1,1 @@
+{"things": [{"name": "a", "count": 1}, {"name": "b"}], "keyed": {"k1": {"label": "one"}, "k2": {"label": "two"}}, "at_most_one_item": ["only"]}

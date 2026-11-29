@@ -1,9 +1,8 @@
 package eu.neverblink.linkml.generator.javagen
 
-import com.networknt.schema.{InputFormat, Schema, SchemaRegistry}
-import com.networknt.schema.dialect.Dialects
+import com.networknt.schema.Schema
+import eu.neverblink.linkml.generator.DumpChecks.*
 import eu.neverblink.linkml.generator.DocumentModels.*
-import eu.neverblink.linkml.generator.jsonschema.JsonSchemaGenerator
 import eu.neverblink.linkml.generator.options.{JavaGeneratorOptions, JsonSchemaGeneratorOptions}
 import eu.neverblink.linkml.cli.Validate
 import eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}
@@ -100,8 +99,6 @@ class JavaRoundTripSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
 
   private lazy val outDir: os.Path = os.temp.dir(prefix = "linkml-java-")
 
-  private val schemas: SchemaRegistry = SchemaRegistry.withDialect(Dialects.getDraft202012)
-
   /** The generated files of each model, by variant and model name. */
   private lazy val generated: Map[(String, String), Try[Generated]] =
     (for
@@ -122,7 +119,7 @@ class JavaRoundTripSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
             if files.exists(_._1 == s"$document.java") then document else gen.className(root)
           s"$pkg.$name"
         }
-        Generated(pkg, root, schemas.getSchema(JsonSchemaGenerator().serialize(jsonOptions)))
+        Generated(pkg, root, jsonSchema(model.sv, jsonOptions))
       }
       (variant, model.name) -> result
     }).toMap
@@ -174,7 +171,7 @@ class JavaRoundTripSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
         outcome.crash.foreach(c => fail(s"Java failed:\n$c"))
         withClue(outcome.error.getOrElse(""))(outcome.dump shouldBe defined)
         val dump = outcome.dump.get
-        val errors = schema.validate(dump, InputFormat.JSON).asScala.map(_.toString)
+        val errors = schemaErrors(schema, dump)
         withClue(s"The dump $dump: ")(errors shouldBe empty)
         val again = jackson.load(cls, dump)
         withClue("Loading the dump again changes it: ")(again.dump shouldBe Some(dump))
@@ -450,24 +447,6 @@ object JavaRoundTripSpec {
         e.isInstanceOf[tools.jackson.core.JacksonException]
     },
   )
-
-  val trees: tools.jackson.databind.ObjectMapper = tools.jackson.databind.ObjectMapper()
-
-  /** Whether two JSON texts have the same content, with numbers compared by value, as `1` and `1.0`
-    * are the same number.
-    */
-  def sameJson(a: String, b: String): Boolean = {
-    import tools.jackson.databind.JsonNode
-    def same(x: JsonNode, y: JsonNode): Boolean =
-      if x.isNumber && y.isNumber then x.decimalValue.compareTo(y.decimalValue) == 0
-      else if x.isObject && y.isObject then
-        x.propertyNames.asScala.toSet == y.propertyNames.asScala.toSet &&
-        x.propertyNames.asScala.forall(k => same(x.get(k), y.get(k)))
-      else if x.isArray && y.isArray then
-        x.size == y.size && (0 until x.size).forall(i => same(x.get(i), y.get(i)))
-      else x == y
-    same(trees.readTree(a), trees.readTree(b))
-  }
 
   /** The jar or directory with a class, for a class path. */
   def jarOf(cls: Class[?]): String =
