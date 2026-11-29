@@ -1586,7 +1586,7 @@ class ShaclGeneratorSpec extends AnyWordSpec, Matchers {
     "generate all catalogue models without errors" when {
       for entry <- ModelCatalogue.all do
         s"model '${entry.model.root.name}'" in {
-          assume(skipModels.isEmpty || !skipModels.contains(entry.model.root.name))
+          skipModels.get(entry.model.root.name).foreach(cancel(_))
           val sink = new CollectingRdfSink
           ShaclGenerator(using entry.model).generate(sink)
           sink.triples should not be empty

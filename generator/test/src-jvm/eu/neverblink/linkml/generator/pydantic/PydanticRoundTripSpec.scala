@@ -212,7 +212,7 @@ class PydanticRoundTripSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
         for entry <- ModelCatalogue.all do
           s"model '${entry.name}'" should {
             "import" in {
-              assume(!skipModels.contains(entry.name), skipModels.getOrElse(entry.name, ""))
+              skipModels.get(entry.name).foreach(cancel(_))
               modelResult(variant, entry.name)
             }
             for instance <- entry.validInstances.filter(_.json.isDefined).distinct do

@@ -251,7 +251,7 @@ class JavaRoundTripSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
         for entry <- ModelCatalogue.all do
           s"model '${entry.name}'" should {
             "compile" in {
-              assume(!skipModels.contains(entry.name), skipModels.getOrElse(entry.name, ""))
+              skipModels.get(entry.name).foreach(cancel(_))
               modelClasses(variant, entry.name)
             }
             for instance <- entry.validInstances.filter(_.json.isDefined).distinct do

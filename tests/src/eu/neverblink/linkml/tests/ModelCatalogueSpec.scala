@@ -42,11 +42,9 @@ trait ModelCatalogueSpec {
     *   when the test should be cancelled
     */
   final def processSkip(entryName: String, instanceName: String): Unit = {
-    assume(globalEnable, "Globally disabled")
-    assume(!skipModels.contains(entryName), skipModels.getOrElse(entryName, ""))
-    assume(
-      !skipInstances.contains((entryName, instanceName)),
-      skipInstances.getOrElse((entryName, instanceName), ""),
-    )
+    // Not `assume(!map.contains(key))`: its message would print the whole map
+    if !globalEnable then cancel("Globally disabled")
+    skipModels.get(entryName).foreach(cancel(_))
+    skipInstances.get((entryName, instanceName)).foreach(cancel(_))
   }
 }

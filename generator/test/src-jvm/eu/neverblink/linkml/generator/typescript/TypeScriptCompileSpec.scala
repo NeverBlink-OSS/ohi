@@ -193,7 +193,7 @@ class TypeScriptCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
       s"generate TypeScript for model '${entry.name}'" when {
         "the model itself" should {
           "type-check" in {
-            assume(!skipModels.contains(entry.name), skipModels.getOrElse(entry.name, ""))
+            skipModels.get(entry.name).foreach(cancel(_))
             requireCompiler()
             val gen = generated(entry.name)
             gen.model.get

@@ -21,11 +21,12 @@ import scala.util.Try
 class RustCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
   import RustCompileSpec.*
 
+  // Only files that exist: os-lib prints a stack trace for a program it can't start
   private val cargo: Option[String] =
-    (Option(System.getenv("CARGO")).toSeq ++ Seq(
-      "cargo",
-      s"${System.getProperty("user.home")}/.cargo/bin/cargo",
-    ))
+    (Option(System.getenv("CARGO")).toSeq ++
+      sys.env.getOrElse("PATH", "").split(java.io.File.pathSeparator).map(_ + "/cargo") :+
+      s"${System.getProperty("user.home")}/.cargo/bin/cargo")
+      .filter(java.io.File(_).canExecute)
       .find(c => Try(os.proc(c, "--version").call(check = false).exitCode == 0).getOrElse(false))
 
   private val inCi: Boolean = Option(System.getenv("CI")).exists(_.nonEmpty)
@@ -151,7 +152,12 @@ class RustCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
         "]\nresolver = \"2\"\n",
       ),
     )
-    val env = Map("CARGO_TERM_COLOR" -> "never")
+    // A one-off build: debug info and incremental compilation only cost time and disk here
+    val env = Map(
+      "CARGO_TERM_COLOR" -> "never",
+      "CARGO_PROFILE_DEV_DEBUG" -> "0",
+      "CARGO_INCREMENTAL" -> "0",
+    )
     val check = os.proc(
       cargo.get,
       "check",
@@ -168,6 +174,9 @@ class RustCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
     val broken = errors.keySet ++ written.map(_.name).filter(n =>
       checkOutput.contains(s"could not compile `$n`"),
     )
+    // `cargo test` builds the `stub_gen` program of each crate, all to the same file, and fails
+    // when two builds write it at once. They have been checked above, so they are removed.
+    written.foreach(c => os.remove.all(dir / c.name / "src" / "bin"))
     // Without PyO3, as linking a test program with PyO3 needs the Python library
     val test = os.proc(
       cargo.get,
@@ -178,6 +187,9 @@ class RustCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
       "--features",
       "serde",
       broken.toSeq.flatMap(b => Seq("--exclude", b)),
+      // Only the tests in `tests/`: the crates have no unit tests or doc tests to build
+      "--test",
+      "*",
     ).call(cwd = dir, env = env, check = false, stderr = os.Pipe, mergeErrIntoOut = true)
     val testOutput = test.out.text()
     val failures =
@@ -214,7 +226,7 @@ class RustCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
       s"generate compiling Rust for model '${entry.name}'" when {
         "the model itself" should {
           "compile" in {
-            assume(!skipModels.contains(entry.name), skipModels.getOrElse(entry.name, ""))
+            skipModels.get(entry.name).foreach(cancel(_))
             checkCompiles(c)
           }
         }

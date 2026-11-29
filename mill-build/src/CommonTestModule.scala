@@ -13,4 +13,7 @@ trait CommonTestModule extends ScalaModule, TestModule.ScalaTest, ScalafixModule
   )
 
   override def scalaTestVersion = Task("3.2.20")
+
+  // Tests run in several JVMs at once. Without a limit, each may take a quarter of the RAM.
+  override def forkArgs = super.forkArgs() ++ Seq("-Xmx1G")
 }
