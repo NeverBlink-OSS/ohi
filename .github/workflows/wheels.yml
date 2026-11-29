@@ -170,6 +170,8 @@ jobs:
       - name: Test the Rust Bindings
         run: |
           if [ "$RUNNER_OS" == "Windows" ]; then
+            # Git Bash's /usr/bin/link comes before MSVC's link.exe, which is next to cl.exe
+            PATH="$(dirname "$(command -v cl)"):$PATH"
             ./mill.bat -j 1 nativelib.native.rustTest
           else
             ./mill -j 1 nativelib.native.rustTest
