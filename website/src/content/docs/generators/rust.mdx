@@ -238,11 +238,12 @@ them.
 | `datetime` | `chrono::DateTime<FixedOffset>`, which needs an offset, as in RFC 3339 and JSON Schema. With `--date-type string`, a `String`, which also accepts values without an offset |
 | `langstring` | `LocalizedText`, a `String` or a `BTreeMap<String, String>` from language tag to text |
 | an enum | the enum, or `String` if the enum has no permissible values |
-| a class, not inlined | `String`, the identifier |
+| a class, not inlined | the identifier, of the Rust type of the identifier's range, such as `String` or `i64` |
 | a class, inlined | the struct, or its `OrSubtype` enum. A value that can contain an object of its own class is in a `Box` |
 | a class, inlined as a list | `Vec<X>` |
 | a class, inlined as a dict | `HashMap<String, X>` |
-| `any_of` or `exactly_one_of` members with ranges | an enum in the module of the class, such as `measure_utl::value_range` |
+| `any_of` or `exactly_one_of` members with ranges | an enum in the module of the class, such as `measure_utl::value_range`. The member ranges replace the `range` of the slot |
+| a type with `union_of` | an enum like the one for `any_of`, with a variant for each Rust type of the members |
 | a slot with `subproperty_of` | an enum of the slots it can hold, such as `PredicateEnum`, unless `--expand-subproperty-of=false` |
 
 An optional slot is an `Option`, and a multivalued slot a `Vec`.

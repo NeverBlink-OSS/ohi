@@ -44,7 +44,8 @@ class ScalaCodecRoundTripSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec 
 
   /** Valid instances that encode to different JSON. */
   private val notExact: Map[(String, String), String] = {
-    val falseDropped = "Bug: an optional boolean set to `false` is not written"
+    val falseDropped =
+      "An optional boolean is a `Boolean` that defaults to `false`, so `false` is not written"
     Map("library" -> "full" -> falseDropped, "typeDesignator2" -> "mixed" -> falseDropped)
   }
 

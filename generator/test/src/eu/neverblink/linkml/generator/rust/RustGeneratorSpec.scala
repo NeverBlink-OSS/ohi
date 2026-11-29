@@ -733,7 +733,7 @@ class RustGeneratorSpec extends AnyWordSpec, Matchers {
           |""".stripMargin,
       )
       code should include("pub value: Option<measure_utl::value_range>")
-      // Untagged, as the data is the value itself
+      // Untagged, as the data is the value itself. The ranges of `any_of` replace `range: Any`.
       code should include(
         """pub mod measure_utl {
           |    use super::*;
@@ -742,7 +742,6 @@ class RustGeneratorSpec extends AnyWordSpec, Matchers {
           |    #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
           |    #[cfg_attr(feature = "serde", serde(untagged))]
           |    pub enum value_range {
-          |        Any(Any),
           |        i64(i64),
           |        String(String),
           |    }

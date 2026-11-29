@@ -445,7 +445,11 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
            |    }
            |"""
       case None if kv.fromEmpty =>
-        margin"""    fn from_pair_simple(k: Self::Key, _v: Value) -> Result<Self, Self::Error> {
+        margin"""    fn from_pair_simple(k: Self::Key, v: Value) -> Result<Self, Self::Error> {
+           |        // Only `key:`, with no value, is an entry without content
+           |        if !v.is_null() {
+           |            return Err(format!("expected a mapping or nothing, found {v}"));
+           |        }
            |        let mut map = serde_json::Map::new();
            |$insertKey$deserialize    }
            |"""

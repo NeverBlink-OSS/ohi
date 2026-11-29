@@ -41,18 +41,9 @@ class RustCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
 
   private val document =
     "Not supported: a document of a tree root with `tree_root_as` that isn't one object"
-  private val typeDesignator =
-    "Bug: the type designator doesn't pick the subclass, so the slots of the subclass are dropped"
-  private val integerReference =
-    "Bug: a reference to a class with an integer identifier is read and written as a string"
 
   /** Valid instances that load, but dump JSON that isn't valid or differs from the data. */
-  private val badDumps: Map[(String, String), String] = Map(
-    "typeDesignator" -> "int" -> typeDesignator,
-    "typeDesignator" -> "string" -> typeDesignator,
-    "referenceInteger" -> "instance" -> integerReference,
-    "unionOf" -> "integer" -> "Bug: an integer in a union with a string is written as a string",
-  )
+  private val badDumps: Map[(String, String), String] = Map.empty
 
   /** Valid instances that load and dump to different JSON with the same content. */
   private val notExact: Map[(String, String), String] = Map(
@@ -65,7 +56,8 @@ class RustCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
   override val skipInstances: Map[(String, String), String] = {
     val unknownKey = "Not checked: unknown keys, as the structs ignore them"
     val constraints = "Not checked: constraints on values, such as ranges, patterns and lengths"
-    val anyOf = "Not checked: the members of `any_of`"
+    val anyOf =
+      "Not checked: an `any_of` narrowed by a subclass or mixin, or the constraints of its members"
     val booleanExpressions = "Not checked: `all_of`, `exactly_one_of` and `none_of`"
     val itemCount = "Not checked: the number of items in a list"
     Map(
@@ -100,20 +92,14 @@ class RustCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
       "typeDerivation" -> "lowercaseCode" -> constraints,
       "typeDerivation" -> "negativeCount" -> constraints,
       "unionOf" -> "badPattern" -> constraints,
-      "anyOf" -> "string" -> anyOf,
+      "unionOf" -> "negative" -> constraints,
       "anyOfChain" -> "stringNotInChild" -> anyOf,
-      "anyOfEnums" -> "unknownValue" -> anyOf,
       "anyOfMixins" -> "booleanNotInBase" -> anyOf,
-      "anyOfMixins" -> "stringNotInMixin" -> anyOf,
-      "anyOfMultivalued" -> "oneString" -> anyOf,
-      "anyOfNarrowing" -> "stringFromBase" -> anyOf,
       "anyOfWidening" -> "booleanNotInBase" -> anyOf,
-      "anyOfWidening" -> "stringNotInSlotUsage" -> anyOf,
       "memberCardinality" -> "integerAndString" -> anyOf,
       "memberCardinality" -> "oneInteger" -> anyOf,
       "memberCardinality" -> "twoStrings" -> anyOf,
       "nestedExpressions" -> "largeInteger" -> anyOf,
-      "unionRange" -> "float" -> anyOf,
       "allOf" -> "matchesFirstOnly" -> booleanExpressions,
       "allOfInheritance" -> "failsBase" -> booleanExpressions,
       "allOfInheritance" -> "failsSlotUsage" -> booleanExpressions,
@@ -136,12 +122,6 @@ class RustCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
       "noneOfInheritance" -> "matchesSlotUsage" -> booleanExpressions,
       "noneOfMixins" -> "matchesBase" -> booleanExpressions,
       "noneOfMixins" -> "matchesMixin" -> booleanExpressions,
-      "typeDesignator" -> "intWithString" -> typeDesignator,
-      "typeDesignator" -> "stringWithInt" -> typeDesignator,
-      "typeDesignator" -> "unknownType" -> typeDesignator,
-      "referenceInteger" -> "nonInteger" -> integerReference,
-      "explicitInlineImplicitlyAsCompactDict" -> "wrongValue" ->
-        "Bug: a value of the wrong type in a compact dict is read as an empty object",
     )
   }
 
@@ -182,7 +162,10 @@ class RustCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
 
   private lazy val catalogueCrates: Seq[Crate] = ModelCatalogue.all.map { entry =>
     val name = catalogueCrateName(entry.name)
-    val root = entry.model.treeRoot.map(RustRenamer.className)
+    // A tree root with subclasses is read with its `OrSubtype` enum, which picks the subclass
+    val root = entry.model.treeRoot.map(r =>
+      if r.children.nonEmpty then RustRenamer.subtypeEnumName(r) else RustRenamer.className(r),
+    )
     val valid = jsons(entry.validInstances)
     val invalid = jsons(entry.invalidInstances)
     val tests = root.filter(_ => valid.nonEmpty || invalid.nonEmpty).toSeq.flatMap { root =>
@@ -190,7 +173,9 @@ class RustCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
         val test = validTest(name, instance)
         s"""#[test]
            |fn $test() {
-           |    round_trip("$test", include_str!("data/${identifier(instance)}.json"));
+           |    let text = include_str!("data/${identifier(instance)}.json");
+           |    round_trip("$test", text);
+           |    same_as_json(text);
            |}
            |""".stripMargin
       }
@@ -487,6 +472,8 @@ object RustCompileSpec {
   /** The start of a test file with functions that check data with a [[root]] struct:
     *   - `round_trip` loads data, dumps it, and loads the dump again, in YAML and in JSON. It
     *     writes the JSON dump to the directory in `LINKML_DUMPS`, named after the test.
+    *   - `same_as_json` checks that JSON data loads the same with serde_json as with yaml_serde,
+    *     which also reads a number as a string
     *   - `rejects` checks that JSON data doesn't load
     */
   private def dataTestHeader(crate: String, root: String): String =
@@ -508,6 +495,13 @@ object RustCompileSpec {
        |    if let Ok(dir) = std::env::var("LINKML_DUMPS") {
        |        std::fs::write(format!("{dir}/{test}.json"), json).expect("write the dump");
        |    }
+       |}
+       |
+       |fn same_as_json(text: &str) {
+       |    let data: $root = yaml_serde::from_str(text).expect("load");
+       |    let from_json: $root = serde_json::from_str(text)
+       |        .unwrap_or_else(|e| panic!("load as JSON: {e}"));
+       |    assert_eq!(data, from_json, "loaded as YAML and as JSON");
        |}
        |
        |fn rejects(text: &str) {
