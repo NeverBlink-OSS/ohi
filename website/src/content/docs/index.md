@@ -29,7 +29,7 @@ To install the CLI, see the [install guide](https://ohi.dev/docs/getting-started
 
 ## Using ohi LinkML
 
-- [Python bindings](/docs/python-bindings/): the Python package, and the C ABI for C, C++ and Rust.
+- [Python bindings](/docs/python-bindings/): the Python package, and the C ABI for C and C++.
 - [Rust bindings](/docs/rust-bindings/): the Rust crate.
 - [Verifying downloads](/docs/verifying-downloads/): checking checksums and build provenance of releases.
 

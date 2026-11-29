@@ -1,6 +1,6 @@
 ---
 title: Python bindings
-description: The Python package, and the C ABI for C, C++ and Rust.
+description: The Python package, and the C ABI for C and C++.
 ---
 
 ohi LinkML compiled to a native shared library, called from Python through `ctypes`. No JVM, no
