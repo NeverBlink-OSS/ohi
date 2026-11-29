@@ -1,5 +1,7 @@
 package eu.neverblink.linkml.generator.javagen
 
+import eu.neverblink.linkml.generator.util.margin
+
 /** The `LinkMLJson` helper class, with only the members that the generated classes use. */
 private[javagen] object JacksonHelper {
 
@@ -21,7 +23,7 @@ private[javagen] object JacksonHelper {
     val needed = closure(used.filter(byName.contains))
     Option.when(needed.nonEmpty) {
       val body = members.filter(m => needed(m.name)).map(_.code.stripMargin).mkString("\n")
-      s"""/**
+      margin"""/**
          | * Reads and writes the JSON values of the generated classes, for Jackson. Its methods
          | * throw an {@link IllegalArgumentException} for a value they can't read, which Jackson
          | * reports with the location in the JSON.
@@ -31,7 +33,7 @@ private[javagen] object JacksonHelper {
          |    }
          |
          |$body}
-         |""".stripMargin
+         |"""
     }
   }
 

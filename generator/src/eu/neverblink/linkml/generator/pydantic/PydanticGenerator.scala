@@ -2,7 +2,13 @@ package eu.neverblink.linkml.generator.pydantic
 
 import eu.neverblink.linkml.generator.options.PydanticGeneratorOptions
 import eu.neverblink.linkml.generator.CharDocumentGenerator
-import eu.neverblink.linkml.generator.util.{DocLines, GeneratedHeader, Literals, TreeRootDocument}
+import eu.neverblink.linkml.generator.util.{
+  DocLines,
+  GeneratedHeader,
+  Literals,
+  TreeRootDocument,
+  margin,
+}
 import eu.neverblink.linkml.generator.util.Pruning.pruning
 import eu.neverblink.linkml.generator.util.metadataLanguage
 import eu.neverblink.linkml.rdf.io.{CharSink, StringSink}
@@ -379,7 +385,7 @@ final class PydanticGenerator(using sv: SchemaView)
     ctx.imports.typing("Any")
     ctx.imports.pydantic("model_validator")
     sink.append(
-      s"""
+      margin"""
          |    @model_validator(mode="before")
          |    @classmethod
          |    def _reject_parent_keys(cls, data: Any) -> Any:
@@ -389,7 +395,7 @@ final class PydanticGenerator(using sv: SchemaView)
          |                if key in data:
          |                    raise ValueError(f"Extra inputs are not permitted: {key}")
          |        return data
-         |""".stripMargin,
+         |""",
     )
   }
 

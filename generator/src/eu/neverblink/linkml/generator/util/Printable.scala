@@ -35,17 +35,32 @@ extension (sc: StringContext)
     */
   def indent(args: PrintableOrSimple*): String = {
     val sb = lang.StringBuilder()
-    var first = true
-    for (part, arg) <- sc.parts.zip(args) do {
-      sb.append(part.translateEscapes())
-      var i = part.length - 1
-      while i >= 0 && part(i) == ' ' do i -= 1
-      if first && i == -1 then sb.append(arg.print.indent(part.length).strip())
-      else if i != -1 && part(i) == '|' then
-        sb.append(arg.print.indent(part.length - i - 1).strip())
-      else sb.append(arg.print.strip())
-      first = false
+    sc.parts.lazyZip(indentedValues(sc, args)).foreach { (part, value) =>
+      sb.append(part.translateEscapes()).append(value)
     }
     sb.append(sc.parts.last.translateEscapes())
     sb.toString
   }
+
+  /** [[indent]] with `stripMargin`, except that only the margins of the literal text are stripped,
+    * as [[margin]] does.
+    */
+  def indentMargin(args: PrintableOrSimple*): String =
+    stripMargins(sc.parts.map(_.translateEscapes()), indentedValues(sc, args))
+
+/** The values of [[indent]]: each one stripped, and indented to the column it starts at if only
+  * spaces, or spaces and a margin, come before it on its line.
+  */
+private def indentedValues(sc: StringContext, args: Seq[PrintableOrSimple]): Seq[String] = {
+  var first = true
+  sc.parts.lazyZip(args).map { (part, arg) =>
+    var i = part.length - 1
+    while i >= 0 && part(i) == ' ' do i -= 1
+    val value =
+      if first && i == -1 then arg.print.indent(part.length).strip()
+      else if i != -1 && part(i) == '|' then arg.print.indent(part.length - i - 1).strip()
+      else arg.print.strip()
+    first = false
+    value
+  }
+}
