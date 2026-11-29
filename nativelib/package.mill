@@ -217,12 +217,16 @@ object `package` extends Module, NativeOptional {
 
     // Rust bindings
 
-    /** Run the Rust binding's tests in `rust/` against a freshly built library. Needs `cargo`. */
+    /** Run the Rust binding's tests in `rust/` against a freshly built library. Needs `cargo`.
+      *
+      * Cargo gets the environment of the mill command, not of the daemon, which may have been
+      * started with another PATH.
+      */
     def rustTest(args: String*) = Task.Command(exclusive = true) {
       os.call(
         Seq("cargo", "test", "--locked") ++ args,
         cwd = mill.api.BuildCtx.workspaceRoot / "rust",
-        env = Map("LINKML_SCALA_LIB" -> sharedLibrary().path.toString),
+        env = Task.env + ("LINKML_SCALA_LIB" -> sharedLibrary().path.toString),
         stdout = os.Inherit,
         stderr = os.Inherit,
       )
