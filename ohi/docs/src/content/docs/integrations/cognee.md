@@ -31,11 +31,11 @@ To use other ontologies, search on [ohi.dev](/docs/guides/search/) or use `ohi s
 1. Create a project that saves ontologies as `.owl` files in an `ontologies` folder:
 
    ```sh
-   ohi init cognee-ontologies --default_format owl-rdfxml --to ontologies
+   ohi init cognee-ontologies --default_format owl-turtle --to ontologies
    cd cognee-ontologies
    ```
 
-   `owl-rdfxml` is the format Cognee's ontology guide uses.
+   Cognee's documentation uses `owl-rdfxml`, but `owl-turtle` works just as well and it is much easier to read and review.
 
 2. Add your ontologies:
 
