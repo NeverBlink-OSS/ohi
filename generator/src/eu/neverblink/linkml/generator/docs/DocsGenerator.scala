@@ -80,7 +80,7 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
   protected def elementSections(md: Markdown, el: ElementView[?, ?], site: DocsSite): Unit = ()
 
   /** What to call data of the class [[cv]] in the "Where you can use it" section of slot pages,
-    * such as "a person". `None` here, for the class's title, or its name if it has none.
+    * such as "a person". `None` here, for its name, as in every other link to its page.
     */
   protected def classLabel(cv: ClassView): Option[String] = None
 
@@ -576,9 +576,9 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
       }
     }
 
-    /** [[cv]] by its label from [[classLabel]], its title or its name, linked to its page. */
+    /** [[cv]] by its label from [[classLabel]] or its name, linked to its page. */
     private def classLabelLink(md: Markdown, cv: ClassView, from: Option[Page]): Unit = {
-      val label = classLabel(cv).getOrElse(cv.cls.title.localized.getOrElseFast(cv.name))
+      val label = classLabel(cv).getOrElse(cv.name)
       site.pageOf(cv).foldFast(md.text(label))(p => pageLink(md, label, from, p))
     }
 

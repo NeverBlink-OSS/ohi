@@ -879,10 +879,11 @@ class DocsGeneratorSpec extends AnyWordSpec, Matchers {
       )
       val page = files(sv)("slots/title.md")
       page should include("## Where you can use it\n\n")
-      page should include("- In [The library](../classes/library.md), at the top level\n")
+      // Named like every other link to a class page, not by its title
+      page should include("- In [Library](../classes/library.md), at the top level\n")
       page should include(
         """- In [Book](../classes/book.md), under:
-          |    - `books` of [The library](../classes/library.md)
+          |    - `books` of [Library](../classes/library.md)
           |    - `items` of [Shelf](../classes/shelf.md)
           |""".stripMargin,
       )
