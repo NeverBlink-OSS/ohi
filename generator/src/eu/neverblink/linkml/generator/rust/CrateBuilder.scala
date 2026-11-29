@@ -589,6 +589,11 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
         ),
       )
 
+  /** The classes that have each class as a mixin, by the name of the mixin. */
+  private lazy val mixinUsers: Map[String, Seq[ClassView]] =
+    sv.sortedClasses.flatMap(c => c.cls.mixins.map(_.value).distinct.map(_ -> c))
+      .groupMap(_._1)(_._2)
+
   /** The return type of the trait getter of [[slot]] as LinkML-Py computes it: the Rust types of
     * the ranges of [[slot]] in [[cls]], its descendants, and the classes that have [[cls]] as a
     * mixin and their descendants, as a union if there is more than one. Optional unless all of them
@@ -597,7 +602,7 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
   private def promotedRange(cls: ClassView, slot: SlotView): RustRange =
     if subpropertyEnum(slot).isDefined then rangeWithSubproperty(cls, slot)
     else {
-      val users = sv.sortedClasses.filter(_.cls.mixins.exists(_.value == cls.name))
+      val users = mixinUsers.getOrElse(cls.name, Nil)
       val holders = (cls +: descendants(cls)) ++
         users.flatMap(u => u +: descendants(u))
       val definitions = holders.flatMap(_.derivedAttributes.get(slot.name))

@@ -10,8 +10,9 @@ import scala.collection.mutable
   *     condition, it is removed.
   *   - A condition that depends on a feature whose state isn't known stays as it is.
   *
-  * The generator writes the code as for a crate with Cargo features. This turns it into code
-  * without them: the single `.rs` file, or a crate in which some options are off.
+  * The generator writes the code as for a crate with Cargo features, mostly without the items of
+  * the features that are off. This turns it into code without them: the single `.rs` file, or a
+  * crate in which some options are off.
   */
 private[rust] object CfgResolver {
 
@@ -19,10 +20,44 @@ private[rust] object CfgResolver {
     * first [[upTo]] characters are read, as the rest must be the output of an earlier call.
     */
   def resolve(code: String, features: Map[String, Boolean], upTo: Int = Int.MaxValue): String = {
+    val (resolved, removed) = resolveItems(code, features, upTo)
+    if removed then collapseBlankLines(resolved) else resolved
+  }
+
+  /** [[resolve]] without collapsing the blank lines that removed items leave, and whether it
+    * removed any.
+    */
+  def resolveItems(
+      code: String,
+      features: Map[String, Boolean],
+      upTo: Int = Int.MaxValue,
+  ): (String, Boolean) = {
     val end = upTo min code.length
     val first = code.indexOf("#[cfg")
-    if features.isEmpty || first < 0 || first >= end then code
+    // A condition on features that aren't in `features` stays as it is
+    if first < 0 || first >= end || !features.keys.exists(f => code.contains(s"\"$f\"")) then
+      (code, false)
     else Resolver(code, features).run(end)
+  }
+
+  /** [[code]] with the runs of blank lines that removed items leave collapsed into one. */
+  def collapseBlankLines(code: String): String = {
+    // Not a regex, as that is several times slower on a large crate
+    var run = code.indexOf("\n\n\n")
+    if run < 0 then code
+    else {
+      val out = java.lang.StringBuilder(code.length)
+      var from = 0
+      while run >= 0 do {
+        var end = run + 3
+        while end < code.length && code.charAt(end) == '\n' do end += 1
+        out.append(code, from, run + 2)
+        from = end
+        run = code.indexOf("\n\n\n", end)
+      }
+      out.append(code, from, code.length)
+      out.toString
+    }
   }
 
   private final class Resolver(code: String, features: Map[String, Boolean]) {
@@ -32,7 +67,7 @@ private[rust] object CfgResolver {
     private var removed = false
     private val conditions = mutable.HashMap.empty[String, (Option[Boolean], String)]
 
-    def run(end: Int): String = {
+    def run(end: Int): (String, Boolean) = {
       // The code from `from` to `i` is copied to `out` as it is
       var from = 0
       var i = 0
@@ -53,8 +88,7 @@ private[rust] object CfgResolver {
           }
       }
       out.append(code, from, code.length)
-      // Collapse the blank lines that removed items leave behind
-      if removed then out.toString.replaceAll("\n{3,}", "\n\n") else out.toString
+      (out.toString, removed)
     }
 
     /** Processes the attribute at [[start]], and returns the position to go on from. */
