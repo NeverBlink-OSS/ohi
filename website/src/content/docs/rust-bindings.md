@@ -25,7 +25,7 @@ At run time, the crate looks for the library in this order:
 2. Next to the executable. The build copies the library next to the binaries in `target/`, so ship it beside your binary.
 3. Where the build downloaded it.
 
-To build offline, or with a library you built yourself, set `LINKML_SCALA_LIB` when building and turn off the default `download` feature. It is possible to build the library for other platforms – for reference please see how sdist is built in [Python bindings](python-bindings.md).
+To build offline, or with a library you built yourself, set `LINKML_SCALA_LIB` when building and turn off the default `download` feature. It is possible to build the library for other platforms – for reference please see how sdist is built in [Python bindings](/docs/python-bindings/#the-source-distribution).
 
 ## Usage
 
