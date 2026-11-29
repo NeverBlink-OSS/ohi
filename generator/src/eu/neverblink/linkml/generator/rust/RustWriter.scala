@@ -4,6 +4,8 @@ import eu.neverblink.linkml.generator.options.{RustGeneratorOptions, RustPython}
 import eu.neverblink.linkml.generator.util.GeneratedHeader
 import eu.neverblink.linkml.schemaview.SchemaView
 
+import scala.collection.mutable
+
 /** Writes the files of a [[Crate]]. */
 private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions)(using
     SchemaView,
@@ -25,14 +27,14 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
     val src = if options.handwrittenLib then "src/generated" else "src"
     val main = if options.handwrittenLib then "mod.rs" else "lib.rs"
     val features = crateFeatures
-    val code = (Seq(s"$src/$main" -> lib(singleFile = false, features)) ++
-      Option.when(serde)(s"$src/serde_utils.rs" -> (header + RustSupport.serdeUtils)) ++ Seq(
+    val code = Seq(s"$src/$main" -> lib(singleFile = false, features)) ++
+      (Option.when(serde)(s"$src/serde_utils.rs" -> (header + RustSupport.serdeUtils)) ++ Seq(
         s"$src/poly.rs" -> poly,
         s"$src/poly_containers.rs" -> (header + RustSupport.polyContainers),
       ) ++ Option.when(stubgen)(s"$src/stub_utils.rs" -> (header + RustSupport.stubUtils)) ++
-      Option.when(stubgen)("src/bin/stub_gen.rs" -> stubGen) ++
-      Option.when(options.handwrittenLib)("src/lib.rs" -> libShim))
-      .map((path, text) => path -> CfgResolver.resolve(text, features))
+        Option.when(stubgen)("src/bin/stub_gen.rs" -> stubGen) ++
+        Option.when(options.handwrittenLib)("src/lib.rs" -> libShim))
+        .map((path, text) => path -> CfgResolver.resolve(text, features))
     (Seq("Cargo.toml" -> cargoToml(code.map(_._2))) ++
       Option.when(pyo3)("pyproject.toml" -> pyprojectToml)) ++ code
   }
@@ -41,8 +43,7 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
     * goes into a crate of your own, so it has no Cargo features: it has the code of the options
     * that are on, and not of the others.
     */
-  def singleFile: String =
-    CfgResolver.resolve(lib(singleFile = true, singleFileFeatures), singleFileFeatures)
+  def singleFile: String = lib(singleFile = true, singleFileFeatures)
 
   private def singleFileFeatures: Map[String, Boolean] =
     Map("serde" -> serde, "pyo3" -> pyo3, "stubgen" -> stubgen)
@@ -51,14 +52,28 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
   private def crateFeatures: Map[String, Boolean] = singleFileFeatures.filterNot(_._2)
 
   /** The crates that [[code]] refers to. */
-  def dependencies(code: Seq[String]): Seq[RustImport] =
-    crate.imports.filter(_.version.isDefined).distinctBy(_.crate).filter { i =>
-      val name = i.crate.replace('-', '_')
-      code.exists(c => c.contains(s"$name::") || c.contains(s"use $name"))
+  def dependencies(code: Seq[String]): Seq[RustImport] = {
+    val imports = crate.imports.filter(_.version.isDefined).distinctBy(_.crate)
+    val names = imports.map(_.crate.replace('-', '_'))
+    // `name::` or `use name`. One search for all the names, as a search for each is much slower
+    val used = mutable.HashSet.empty[String]
+    for c <- code do {
+      var i = c.indexOf("::")
+      while i >= 0 do {
+        names.foreach(n => if c.startsWith(n, i - n.length) then used += n)
+        i = c.indexOf("::", i + 1)
+      }
+      i = c.indexOf("use ")
+      while i >= 0 do {
+        names.foreach(n => if c.startsWith(n, i + 4) then used += n)
+        i = c.indexOf("use ", i + 1)
+      }
     }
+    imports.filter(i => used(i.crate.replace('-', '_')))
+  }
 
-  /** `lib.rs`, or the single file. It imports only what the code still uses once the conditions on
-    * [[features]] are resolved.
+  /** `lib.rs`, or the single file, with the conditions on [[features]] resolved. It imports only
+    * what the resolved code still uses.
     */
   private def lib(singleFile: Boolean, features: Map[String, Boolean]): String = {
     val body = StringBuilder("// Types\n\n")
@@ -101,8 +116,9 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
     out ++= "\n"
     val uses = code.linesIterator.filterNot(_.trim.startsWith("//")).mkString("\n")
     crate.imports.foreach(i => out ++= useLine(i, uses))
+    val headerLength = out.length
     out ++= "\n" ++= code
-    out.result()
+    CfgResolver.resolve(out.result(), features, upTo = headerLength)
   }
 
   /** A `use` line for the objects of an import that [[code]] uses, or an empty string if it uses
