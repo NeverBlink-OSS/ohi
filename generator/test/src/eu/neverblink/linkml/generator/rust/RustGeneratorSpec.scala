@@ -283,6 +283,94 @@ class RustGeneratorSpec extends AnyWordSpec, Matchers {
       code should include("    pub fn new() -> Self {\n        Options { verbose: None }\n    }")
     }
 
+    "use the ifabsent values when reading, in new and in Default" in {
+      val schema =
+        """classes:
+          |  Options:
+          |    attributes:
+          |      language:
+          |        required: true
+          |        ifabsent: string("say "hi"")
+          |      indent:
+          |        range: integer
+          |        ifabsent: int(2)
+          |      format:
+          |        range: Format
+          |        required: true
+          |        ifabsent: Format(ttl)
+          |      open:
+          |        range: boolean
+          |enums:
+          |  Format:
+          |    permissible_values:
+          |      ttl:
+          |      nt:
+          |""".stripMargin
+      val code = lib(schema)
+      item(code, "pub struct Options {") shouldBe
+        """pub struct Options {
+          |    #[cfg_attr(feature = "serde", serde(default = "Options::default_format"))]
+          |    pub format: Format,
+          |    #[cfg_attr(feature = "serde", serde(default = "Options::default_indent"))]
+          |    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+          |    pub indent: Option<i64>,
+          |    #[cfg_attr(feature = "serde", serde(default = "Options::default_language"))]
+          |    pub language: String,
+          |    #[cfg_attr(feature = "serde", serde(default))]
+          |    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+          |    pub open: Option<bool>
+          |}""".stripMargin
+      code should include(
+        "#[derive(Debug, Clone, PartialEq)]\n#[cfg_attr(feature = \"serde\", derive(Serialize, Deserialize))]\npub struct Options {",
+      )
+      code should include(
+        """    pub fn new(format: Format, language: String) -> Self {
+          |        Options { format, indent: Some(2), language, open: None }
+          |    }""".stripMargin,
+      )
+      code should include(
+        """#[cfg(feature = "serde")]
+          |impl Options {
+          |    fn default_format() -> Format {
+          |        Format::Ttl
+          |    }
+          |
+          |    fn default_indent() -> Option<i64> {
+          |        Some(2)
+          |    }
+          |
+          |    fn default_language() -> String {
+          |        "say \"hi\"".to_owned()
+          |    }
+          |}""".stripMargin,
+      )
+      code should include(
+        """impl Default for Options {
+          |    fn default() -> Self {
+          |        Options {
+          |            format: Format::Ttl,
+          |            indent: Some(2),
+          |            language: "say \"hi\"".to_owned(),
+          |            open: None,
+          |        }
+          |    }
+          |}""".stripMargin,
+      )
+      // Without serde, nothing calls the functions
+      lib(schema, RustGeneratorOptions(serde = false)) should not include "fn default_format"
+    }
+
+    "have no Default for a struct with a required field without an ifabsent value" in {
+      val code = lib(
+        "classes:\n  Thing:\n    attributes:\n      name:\n        required: true\n" +
+          "      count:\n        range: integer\n        ifabsent: int(1)\n",
+      )
+      code should not include "impl Default for Thing"
+      code should include(
+        "    pub fn new(name: String) -> Self {\n        Thing { count: Some(1), name }",
+      )
+    }
+
     "require a required list when reading, and always write it" in {
       val code = lib(
         """classes:
@@ -339,6 +427,18 @@ class RustGeneratorSpec extends AnyWordSpec, Matchers {
       )
       code should include(
         "    /// From 8 to 16.\n    #[cfg_attr(feature = \"serde\", serde(rename = \"day\"))]\n",
+      )
+    }
+
+    "put the bare URLs of doc comments in angle brackets" in {
+      val code = lib(
+        """classes:
+          |  Page:
+          |    description: See https://example.org/a. Or [b](https://example.org/b), or `https://c`.
+          |""".stripMargin,
+      )
+      code should include(
+        "/// See <https://example.org/a>. Or [b](https://example.org/b), or `https://c`.\n",
       )
     }
 

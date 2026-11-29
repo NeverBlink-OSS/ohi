@@ -1,14 +1,17 @@
 package eu.neverblink.linkml.optionsgen
 
 import eu.neverblink.linkml.generator.SchemaImporter
+import eu.neverblink.linkml.generator.rust.RustRenamer
+import eu.neverblink.linkml.schemaview.EnumAttributeView
 
 /** An SDK, with the name and the code block language of its tab in the docs. */
 enum Sdk(val label: String, val lang: String) {
   case Cli extends Sdk("CLI", "shell")
   case Python extends Sdk("Python", "python")
   case JavaScript extends Sdk("JavaScript", "js")
-  case Scala extends Sdk("Scala", "scala")
+  case Rust extends Sdk("Rust", "rust")
   case C extends Sdk("C", "c")
+  case Scala extends Sdk("Scala", "scala")
 }
 
 /** The example of one converter in one SDK, which the docs show and the tests run.
@@ -73,8 +76,9 @@ object Snippets {
       cli(function, examples),
       python(function, examples),
       javaScript(function, examples),
-      scala(function, examples, schema),
+      rust(function, examples),
       c(function, examples),
+      scala(function, examples, schema),
     )
   }
 
@@ -252,6 +256,72 @@ object Snippets {
         schema.enums.find(schema.enumName(_) == enumName)
           .flatMap(ev => schema.enumCases(ev).find(_.name == value))
           .fold(sys.error(s"Option ${f.name}: no value $value in $enumName"))(_.scalaCase)
+    }
+    if f.required then v else s"Some($v)"
+  }
+
+  private def rust(function: ConverterFunction, examples: Examples): Snippet = {
+
+    /** `&Default::default()`, or a struct literal with the examples. */
+    def options(name: String, examples: Examples) =
+      if examples.isEmpty then "&Default::default()"
+      else
+        examples.map((f, value) =>
+          s"    ${RustRenamer.slotName(f.attribute.slotView)}: " +
+            s"${rustValue(f, value)},\n",
+        ).mkString(s"&$name {\n", "", "    ..Default::default()\n}")
+    def call(start: String, args: Seq[String], options: String) =
+      s"$start(${(args :+ options).mkString(", ")})?;"
+    val enums = examples.flatMap((f, _) => rustEnum(f))
+    if function.isImporter then {
+      val (load, text) = byStep(examples)
+      val loader = function.loader.get
+      val struct = RustRenamer.className(function.options.cv)
+      val body =
+        s"""let document = std::fs::read_to_string("${input(function)}")?;
+           |${call(s"let schema = ${loader.name}", Seq("&document"), options(struct, load))}
+           |${call("let output = schema.serialize", Nil, options("SerializeOptions", text))}"""
+          .stripMargin
+      val types = Option.when(load.nonEmpty)(struct).toSeq ++
+        Option.when(text.nonEmpty)("SerializeOptions") ++ enums
+      Snippet(Sdk.Rust, Seq(rustUse(loader.name +: types)), body, "output")
+    } else {
+      val struct = RustRenamer.className(function.options.cv)
+      val result = resultName(function)
+      val body =
+        s"""let schema = load_file("$generatorInput", &Default::default())?;
+           |${call(s"let $result = schema.${function.name}", Nil, options(struct, examples))}"""
+          .stripMargin
+      val types = Option.when(examples.nonEmpty)(struct).toSeq ++ enums
+      Snippet(Sdk.Rust, Seq(rustUse("load_file" +: types)), body, result)
+    }
+  }
+
+  /** The `use` of [[items]] from the crate, sorted as rustfmt sorts them. */
+  private def rustUse(items: Seq[String]): String = {
+    val (functions, types) = items.distinct.partition(_.head.isLower)
+    val sorted = functions.sorted ++ types.sorted
+    val line = s"use ohi_linkml::{${sorted.mkString(", ")}};"
+    if sorted.sizeIs == 1 then s"use ohi_linkml::${sorted.head};"
+    else if line.length <= Code.maxLine then line
+    else s"use ohi_linkml::{\n    ${sorted.mkString(", ")},\n};"
+  }
+
+  /** The Rust enum of an option, if it is one. */
+  private def rustEnum(f: OptionField): Option[String] = f.attribute match {
+    case EnumAttributeView(_, _, ev) => Some(RustRenamer.enumName(ev))
+    case _ => None
+  }
+
+  /** The value of an option in Rust, which is an `Option` if the option has no default. */
+  private def rustValue(f: OptionField, value: String): String = {
+    val v = rustEnum(f) match {
+      case Some(enumName) => s"$enumName::${RustRenamer.variantName(value)}"
+      case None =>
+        f.valueType match {
+          case "Boolean" | "Int" => value
+          case _ => Code.quoted(value) + ".to_owned()"
+        }
     }
     if f.required then v else s"Some($v)"
   }

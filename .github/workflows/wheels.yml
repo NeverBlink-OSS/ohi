@@ -160,6 +160,21 @@ jobs:
           fi
           nativelib/smoke.sh "dist/libohi-linkml-$ARCHIVE_VERSION-${{ matrix.platform }}"
 
+      # The runners have Rust, the manylinux containers do not
+      - name: Setup Rust
+        if: matrix.container
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - name: Test the Rust Bindings
+        run: |
+          if [ "$RUNNER_OS" == "Windows" ]; then
+            ./mill.bat -j 1 nativelib.native.rustTest
+          else
+            ./mill -j 1 nativelib.native.rustTest
+          fi
+
       - name: Upload Shared Library
         uses: actions/upload-artifact@v7
         with:

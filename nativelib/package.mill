@@ -215,6 +215,20 @@ object `package` extends Module, NativeOptional {
       )
     }
 
+    // Rust bindings
+
+    /** Run the Rust binding's tests in `rust/` against a freshly built library. Needs `cargo`. */
+    def rustTest(args: String*) = Task.Command(exclusive = true) {
+      os.call(
+        Seq("cargo", "test", "--locked") ++ args,
+        cwd = mill.api.BuildCtx.workspaceRoot / "rust",
+        env = Map("LINKML_SCALA_LIB" -> sharedLibrary().path.toString),
+        stdout = os.Inherit,
+        stderr = os.Inherit,
+      )
+      ()
+    }
+
     // The source Python distribution
 
     /** Scala Native's linker, as a standalone tool. */

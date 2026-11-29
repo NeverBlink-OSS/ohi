@@ -326,6 +326,37 @@ jobs:
           bash cli/package-ohi.sh cargo "$RUNNER_TEMP/ohi-rust" "$version"
           cargo publish --manifest-path "$RUNNER_TEMP/ohi-rust/ohi-sdk/Cargo.toml"
 
+  crates-publish-linkml:
+    name: Publish LinkML Rust bindings
+    # The crate downloads the libraries that `publish` uploads to the release
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # crates.io trusted publishing
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Package crate
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          gh release download "$GITHUB_REF_NAME" --pattern SHA256SUMS --dir "$RUNNER_TEMP"
+          bash rust/package.sh "$version" "$RUNNER_TEMP/SHA256SUMS" "$RUNNER_TEMP/linkml-rust"
+      - name: Test crate against the released library
+        env:
+          LINKML_SCALA_REPO: ${{ github.workspace }}
+        run: |
+          cp -R rust/tests "$RUNNER_TEMP/linkml-rust/neverblink-linkml/"
+          cd "$RUNNER_TEMP/linkml-rust/neverblink-linkml"
+          cargo test --locked
+      - uses: rust-lang/crates-io-auth-action@v1
+        id: auth
+      - name: Publish crate
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+        run: cargo publish --allow-dirty --manifest-path "$RUNNER_TEMP/linkml-rust/neverblink-linkml/Cargo.toml"
+
   verify-ohi-install:
     name: Verify released ohi on ${{ matrix.os }}
     needs: publish
