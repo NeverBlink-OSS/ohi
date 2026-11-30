@@ -49,10 +49,10 @@ To use other ontologies, search on [ohi.dev](/docs/guides/search/) or use `ohi s
 3. Check that the files are there:
 
    ```sh
-   find ontologies -name '*.owl'
+   find ontologies -name '*.owl*'
    ```
 
-   In PowerShell, run `Get-ChildItem ontologies -Recurse -Filter *.owl`. You should see two files, `org.owl` and `foaf.owl`.
+   In PowerShell, run `Get-ChildItem ontologies -Recurse -Filter *.owl*`. You should see two files, `org.owl.ttl` and `foaf.owl.ttl`.
 
 4. Commit `ohi.yaml` and `ohi.lock.json` to git. Your teammates can then run `ohi sync` to get the exact same files, so everyone's graph uses the same ontology terms. Learn more in [Manage ontology projects](/docs/guides/projects/).
 
@@ -81,7 +81,7 @@ This is the script from [Cognee's Ontology Quickstart](https://docs.cognee.ai/gu
 
        # Changed ontology_path: every .owl file ohi downloaded.
        ontology_path = [
-           str(p) for p in Path(__file__).parent.glob("ontologies/**/*.owl")
+           str(p) for p in Path(__file__).parent.glob("ontologies/**/*.owl*")
        ]
 
        # Create full config structure manually
@@ -108,7 +108,7 @@ This is the script from [Cognee's Ontology Quickstart](https://docs.cognee.ai/gu
 
 To try it on your own data, replace `texts` with your own text. You can also pass a file path, or a list of paths.
 
-The script loads every `.owl` file under `ontologies/`, so ontologies you add later are picked up automatically.
+The script loads every ontology file under `ontologies/`, so ontologies you add later are picked up automatically.
 
 ## Check that Cognee used your ontologies
 
@@ -130,7 +130,7 @@ Click a node with a green ring to see where it came from. Here, `person` groups 
 
 ![Cognee node panel for person, linked to Winnie the Pooh and marked ontology valid](../../../assets/integrations/cognee-node-panel.png)
 
-If no node has a green ring, check the start of Cognee's log. If there are no `Ontology loaded successfully` lines, Cognee didn't find the files: check that the script is next to `ohi.yaml` and that the `ontologies` folder has `.owl` files in it.
+If no node has a green ring, check the start of Cognee's log. If there are no `Ontology loaded successfully` lines, Cognee didn't find the files: check that the script is next to `ohi.yaml` and that the `ontologies` folder has `.owl` or `.owl.ttl` files in it.
 
 ## Update the ontologies
 
