@@ -1,6 +1,9 @@
 package eu.neverblink.linkml.generator.docs
 
 import eu.neverblink.linkml.generator.options.{DocsGeneratorOptions, PruningMode}
+import eu.neverblink.linkml.metamodel.Element
+import eu.neverblink.linkml.runtime.LocalizedText.*
+import eu.neverblink.linkml.runtime.MetadataLanguage
 import eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}
 import eu.neverblink.linkml.tests.ModelCatalogue
 import io.github.edadma.markdown.*
@@ -106,16 +109,23 @@ class DocsMarkdownSpec extends AnyWordSpec, Matchers {
     }
 
     "name each link after the element whose page it leads to" in {
-      forEachSite { (_, pages) =>
-        val names = pages.collect {
-          case (path, doc) if path != "index.md" => (path, elementName(doc))
-        }
-        for (path, doc) <- pages; link <- linksOf(doc) if isLocal(link.destination) do {
-          withClue(s"in $path: ") {
-            plain(link.inlines) shouldBe names(resolve(path, link.destination))
+      for (clue, files, pages, written) <- sites do
+        withClue(clue) {
+          val names = pages.collect {
+            case (path, doc) if path != "index.md" => (path, elementName(doc))
+          }
+          // "Where you can use it" names a slot as data has it, which its page gives too
+          val dataNames = files.flatMap((path, text) =>
+            NameInData.findFirstMatchIn(text).map(m => (path, m.group(1))),
+          )
+          for (path, doc) <- pages; link <- linksOf(doc) if isLocal(link.destination) do {
+            val text = plain(link.inlines)
+            if (!written(text)) withClue(s"in $path: ") {
+              val target = resolve(path, link.destination)
+              Set(names(target)) ++ dataNames.get(target) should contain(text)
+            }
           }
         }
-      }
     }
 
     "keep the columns of every table" in {
@@ -169,7 +179,7 @@ class DocsMarkdownSpec extends AnyWordSpec, Matchers {
         "classes/_.md",
       )
       Seq("*star*", "a|pipe", "friend").foreach { name =>
-        plainCells(pages("classes/person.md")) should contain(name)
+        itemNames(pages("classes/person.md")) should contain(name)
       }
       plainCells(pages("enums/html.md")) should contain allOf ("a|b", "`c`", "x | y")
       headingsOf(pages("index.md")).head shouldBe "*Awkward* | names"
@@ -179,21 +189,45 @@ class DocsMarkdownSpec extends AnyWordSpec, Matchers {
   /** The files of every schema in every pruning mode, with each page parsed. Generated once and
     * shared by the tests, as parsing them all takes a while.
     */
-  private lazy val sites: Seq[(String, Map[String, String], Map[String, Document])] =
+  private lazy val sites: Seq[(String, Map[String, String], Map[String, Document], Set[String])] =
     for (name, sv) <- schemas; mode <- modes yield {
       val files =
         DocsGenerator(using sv).generateFiles(DocsGeneratorOptions(pruningMode = mode)).map(
           _.toTuple,
         ).toMap
-      (s"$name, $mode: ", files, files.map((path, text) => (path, parse(text))))
+      (s"$name, $mode: ", files, files.map((path, text) => (path, parse(text))), linkTexts(sv))
     }
 
   /** Run [[check]] on the files of every schema, in every pruning mode, with each page parsed. */
   private def forEachSite(check: (Map[String, String], Map[String, Document]) => Unit): Unit =
-    for (clue, files, pages) <- sites do withClue(clue)(check(files, pages))
+    for (clue, files, pages, _) <- sites do withClue(clue)(check(files, pages))
 }
 
 object DocsMarkdownSpec {
+
+  /** The name in data that a slot's page gives, when it is not the slot's name. */
+  private val NameInData = """- \*\*Name in data:\*\* `([^`]+)`""".r
+
+  /** The text of the links that [[sv]] writes itself, in descriptions and `see_also`. They keep it
+    * when they lead to a page.
+    */
+  private def linkTexts(sv: SchemaView): Set[String] = {
+    given MetadataLanguage = MetadataLanguage(DocsGeneratorOptions().metadataLanguage)
+    val elements = sv.classes.values ++ sv.slotDefinitions.values ++ sv.enums.values ++
+      sv.types.values ++ sv.subsets.values
+    val metadata = sv.root +: elements.map(_.inner.asInstanceOf[Element]).toSeq
+    val values = sv.enums.values.flatMap(_.derivedValues.map(_.pv))
+    // A URI in `see_also` is written compacted with the prefixes of its element
+    val seeAlso = elements.flatMap { el =>
+      el.inner.asInstanceOf[Element].seeAlso.map { u =>
+        val compacted = el.definingPrefixes.compactOrNull(u.original)
+        if (compacted ne null) compacted else u.original
+      }
+    }
+    (metadata.flatMap(_.description.localized) ++ values.flatMap(_.description.localized))
+      .flatMap(d => linksOf(parse(d)).map(l => plain(l.inlines)))
+      .toSet ++ seeAlso
+  }
 
   /** CommonMark with GitHub tables, which is what GitHub and most site tools read. */
   private val config = MarkdownConfig(tables = true)
@@ -241,6 +275,14 @@ object DocsMarkdownSpec {
         })
       })
     }
+
+  /** The plain text of the bold name that starts each item of a list of [[doc]], like the slots of
+    * a class.
+    */
+  def itemNames(doc: Document): Seq[String] =
+    doc.children.collect { case ListBlock(_, items) => items }.flatten
+      .flatMap(_.content.headOption)
+      .collect { case Paragraph(Strong(name) :: _) => plain(name) }
 
   /** The `id` of each `<a id="...">` anchor. An anchor on a line of its own is a paragraph of
     * inline HTML, as CommonMark only starts an HTML block at a line holding the opening tag alone.

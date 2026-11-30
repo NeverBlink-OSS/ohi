@@ -83,3 +83,56 @@ h1#_top {
 .header .social-icons::after {
   display: none;
 }
+
+/* The docs generator's lists of slots and parameters, as on the metamodel pages, styled like the
+   generator options (src/components/converter/AttributeList.astro). With `slot_layout: grouped`,
+   there is a list under each heading. */
+.sl-markdown-content
+  .sl-heading-wrapper:has(> :is(#slots, #parameters, #own-slots, [id^='from-'])) + ul {
+  list-style: none;
+  padding-inline-start: 0;
+  border-top: 1px solid var(--sl-color-hairline);
+
+  & > li {
+    margin: 0;
+    padding: 0.9rem 0;
+    border-bottom: 1px solid var(--sl-color-hairline);
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-gray-3);
+  }
+
+  /* The name of the slot, which links to its page */
+  & > li > strong:first-child,
+  & > li > p:first-child > strong:first-child {
+    font-family: var(--__sl-font-mono);
+    font-size: var(--sl-text-code-sm);
+    font-weight: 600;
+    color: var(--sl-color-text);
+
+    & a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    & a:hover {
+      text-decoration: underline;
+    }
+  }
+
+  /* "required" */
+  & > li > em,
+  & > li > p:first-child > em {
+    font-style: normal;
+    font-size: var(--sl-text-xs);
+    color: var(--sl-color-orange-high);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  /* The description */
+  & > li > p + p {
+    margin-top: 0.4rem;
+    font-size: var(--sl-text-base);
+    color: var(--sl-color-text);
+  }
+}

@@ -1,6 +1,11 @@
 package eu.neverblink.linkml.generator.docs
 
-import eu.neverblink.linkml.generator.options.{DocsGeneratorOptions, PydanticGeneratorOptions}
+import eu.neverblink.linkml.generator.options.{
+  DocsGeneratorOptions,
+  DocsPageTitle,
+  DocsSlotLayout,
+  PydanticGeneratorOptions,
+}
 import eu.neverblink.linkml.generator.CharDocumentGenerator
 import eu.neverblink.linkml.generator.graphql.GraphQlRenamer
 import eu.neverblink.linkml.generator.pydantic.{PydanticGenerator, PydanticRenamer}
@@ -25,6 +30,7 @@ import eu.neverblink.linkml.runtime.{MetadataLanguage, PrefixMap, UriOrCurie}
 import eu.neverblink.linkml.schemaview.*
 
 import scala.collection.mutable
+import scala.util.matching.Regex
 
 /** Generator for Markdown documentation of a LinkML schema.
   *
@@ -73,6 +79,22 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
     */
   protected def elementSections(md: Markdown, el: ElementView[?, ?], site: DocsSite): Unit = ()
 
+  /** What to call data of the class [[cv]] in the "Where you can use it" section of slot pages,
+    * such as "a person". `None` here, for its name, as in every other link to its page.
+    */
+  protected def classLabel(cv: ClassView): Option[String] = None
+
+  /** Write sections near the top of the page about [[el]], after the list of its URI, parent and
+    * other facts, and before its tables. Does nothing here.
+    *
+    * @param md
+    *   Where to write. See [[indexSections]].
+    * @param site
+    *   The documented elements and their pages
+    */
+  protected def elementTopSections(md: Markdown, el: ElementView[?, ?], site: DocsSite): Unit =
+    ()
+
   /** The documentation as `index.md` plus one file for each documented element, as pairs of file
     * path and content. Paths are relative to the output folder and use `/`. With
     * [[DocsGeneratorOptions.singleFile]], it is only `docs.md`, with what [[serialize]] gives. With
@@ -108,33 +130,34 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
     val (site, writer) =
       if ((last ne null) && last._1 == key) (last._2, last._3)
       else {
-        val site = new DocsSite(key.pruning, singleFile = false)
+        val site = new DocsSite(key.pruning, singleFile = false, key.linkStyle)
         val writer = new PageWriter(site, key)
         prepared = (key, site, writer)
         (site, writer)
       }
-    if (path == "index.md") Seq((path = path, content = render(md => writer.index(md))))
+    if (path == "index.md") Seq((path = path, content = writer.indexPage))
     else
       site.elementAt(path).foldFast(Nil) { el =>
-        Seq((path = path, content = render(md => writer.element(md, el, site.pageOf(el).get))))
+        Seq((path = path, content = writer.elementPage(el, site.pageOf(el).get)))
       }
   }
 
   private def pageFiles(options: DocsGeneratorOptions): Seq[(path: String, content: String)] = {
-    val site = new DocsSite(options.pruning, singleFile = false)
+    val site = new DocsSite(options.pruning, singleFile = false, options.linkStyle)
     val writer = new PageWriter(site, options)
     val files = Seq.newBuilder[(path: String, content: String)]
-    files.addOne((path = "index.md", content = render(md => writer.index(md))))
+    files.addOne((path = "index.md", content = writer.indexPage))
     def addPages(elements: Seq[ElementView[?, ?]]): Unit =
       elements.foreach { el =>
         val page = site.pageOf(el).get
-        files.addOne((path = page.path, content = render(md => writer.element(md, el, page))))
+        files.addOne((path = page.path, content = writer.elementPage(el, page)))
       }
     addPages(site.classes)
     addPages(site.slots)
     addPages(site.enums)
     addPages(site.types)
     addPages(site.functions)
+    addPages(site.subsets)
     files.result()
   }
 
@@ -145,8 +168,9 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
     *   What to document. See [[DocsGeneratorOptions]].
     */
   override protected def writeChars(sink: CharSink, options: DocsGeneratorOptions): Unit = {
-    val site = new DocsSite(options.pruning, singleFile = true)
-    val writer = new PageWriter(site, options)
+    val site = new DocsSite(options.pruning, singleFile = true, options.linkStyle)
+    // One document has a heading for each page, and no front matter
+    val writer = new PageWriter(site, options.copy(pageTitle = DocsPageTitle.Heading))
     sink.append(GeneratedHeader.html)
     writer.index(new Markdown(sink, 0))
     val md = new Markdown(sink, 1)
@@ -163,14 +187,7 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
     addSections(site.enums)
     addSections(site.types)
     addSections(site.functions)
-  }
-
-  /** One page as a string, starting with the generated header. */
-  private def render(write: Markdown => Unit): String = {
-    val sink = new StringSink
-    sink.append(GeneratedHeader.html)
-    write(new Markdown(sink, 0))
-    sink.result
+    addSections(site.subsets)
   }
 
   /** Writes the pages of one [[DocsSite]]. */
@@ -179,14 +196,46 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
 
     private val treeRoot: Option[ClassView] = sv.treeRoot
 
+    /** Whether the title of each page is in its front matter, rather than its heading. */
+    private val frontMatter = options.pageTitle == DocsPageTitle.FrontMatter
+
+    private def indexTitle: String = sv.root.title.localized.getOrElseFast(sv.root.name)
+
+    private def elementTitle(el: ElementView[?, ?], page: Page): String =
+      s"${page.kind.label}: ${el.name}"
+
+    /** The index page as a file of its own. */
+    def indexPage: String = render(indexTitle)(index)
+
+    /** The page about [[el]] as a file of its own. */
+    def elementPage(el: ElementView[?, ?], page: Page): String =
+      render(elementTitle(el, page))(element(_, el, page))
+
+    /** One page as a string: the front matter, if there is one, then the generated header, then
+      * what [[write]] writes.
+      */
+    private def render(title: String)(write: Markdown => Unit): String = {
+      val sink = new StringSink
+      if (frontMatter) {
+        sink.append("---\ntitle: ")
+        yamlString(sink, title)
+        sink.append("\n---\n\n")
+      }
+      sink.append(GeneratedHeader.html)
+      write(new Markdown(sink, 0))
+      sink.result
+    }
+
     /** The index page: what the schema is, and a table of each kind of element. */
     def index(md: Markdown): Unit = {
       val schema = sv.root
-      md.startHeading(1)
-      md.text(schema.title.localized.getOrElseFast(schema.name))
-      md.endBlock()
+      if (!frontMatter) {
+        md.startHeading(1)
+        md.text(indexTitle)
+        md.endBlock()
+      }
       deprecation(md, schema)
-      schema.description.localized.foreachFast(md.paragraph)
+      schema.description.localized.foreachFast(d => md.paragraph(localLinks(d, None)))
       md.startItem("ID")
       uri(md, schema.id, sv.rootPrefixes)
       md.endItem()
@@ -197,6 +246,11 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
       }
       schema.version.foreachFast { v =>
         md.startItem("Version")
+        md.text(v)
+        md.endItem()
+      }
+      schema.metamodelVersion.foreachFast { v =>
+        md.startItem("Metamodel version")
         md.text(v)
         md.endItem()
       }
@@ -226,6 +280,7 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
       elementTable(md, "Enums", "Enum", site.enums)(_ => "")
       elementTable(md, "Types", "Type", site.types)(_ => "")
       elementTable(md, "Functions", "Function", site.functions)(_ => "")
+      elementTable(md, "Subsets", "Subset", site.subsets)(_ => "")
       indexSections(md, site)
     }
 
@@ -235,16 +290,17 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
         title: String,
         column: String,
         elements: Seq[V],
+        from: Option[Page] = None,
     )(suffix: V => String): Unit =
       if (elements.nonEmpty) {
         md.heading(2, title)
         md.tableHeader(column, "Description")
         elements.foreach { el =>
           md.startRow()
-          link(md, el, None)
+          link(md, el, from)
           md.append(suffix(el))
           md.nextCell()
-          summary(md, meta(el))
+          summary(md, meta(el), from)
           md.endRow()
         }
         md.endList()
@@ -253,13 +309,13 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
     /** The page about [[el]], whose own page is [[page]]. */
     def element(md: Markdown, el: ElementView[?, ?], page: Page): Unit = {
       val from = Some(page)
-      md.startHeading(1)
-      md.append(page.kind.label)
-      md.append(": ")
-      md.text(el.name)
-      md.endBlock()
+      if (!frontMatter) {
+        md.startHeading(1)
+        md.text(elementTitle(el, page))
+        md.endBlock()
+      }
       deprecation(md, meta(el))
-      meta(el).description.localized.foreachFast(md.paragraph)
+      meta(el).description.localized.foreachFast(d => md.paragraph(localLinks(d, from)))
       nameItems(md, el)
       el match {
         case cv: ClassView => classPage(md, cv, from)
@@ -267,6 +323,7 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
         case ev: EnumView => enumPage(md, ev, from)
         case tv: TypeView => typePage(md, tv, from)
         case fv: FunctionView => functionPage(md, fv, from)
+        case s: SubsetView => subsetPage(md, s, from)
         case _ =>
       }
       elementSections(md, el, site)
@@ -308,21 +365,53 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
         joined(md, mixinUsers)(c => link(md, c, from))
         md.endItem()
       }
-      metadataItems(md, cv)
+      metadataItems(md, cv, from)
       md.endList()
+      elementTopSections(md, cv, site)
 
       inheritance(md, cv, children, from)
 
       val rows = site.slotRowsOf(cv)
       if (rows.nonEmpty) {
         md.heading(2, "Slots")
-        md.tableHeader("Name", "Range", "Cardinality", "Description", "Inherited from")
-        rows.foreach { row =>
-          md.startRow()
-          slotCells(md, row, from)
-          md.nextCell()
-          row.inheritedFrom.foreachFast(anc => link(md, anc, from))
-          md.endRow()
+        def items(rows: Seq[SlotRow], showInheritance: Boolean): Unit =
+          rows.zipWithIndex.foreach { (row, i) =>
+            val av = row.attribute
+            val page = if (row.topLevel) site.slotPage(av.slotView.slot.name) else None
+            val inheritedFrom = if (showInheritance) row.inheritedFrom else None
+            slotItem(md, i == 0, av, page, None, inheritedFrom, from)
+          }
+        if (options.slotLayout == DocsSlotLayout.List) items(rows, showInheritance = true)
+        else if (options.slotLayout == DocsSlotLayout.Grouped) {
+          // The class's own slots first, then the ones of each class it inherits from, nearest
+          // first, in LinkML's order of ancestors
+          val groups = rows.groupBy(_.inheritedFrom.mapFast(_.name))
+          val ancestors = cv.ancestorsWithSelf.map(c => if (c eq cv) None else Some(c.name)).toSeq
+          val order =
+            ancestors ++ rows.map(_.inheritedFrom.mapFast(_.name)).distinct.diff(ancestors)
+          // With only one group, a heading would say less than the list
+          val headings = groups.size > 1
+          order.flatMap(groups.get).zipWithIndex.foreach { (group, i) =>
+            if (headings) {
+              if (i > 0) md.endList()
+              group.head.inheritedFrom.foldFast(md.heading(3, "Own slots")) { anc =>
+                md.startHeading(3)
+                md.append("From ")
+                link(md, anc, from)
+                md.endBlock()
+              }
+            }
+            items(group, showInheritance = !headings)
+          }
+        } else {
+          md.tableHeader("Name", "Range", "Cardinality", "Description", "Inherited from")
+          rows.foreach { row =>
+            md.startRow()
+            slotCells(md, row, from)
+            md.nextCell()
+            row.inheritedFrom.foreachFast(anc => link(md, anc, from))
+            md.endRow()
+          }
         }
         md.endList()
       }
@@ -416,8 +505,10 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
         joined(md, slot.mixins)(m => slotLinkByName(md, m.value, from))
         md.endItem()
       }
-      metadataItems(md, s)
+      metadataItems(md, s, from)
       md.endList()
+      elementTopSections(md, s, site)
+      whereUsed(md, s, from)
 
       val usages = site.usagesOf(s)
       if (usages.nonEmpty) {
@@ -438,10 +529,96 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
       examples(md, slot)
     }
 
+    /** Where data can have the slot [[s]]: the classes that have it, and where data has each of
+      * them. A class that data has nowhere else is listed last, on one line with the others.
+      */
+    private def whereUsed(md: Markdown, s: SlotView, from: Option[Page]): Unit = {
+      val holders = site.classesWith(s)
+      if (holders.nonEmpty) {
+        md.heading(2, "Where you can use it")
+        val isRoot = (cv: ClassView) => treeRoot.exists(_ eq cv)
+        val (placed, others) = holders.partition(cv => isRoot(cv) || site.placesOf(cv).nonEmpty)
+        placed.foreach { holder =>
+          val places = site.placesOf(holder)
+          md.startNestedItem(0)
+          md.append("In ")
+          classLabelLink(md, holder, from)
+          if (isRoot(holder)) md.append(", at the top level")
+          if (places.nonEmpty) md.append(if (isRoot(holder)) ", and under:" else ", under:")
+          md.endItem()
+          places.foreach { place =>
+            md.startNestedItem(1)
+            orJoined(md, place.slots) { av =>
+              // The name the data has for the slot, linked to its page if it has one
+              val name = av.slotView.name
+              val page =
+                if (site.isTopLevelSlot(place.classes.head, name)) site.slotPage(name) else None
+              page.foldFast(md.code(av.slotView.aliasedName)) { p =>
+                md.append('[')
+                md.code(av.slotView.aliasedName)
+                md.append("](")
+                site.appendHref(md, from, p)
+                md.append(')')
+              }
+            }
+            md.append(" of ")
+            orJoined(md, place.classes)(cv => classLabelLink(md, cv, from))
+            md.endItem()
+          }
+        }
+        if (others.nonEmpty) {
+          md.startNestedItem(0)
+          md.append(if (placed.isEmpty) "In " else "Also in ")
+          joined(md, others)(cv => classLabelLink(md, cv, from))
+          md.endItem()
+        }
+        md.endList()
+      }
+    }
+
+    /** [[cv]] by its label from [[classLabel]] or its name, linked to its page. */
+    private def classLabelLink(md: Markdown, cv: ClassView, from: Option[Page]): Unit = {
+      val label = classLabel(cv).getOrElse(cv.name)
+      site.pageOf(cv).foldFast(md.text(label))(p => pageLink(md, label, from, p))
+    }
+
+    /** [[items]] written by [[write]], with commas between them and "or" before the last. */
+    private def orJoined[A](md: Markdown, items: Seq[A])(write: A => Unit): Unit =
+      items.zipWithIndex.foreach { (item, i) =>
+        if (i > 0) md.append(if (i == items.size - 1) " or " else ", ")
+        write(item)
+      }
+
+    private def subsetPage(md: Markdown, s: SubsetView, from: Option[Page]): Unit = {
+      // A subset has no URI of its own
+      val members = site.membersOf(s)
+      md.startItem("Members")
+      md.number(members.size)
+      md.endItem()
+      metadataItems(md, s, from)
+      md.endList()
+      elementTopSections(md, s, site)
+
+      elementTable(md, "Classes", "Class", members.collect { case cv: ClassView => cv }, from)(_ =>
+        "",
+      )
+      elementTable(md, "Slots", "Slot", members.collect { case sl: SlotView => sl }, from)(_ => "")
+      elementTable(md, "Enums", "Enum", members.collect { case ev: EnumView => ev }, from)(_ => "")
+      elementTable(md, "Types", "Type", members.collect { case tv: TypeView => tv }, from)(_ => "")
+      elementTable(
+        md,
+        "Functions",
+        "Function",
+        members.collect { case fv: FunctionView => fv },
+        from,
+      )(_ => "")
+    }
+
     private def enumPage(md: Markdown, ev: EnumView, from: Option[Page]): Unit = {
       uriItem(md, ev)
-      metadataItems(md, ev)
+      metadataItems(md, ev, from)
       md.endList()
+      elementTopSections(md, ev, site)
 
       val hasSources = valueSources(md, ev, from)
       md.heading(2, "Permissible values")
@@ -472,7 +649,7 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
             md.append("**")
             if (pv.description.isDefined) md.append(": ")
           }
-          pv.description.localized.foreachFast(md.allOnOneLine)
+          pv.description.localized.foreachFast(d => md.allOnOneLine(localLinks(d, from)))
           md.endRow()
         }
         md.endList()
@@ -585,8 +762,9 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
       t.maximumValue.foreachFast(v => codeItem(md, "Maximum value", v.value))
       t.minimumLength.foreachFast(n => numberItem(md, "Minimum length", n))
       t.maximumLength.foreachFast(n => numberItem(md, "Maximum length", n))
-      metadataItems(md, tv)
+      metadataItems(md, tv, from)
       md.endList()
+      elementTopSections(md, tv, site)
       usages(md, tv, from)
       functionUsages(md, tv, from)
       examples(md, t)
@@ -605,8 +783,9 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
         joined(md, fv.function.errors)(e => classLinkByName(md, e.value, from))
         md.endItem()
       }
-      metadataItems(md, fv)
+      metadataItems(md, fv, from)
       md.endList()
+      elementTopSections(md, fv, site)
 
       // The slots of the parameter class are the function's parameters, so they are shown here
       // rather than leaving the reader to follow the link.
@@ -614,20 +793,28 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
         val attributes = cv.sortedAttributeViews
         if (attributes.nonEmpty) {
           md.heading(2, "Parameters")
-          md.tableHeader("Name", "Range", "Cardinality", "Default", "Description")
-          attributes.foreach { av =>
-            val slot = av.slotView.slot
-            md.startRow()
-            slotName(md, cv, av, from)
-            md.nextCell()
-            range(md, av, from)
-            md.nextCell()
-            cardinality(md, slot)
-            md.nextCell()
-            slot.ifabsent.foreachFast(md.code)
-            md.nextCell()
-            summary(md, slot)
-            md.endRow()
+          if (options.slotLayout != DocsSlotLayout.Table)
+            attributes.zipWithIndex.foreach { (av, i) =>
+              val name = av.slotView.name
+              val page = if (site.isTopLevelSlot(cv, name)) site.slotPage(name) else None
+              slotItem(md, i == 0, av, page, av.slotView.slot.ifabsent, None, from)
+            }
+          else {
+            md.tableHeader("Name", "Range", "Cardinality", "Default", "Description")
+            attributes.foreach { av =>
+              val slot = av.slotView.slot
+              md.startRow()
+              slotName(md, cv, av, from)
+              md.nextCell()
+              range(md, av, from)
+              md.nextCell()
+              cardinality(md, slot)
+              md.nextCell()
+              slot.ifabsent.foreachFast(md.code)
+              md.nextCell()
+              summary(md, slot, from)
+              md.endRow()
+            }
           }
           md.endList()
         }
@@ -642,7 +829,7 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
           md.startRow()
           link(md, cv, from)
           md.nextCell()
-          summary(md, cv.cls)
+          summary(md, cv.cls, from)
           md.endRow()
         }
         md.endList()
@@ -663,7 +850,7 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
           md.nextCell()
           md.append(usage.role.label)
           md.nextCell()
-          summary(md, usage.functionView.function)
+          summary(md, usage.functionView.function, from)
           md.endRow()
         }
         md.endList()
@@ -722,7 +909,9 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
         md.text(t)
         md.endItem()
       }
-      if (el.canonicalName != name) codeItem(md, "Canonical name", el.canonicalName)
+      // Subsets have no URI and no code, so their canonical name is nowhere
+      if (el.canonicalName != name && !el.isInstanceOf[SubsetView])
+        codeItem(md, "Canonical name", el.canonicalName)
       el match {
         case s: SlotView if s.aliasedName != name => codeItem(md, "Name in data", s.aliasedName)
         case _ =>
@@ -787,7 +976,7 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
       possiblePythonNames(name) && pythonNames(name)
 
     /** List items for the metadata that every element can have. */
-    private def metadataItems(md: Markdown, el: ElementView[?, ?]): Unit = {
+    private def metadataItems(md: Markdown, el: ElementView[?, ?], from: Option[Page]): Unit = {
       val m = meta(el)
       given PrefixMap = el.definingPrefixes
       urisItem(md, "Exact mappings", m.exactMappings)
@@ -797,7 +986,24 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
       urisItem(md, "Broad mappings", m.broadMappings)
       if (m.seeAlso.nonEmpty) {
         md.startItem("See also")
-        joined(md, m.seeAlso)(u => linkedUri(md, u, summon[PrefixMap]))
+        joined(md, m.seeAlso) { u =>
+          // The URI of a documented element links to its page
+          site.pageAtUri(u.original).foldFast(linkedUri(md, u, summon[PrefixMap])) { page =>
+            md.append('[')
+            uri(md, u, summon[PrefixMap])
+            md.append("](")
+            site.appendHref(md, from, page)
+            md.append(')')
+          }
+        }
+        md.endItem()
+      }
+      if (m.inSubset.nonEmpty) {
+        md.startItem("Subsets")
+        joined(md, m.inSubset) { r =>
+          sv.subsets.get(r.value).flatMap(site.pageOf)
+            .foldFast(md.text(r.value))(p => pageLink(md, r.value, from, p))
+        }
         md.endItem()
       }
       if (el.definingSchema ne sv.root) codeItem(md, "Defined in", el.definingSchema.name)
@@ -841,6 +1047,28 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
         }
         md.endList()
       }
+
+    /** The first paragraph of the description of [[el]], on one line, to fit in a table cell or a
+      * list item.
+      */
+    private def summary(md: Markdown, el: CommonMetadata, from: Option[Page]): Unit =
+      el.description.localized.foreachFast(d => md.oneLine(localLinks(d, from)))
+
+    /** [[text]], Markdown from the schema, with its links to the URI of a documented element
+      * changed to links to the element's page.
+      */
+    private def localLinks(text: String, from: Option[Page]): String =
+      if (!text.contains("](")) text
+      else
+        LinkTarget.replaceAllIn(
+          text,
+          m =>
+            site.pageAtUri(m.group(1)).foldFast(Regex.quoteReplacement(m.matched)) { page =>
+              val href = new StringSink
+              site.appendHref(href, from, page)
+              Regex.quoteReplacement(s"](${href.result})")
+            },
+        )
 
     private def deprecation(md: Markdown, el: CommonMetadata): Unit =
       el.deprecated.localized.foreachFast(text => md.note("Deprecated", text))
@@ -907,7 +1135,65 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
       md.nextCell()
       cardinality(md, slot)
       md.nextCell()
-      summary(md, slot)
+      summary(md, slot, from)
+    }
+
+    /** The slot [[av]] as an item of a list: its name, range and cardinality on one line, then the
+      * first paragraph of its description as a paragraph of the item.
+      *
+      * @param first
+      *   Whether it is the first item of the list
+      * @param page
+      *   The slot's page, which its name links to, if it has one
+      * @param default
+      *   The slot's default value, for a parameter of a function
+      * @param inheritedFrom
+      *   The class that the slot is inherited from, if it is not the class's own
+      */
+    private def slotItem(
+        md: Markdown,
+        first: Boolean,
+        av: AttributeView,
+        page: Option[Page],
+        default: Option[String],
+        inheritedFrom: Option[ClassView],
+        from: Option[Page],
+    ): Unit = {
+      val slot = av.slotView.slot
+      // The items are apart, so that each description is a paragraph of its item
+      if (!first) md.append('\n')
+      md.startNestedItem(0)
+      slotNameIn(md, av, page, from, strong = true)
+      md.append(slotMarker(slot))
+      md.append(" · ")
+      if (slot.multivalued) md.append("list of ")
+      range(md, av, from)
+      if (
+        slot.multivalued &&
+        (slot.exactCardinality.isDefined || slot.minimumCardinality.isDefined ||
+          slot.maximumCardinality.isDefined)
+      ) {
+        md.append(" · ")
+        cardinality(md, slot)
+        md.append(" values")
+      } else if (slot.required) {
+        // Emphasized, so that a site can style it as a badge
+        md.append(" · *required*")
+      }
+      default.foreachFast { d =>
+        md.append(" · default ")
+        md.code(d)
+      }
+      inheritedFrom.foreachFast { anc =>
+        md.append(" · inherited from ")
+        link(md, anc, from)
+      }
+      slot.description.localized.foreachFast { d =>
+        // Indented by 4 spaces, as MkDocs needs, like the levels of a nested list
+        md.append("\n\n    ")
+        md.oneLine(localLinks(d, from))
+      }
+      md.endItem()
     }
 
     /** The name of a slot of [[cv]], linked to the slot's page if it is a documented top-level
@@ -932,10 +1218,13 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
         av: AttributeView,
         page: Option[Page],
         from: Option[Page],
+        strong: Boolean = false,
     ): Unit = {
       val slot = av.slotView
       val name = slot.name
+      if (strong) md.append("**")
       page.foldFast(md.text(name))(p => pageLink(md, name, from, p))
+      if (strong) md.append("**")
       if (slot.aliasedName != name) {
         md.append(" (")
         md.code(slot.aliasedName)
@@ -984,6 +1273,21 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
 
 object DocsGenerator {
 
+  /** [[text]] as a YAML string in double quotes, for front matter. */
+  private def yamlString(sink: CharSink, text: String): Unit = {
+    sink.append('"')
+    text.foreach {
+      case '"' => sink.append("\\\"")
+      case '\\' => sink.append("\\\\")
+      case c if c < ' ' || c == '\u007f' => sink.append(f"\\u${c.toInt}%04x")
+      case c => sink.append(c)
+    }
+    sink.append('"')
+  }
+
+  /** The target of a Markdown link, `](target)` or `](<target>)`, without a title. */
+  private val LinkTarget: Regex = """\]\(<?([^\s()<>]+)>?\)""".r
+
   /** All names that the Python generator can give its classes, class unions, document type, errors,
     * enums and functions `Protocol` for [[sv]], whatever is pruned.
     */
@@ -1031,10 +1335,6 @@ object DocsGenerator {
   /** Whether one of [[exprs]] has a range. */
   private def hasRanges(exprs: Seq[AnonymousSlotExpression]): Boolean =
     exprs.exists(_.range.isDefined)
-
-  /** The first paragraph of the description of [[el]], on one line, to fit in a table cell. */
-  private def summary(md: Markdown, el: CommonMetadata)(using MetadataLanguage): Unit =
-    el.description.localized.foreachFast(md.oneLine)
 
   /** How many values a slot takes: `1`, `0..1`, or a range like `0..*` if it is multivalued. */
   private def cardinality(md: Markdown, slot: SlotDefinition): Unit =

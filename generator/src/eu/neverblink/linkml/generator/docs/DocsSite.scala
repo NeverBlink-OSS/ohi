@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.docs
 
+import eu.neverblink.linkml.generator.options.DocsLinkStyle
 import eu.neverblink.linkml.generator.util.Pruning
 import eu.neverblink.linkml.metamodel.{Element, SlotDefinition}
 import eu.neverblink.linkml.rdf.io.CharSink
@@ -16,8 +17,14 @@ import scala.collection.mutable
   *   the slots they have.
   * @param singleFile
   *   Whether all pages are sections of one document, which changes how they link to each other
+  * @param linkStyle
+  *   How pages that are files of their own link to each other
   */
-final class DocsSite private[docs] (pruning: Pruning, singleFile: Boolean)(using
+final class DocsSite private[docs] (
+    pruning: Pruning,
+    singleFile: Boolean,
+    linkStyle: DocsLinkStyle,
+)(using
     sv: SchemaView,
 ) {
   import DocsSite.*
@@ -97,11 +104,68 @@ final class DocsSite private[docs] (pruning: Pruning, singleFile: Boolean)(using
     sv.slotDefinitions.values.filter(s => pruning == Pruning.skip || usedSlots(s.name)),
   )
 
+  /** The documented subsets: the ones of the root schema, and the ones a documented element is in.
+    * All of them if nothing is pruned.
+    */
+  val subsets: Seq[SubsetView] = {
+    val used = (classes ++ slots ++ enums ++ types ++ functions).iterator
+      .flatMap(el => el.inner.asInstanceOf[Element].inSubset.map(_.value))
+      .toSet
+    sorted(
+      sv.subsets.values.filter(s =>
+        pruning == Pruning.skip || (s.definingSchema eq sv.root) || used(s.name),
+      ),
+    )
+  }
+
+  /** The documented elements in each subset, keyed by the subset's name, in the order of the index.
+    */
+  private lazy val subsetMembers: Map[String, Seq[ElementView[?, ?]]] =
+    (classes ++ slots ++ enums ++ types ++ functions)
+      .flatMap(el => el.inner.asInstanceOf[Element].inSubset.map(r => (r.value, el)))
+      .groupMap(_._1)(_._2)
+
+  /** The documented elements in [[s]], classes first, then slots, enums, types and functions. */
+  def membersOf(s: SubsetView): Seq[ElementView[?, ?]] = subsetMembers.getOrElse(s.name, Nil)
+
+  /** The documented classes that data can have, so neither abstract nor mixins, that have the slot
+    * [[s]], their own or inherited.
+    */
+  def classesWith(s: SlotView): Seq[ClassView] =
+    classes.filter(cv =>
+      cv.isConcrete && slotRowsOf(cv).exists(r => r.topLevel && r.attribute.slotView.name == s.name),
+    )
+
+  private val places = mutable.HashMap.empty[String, Seq[Place]]
+
+  /** Where data can have an instance of [[cv]]: in the slots of documented classes, not abstract
+    * nor mixins, whose range is [[cv]] or one of its ancestors and that have it inlined. Classes
+    * that have it in the same slots are together.
+    */
+  def placesOf(cv: ClassView): Seq[Place] = places.getOrElseUpdate(
+    cv.name, {
+      val ancestors = cv.ancestorsWithSelf.map(_.name).toSet
+      val slotsByOwner = classes.filter(_.isConcrete).flatMap { owner =>
+        val slots = slotRowsOf(owner).map(_.attribute).filter {
+          case a: ClassInlineAttributeView => ancestors(a.classView.name)
+          case _ => false
+        }
+        if (slots.isEmpty) None else Some((owner, slots))
+      }
+      val byNames = slotsByOwner.groupBy(_._2.map(_.slotView.name))
+      slotsByOwner.map(_._2.map(_.slotView.name)).distinct.map { names =>
+        val group = byNames(names)
+        Place(group.map(_._1), group.head._2)
+      }
+    },
+  )
+
   private val classPages = pagesOf(PageKind.classes, classes, DocsRenamer.className)
   private val slotPages = pagesOf(PageKind.slots, slots, DocsRenamer.slotName)
   private val enumPages = pagesOf(PageKind.enums, enums, DocsRenamer.enumName)
   private val typePages = pagesOf(PageKind.types, types, DocsRenamer.typeName)
   private val functionPages = pagesOf(PageKind.functions, functions, DocsRenamer.functionName)
+  private val subsetPages = pagesOf(PageKind.subsets, subsets, DocsRenamer.subsetName)
 
   /** The page about [[el]], if it is documented. */
   def pageOf(el: ElementView[?, ?]): Option[Page] = el match {
@@ -110,6 +174,7 @@ final class DocsSite private[docs] (pruning: Pruning, singleFile: Boolean)(using
     case ev: EnumView => enumPages.get(ev.name)
     case tv: TypeView => typePages.get(tv.name)
     case fv: FunctionView => functionPages.get(fv.name)
+    case s: SubsetView => subsetPages.get(s.name)
     case _ => None
   }
 
@@ -125,7 +190,26 @@ final class DocsSite private[docs] (pruning: Pruning, singleFile: Boolean)(using
     addAll(enums)
     addAll(types)
     addAll(functions)
+    addAll(subsets)
     elements.result()
+  }
+
+  /** The page about the documented element whose URI is [[uri]], in full. */
+  private[docs] def pageAtUri(uri: String): Option[Page] = pagesByUri.get(uri)
+
+  private lazy val pagesByUri: Map[String, Page] = {
+    val pages = Map.newBuilder[String, Page]
+    // An element is known by its URI, and also by its name in the default prefix, which is its URI
+    // without a `class_uri`, `slot_uri` and so on. Schemas often link to that, and subsets have no
+    // URI of their own. The URIs come last, so that they win over a name like that.
+    val documented = classes ++ slots ++ enums ++ types ++ functions ++ subsets
+    documented.foreach(el =>
+      pageOf(el).foreachFast(page =>
+        pages.addOne((sv.getDefaultPrefix(el.definingSchema) + el.name, page)),
+      ),
+    )
+    documented.foreach(el => pageOf(el).foreachFast(page => pages.addOne((el.uri.original, page))))
+    pages.result()
   }
 
   /** The page about the top-level slot named [[name]], if it is documented. */
@@ -134,20 +218,25 @@ final class DocsSite private[docs] (pruning: Pruning, singleFile: Boolean)(using
   /** The rows of the slot table of [[cv]], a documented class, in the common order. */
   def slotRowsOf(cv: ClassView): Seq[SlotRow] = slotRows.getOrElse(cv.name, Nil)
 
-  /** Write the link from the page [[from]] to [[to]]. `None` stands for the index page. */
-  private[docs] def appendHref(out: CharSink, from: Option[Page], to: Page): Unit =
+  /** Write the link from the page [[from]] to [[to]], the target of a Markdown link. `None` stands
+    * for the index page.
+    */
+  def appendHref(out: CharSink, from: Option[Page], to: Page): Unit =
     if (singleFile) {
       out.append('#')
       to.appendAnchor(out)
     } else {
+      val folders = linkStyle == DocsLinkStyle.Folder
       from match {
         case Some(page) =>
-          if (page.kind == to.kind) to.appendFileName(out)
+          // With folders, every page is a folder below the one of its kind
+          if (folders) out.append("../")
+          if (page.kind == to.kind) to.appendFileName(out, folders)
           else {
             out.append("../")
-            to.appendPath(out)
+            to.appendPath(out, folders)
           }
-        case _ => to.appendPath(out)
+        case _ => to.appendPath(out, folders)
       }
     }
 
@@ -260,6 +349,7 @@ object DocsSite {
     case enums extends PageKind("enums", "Enum", "enum-")
     case types extends PageKind("types", "Type", "type-")
     case functions extends PageKind("functions", "Function", "function-")
+    case subsets extends PageKind("subsets", "Subset", "subset-")
 
   /** The page about one element.
     *
@@ -273,17 +363,19 @@ object DocsSite {
     /** The page's file, relative to the folder that holds `index.md`. */
     def path: String = kind.dir + "/" + stem + ".md"
 
-    /** Write the page's file, relative to the folder that holds `index.md`. */
-    private[docs] def appendPath(out: CharSink): Unit = {
+    /** Write the page's file, relative to the folder that holds `index.md`, or with [[folder]] its
+      * folder, ending in `/`.
+      */
+    private[docs] def appendPath(out: CharSink, folder: Boolean): Unit = {
       out.append(kind.dir)
       out.append('/')
-      appendFileName(out)
+      appendFileName(out, folder)
     }
 
-    /** Write the page's file name, without its folder. */
-    private[docs] def appendFileName(out: CharSink): Unit = {
+    /** Write the page's file name, or with [[folder]] its folder name ending in `/`. */
+    private[docs] def appendFileName(out: CharSink, folder: Boolean): Unit = {
       out.append(stem)
-      out.append(".md")
+      out.append(if folder then "/" else ".md")
     }
 
     /** Write the page's HTML anchor, for when all pages are sections of one document. */
@@ -331,4 +423,13 @@ object DocsSite {
     *   Whether it is the function's parameters, its return value or one of its errors
     */
   final case class FunctionUsage(functionView: FunctionView, role: FunctionRole)
+
+  /** Slots that data can have an instance of a class in, as in [[DocsSite.placesOf]].
+    *
+    * @param classes
+    *   The classes that have the slots
+    * @param slots
+    *   The slots, as they are in the first of [[classes]]
+    */
+  final case class Place(classes: Seq[ClassView], slots: Seq[AttributeView])
 }

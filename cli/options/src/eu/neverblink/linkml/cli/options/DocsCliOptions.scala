@@ -10,6 +10,10 @@ import eu.neverblink.linkml.generator.options.*
 /** The command line options of [[DocsGeneratorOptions]]. */
 final case class DocsCliOptions(
     @HelpMessage(
+      "How the pages link to each other. Has no effect with `single_file`. Default: file",
+    )
+    linkStyle: DocsLinkStyle = DocsLinkStyle.File,
+    @HelpMessage(
       "The language of the titles and descriptions in the output, for schemas with text in more than one language. Default: en",
     )
     metadataLanguage: String = "en",
@@ -17,12 +21,20 @@ final case class DocsCliOptions(
       "Write only the file with this path, such as `index.md` or `classes/person.md`, instead of all of them. Writing one page of a large schema is much faster than writing all of them. A path that is not one of the files gives no files.",
     )
     onlyFile: Option[String] = None,
+    @HelpMessage(
+      "Where each page has its title. Has no effect with `single_file`. Default: heading",
+    )
+    pageTitle: DocsPageTitle = DocsPageTitle.Heading,
     @HelpMessage("The elements of the schema to include in the output. Default: schema")
     pruningMode: PruningMode = PruningMode.Schema,
     @HelpMessage(
       "Whether to write all pages as sections of one document, `docs.md`, instead of one file for each page. Default: false",
     )
     singleFile: Boolean = false,
+    @HelpMessage(
+      "How the slots of a class and the parameters of a function are shown. Default: grouped",
+    )
+    slotLayout: DocsSlotLayout = DocsSlotLayout.Grouped,
     @HelpMessage(
       "The class to use as the tree root, instead of the class with `tree_root: true` in the schema. Only for the `tree_root` pruning mode.",
     )
@@ -32,10 +44,13 @@ final case class DocsCliOptions(
   /** The same options, for the generator. */
   def toOptions: DocsGeneratorOptions =
     DocsGeneratorOptions(
+      linkStyle = linkStyle,
       metadataLanguage = metadataLanguage,
       onlyFile = onlyFile,
+      pageTitle = pageTitle,
       pruningMode = pruningMode,
       singleFile = singleFile,
+      slotLayout = slotLayout,
       treeRoot = treeRoot,
     )
 }

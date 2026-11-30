@@ -15,6 +15,7 @@ trait Renamer {
   def enumName(el: EnumView): String
   def permissibleValueName(el: EnumView, pv: PermissibleValue): String
   def functionName(el: FunctionView): String
+  def subsetName(el: SubsetView): String = el.baseName
 }
 
 object Renamer {

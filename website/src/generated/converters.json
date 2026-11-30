@@ -11,34 +11,47 @@
           "sdk": "Cli",
           "label": "CLI",
           "lang": "shell",
-          "code": "ohi get w3c/prov-o\nohi linkml to docs --single-file --to prov-o.md prov-o.linkml.yaml"
+          "code": "ohi get w3c/prov-o\nohi linkml to docs --link-style folder --page-title front_matter --single-file --slot-layout table \\\n  --to prov-o.md prov-o.linkml.yaml"
         },
         {
           "sdk": "Python",
           "label": "Python",
           "lang": "python",
-          "code": "import ohi_linkml\n\nwith ohi_linkml.load_file(\"prov-o.linkml.yaml\") as schema:\n    files = schema.docs(single_file=True)"
+          "code": "import ohi_linkml\n\nwith ohi_linkml.load_file(\"prov-o.linkml.yaml\") as schema:\n    files = schema.docs(\n        link_style=\"folder\",\n        page_title=\"front_matter\",\n        single_file=True,\n        slot_layout=\"table\",\n    )"
         },
         {
           "sdk": "JavaScript",
           "label": "JavaScript",
           "lang": "js",
-          "code": "import { readFileSync } from \"node:fs\";\nimport { LinkML } from \"@neverblink/linkml\";\n\nconst yaml = readFileSync(\"prov-o.linkml.yaml\", \"utf8\");\nconst { view, report } = LinkML.loadFromString(yaml, {});\nif (!view) throw new Error(JSON.stringify(report));\nconst files = view.docs({ single_file: true });"
+          "code": "import { readFileSync } from \"node:fs\";\nimport { LinkML } from \"@neverblink/linkml\";\n\nconst yaml = readFileSync(\"prov-o.linkml.yaml\", \"utf8\");\nconst { view, report } = LinkML.loadFromString(yaml, {});\nif (!view) throw new Error(JSON.stringify(report));\nconst files = view.docs(\n  { link_style: \"folder\", page_title: \"front_matter\", single_file: true, slot_layout: \"table\" },\n);"
         },
         {
           "sdk": "Scala",
           "label": "Scala",
           "lang": "scala",
-          "code": "import eu.neverblink.linkml.generator.options.DocsGeneratorOptions\nimport eu.neverblink.linkml.generator.docs.DocsGenerator\nimport eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}\n\nval loaded = SchemaView.loadSchemaViewFromUri(\"prov-o.linkml.yaml\")\ngiven SchemaView = SchemaIssues.orThrow(loaded)\nval files = DocsGenerator().generateFiles(\n  DocsGeneratorOptions(singleFile = true),\n)"
+          "code": "import eu.neverblink.linkml.generator.options.*\nimport eu.neverblink.linkml.generator.docs.DocsGenerator\nimport eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}\n\nval loaded = SchemaView.loadSchemaViewFromUri(\"prov-o.linkml.yaml\")\ngiven SchemaView = SchemaIssues.orThrow(loaded)\nval files = DocsGenerator().generateFiles(\n  DocsGeneratorOptions(linkStyle = DocsLinkStyle.Folder, pageTitle = DocsPageTitle.FrontMatter, singleFile = true, slotLayout = DocsSlotLayout.Table),\n)"
         },
         {
           "sdk": "C",
           "label": "C",
           "lang": "c",
-          "code": "#include <stddef.h>\n#include \"ohi_linkml.h\"\n\nlinkml_init_threads();\nchar *report = NULL, *error = NULL;\nlong long schema =\n    linkml_load_file(\"prov-o.linkml.yaml\", NULL, &report, &error);\nchar *files = linkml_docs(schema, \"{\\\"single_file\\\": true}\", &error);\nlinkml_free(files);\nlinkml_free(report);\nlinkml_free(error);\nlinkml_close(schema);"
+          "code": "#include <stddef.h>\n#include \"ohi_linkml.h\"\n\nlinkml_init_threads();\nchar *report = NULL, *error = NULL;\nlong long schema =\n    linkml_load_file(\"prov-o.linkml.yaml\", NULL, &report, &error);\nchar *files = linkml_docs(\n    schema,\n    \"{\\\"link_style\\\": \\\"folder\\\", \\\"page_title\\\": \\\"front_matter\\\", \\\"single_file\\\": true, \\\"slot_layout\\\": \\\"table\\\"}\",\n    &error\n);\nlinkml_free(files);\nlinkml_free(report);\nlinkml_free(error);\nlinkml_close(schema);"
         }
       ],
       "options": [
+        {
+          "name": "link_style",
+          "type": {
+            "kind": "enum",
+            "name": "DocsLinkStyle",
+            "collection": null
+          },
+          "required": false,
+          "default": "file",
+          "description": "How the pages link to each other. Has no effect with `single_file`.",
+          "cli": "--link-style",
+          "scala": "linkStyle"
+        },
         {
           "name": "metadata_language",
           "type": {
@@ -66,6 +79,19 @@
           "scala": "onlyFile"
         },
         {
+          "name": "page_title",
+          "type": {
+            "kind": "enum",
+            "name": "DocsPageTitle",
+            "collection": null
+          },
+          "required": false,
+          "default": "heading",
+          "description": "Where each page has its title. Has no effect with `single_file`.",
+          "cli": "--page-title",
+          "scala": "pageTitle"
+        },
+        {
           "name": "pruning_mode",
           "type": {
             "kind": "enum",
@@ -90,6 +116,19 @@
           "description": "Whether to write all pages as sections of one document, `docs.md`, instead of one file for each page.",
           "cli": "--single-file",
           "scala": "singleFile"
+        },
+        {
+          "name": "slot_layout",
+          "type": {
+            "kind": "enum",
+            "name": "DocsSlotLayout",
+            "collection": null
+          },
+          "required": false,
+          "default": "grouped",
+          "description": "How the slots of a class and the parameters of a function are shown.",
+          "cli": "--slot-layout",
+          "scala": "slotLayout"
         },
         {
           "name": "tree_root",
@@ -2251,6 +2290,49 @@
     }
   },
   "enums": {
+    "DocsLinkStyle": {
+      "description": "How the pages link to each other.",
+      "values": [
+        {
+          "name": "file",
+          "description": "Links to the Markdown files, like `../slots/name.md`. For GitHub, GitLab, Docusaurus, MkDocs and VitePress."
+        },
+        {
+          "name": "folder",
+          "description": "Links to folders, like `../../slots/name/`. For Astro, which serves each page as a folder."
+        }
+      ]
+    },
+    "DocsPageTitle": {
+      "description": "Where each page has its title.",
+      "values": [
+        {
+          "name": "heading",
+          "description": "A heading at the top of the page, like `# Class: Person`."
+        },
+        {
+          "name": "front_matter",
+          "description": "A `title` in YAML front matter, with no heading. For Starlight, Hugo and Jekyll."
+        }
+      ]
+    },
+    "DocsSlotLayout": {
+      "description": "How the slots of a class and the parameters of a function are shown.",
+      "values": [
+        {
+          "name": "list",
+          "description": "A list, with the name, range and cardinality of each slot on one line and its description under them."
+        },
+        {
+          "name": "grouped",
+          "description": "Like `list`, but with a heading and a list for each class the slots of a class come from: its own first, then each ancestor's."
+        },
+        {
+          "name": "table",
+          "description": "A table, with a column for the name, range, cardinality and description."
+        }
+      ]
+    },
     "JavaStyle": {
       "description": "The kind of Java classes to generate.",
       "values": [

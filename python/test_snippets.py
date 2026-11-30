@@ -30,7 +30,12 @@ class DocSnippetsTest(unittest.TestCase):
         import ohi_linkml
 
         with ohi_linkml.load_file("prov-o.linkml.yaml") as schema:
-            files = schema.docs(single_file=True)
+            files = schema.docs(
+                link_style="folder",
+                page_title="front_matter",
+                single_file=True,
+                slot_layout="table",
+            )
         self.assertTrue(files)
 
     def test_er_diagram(self) -> None:

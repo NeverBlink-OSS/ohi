@@ -25,7 +25,25 @@ const sidebar = [
   { label: 'Importers', items: ['importers', 'importers/owl', 'importers/ossie'] },
   { label: 'Schemas', items: ['validation', 'curies', 'import-maps', 'slot-usage-inheritance'] },
   { label: 'Using ohi LinkML', items: ['python-bindings', 'verifying-downloads'] },
-  { label: 'Reference', items: ['implementation-differences', 'benchmarks'] },
+  {
+    label: 'Reference',
+    items: [
+      'implementation-differences',
+      {
+        label: 'Metamodel reference',
+        collapsed: true,
+        items: [
+          { label: 'Overview', slug: 'metamodel' },
+          ...['classes', 'slots', 'enums', 'types', 'subsets'].map((kind) => ({
+            label: kind[0].toUpperCase() + kind.slice(1),
+            collapsed: true,
+            items: [{ autogenerate: { directory: `metamodel/${kind}` } }],
+          })),
+        ],
+      },
+      'benchmarks',
+    ],
+  },
   { label: 'Playground', link: 'https://linkml.ohi.dev/playground/', attrs: { target: '_blank' } },
 ];
 
@@ -42,7 +60,8 @@ const pages = fs
  */
 const entries = (items) => items.flatMap((item) => (item.items ? entries(item.items) : [item]));
 const inSidebar = new Set(['index', ...entries(sidebar)]);
-const missing = pages.filter((page) => !inSidebar.has(page));
+// The metamodel pages are generated, and the sidebar lists their folders
+const missing = pages.filter((page) => !inSidebar.has(page) && !page.startsWith('metamodel'));
 if (missing.length > 0) {
   throw new Error(`Add these pages to the sidebar in website/astro.config.mjs: ${missing.join(', ')}`);
 }
@@ -108,8 +127,16 @@ export default defineConfig({
       editLink: { baseUrl: `${repoUrl}/edit/main/website/` },
       sidebar,
       plugins: [
-        starlightLinksValidator(),
+        starlightLinksValidator({
+          // The generated metamodel pages link to each other with relative links, which the
+          // validator doesn't check. The docs generator's tests check them instead.
+          exclude: ({ slug, link }) => /^docs\/metamodel(\/|$)/.test(slug) && !/^(\/|#|[a-z]+:)/.test(link),
+        }),
         starlightLlmsTxt({
+          // The metamodel pages are many and long, so they go last in llms-full.txt, and not in
+          // llms-small.txt
+          demote: ['metamodel/**'],
+          exclude: ['metamodel/**'],
           // Written after the description at the top of llms.txt, so AI tools also know the old name
           details: `ohi LinkML was formerly called LinkML-Scala. It is an alternative to LinkML-Python that needs no Python to run: it works in browsers, Node.js, the JVM and as native binaries, and has Python bindings too. It is free and open source under the Apache 2.0 license.
 

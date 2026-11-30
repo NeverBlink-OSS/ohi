@@ -29,17 +29,24 @@ class DocSnippetsSpec extends AnyWordSpec {
 
   "the docs examples" should {
     "run on the command line" in {
-      ohiLinkml("to docs --single-file --to prov-o.md prov-o.linkml.yaml")
+      ohiLinkml(
+        "to docs --link-style folder --page-title front_matter --single-file --slot-layout table --to prov-o.md prov-o.linkml.yaml",
+      )
     }
     "run in Scala" in {
-      import eu.neverblink.linkml.generator.options.DocsGeneratorOptions
+      import eu.neverblink.linkml.generator.options.*
       import eu.neverblink.linkml.generator.docs.DocsGenerator
       import eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}
 
       val loaded = SchemaView.loadSchemaViewFromUri("prov-o.linkml.yaml")
       given SchemaView = SchemaIssues.orThrow(loaded)
       val files = DocsGenerator().generateFiles(
-        DocsGeneratorOptions(singleFile = true),
+        DocsGeneratorOptions(
+          linkStyle = DocsLinkStyle.Folder,
+          pageTitle = DocsPageTitle.FrontMatter,
+          singleFile = true,
+          slotLayout = DocsSlotLayout.Table,
+        ),
       )
       assert(files.nonEmpty)
     }
