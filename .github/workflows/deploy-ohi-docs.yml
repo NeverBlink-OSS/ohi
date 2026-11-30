@@ -53,3 +53,10 @@ jobs:
           --delete-unmatched-destination-objects
           --exclude='(.*/)?\.'
           --cache-control='public, max-age=300'
+      # Link preview images of the integration guides are kept for a day, like the ontology
+      # images of ohi.dev. rsync re-uploads a changed image with the 5-minute cache above, so
+      # this runs on every deploy.
+      - name: Cache integration preview images for a day
+        run: >-
+          gcloud storage objects update "gs://$DOCS_BUCKET/integrations/**/og.png"
+          --cache-control='public, max-age=86400'
