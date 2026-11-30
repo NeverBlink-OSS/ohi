@@ -1,31 +1,51 @@
 cff-version: 1.2.0
-title: >-
-  ohi LinkML: a robust, fast, and portable implementation
-  of LinkML
+title: 'ohi: ontology package manager, registry and LinkML toolkit'
 message: >-
-  If you use this software, please cite it using the
-  metadata from this file.
+  If you use ohi, please cite it using the metadata from
+  this file. If you use ohi LinkML, please also cite the
+  paper listed under references.
 type: software
+version: 0.18.7
+date-released: '2026-11-22'
 authors:
+  - given-names: Piotr
+    family-names: Sowiński
+  - given-names: Kacper
+    family-names: Grzymkowski
+  - given-names: Andriy
+    family-names: Plokhotnyuk
+contact:
   - name: NeverBlink
     website: 'https://neverblink.eu'
     email: contact@neverblink.eu
-  - name: ohi LinkML contributors
-    website: >-
-      https://github.com/NeverBlink-OSS/ohi/graphs/contributors
-identifiers:
-  - type: doi
-    value: 10.48550/arXiv.2607.22335
-    description: Preprint DOI
 repository-code: 'https://github.com/NeverBlink-OSS/ohi'
-url: 'https://linkml.ohi.dev'
+url: 'https://ohi.dev'
 abstract: >-
-  ohi LinkML is a fast, portable (JS/JVM/native), and
-  robust implementation of LinkML for cross-language data
-  modeling.
+  ohi is an open-source package manager and registry for
+  ontologies. It lets people, applications and AI agents
+  find ontologies by name, prefix or IRI, download them as
+  OWL, RDFS, SHACL, LinkML or Apache Ossie, and pin exact
+  versions and dependencies in a project file. It comes with
+  a command-line tool and SDKs for Python, TypeScript, Java
+  and Scala. It includes ohi LinkML, a fast and portable
+  (JVM, JavaScript and native) implementation of LinkML.
+keywords:
+  - ontology
+  - ontology registry
+  - package manager
+  - semantic web
+  - linked data
+  - OWL
+  - RDF
+  - SHACL
+  - LinkML
+  - Apache Ossie
+  - Scala
+  - knowledge graphs
 license: Apache-2.0
 preferred-citation:
   type: conference-paper
+  title: 'LinkML-Scala: a Robust, Fast, and Portable Implementation of LinkML'
   authors:
     - given-names: Piotr
       family-names: Sowiński
@@ -33,6 +53,19 @@ preferred-citation:
       family-names: Grzymkowski
     - given-names: Andriy
       family-names: Plokhotnyuk
+  doi: 10.48550/arXiv.2607.22335
   url: 'https://doi.org/10.48550/arXiv.2607.22335'
-  title: 'LinkML-Scala: a Robust, Fast, and Portable Implementation of LinkML'
   year: 2026
+references:
+  - type: article
+    title: 'LinkML-Scala: a Robust, Fast, and Portable Implementation of LinkML'
+    authors:
+      - given-names: Piotr
+        family-names: Sowiński
+      - given-names: Kacper
+        family-names: Grzymkowski
+      - given-names: Andriy
+        family-names: Plokhotnyuk
+    doi: 10.48550/arXiv.2607.22335
+    url: 'https://doi.org/10.48550/arXiv.2607.22335'
+    year: 2026
