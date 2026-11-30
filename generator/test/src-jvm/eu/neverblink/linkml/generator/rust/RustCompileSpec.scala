@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.rust
 
+import eu.neverblink.linkml.generator.DumpChecks.*
 import eu.neverblink.linkml.generator.options.{RustGeneratorOptions, RustPython}
 import eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}
 import eu.neverblink.linkml.tests.{ModelCatalogue, ModelCatalogueSpec, Resources}
@@ -10,7 +11,8 @@ import scala.util.Try
 
 /** Generates Rust with serde and PyO3 on, compiles it with cargo, and runs Rust tests on it:
   *   - a crate for each catalogue model, which loads the valid JSON data of the model, dumps it,
-  *     and loads the dump again
+  *     and loads the dump again. The JSON dump must be valid against the JSON Schema of the model,
+  *     and have the same content as the data. Invalid data must not load.
   *   - the crate of the metamodel, which loads the schemas of the catalogue
   *   - crates of small schemas for specific cases, mostly taken from the tests of LinkML-Py's Rust
   *     generator and of the open pull requests to it
@@ -40,18 +42,88 @@ class RustCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
   private val document =
     "Not supported: a document of a tree root with `tree_root_as` that isn't one object"
 
-  /** Valid instances that the generated code can't load. Invalid instances aren't tested, as the
-    * structs only check the JSON types and the required slots.
-    */
-  override val skipInstances: Map[(String, String), String] = Map(
-    "treeRootAsCompactDict" -> "empty" -> document,
-    "treeRootAsCompactDict" -> "provided" -> document,
-    "treeRootAsList" -> "empty" -> document,
-    "treeRootAsList" -> "provided" -> document,
-    "treeRootAsOptional" -> "empty" -> document,
-    "treeRootAsSimpleDict" -> "empty" -> document,
-    "treeRootAsSimpleDict" -> "provided" -> document,
+  /** Valid instances that load, but dump JSON that isn't valid or differs from the data. */
+  private val badDumps: Map[(String, String), String] = Map.empty
+
+  /** Valid instances that load and dump to different JSON with the same content. */
+  private val notExact: Map[(String, String), String] = Map(
+    "identifierAlias" -> "withKey" -> "An entry that repeats its key is reserialized without it",
   )
+
+  /** Valid instances that the generated code can't load, and invalid ones that it loads. The
+    * structs only check the JSON types, the required slots and the enum values.
+    */
+  override val skipInstances: Map[(String, String), String] = {
+    val unknownKey = "Not checked: unknown keys, as the structs ignore them"
+    val constraints = "Not checked: constraints on values, such as ranges, patterns and lengths"
+    val anyOf =
+      "Not checked: an `any_of` narrowed by a subclass or mixin, or the constraints of its members"
+    val booleanExpressions = "Not checked: `all_of`, `exactly_one_of` and `none_of`"
+    val itemCount = "Not checked: the number of items in a list"
+    Map(
+      "treeRootAsCompactDict" -> "empty" -> document,
+      "treeRootAsCompactDict" -> "provided" -> document,
+      "treeRootAsList" -> "empty" -> document,
+      "treeRootAsList" -> "provided" -> document,
+      "treeRootAsOptional" -> "empty" -> document,
+      "treeRootAsSimpleDict" -> "empty" -> document,
+      "treeRootAsSimpleDict" -> "provided" -> document,
+      "aliases" -> "unaliasedSlotName" -> unknownKey,
+      "identifierAlias" -> "unaliasedKey" -> unknownKey,
+      "importedOverride" -> "unaliasedLabel" -> unknownKey,
+      "cardinalityExplicit" -> "exactlyTwoTooFew" -> itemCount,
+      "cardinalityExplicit" -> "exactlyTwoTooMany" -> itemCount,
+      "cardinalityExplicit" -> "oneToThreeTooMany" -> itemCount,
+      "listCardinality" -> "twoItems" -> itemCount,
+      "constraints" -> "floatAboveMaximum" -> constraints,
+      "constraints" -> "intBelowMinimum" -> constraints,
+      "constraints" -> "stringNotMatchingPattern" -> constraints,
+      "constraintsOnTypes" -> "floatAboveMaximum" -> constraints,
+      "constraintsOnTypes" -> "intBelowMinimum" -> constraints,
+      "constraintsOnTypes" -> "stringNotMatchingPattern" -> constraints,
+      "identifiedLangString" -> "tooLongPlain" -> constraints,
+      "identifiedLangString" -> "tooShort" -> constraints,
+      "identifiedLangString" -> "tooShortInLanguage" -> constraints,
+      "langString" -> "tooLongInLanguage" -> constraints,
+      "langString" -> "emptyMapping" -> constraints,
+      "mixinFacets" -> "tooLarge" -> constraints,
+      "rangeOverride" -> "badPattern" -> constraints,
+      "typeDerivation" -> "excessiveCount" -> constraints,
+      "typeDerivation" -> "lowercaseCode" -> constraints,
+      "typeDerivation" -> "negativeCount" -> constraints,
+      "unionOf" -> "badPattern" -> constraints,
+      "unionOf" -> "negative" -> constraints,
+      "anyOfChain" -> "stringNotInChild" -> anyOf,
+      "anyOfMixins" -> "booleanNotInBase" -> anyOf,
+      "anyOfWidening" -> "booleanNotInBase" -> anyOf,
+      "memberCardinality" -> "integerAndString" -> anyOf,
+      "memberCardinality" -> "oneInteger" -> anyOf,
+      "memberCardinality" -> "twoStrings" -> anyOf,
+      "nestedExpressions" -> "largeInteger" -> anyOf,
+      "allOf" -> "matchesFirstOnly" -> booleanExpressions,
+      "allOfInheritance" -> "failsBase" -> booleanExpressions,
+      "allOfInheritance" -> "failsSlotUsage" -> booleanExpressions,
+      "allOfMixins" -> "failsBase" -> booleanExpressions,
+      "allOfMixins" -> "failsMixin" -> booleanExpressions,
+      "allOfNoneOfChain" -> "failsBaseAllOf" -> booleanExpressions,
+      "allOfNoneOfChain" -> "failsBaseNoneOf" -> booleanExpressions,
+      "allOfNoneOfChain" -> "failsChildNoneOf" -> booleanExpressions,
+      "allOfNoneOfChain" -> "failsGrandchildNoneOf" -> booleanExpressions,
+      "exactlyOneOf" -> "matchesBoth" -> booleanExpressions,
+      "exactlyOneOf" -> "matchesNone" -> booleanExpressions,
+      "exactlyOneOfInheritance" -> "matchesBothInBase" -> booleanExpressions,
+      "exactlyOneOfInheritance" -> "matchesNone" -> booleanExpressions,
+      "exactlyOneOfMixins" -> "matchesBothInBase" -> booleanExpressions,
+      "exactlyOneOfMixins" -> "matchesNoneInMixin" -> booleanExpressions,
+      "exactlyOneOfWidening" -> "matchesBothInBase" -> booleanExpressions,
+      "exactlyOneOfWidening" -> "matchesNoneInSlotUsage" -> booleanExpressions,
+      "noneOf" -> "matchesMember" -> booleanExpressions,
+      "noneOfInheritance" -> "matchesBase" -> booleanExpressions,
+      "noneOfInheritance" -> "matchesSlotUsage" -> booleanExpressions,
+      "noneOfMixins" -> "matchesBase" -> booleanExpressions,
+      "noneOfMixins" -> "matchesMixin" -> booleanExpressions,
+    )
+  }
 
   /** A test crate: its files, and the names of its Rust test functions. It is written to the
     * directory named after the crate.
@@ -85,20 +157,39 @@ class RustCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
 
   private def catalogueCrateName(model: String): String = "m_" + identifier(model)
 
+  private def jsons(instances: Seq[ModelCatalogue.InstanceInFormats]): Seq[(String, String)] =
+    instances.distinct.flatMap(i => i.json.map(i.name -> _))
+
   private lazy val catalogueCrates: Seq[Crate] = ModelCatalogue.all.map { entry =>
     val name = catalogueCrateName(entry.name)
-    val root = entry.model.treeRoot.map(RustRenamer.className)
-    val instances = entry.validInstances.distinct.flatMap(i => i.json.map(i.name -> _))
-    val tests = root.filter(_ => instances.nonEmpty).toSeq.flatMap { root =>
-      val functions = instances.map { (instance, _) =>
+    // A tree root with subclasses is read with its `OrSubtype` enum, which picks the subclass
+    val root = entry.model.treeRoot.map(r =>
+      if r.children.nonEmpty then RustRenamer.subtypeEnumName(r) else RustRenamer.className(r),
+    )
+    val valid = jsons(entry.validInstances)
+    val invalid = jsons(entry.invalidInstances)
+    val tests = root.filter(_ => valid.nonEmpty || invalid.nonEmpty).toSeq.flatMap { root =>
+      val validFunctions = valid.map { (instance, _) =>
+        val test = validTest(name, instance)
         s"""#[test]
-           |fn ${name}__${identifier(instance)}() {
-           |    round_trip(include_str!("data/${identifier(instance)}.json"));
+           |fn $test() {
+           |    let text = include_str!("data/${identifier(instance)}.json");
+           |    round_trip("$test", text);
+           |    same_as_json(text);
            |}
            |""".stripMargin
       }
-      ("tests/data.rs" -> (dataTestHeader(name, root) + functions.mkString("\n"))) +:
-        instances.map((instance, json) => s"tests/data/${identifier(instance)}.json" -> json)
+      val invalidFunctions = invalid.map { (instance, _) =>
+        s"""#[test]
+           |fn ${invalidTest(name, instance)}() {
+           |    rejects(include_str!("invalid/${identifier(instance)}.json"));
+           |}
+           |""".stripMargin
+      }
+      ("tests/data.rs" ->
+        (dataTestHeader(name, root) + (validFunctions ++ invalidFunctions).mkString("\n"))) +:
+        (valid.map((instance, json) => s"tests/data/${identifier(instance)}.json" -> json) ++
+          invalid.map((instance, json) => s"tests/invalid/${identifier(instance)}.json" -> json))
     }
     crate(name, entry.model, tests)
   }
@@ -106,9 +197,10 @@ class RustCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
   /** The crate of the metamodel, with a test that loads the schema of each catalogue model. */
   private lazy val metamodelCrate: Crate = {
     val functions = ModelCatalogue.all.map { entry =>
+      val name = identifier(entry.name)
       s"""#[test]
-         |fn schema_${identifier(entry.name)}() {
-         |    round_trip(include_str!("schemas/${identifier(entry.name)}.yaml"));
+         |fn schema_$name() {
+         |    round_trip("schema_$name", include_str!("schemas/$name.yaml"));
          |}
          |""".stripMargin
     }
@@ -160,6 +252,7 @@ class RustCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
       errors: Map[String, Seq[String]],
       tests: Map[String, Option[String]],
       output: String,
+      dumps: os.Path,
   )
 
   private lazy val results: Results = {
@@ -184,6 +277,8 @@ class RustCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
       "CARGO_PROFILE_DEV_DEBUG" -> "0",
       "CARGO_INCREMENTAL" -> "0",
     )
+    val dumps = dir / "dumps"
+    os.makeDir.all(dumps)
     val check = os.proc(
       cargo.get,
       "check",
@@ -213,7 +308,13 @@ class RustCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
       // Only the tests in `tests/`: the crates have no unit tests or doc tests to build
       "--test",
       "*",
-    ).call(cwd = dir, env = env, check = false, stderr = os.Pipe, mergeErrIntoOut = true)
+    ).call(
+      cwd = dir,
+      env = env + ("LINKML_DUMPS" -> dumps.toString),
+      check = false,
+      stderr = os.Pipe,
+      mergeErrIntoOut = true,
+    )
     val testOutput = test.out.text()
     val failures =
       failureSection.findAllMatchIn(testOutput).map(m => m.group(1) -> m.group(2)).toMap
@@ -224,6 +325,7 @@ class RustCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
       errors ++ broken.filterNot(errors.contains).map(_ -> Seq("could not compile")),
       tests,
       checkOutput + testOutput,
+      dumps,
     )
   }
 
@@ -244,6 +346,12 @@ class RustCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
     }
   }
 
+  /** The JSON that a passing Rust test dumped. */
+  private def dumpOf(c: Crate, test: String): String = {
+    checkTest(c, test)
+    os.read(results.dumps / s"$test.json")
+  }
+
   "The Rust generator" should {
     for (entry, c) <- ModelCatalogue.all.zip(catalogueCrates) do
       s"generate compiling Rust for model '${entry.name}'" when {
@@ -257,7 +365,31 @@ class RustCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
           s"valid instance '${instance.name}'" should {
             "load, dump and load again" in {
               processSkip(entry, instance)
-              checkTest(c, s"${c.name}__${identifier(instance.name)}")
+              checkTest(c, validTest(c.name, instance.name))
+            }
+            "dump JSON that the JSON Schema accepts" in {
+              processSkip(entry, instance)
+              badDumps.get((entry.name, instance.name)).foreach(cancel(_))
+              val dump = dumpOf(c, validTest(c.name, instance.name))
+              withClue(s"The dump $dump: ")(
+                schemaErrors(jsonSchema(entry.model), dump) shouldBe empty,
+              )
+            }
+            "dump the same JSON as it loaded" in {
+              processSkip(entry, instance)
+              badDumps.get((entry.name, instance.name)).foreach(cancel(_))
+              notExact.get((entry.name, instance.name)).foreach(cancel(_))
+              val dump = dumpOf(c, validTest(c.name, instance.name))
+              withClue(s"The dump $dump differs from the input: ")(
+                sameJson(dump, instance.json.get) shouldBe true,
+              )
+            }
+          }
+        for instance <- entry.invalidInstances.distinct.filter(_.json.isDefined) do
+          s"invalid instance '${instance.name}'" should {
+            "not load" in {
+              processSkip(entry, instance)
+              checkTest(c, invalidTest(c.name, instance.name))
             }
           }
       }
@@ -303,6 +435,12 @@ object RustCompileSpec {
        |serde = []
        |""".stripMargin
 
+  private def validTest(crate: String, instance: String): String =
+    s"${crate}__${identifier(instance)}"
+
+  private def invalidTest(crate: String, instance: String): String =
+    s"${crate}__invalid__${identifier(instance)}"
+
   private val testPattern = """#\[test\]\s*fn (\w+)""".r
 
   /** A `path:line:column: error...` line of `cargo check --message-format=short`. */
@@ -331,21 +469,45 @@ object RustCompileSpec {
       ),
     )
 
-  /** The start of a test file with a function that loads data into a [[root]] struct, dumps it, and
-    * loads the dump again.
+  /** The start of a test file with functions that check data with a [[root]] struct:
+    *   - `round_trip` loads data, dumps it, and loads the dump again, in YAML and in JSON. It
+    *     writes the JSON dump to the directory in `LINKML_DUMPS`, named after the test.
+    *   - `same_as_json` checks that JSON data loads the same with serde_json as with yaml_serde,
+    *     which also reads a number as a string
+    *   - `rejects` checks that JSON data doesn't load
     */
   private def dataTestHeader(crate: String, root: String): String =
     s"""#![cfg(feature = "serde")]
-       |#![allow(non_snake_case)]
+       |#![allow(non_snake_case, dead_code)]
        |
        |use $crate::$root;
        |
-       |fn round_trip(text: &str) {
+       |fn round_trip(test: &str, text: &str) {
        |    let data: $root = yaml_serde::from_str(text).expect("load");
        |    let dumped = yaml_serde::to_string(&data).expect("dump");
        |    let again: $root = yaml_serde::from_str(&dumped)
        |        .unwrap_or_else(|e| panic!("load the dump: {e}\\n{dumped}"));
        |    assert_eq!(data, again, "the dump:\\n{dumped}");
+       |    let json = serde_json::to_string(&data).expect("dump as JSON");
+       |    let again: $root = serde_json::from_str(&json)
+       |        .unwrap_or_else(|e| panic!("load the JSON dump: {e}\\n{json}"));
+       |    assert_eq!(data, again, "the JSON dump:\\n{json}");
+       |    if let Ok(dir) = std::env::var("LINKML_DUMPS") {
+       |        std::fs::write(format!("{dir}/{test}.json"), json).expect("write the dump");
+       |    }
+       |}
+       |
+       |fn same_as_json(text: &str) {
+       |    let data: $root = yaml_serde::from_str(text).expect("load");
+       |    let from_json: $root = serde_json::from_str(text)
+       |        .unwrap_or_else(|e| panic!("load as JSON: {e}"));
+       |    assert_eq!(data, from_json, "loaded as YAML and as JSON");
+       |}
+       |
+       |fn rejects(text: &str) {
+       |    if let Ok(data) = serde_json::from_str::<$root>(text) {
+       |        panic!("loaded as {}", serde_json::to_string(&data).unwrap());
+       |    }
        |}
        |
        |""".stripMargin

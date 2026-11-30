@@ -33,7 +33,13 @@ class TypeScriptCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
   private val memberCardinality = "TypeScript types cannot express cardinality in `any_of` members"
 
   /** Invalid instances whose problem the types cannot catch, and valid ones they reject. */
+  private val itemCount = "TypeScript types cannot express the number of items in a list"
+
   override val skipInstances: Map[(String, String), String] = Map(
+    "cardinalityExplicit" -> "exactlyTwoTooFew" -> itemCount,
+    "cardinalityExplicit" -> "exactlyTwoTooMany" -> itemCount,
+    "cardinalityExplicit" -> "oneToThreeTooMany" -> itemCount,
+    "listCardinality" -> "twoItems" -> itemCount,
     "constraints" -> "floatAboveMaximum" -> bounds,
     "constraints" -> "intBelowMinimum" -> bounds,
     "constraints" -> "stringNotMatchingPattern" -> pattern,

@@ -43,7 +43,7 @@ of what it does and does not accept, and the fastest way to sanity-check a data 
 | `booleanExpressions/noneOfInheritance` | 3 | 6 | A `slot_usage` with a `none_of` list. A value must match no… |
 | `booleanExpressions/noneOfMixins` | 3 | 6 | A class gets `none_of` lists for one slot from a mixin and… |
 | `cardinality` | 8 | 14 |  |
-| `cardinalityExplicit` | 4 | 8 |  |
+| `cardinalityExplicit` | 6 | 11 |  |
 | `constraints` | 12 | 12 |  |
 | `constraintsOnTypes` | 9 | 9 |  |
 | `curie` | 14 | 0 |  |
@@ -87,6 +87,7 @@ of what it does and does not accept, and the fastest way to sanity-check a data 
 | `inlines/selfSimple2Required` | 0 | 0 |  |
 | `kitchenSink` | 0 | 0 | Kitchen Sink Schema This schema does not do anything useful… |
 | `langString` | 12 | 17 |  |
+| `listCardinality` | 4 | 8 |  |
 | `metadata/title` | 0 | 0 | This schema is used to test the title and description metad… |
 | `mixin` | 0 | 0 |  |
 | `multivaluedReference` | 11 | 3 |  |

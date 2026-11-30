@@ -214,10 +214,15 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
   private def subtypeVariants(cls: ClassView): Seq[ClassView] =
     if cls.isConcrete then descendants(cls) :+ cls else descendants(cls)
 
-  /** The ranges of a slot: its `range`, then the ranges of its `exactly_one_of` and `any_of`. */
-  private def ranges(slot: SlotView): Seq[String] =
-    (slot.derivedRange.value +:
-      (slot.slot.exactlyOneOf ++ slot.slot.anyOf).flatMap(_.range.map(_.value))).distinct
+  /** The ranges of a slot: the ranges of its `exactly_one_of` and `any_of`, which replace its
+    * `range` as in SHACL, or else its `range`. A `union_of` type is replaced by its members.
+    */
+  private def ranges(slot: SlotView): Seq[String] = {
+    val members = (slot.slot.exactlyOneOf ++ slot.slot.anyOf).flatMap(_.range.map(_.value))
+    (if members.isEmpty then Seq(slot.derivedRange.value) else members).flatMap { r =>
+      sv.types.get(r).map(_.unionAlternatives).filter(_.nonEmpty).fold(Seq(r))(_.map(_.name))
+    }.distinct
+  }
 
   private val keyOrIdentifierByClass = mutable.HashMap.empty[String, Option[SlotView]]
 
@@ -252,14 +257,18 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
       )
     }
 
+  /** The ranges of [[slot]] in [[cls]] and its descendants. */
+  private def unionRanges(slot: SlotView, cls: ClassView): Seq[String] =
+    (ranges(slot) ++ descendants(cls).flatMap { d =>
+      d.derivedAttributes.get(slot.name).toSeq.flatMap(ranges)
+    }).distinct
+
   /** The enum `<slot>_range` in the module of [[cls]]: a variant for each Rust type among the
     * ranges of the slot in [[cls]] and its descendants, and for each type that the trait getter of
     * the slot returns. `None` if that is only one type.
     */
   private def slotUnion(slot: SlotView, cls: ClassView): Option[SlotUnion] = {
-    val slotRanges = (ranges(slot) ++ descendants(cls).flatMap { d =>
-      d.derivedAttributes.get(slot.name).toSeq.flatMap(ranges)
-    }).distinct
+    val slotRanges = unionRanges(slot, cls)
     // Ranges with the same Rust type, such as `integer` and a type derived from it, share a
     // variant. The variant of a class with subclasses contains its `OrSubtype` enum, as the fields
     // with that class as their range do.
@@ -338,14 +347,14 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
     val reference = inlining == SlotInline.Reference
     val slotRanges = ranges(slot)
     def classWithSubtypes(range: String) = sv.classes.get(range).exists(_.children.nonEmpty)
-    val single = slotRanges.sizeIs == 1
-    // A reference is the identifier of the object, so a `String`, also when the slot has several
-    // class ranges
+    // Ranges with the same Rust type, such as `string` and `uri`, share it
+    val single = slotRanges.map(rustType).distinct.sizeIs == 1
+    // A reference is the identifier of the object, also when the slot has several class ranges
     val union = !single && !reference
     RustRange(
       tpe =
         if union then unionType(cls, slot)
-        else if reference then "String"
+        else if reference then referenceType(slotRanges)
         else rustType(slotRanges.head),
       optional = !slot.slot.required,
       container = container,
@@ -353,18 +362,29 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
       isReference = reference,
       boxNeeded = boxNeeded(cls, slot),
       hasClassSubtypes = single && classWithSubtypes(slotRanges.head),
+      // The variants of the union enum, which also has the ranges of the slot in the descendants
       members =
         if !union then Nil
         else
-          slotRanges.map { r =>
+          unionRanges(slot, cls).map { r =>
             RustRange(
               rustType(r),
               isClassRange = sv.classes.contains(r),
               hasClassSubtypes = classWithSubtypes(r),
             )
-          },
+          }.distinctBy(_.tpe),
     )
   }
+
+  /** The Rust type of a reference to an object of [[classes]]: the type of their identifier, or
+    * `String` if they have identifiers of different types.
+    */
+  private def referenceType(classes: Seq[String]): String =
+    classes.flatMap(sv.classes.get).flatMap(_.identifier).map(i => rustType(i.derivedRange.value))
+      .distinct match {
+      case Seq(t) => t
+      case _ => "String"
+    }
 
   /** The path of the union enum of a slot, in the module of its class. */
   private def unionType(cls: ClassView, slot: SlotView): String =
@@ -380,8 +400,14 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
     boxes.getOrElseUpdate(
       (cls.name, slot.name),
       slotMode(slot)._2 == SlotInline.Inline &&
-        (canReach(ranges(slot).head, cls.name) || containsItself(cls, slot)),
+        (reachesBack(slot, cls.name) || containsItself(cls, slot)),
     )
+
+  /** Whether a value of [[slot]], a slot of [[cls]], can contain an object of [[cls]] through one
+    * of its class ranges.
+    */
+  private def reachesBack(slot: SlotView, cls: String): Boolean =
+    ranges(slot).exists(r => sv.classes.contains(r) && canReach(r, cls))
 
   /** Whether a value of [[range]], the range of a slot of [[cls]], can contain an object of
     * [[cls]], through the ranges of the slots of the classes in between. As [[cls]] has [[range]]
@@ -399,9 +425,7 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
   private def slotRanges(cls: String): IndexedSeq[String] =
     rangesByClass.getOrElseUpdate(
       cls,
-      sv.classes.get(cls).fold(Vector.empty)(c =>
-        classSlots(c).map(_.derivedRange.value).distinct.toVector,
-      ),
+      sv.classes.get(cls).fold(Vector.empty)(c => classSlots(c).flatMap(ranges).distinct.toVector),
     )
 
   /** Whether a value of [[slot]], an inlined slot of [[cls]] that [[canReach]] doesn't box, can
@@ -430,7 +454,7 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
       cls,
       sv.classes.get(cls).fold(Vector.empty) { c =>
         classSlots(c).filter { s =>
-          slotMode(s) == (None, SlotInline.Inline) && !canReach(ranges(s).head, c.name)
+          slotMode(s) == (None, SlotInline.Inline) && !reachesBack(s, c.name)
         }.flatMap(held).distinct.toVector
       },
     )
