@@ -5,6 +5,6 @@
   "type": "module",
   "description": "Test-only: validates generated ER diagrams against the real Mermaid parser. See validate.mjs.",
   "dependencies": {
-    "mermaid": "11.16.1"
+    "mermaid": "12.4.0"
   }
 }
