@@ -214,7 +214,7 @@ mod download {
         let mut archive = zip::ZipArchive::new(Cursor::new(bytes))?;
         for index in 0..archive.len() {
             let mut entry = archive.by_index(index)?;
-            if entry.name().rsplit('/').next() == Some(library_name()) {
+            if entry.name()?.rsplit('/').next() == Some(library_name()) {
                 let mut contents = Vec::new();
                 entry.read_to_end(&mut contents)?;
                 return Ok(contents);
