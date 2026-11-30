@@ -13,7 +13,9 @@ final case class RustCliOptions(
       "The name of the crate and of its Python module. It must be a Rust identifier. If unset, the schema's name is used, with every character that can't be in an identifier replaced by `_`.",
     )
     crateName: Option[String] = None,
-    @HelpMessage("The Rust types for `date` and `datetime` values. Default: chrono")
+    @HelpMessage(
+      "The Rust types for `date` and `datetime` values. `chrono`: `chrono::NaiveDate` and `chrono::DateTime<FixedOffset>`. A `datetime` must have an offset, as in RFC 3339 and JSON Schema. `string`: `String`, with the text from the data, unchanged and unchecked. The crate doesn't depend on chrono. Default: chrono",
+    )
     dateType: RustDateType = RustDateType.Chrono,
     @HelpMessage(
       "Whether the type of a slot with `subproperty_of: X` is an enum with a variant for `X` and for each descendant of `X`. Otherwise, its type is the Rust type of its range. Default: true",
@@ -28,7 +30,7 @@ final case class RustCliOptions(
     )
     metadataLanguage: String = "en",
     @HelpMessage(
-      "Which Python bindings to generate. PyO3 needs the serde code, so `pyo3` and `pyo3_stubs` also generate it. Default: none",
+      "Which Python bindings to generate. PyO3 needs the serde code, so `pyo3` and `pyo3_stubs` also generate it. `none`: No Python bindings. `pyo3`: Python classes for the structs, made with PyO3. The crate is a Python extension module, with a `#[pymodule]` function and a `pyproject.toml` that builds it with maturin. In a crate, this code is behind the `pyo3` feature, which is on by default. `pyo3_stubs`: The same as `pyo3`, plus the code for the Python type stubs (`.pyi` files) of the module, made with pyo3-stub-gen. In a crate, this code is behind the `stubgen` feature, and comes with a `stub_gen` program that writes the stubs. Default: none",
     )
     python: RustPython = RustPython.None,
     @HelpMessage(
