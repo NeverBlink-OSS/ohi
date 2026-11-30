@@ -326,6 +326,11 @@ export interface RustGeneratorOptions {
   /** The name of the crate and of its Python module. It must be a Rust identifier. If unset, the schema's name is used, with every character that can't be in an identifier replaced by `_`. */
   crate_name?: string;
   /**
+   * The Rust types for `date` and `datetime` values.
+   * @defaultValue "chrono"
+   */
+  date_type?: RustDateType;
+  /**
    * Whether the type of a slot with `subproperty_of: X` is an enum with a variant for `X` and for each descendant of `X`. Otherwise, its type is the Rust type of its range.
    * @defaultValue true
    */
@@ -336,20 +341,20 @@ export interface RustGeneratorOptions {
    */
   handwritten_lib?: boolean;
   /**
-   * Whether the `pyo3` feature of the crate is on by default, and the crate is a Python extension module with a `#[pymodule]` function. The PyO3 code of the classes is always generated.
-   * @defaultValue false
+   * The language of the titles and descriptions in the output, for schemas with text in more than one language.
+   * @defaultValue "en"
    */
-  pyo3?: boolean;
+  metadata_language?: string;
   /**
-   * Whether the `serde` feature of the crate is on by default. The code for it is always generated.
-   * @defaultValue false
+   * Which Python bindings to generate. PyO3 needs the serde code, so `pyo3` and `pyo3_stubs` also generate it.
+   * @defaultValue "none"
    */
-  serde?: boolean;
+  python?: RustPython;
   /**
-   * Whether to generate the code for Python type stubs, behind the `stubgen` feature, and the `stub_gen` program that writes them.
+   * Whether to generate the code that loads and dumps the data with serde. In a crate, it is behind the `serde` feature, which is on by default.
    * @defaultValue true
    */
-  stubgen?: boolean;
+  serde?: boolean;
 }
 
 /** Options of the Scala generator. */
@@ -545,6 +550,17 @@ export type RdfFormat =
   | "ttl"
   | "nt";
 
+/** The Rust types for `date` and `datetime` values. */
+export type RustDateType =
+  | "chrono"
+  | "string";
+
+/** Which Python bindings to generate. */
+export type RustPython =
+  | "none"
+  | "pyo3"
+  | "pyo3_stubs";
+
 /** How the generated Scala methods report the `errors` of a function. */
 export type ScalaErrorHandling =
   | "annotation"
@@ -590,7 +606,7 @@ export interface GeneratorFunctions {
   /** Generate RDFS, serialized as N-Triples or Turtle. */
   rdfs(params?: RdfsGeneratorOptions): string;
 
-  /** Generate a Rust crate with a struct for each class and an enum for each enum, with serde and PyO3 support behind Cargo features. The files are `Cargo.toml`, `pyproject.toml` and the sources in `src/`. */
+  /** Generate a Rust crate with a struct for each class and an enum for each enum, with serde and PyO3 support behind Cargo features. The files are `Cargo.toml`, the sources in `src/`, and, with Python bindings, `pyproject.toml`. */
   rust(params?: RustGeneratorOptions): Files;
 
   /** Generate Scala classes, one file per class, enum and type, and one for the type of a whole document when the tree root has a `tree_root_as` other than `plain`. */

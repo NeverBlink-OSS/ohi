@@ -147,6 +147,8 @@ object RustRange {
   *   whether the range is a class that can be inlined as a dict
   * @param merge
   *   whether the struct derives `Merge`
+  * @param description
+  *   the title and description of the slot in this class, for the doc comment of the field
   */
 final case class RustProperty(
     slot: String,
@@ -160,6 +162,7 @@ final case class RustProperty(
     multivalued: Boolean,
     isKeyValue: Boolean,
     merge: Boolean,
+    description: Option[String] = None,
 )
 
 /** The `serde_utils::InlinedPair` implementation of a class, which converts between an entry
@@ -233,9 +236,10 @@ object RustClass {
       unionModule: String,
       keyValue: Option[KeyValue],
       subtypes: Option[SubtypeEnum],
+      description: Option[String] = None,
   ) extends RustClass
 
-  /** A class with the `linkml:Any` URI and no slots: a struct that wraps a `serde_value::Value`. */
+  /** A class with the `linkml:Any` URI and no slots: a struct that wraps a `serde_json::Value`. */
   final case class Any(name: String) extends RustClass
 
   /** Another class with the `linkml:Any` URI and no slots: a type alias of the [[Any]] struct. */
@@ -247,8 +251,15 @@ object RustClass {
   *
   * @param values
   *   the variant names, with the text of each in serialized data
+  * @param valueDescriptions
+  *   the doc comment text of each variant that has a description, by variant name
   */
-final case class RustEnum(name: String, values: Seq[(String, String)])
+final case class RustEnum(
+    name: String,
+    values: Seq[(String, String)],
+    description: Option[String] = None,
+    valueDescriptions: Map[String, String] = Map.empty,
+)
 
 /** A type alias, for a type or a slot. */
 final case class TypeAlias(name: String, target: String)

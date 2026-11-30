@@ -1,6 +1,8 @@
 package eu.neverblink.linkml.generator.rust
 
-import eu.neverblink.linkml.generator.options.RustGeneratorOptions
+import eu.neverblink.linkml.generator.options.{RustDateType, RustGeneratorOptions, RustPython}
+import eu.neverblink.linkml.generator.util.{metadataLanguage, DocLines}
+import eu.neverblink.linkml.metamodel.CommonMetadata
 import eu.neverblink.linkml.schemaview.*
 
 import scala.collection.mutable
@@ -8,6 +10,12 @@ import scala.collection.mutable
 /** Builds the model of a crate from a schema. */
 private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: SchemaView) {
   import CrateBuilder.*
+
+  private given RustGeneratorOptions = options
+
+  /** The doc comment text of an element: its title and description, or `None` if it has neither. */
+  private def docText(element: CommonMetadata): Option[String] =
+    Option(DocLines(element)).filter(_.nonEmpty).map(_.mkString("\n"))
 
   def crate(name: String): Crate = {
     val types = sv.types.values.toSeq.sortBy(t => sv.elementOrder(t._type))
@@ -29,7 +37,7 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
       case s: RustClass.Struct => s.properties.map(_.range.fieldType)
       case _ => Nil
     })).flatMap(_.split("\\W+")).toSet
-    val chronoTypes = Seq("NaiveDate", "NaiveDateTime").filter(used)
+    val chronoTypes = Seq("NaiveDate", "DateTime", "FixedOffset").filter(used)
     val merge = classes.exists(_._1.cls.annotations.contains(mergeAnnotation))
     Crate(
       name,
@@ -40,7 +48,7 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
       subpropertyEnums,
       classes,
       traits,
-      baseImports(options.stubgen, merge) ++
+      baseImports(options.python == RustPython.Pyo3Stubs, merge, chronoTypes.nonEmpty) ++
         Option.when(chronoTypes.nonEmpty)(chrono.copy(objects = chronoTypes)),
       rootStruct,
       used(RustSupport.localizedTextName),
@@ -70,20 +78,38 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
 
   // Types
 
-  /** The Rust type of a value of [[t]]: the Rust type of its `base`, or the alias named after [[t]]
-    * if the `base` has no Rust type, or the Rust type of its `typeof` parent, or `String`.
-    */
-  private def typeTarget(t: TypeView): String = t._type.base match {
-    case Some(base) => baseTypes.getOrElse(base, RustRenamer.typeName(t))
-    case None => t._type.typeof.flatMap(p => sv.types.get(p.value)).fold("String")(typeTarget)
+  /** The Rust types of dates and datetimes, which the `date_type` option decides. */
+  private val (date, dateTime) = options.dateType match {
+    case RustDateType.Chrono => ("NaiveDate", "DateTime<FixedOffset>")
+    case RustDateType._String => ("String", "String")
   }
 
-  /** The target of the alias `pub type <t> = ...`: the Rust type of its `base`, or the Rust type of
-    * its `typeof` parent, or `String`. For example `pub type integer = isize;`.
-    */
-  private def aliasTarget(t: TypeView): String = t._type.base.flatMap(baseTypes.get).getOrElse {
-    t._type.typeof.flatMap(p => sv.types.get(p.value)).fold("String")(typeTarget)
+  /** The Rust type of the runtime type of [[t]], if it has one. */
+  private def baseType(t: TypeView): Option[String] = t.runtimeType match {
+    case StringType => Some("String")
+    case IntegerType => Some("i64")
+    case FloatType | DoubleType | DecimalType => Some("f64")
+    case BooleanType => Some("bool")
+    case DateType => Some(date)
+    case DateTimeType => Some(dateTime)
+    case LocalizedTextType => Some(RustSupport.localizedTextName)
+    case _ => None
   }
+
+  /** The Rust type of a value of [[t]]: the Rust type of its runtime type, or the alias named after
+    * [[t]] if it has a `base` without one, or the Rust type of its `typeof` parent, or `String`.
+    */
+  private def typeTarget(t: TypeView): String = baseType(t).getOrElse {
+    if t._type.base.isDefined then RustRenamer.typeName(t) else parentTarget(t)
+  }
+
+  /** The target of the alias `pub type <t> = ...`: the Rust type of its runtime type, or the Rust
+    * type of its `typeof` parent, or `String`. For example `pub type integer = i64;`.
+    */
+  private def aliasTarget(t: TypeView): String = baseType(t).getOrElse(parentTarget(t))
+
+  private def parentTarget(t: TypeView): String =
+    t._type.typeof.flatMap(p => sv.types.get(p.value)).fold("String")(typeTarget)
 
   /** The Rust type of a value of [[range]], which names a type, an enum or a class. */
   private def rustType(range: String): String =
@@ -99,13 +125,15 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
     */
   private def rustEnum(e: EnumView): RustEnum | TypeAlias =
     if !RustGenerator.definesEnum(e) then TypeAlias(RustRenamer.enumName(e), "String")
-    else
-      RustEnum(
-        RustRenamer.enumName(e),
-        unique(e._enum.permissibleValues.values.toSeq.map { pv =>
-          RustRenamer.permissibleValueName(e, pv) -> pv.text
-        }),
-      )
+    else {
+      val values = unique(e._enum.permissibleValues.values.toSeq.map { pv =>
+        RustRenamer.permissibleValueName(e, pv) -> pv.text
+      })
+      val descriptions = values.zip(e._enum.permissibleValues.values).flatMap { case ((v, _), pv) =>
+        docText(pv).map(v -> _)
+      }
+      RustEnum(RustRenamer.enumName(e), values, docText(e._enum), descriptions.toMap)
+    }
 
   /** Appends `_` to a variant name until it differs from the names before it. For example, `m`
     * after `M` becomes `M_`.
@@ -152,8 +180,8 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
   // Classes
 
   /** The classes with the `linkml:Any` URI and no slots. One of them becomes a struct that wraps a
-    * `serde_value::Value`, so that it reads any YAML or JSON value, and the others become aliases
-    * of it.
+    * `serde_json::Value`, so that it reads any YAML or JSON value, and the others become aliases of
+    * it.
     */
   private lazy val anyClasses: Seq[ClassView] =
     sv.sortedClasses.filter(c => c.isAny && classSlots(c).isEmpty)
@@ -220,6 +248,7 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
         RustRenamer.unionModuleName(cls),
         keyValue(cls),
         subtypeEnum(cls),
+        docText(cls.cls),
       )
     }
 
@@ -259,6 +288,7 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
       slot.slot.multivalued,
       sv.classes.get(slot.derivedRange.value).exists(inlinedAsDict),
       merge,
+      docText(slot.slot),
     )
   }
 
@@ -598,45 +628,37 @@ private object CrateBuilder {
   /** The annotation of a class that makes its struct derive `Merge`. */
   private val mergeAnnotation = "rust.linkml.io/generate/merge"
 
-  /** Rust types of LinkML-Py's types, by the `base` of a type. */
-  private val baseTypes: Map[String, String] = Map(
-    "int" -> "isize",
-    "float" -> "f64",
-    "str" -> "String",
-    "String" -> "String",
-    "bool" -> "bool",
-    "Bool" -> "bool",
-    "XSDDate" -> "NaiveDate",
-    "date" -> "NaiveDate",
-    "XSDDateTime" -> "NaiveDateTime",
-    "datetime" -> "NaiveDateTime",
-    "Decimal" -> "f64",
-    "LocalizedText" -> RustSupport.localizedTextName,
-  )
+  private val chrono = RustImport("chrono", version = Some("0.4.41"))
 
-  private val chrono = RustImport("chrono", version = Some("0.4.41"), features = Seq("serde"))
-
-  /** The `use` declarations of every generated crate, and its dependencies in `Cargo.toml`. */
-  private def baseImports(stubgen: Boolean, merge: Boolean): Seq[RustImport] =
+  /** The imports that a generated crate may need, with the crates they come from. The writer drops
+    * every import and dependency that the generated code doesn't use.
+    */
+  private def baseImports(stubgen: Boolean, merge: Boolean, chrono: Boolean): Seq[RustImport] =
     Seq(
-      RustImport("std::collections", Seq("HashMap")),
+      RustImport("std::collections", Seq("HashMap", "BTreeMap")),
+      // The pyo3 feature turns on serde, because PyO3 uses serde to read Python values
       RustImport(
         "pyo3",
         Seq("prelude::*", "FromPyObject"),
         Some("0.29.3"),
-        Seq("chrono"),
+        if chrono then Seq("chrono") else Nil,
         Some("pyo3"),
+        Seq("serde"),
       ),
+      // chrono supports serde only when its own serde feature is on
       RustImport(
         "serde",
-        Seq("Serialize", "Deserialize", "de::IntoDeserializer"),
+        Seq("Serialize", "Deserialize"),
         Some("1.0"),
         Seq("derive"),
         Some("serde"),
+        if chrono then Seq("chrono/serde") else Nil,
       ),
-      RustImport("serde-value", Seq("Value"), Some("0.7.0")),
-      RustImport("yaml_serde", version = Some("0.10"), feature = Some("serde"), alias = Some("_")),
-      RustImport("serde_path_to_error", version = Some("0.1.17"), feature = Some("serde")),
+      RustImport("serde_json", Seq("Value"), Some("1.0"), feature = Some("serde")),
+      // Only for the YAML loader that `handwritten_lib` puts in `lib.rs`
+      RustImport("yaml_serde", version = Some("0.10"), feature = Some("serde")),
+      // Adds the field path to errors when reading data from Python
+      RustImport("serde_path_to_error", version = Some("0.1.17"), feature = Some("pyo3")),
     ) ++ Option.when(stubgen)(
       RustImport(
         "pyo3-stub-gen",
@@ -660,5 +682,5 @@ private object CrateBuilder {
     )
 
   /** The Rust types that the trait getters don't treat as classes. */
-  private val primitives: Set[String] = Set("String", "bool", "f64", "isize")
+  private val primitives: Set[String] = Set("String", "bool", "f64", "i64")
 }

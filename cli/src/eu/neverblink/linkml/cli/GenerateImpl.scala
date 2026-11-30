@@ -352,7 +352,8 @@ object Rust extends SplitGenerate[RustOptions] {
   override protected def singleFileExtension: String = ".rs"
 
   override protected[cli] def writtenOnce(options: RustOptions): Set[String] =
-    if options.generator.handwrittenLib then Set("src/lib.rs") else Set.empty
+    Set("Cargo.toml", "pyproject.toml") ++
+      Option.when(options.generator.handwrittenLib)("src/lib.rs")
 
   override protected[cli] def generateSingle(options: RustOptions, out: OutputStream)(using
       SchemaView,

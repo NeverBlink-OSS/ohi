@@ -1,6 +1,6 @@
 package eu.neverblink.linkml.generator.rust
 
-import eu.neverblink.linkml.generator.options.RustGeneratorOptions
+import eu.neverblink.linkml.generator.options.{RustGeneratorOptions, RustPython}
 import eu.neverblink.linkml.generator.util.GeneratedHeader
 import eu.neverblink.linkml.schemaview.SchemaView
 
@@ -12,67 +12,114 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
 
   private val header = GeneratedHeader("//")
 
-  /** The files of the crate, by path. */
+  // The code for serde, PyO3 and type stubs is generated only when its option is on. PyO3 also
+  // needs the serde code.
+  private val pyo3 = options.python != RustPython.None
+  private val stubgen = options.python == RustPython.Pyo3Stubs
+  private val serde = options.serde || pyo3
+
+  /** The files of the crate, as pairs of path and content. The code of the options that are on is
+    * behind Cargo features. The code of the options that are off isn't generated.
+    */
   def crateFiles: Seq[(String, String)] = {
     val src = if options.handwrittenLib then "src/generated" else "src"
     val main = if options.handwrittenLib then "mod.rs" else "lib.rs"
-    Seq(
-      "Cargo.toml" -> cargoToml,
-      "pyproject.toml" -> pyprojectToml,
-      s"$src/$main" -> lib(singleFile = false),
-      s"$src/serde_utils.rs" -> (header + RustSupport.serdeUtils),
-      s"$src/poly.rs" -> poly,
-      s"$src/poly_containers.rs" -> (header + RustSupport.polyContainers),
-    ) ++ Option.when(options.stubgen)(s"$src/stub_utils.rs" -> (header + RustSupport.stubUtils)) ++
-      Option.when(options.stubgen)("src/bin/stub_gen.rs" -> stubGen) ++
-      Option.when(options.handwrittenLib)("src/lib.rs" -> libShim)
+    val features = crateFeatures
+    val code = (Seq(s"$src/$main" -> lib(singleFile = false, features)) ++
+      Option.when(serde)(s"$src/serde_utils.rs" -> (header + RustSupport.serdeUtils)) ++ Seq(
+        s"$src/poly.rs" -> poly,
+        s"$src/poly_containers.rs" -> (header + RustSupport.polyContainers),
+      ) ++ Option.when(stubgen)(s"$src/stub_utils.rs" -> (header + RustSupport.stubUtils)) ++
+      Option.when(stubgen)("src/bin/stub_gen.rs" -> stubGen) ++
+      Option.when(options.handwrittenLib)("src/lib.rs" -> libShim))
+      .map((path, text) => path -> CfgResolver.resolve(text, features))
+    (Seq("Cargo.toml" -> cargoToml(code.map(_._2))) ++
+      Option.when(pyo3)("pyproject.toml" -> pyprojectToml)) ++ code
   }
 
-  /** The whole crate as one file, with the serde helpers inline and without the traits. */
-  def singleFile: String = lib(singleFile = true)
+  /** The whole crate as one file, with the serde helpers in it and without the traits. The file
+    * goes into a crate of your own, so it has no Cargo features: it has the code of the options
+    * that are on, and not of the others.
+    */
+  def singleFile: String =
+    CfgResolver.resolve(lib(singleFile = true, singleFileFeatures), singleFileFeatures)
 
-  private def lib(singleFile: Boolean): String = {
+  private def singleFileFeatures: Map[String, Boolean] =
+    Map("serde" -> serde, "pyo3" -> pyo3, "stubgen" -> stubgen)
+
+  /** The features that are off. Their code is removed from the crate. */
+  private def crateFeatures: Map[String, Boolean] = singleFileFeatures.filterNot(_._2)
+
+  /** The crates that [[code]] refers to. */
+  def dependencies(code: Seq[String]): Seq[RustImport] =
+    crate.imports.filter(_.version.isDefined).distinctBy(_.crate).filter { i =>
+      val name = i.crate.replace('-', '_')
+      code.exists(c => c.contains(s"$name::") || c.contains(s"use $name"))
+    }
+
+  /** `lib.rs`, or the single file. It imports only what the code still uses once the conditions on
+    * [[features]] are resolved.
+    */
+  private def lib(singleFile: Boolean, features: Map[String, Boolean]): String = {
+    val body = StringBuilder("// Types\n\n")
+    crate.types.foreach((_, t) => body ++= typeAlias(t))
+    if crate.usesLocalizedText then body ++= "\n" ++= RustSupport.localizedText
+    if crate.slots.nonEmpty then {
+      body ++= "\n/// A type alias for each slot.\npub mod slots {\n"
+      body ++= "    #[allow(unused_imports)]\n    use super::*;\n\n"
+      crate.slots.foreach((_, s) => body ++= "    " ++= typeAlias(s))
+      body ++= "}\n"
+    }
+    body ++= "\n// Enums\n\n"
+    crate.enums.foreach {
+      case (_, e: RustEnum) => body ++= rustEnum(e) ++= "\n"
+      case (_, t: TypeAlias) => body ++= typeAlias(t) ++= "\n"
+    }
+    crate.subpropertyEnums.foreach((_, e) => body ++= rustEnum(e) ++= "\n")
+    body ++= "// Classes\n\n"
+    crate.classes.foreach((_, c) => body ++= rustClass(c) ++= "\n")
+    val structs = crate.classes.collect { case (_, s: RustClass.Struct) => s }
+    if structs.exists(_.merge) then body ++= RustSupport.overwriteExceptNone
+    if structs.exists(_.properties.exists(p => p.merge && mergeStrategy(p) == optionMapMerge)) then
+      body ++= RustSupport.optionMapOverwrite
+    if stubgen then
+      body ++= "\n#[cfg(feature = \"stubgen\")]\ndefine_stub_info_gatherer!(stub_info);\n"
+    if pyo3 then body ++= pyModule(structs)
+    val code = CfgResolver.resolve(body.result(), features)
+
     val out = StringBuilder(header)
     out ++= "\n#![allow(non_camel_case_types)]\n\n"
+    // Not every schema uses every helper, and the unused ones must not cause warnings
     if singleFile then
-      out ++= s"#[cfg(feature = \"serde\")]\nmod serde_utils {\n${RustSupport.serdeUtils}}\n"
+      out ++= "#[cfg(feature = \"serde\")]\n#[allow(dead_code)]\n" ++=
+        s"mod serde_utils {\n${RustSupport.serdeUtils}}\n"
     else {
-      out ++= "#[cfg(feature = \"serde\")]\nmod serde_utils;\npub mod poly;\npub mod poly_containers;\n"
-      if options.stubgen then out ++= "#[cfg(feature = \"stubgen\")]\npub mod stub_utils;\n"
+      out ++= "#[cfg(feature = \"serde\")]\n#[allow(dead_code)]\nmod serde_utils;\n"
+      out ++= "pub mod poly;\npub mod poly_containers;\n"
+      if stubgen then out ++= "#[cfg(feature = \"stubgen\")]\npub mod stub_utils;\n"
     }
     out ++= "\n"
-    crate.imports.foreach(i => out ++= useLine(i))
-    out ++= "use std::collections::BTreeMap;\n\n// Types\n\n"
-    crate.types.foreach((_, t) => out ++= typeAlias(t))
-    if crate.usesLocalizedText then out ++= "\n" ++= RustSupport.localizedText
-    out ++= "\n// Slots\n\n"
-    crate.slots.foreach((_, s) => out ++= typeAlias(s))
-    out ++= "\n// Enums\n\n"
-    crate.enums.foreach {
-      case (_, e: RustEnum) => out ++= rustEnum(e) ++= "\n"
-      case (_, t: TypeAlias) => out ++= typeAlias(t) ++= "\n"
-    }
-    crate.subpropertyEnums.foreach((_, e) => out ++= rustEnum(e) ++= "\n")
-    out ++= "// Classes\n\n"
-    crate.classes.foreach((_, c) => out ++= rustClass(c) ++= "\n")
-    val structs = crate.classes.collect { case (_, s: RustClass.Struct) => s }
-    if structs.exists(_.merge) then out ++= RustSupport.overwriteExceptNone
-    if structs.exists(_.properties.exists(p => p.merge && mergeStrategy(p) == optionMapMerge)) then
-      out ++= RustSupport.optionMapOverwrite
-    if options.stubgen then
-      out ++= "\n#[cfg(feature = \"stubgen\")]\ndefine_stub_info_gatherer!(stub_info);\n"
-    if options.pyo3 then out ++= pyModule(structs)
+    val uses = code.linesIterator.filterNot(_.trim.startsWith("//")).mkString("\n")
+    crate.imports.foreach(i => out ++= useLine(i, uses))
+    out ++= "\n" ++= code
     out.result()
   }
 
-  private def useLine(i: RustImport): String = {
+  /** A `use` line for the objects of an import that [[code]] uses, or an empty string if it uses
+    * none of them.
+    */
+  private def useLine(i: RustImport, code: String): String = {
     val module = i.module.replace('-', '_')
-    val path = i.objects match {
-      case Seq() => module + i.alias.fold("")(a => s" as $a")
-      case Seq(one) => s"$module::$one"
-      case many => s"$module::{${many.mkString(", ")}}"
+    val objects = i.objects.filter {
+      case "prelude::*" => code.contains("feature = \"pyo3\"")
+      case o => namesWithoutPath(code, o.split("::").last)
     }
-    featureGate(i.feature) + s"use $path;\n"
+    val path = objects match {
+      case Seq() => None
+      case Seq(one) => Some(s"$module::$one")
+      case many => Some(s"$module::{${many.mkString(", ")}}")
+    }
+    path.fold("")(p => featureGate(i.feature) + s"use $p;\n")
   }
 
   private def typeAlias(t: TypeAlias): String = s"pub type ${t.name} = ${t.target};\n"
@@ -93,7 +140,8 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
   private def rustEnum(e: RustEnum): String = {
     val name = e.name
     val variants = e.values.map((v, text) =>
-      s"    #[cfg_attr(feature = \"serde\", serde(rename = ${rustString(text)}))]\n    $v,\n",
+      doc(e.valueDescriptions.get(v), "    ") +
+        s"    #[cfg_attr(feature = \"serde\", serde(rename = ${rustString(text)}))]\n    $v,\n",
     ).mkString
     val display =
       e.values.map((v, text) => s"            $name::$v => f.write_str(${rustString(text)}),\n")
@@ -106,7 +154,7 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
     }.mkString
     val literals = e.values.map((_, text) => text.replace("'", "\\'"))
     val stubType = rustString(literals.mkString("typing.Literal['", "', '", "']"))
-    s"""#[derive(Debug, Clone, PartialEq)]
+    doc(e.description) + s"""#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
        |#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
        |pub enum $name {
        |$variants}
@@ -228,15 +276,18 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
 
   private def struct(s: RustClass.Struct): String = {
     val name = s.name
-    val out = StringBuilder()
-    out ++= "#[derive(Debug, Clone, PartialEq)]\n"
+    val out = StringBuilder(doc(s.description))
+    // Only a struct whose fields are all optional can derive Default
+    val derives = if s.properties.forall(_.range.optional) then ", Default" else ""
+    out ++= s"#[derive(Debug, Clone, PartialEq$derives)]\n"
     out ++= "#[cfg_attr(feature = \"serde\", derive(Serialize, Deserialize))]\n"
-    if options.stubgen then out ++= "#[cfg_attr(feature = \"stubgen\", gen_stub_pyclass)]\n"
+    if stubgen then out ++= "#[cfg_attr(feature = \"stubgen\", gen_stub_pyclass)]\n"
     out ++= "#[cfg_attr(feature = \"pyo3\", pyclass(subclass, get_all, set_all, from_py_object))]\n"
     if s.merge then out ++= "#[derive(Merge)]\n"
     out ++= s"pub struct $name {\n"
     out ++= s.properties.map(p => indent(property(p))).mkString(",\n")
     out ++= (if s.properties.isEmpty then "}\n" else "\n}\n")
+    out ++= constructor(s)
     if s.properties.nonEmpty then {
       // The required parameters come first, as Python needs the ones with defaults last
       val params = s.properties.filterNot(_.range.optional) ++ s.properties.filter(_.range.optional)
@@ -247,14 +298,15 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
         p.range.constructorConversion(p.name).map(c => s"        let ${p.name} = $c;\n"),
       ).mkString
       val stubMethods =
-        if options.stubgen then "#[cfg_attr(feature = \"stubgen\", gen_stub_pymethods)]\n" else ""
+        if stubgen then "#[cfg_attr(feature = \"stubgen\", gen_stub_pymethods)]\n" else ""
       out ++= s"""
          |#[cfg(feature = "pyo3")]
          |$stubMethods#[pymethods]
          |impl $name {
          |    #[new]
          |    #[pyo3(signature = ($signature))]
-         |    pub fn new($arguments) -> Self {
+         |    #[allow(clippy::too_many_arguments)]
+         |    fn py_new($arguments) -> Self {
          |$conversions        $name { ${params.map(_.name).mkString(", ")} }
          |    }
          |}
@@ -271,8 +323,29 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
     out.result()
   }
 
+  /** A `new` function that takes the required fields and sets the optional ones to `None`. */
+  private def constructor(s: RustClass.Struct): String = {
+    val required = s.properties.filterNot(_.range.optional)
+    val parameters = required.map(p => s"${p.name}: ${p.range.fieldType}").mkString(", ")
+    val fields = s.properties.map(p => if p.range.optional then s"${p.name}: None" else p.name)
+    val value =
+      if fields.isEmpty then s"${s.name} {}" else s"${s.name} { ${fields.mkString(", ")} }"
+    val description =
+      if required.isEmpty then s"/// A `${s.name}` with all its fields set to `None`."
+      else s"/// A `${s.name}` with the given required fields, and the optional ones set to `None`."
+    val allow = if required.sizeIs > 7 then "    #[allow(clippy::too_many_arguments)]\n" else ""
+    s"""
+       |impl ${s.name} {
+       |    $description
+       |$allow    pub fn new($parameters) -> Self {
+       |        $value
+       |    }
+       |}
+       |""".stripMargin
+  }
+
   private def property(p: RustProperty): String = {
-    val out = StringBuilder()
+    val out = StringBuilder(doc(p.description))
     if p.merge then out ++= s"#[merge(${mergeStrategy(p)})]\n"
     val optional = if p.range.optional then "_optional" else ""
     def serdeWith(helper: String) =
@@ -289,21 +362,18 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
         )
       case (true, Some(Container.Mapping), SlotInline.Inline) =>
         out ++= serdeWith("inlined_dict_map")
+      // Reading also accepts a single value instead of a list. Writing always writes a list.
       case (false, Some(Container.List), SlotInline.Primitive) =>
-        out ++= serdeWith("primitive_list_or_single_value")
+        out ++= serdeAttribute(
+          s"deserialize_with = \"serde_utils::deserialize_primitive_list_or_single_value$optional\"",
+        )
       case _ =>
     }
-    if p.multivalued || !p.required then out ++= serdeAttribute("default")
+    // A required field must be in the data, and is always written, even as an empty list
+    if p.range.optional then out ++= serdeAttribute("default")
     p.rename.foreach(r => out ++= serdeAttribute(s"rename = ${rustString(r)}"))
     p.alias.foreach(a => out ++= serdeAttribute(s"alias = ${rustString(a)}"))
-    val skip =
-      if p.range.optional then Some("Option::is_none")
-      else
-        p.range.container.map {
-          case Container.List => "Vec::is_empty"
-          case Container.Mapping => "HashMap::is_empty"
-        }
-    skip.foreach(f => out ++= serdeAttribute(s"skip_serializing_if = \"$f\""))
+    if p.range.optional then out ++= serdeAttribute("skip_serializing_if = \"Option::is_none\"")
     out ++= s"pub ${p.name}: ${p.range.fieldType}"
     out.result()
   }
@@ -312,23 +382,18 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
     s"#[cfg_attr(feature = \"serde\", serde($attribute))]\n"
 
   private def keyValue(name: String, kv: KeyValue): String = {
-    def insertKey = s"""        let key_value = serde_value::to_value(k.clone())
+    def insertKey = s"""        let key_value = serde_json::to_value(&k)
        |            .map_err(|e| format!("unable to serialize key: {}", e))?;
-       |        map.insert(Value::String(${rustString(kv.keySerdeName)}.into()), key_value);
+       |        map.insert(${rustString(kv.keySerdeName)}.into(), key_value);
        |""".stripMargin
-    val deserialize = """        let de = Value::Map(map).into_deserializer();
-       |        match serde_path_to_error::deserialize(de) {
-       |            Ok(ok) => Ok(ok),
-       |            Err(e) => Err(format!("at `{}`: {}", e.path(), e.inner())),
-       |        }
-       |""".stripMargin
+    val deserialize = "        Self::deserialize(Value::Object(map)).map_err(|e| e.to_string())\n"
     val keyed = (kv.keySerdeName +: kv.keyAliases)
-      .map(k => s"map.contains_key(&Value::String(${rustString(k)}.into()))").mkString(" || ")
+      .map(k => s"map.contains_key(${rustString(k)})").mkString(" || ")
     val fromSimple = kv.simpleValue match {
       case Some(value) =>
         s"""    fn from_pair_simple(k: Self::Key, v: Value) -> Result<Self, Self::Error> {
-           |        let mut map: BTreeMap<Value, Value> = BTreeMap::new();
-           |$insertKey        map.insert(Value::String(${rustString(value.serdeName)}.into()), v);
+           |        let mut map = serde_json::Map::new();
+           |$insertKey        map.insert(${rustString(value.serdeName)}.into(), v);
            |$deserialize    }
            |
            |    fn simple_value(&self) -> Option<&Self::Value> {
@@ -339,7 +404,7 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
            |""".stripMargin
       case None if kv.fromEmpty =>
         s"""    fn from_pair_simple(k: Self::Key, _v: Value) -> Result<Self, Self::Error> {
-           |        let mut map: BTreeMap<Value, Value> = BTreeMap::new();
+           |        let mut map = serde_json::Map::new();
            |$insertKey$deserialize    }
            |""".stripMargin
       case None =>
@@ -361,28 +426,23 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
        |
        |    fn from_pair_mapping(k: Self::Key, v: Value) -> Result<Self, Self::Error> {
        |        let mut map = match v {
-       |            Value::Map(m) => m,
+       |            Value::Object(m) => m,
        |            _ => return Err("ClassDefinition must be a mapping".into()),
        |        };
-       |        let key_value = serde_value::to_value(k.clone())
-       |            .map_err(|e| format!("unable to serialize key: {}", e))?;
        |        // Insert the key, unless the object has it already, under its name or its alias
-       |        let already_keyed = $keyed;
-       |        if !already_keyed {
-       |            map.insert(Value::String(${rustString(kv.keySerdeName)}.into()), key_value);
+       |        if !($keyed) {
+       |            let key_value = serde_json::to_value(&k)
+       |                .map_err(|e| format!("unable to serialize key: {}", e))?;
+       |            map.insert(${rustString(kv.keySerdeName)}.into(), key_value);
        |        }
        |$deserialize    }
        |
        |$fromSimple
        |    fn compact_value(&self) -> Option<Value> {
-       |        let value = match serde_value::to_value(self) {
-       |            Ok(v) => v,
-       |            Err(_) => return None,
-       |        };
-       |        match value {
-       |            Value::Map(mut map) => {
-       |                map.remove(&Value::String(${rustString(kv.keySerdeName)}.into()));
-       |                Some(Value::Map(map))
+       |        match serde_json::to_value(self) {
+       |            Ok(Value::Object(mut map)) => {
+       |                map.remove(${rustString(kv.keySerdeName)});
+       |                Some(Value::Object(map))
        |            }
        |            _ => None,
        |        }
@@ -452,14 +512,14 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
          |#[cfg(feature = "serde")]
          |impl serde_utils::InlinedPair for $name {
          |    type Key = $keyType;
-         |    type Value = serde_value::Value;
+         |    type Value = Value;
          |    type Error = String;
          |
-         |    fn from_pair_mapping(k: $keyType, v: serde_value::Value) -> Result<Self, String> {
+         |    fn from_pair_mapping(k: $keyType, v: Value) -> Result<Self, String> {
          |$fromMapping        Err("none of the variants matched the mapping form".into())
          |    }
          |
-         |    fn from_pair_simple(k: $keyType, v: serde_value::Value) -> Result<Self, String> {
+         |    fn from_pair_simple(k: $keyType, v: Value) -> Result<Self, String> {
          |$fromSimple        Err("none of the variants support the primitive form".into())
          |    }
          |
@@ -484,10 +544,7 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
       e.variants.flatMap(e.designatorValues).map(v => s"            ${rustString(v)},\n").mkString
     val arms = e.variants.map { v =>
       val values = e.designatorValues(v).map(rustString).mkString(" | ")
-      s"""            $values => $v::deserialize(
-         |                serde_value::ValueDeserializer::<D::Error>::new(value),
-         |            )
-         |            .map($name::$v),
+      s"""            $values => $v::deserialize(value).map($name::$v).map_err(D::Error::custom),
          |""".stripMargin
     }.mkString
     val serialize =
@@ -514,15 +571,10 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
        |        // Read the whole value first, so that the struct of the variant can read the
        |        // designator too
        |        let value = Value::deserialize(deserializer)?;
-       |        let tag = match &value {
-       |            Value::Map(map) => map
-       |                .get(&Value::String(${rustString(designator)}.to_string()))
-       |                .and_then(|v| match v {
-       |                    Value::String(s) => Some(s.clone()),
-       |                    _ => None,
-       |                }),
-       |            _ => None,
-       |        };
+       |        let tag = value
+       |            .get(${rustString(designator)})
+       |            .and_then(Value::as_str)
+       |            .map(str::to_owned);
        |        let tag = tag.ok_or_else(|| D::Error::missing_field(${rustString(designator)}))?;
        |
        |        match tag.as_str() {
@@ -696,8 +748,10 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
 
   // Other files
 
-  private def cargoToml: String = {
-    val dependencies = crate.imports.filter(_.version.isDefined).distinctBy(_.crate).map { i =>
+  /** `Cargo.toml`, with only the dependencies that [[code]] uses. */
+  private def cargoToml(code: Seq[String]): String = {
+    val used = dependencies(code)
+    val dependencyLines = used.map { i =>
       val version = s"version = \"${i.version.get}\""
       val features =
         if i.features.isEmpty then ""
@@ -706,17 +760,17 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
       if features.isEmpty && optional.isEmpty then s"${i.crate} = \"${i.version.get}\"\n"
       else s"${i.crate} = { $version$features$optional }\n"
     }.mkString
-    val defaults = Seq("pyo3" -> options.pyo3, "serde" -> options.serde).collect { case (f, true) =>
+    val defaults = Seq("pyo3" -> pyo3, "serde" -> serde).collect { case (f, true) =>
       s"\"$f\""
     }
-    val features = crate.imports.flatMap(i => i.feature.map(_ -> i)).groupMap(_._1)(_._2).toSeq
+    val features = used.flatMap(i => i.feature.map(_ -> i)).groupMap(_._1)(_._2).toSeq
       .sortBy((f, _) => crate.imports.indexWhere(_.feature.contains(f)))
       .map { (feature, imports) =>
         val enabled = imports.map(i => s"dep:${i.crate}") ++ imports.flatMap(_.featureDependencies)
         s"$feature = [${enabled.distinct.map(e => s"\"$e\"").mkString(", ")}]\n"
       }.mkString
-    val crateType = if options.pyo3 then "[\"cdylib\", \"rlib\"]" else "[\"lib\"]"
-    s"""${GeneratedHeader("#")}
+    val crateType = if pyo3 then "[\"cdylib\", \"rlib\"]" else "[\"lib\"]"
+    s"""${tomlHeader}
        |[package]
        |name = "${crate.name}"
        |version = "${crate.version}"
@@ -727,14 +781,22 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
        |crate-type = $crateType
        |
        |[dependencies]
-       |$dependencies
+       |$dependencyLines
        |[features]
        |default = [${defaults.mkString(", ")}]
        |$features""".stripMargin
   }
 
+  /** The header of `Cargo.toml` and `pyproject.toml`. You are expected to change these files, for
+    * example to add the metadata that publishing a crate needs, so this isn't the header of
+    * generated files: `--clean` deletes the files that have that one.
+    */
+  private def tomlHeader: String =
+    "# This file is generated only once, so you can change it. To generate it again, delete it\n" +
+      "# and run the generator.\n"
+
   private def pyprojectToml: String =
-    s"""${GeneratedHeader("#")}
+    s"""$tomlHeader
        |[project]
        |name = "${crate.name}"
        |version = "${crate.version}"
@@ -779,7 +841,7 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
          |""".stripMargin
     }
     val module =
-      if !options.pyo3 then ""
+      if !pyo3 then ""
       else {
         val addLoader = crate.rootStruct.fold("") { root =>
           s"""    #[cfg(all(feature = "serde", feature = "pyo3"))]
@@ -824,8 +886,30 @@ private object RustWriter {
       case _ => "skip"
     }
 
+  /** Whether [[code]] has [[name]] as a whole word that isn't part of a path, so not after `::`.
+    * This doesn't use a regex, because Scala.js doesn't support look-behind.
+    */
+  private def namesWithoutPath(code: String, name: String): Boolean = {
+    def word(c: Char) = c.isLetterOrDigit || c == '_'
+    var at = code.indexOf(name)
+    while at >= 0 do {
+      val end = at + name.length
+      val before = at > 0 && (word(code(at - 1)) || code(at - 1) == ':')
+      val after = end < code.length && word(code(end))
+      if !before && !after then return true
+      at = code.indexOf(name, at + 1)
+    }
+    false
+  }
+
   private def featureGate(feature: Option[String]): String =
     feature.fold("")(f => s"#[cfg(feature = \"$f\")]\n")
+
+  /** [[description]] as `///` doc comment lines, each starting with [[indentation]]. */
+  private def doc(description: Option[String], indentation: String = ""): String =
+    description.map(_.trim).filter(_.nonEmpty).fold("") { text =>
+      text.linesIterator.map(l => s"$indentation///${if l.isBlank then "" else " " + l}\n").mkString
+    }
 
   /** [[text]] indented by four spaces, except empty lines. */
   private def indent(text: String): String =

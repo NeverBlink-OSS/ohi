@@ -10,40 +10,46 @@ import eu.neverblink.linkml.runtime.*
   * @param crateName
   *   The name of the crate and of its Python module. It must be a Rust identifier. If unset, the
   *   schema's name is used, with every character that can't be in an identifier replaced by `_`.
+  * @param dateType
+  *   The Rust types for `date` and `datetime` values.
   * @param expandSubpropertyOf
   *   Whether the type of a slot with `subproperty_of: X` is an enum with a variant for `X` and for
   *   each descendant of `X`. Otherwise, its type is the Rust type of its range.
   * @param handwrittenLib
   *   Whether to put the generated code in `src/generated/`, and leave `src/lib.rs` for code of your
   *   own. `src/lib.rs` is only written when it doesn't exist yet.
-  * @param pyo3
-  *   Whether the `pyo3` feature of the crate is on by default, and the crate is a Python extension
-  *   module with a `#[pymodule]` function. The PyO3 code of the classes is always generated.
+  * @param metadataLanguage
+  *   The language of the titles and descriptions in the output, for schemas with text in more than
+  *   one language.
+  * @param python
+  *   Which Python bindings to generate. PyO3 needs the serde code, so `pyo3` and `pyo3_stubs` also
+  *   generate it.
   * @param serde
-  *   Whether the `serde` feature of the crate is on by default. The code for it is always
-  *   generated.
-  * @param stubgen
-  *   Whether to generate the code for Python type stubs, behind the `stubgen` feature, and the
-  *   `stub_gen` program that writes them.
+  *   Whether to generate the code that loads and dumps the data with serde. In a crate, it is
+  *   behind the `serde` feature, which is on by default.
   * @see
   *   From schema: https://linkml.ohi.dev/model/converter/generator/rust
   */
 final case class RustGeneratorOptions(
     @named("crate_name")
     crateName: Option[String] = None,
+    @named("date_type")
+    @serializeDefault
+    dateType: RustDateType = RustDateType.Chrono,
     @named("expand_subproperty_of")
     @serializeDefault
     expandSubpropertyOf: Boolean = true,
     @named("handwritten_lib")
     @serializeDefault
     handwrittenLib: Boolean = false,
+    @named("metadata_language")
     @serializeDefault
-    pyo3: Boolean = false,
+    metadataLanguage: String = "en",
     @serializeDefault
-    serde: Boolean = false,
+    python: RustPython = RustPython.None,
     @serializeDefault
-    stubgen: Boolean = true,
-) {
+    serde: Boolean = true,
+) extends MetadataLanguageOptions {
 
   /** Fill in the slots that have an `equals_expression` with their computed values, and check that
     * the values already present agree with what their expressions infer.
@@ -52,7 +58,7 @@ final case class RustGeneratorOptions(
     *   if a slot's value contradicts the value inferred for it, or if an expression references a
     *   slot that has no value
     */
-  def infer(): RustGeneratorOptions =
+  override def infer(): RustGeneratorOptions =
     this
 
   override def hashCode: Int = _root_.scala.util.hashing.MurmurHash3.caseClassHash(this)

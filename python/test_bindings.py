@@ -807,7 +807,7 @@ class GeneratorTest(unittest.TestCase):
         files = self.schema.rust(crate_name="people", serde=True)
         self.assertIn("pub struct Person {", files["src/lib.rs"])
         self.assertIn('default = ["serde"]', files["Cargo.toml"])
-        self.assertNotIn("src/bin/stub_gen.rs", self.schema.rust(stubgen=False))
+        self.assertNotIn("src/bin/stub_gen.rs", self.schema.rust(python="pyo3"))
 
     def test_an_unexported_function_cannot_be_called(self):
         # Each generator is its own exported symbol now, so a name that does not exist fails at the

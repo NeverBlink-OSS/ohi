@@ -125,7 +125,11 @@ class GenerateSpec extends AnyWordSpec, Matchers {
                 os.write.over(existing / rel, filler, createFolders = true),
               )
               run(existing)
-              snapshot(existing) shouldBe expected
+              // Except Cargo.toml, which the generator writes only when it doesn't exist yet
+              val kept = if name == "rust" then Set(os.SubPath("Cargo.toml")) else Set.empty
+              snapshot(existing) shouldBe expected.map((rel, text) =>
+                rel -> (if kept(rel) then filler else text),
+              )
             } finally os.remove.all(dir)
           }
         }
@@ -558,15 +562,19 @@ class GenerateSpec extends AnyWordSpec, Matchers {
           Rust.runTestCommandWithExitCode(List("generate", "rust") ++ args ++ paths)
         }
 
-      "keep a lib.rs of your own with --handwritten-lib" in {
+      "keep a lib.rs and a Cargo.toml of your own with --handwritten-lib" in {
         val dir = os.temp.dir(prefix = "linkml-generate-rust")
         try {
           os.write(dir / "src" / "lib.rs", "pub mod generated;\n", createFolders = true)
           os.write(dir / "src" / "generated" / "mod.rs", "old\n", createFolders = true)
+          os.write(dir / "Cargo.toml", "[package]\nname = \"mine\"\n")
           val (_, err, code) = rust("--handwritten-lib", "--to", dir.toString)
           withClue(s"stderr was: $err\n")(code shouldBe 0)
           os.read(dir / "src" / "lib.rs") shouldBe "pub mod generated;\n"
+          os.read(dir / "Cargo.toml") shouldBe "[package]\nname = \"mine\"\n"
           os.read(dir / "src" / "generated" / "mod.rs") should include("pub struct Root {")
+          // pyproject.toml comes only with Python bindings
+          os.exists(dir / "pyproject.toml") shouldBe false
         } finally os.remove.all(dir)
       }
 

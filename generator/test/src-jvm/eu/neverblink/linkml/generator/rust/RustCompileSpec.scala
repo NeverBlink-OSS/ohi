@@ -1,6 +1,6 @@
 package eu.neverblink.linkml.generator.rust
 
-import eu.neverblink.linkml.generator.options.RustGeneratorOptions
+import eu.neverblink.linkml.generator.options.{RustGeneratorOptions, RustPython}
 import eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}
 import eu.neverblink.linkml.tests.{ModelCatalogue, ModelCatalogueSpec, Resources}
 import org.scalatest.matchers.should.Matchers
@@ -8,7 +8,7 @@ import org.scalatest.wordspec.AnyWordSpec
 
 import scala.util.Try
 
-/** Compiles the generated Rust with cargo, with all its features, and runs Rust tests on it:
+/** Generates Rust with serde and PyO3 on, compiles it with cargo, and runs Rust tests on it:
   *   - a crate for each catalogue model, which loads the valid JSON data of the model, dumps it,
   *     and loads the dump again
   *   - the crate of the metamodel, which loads the schemas of the catalogue
@@ -68,9 +68,16 @@ class RustCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
       tests: Seq[(String, String)],
       options: RustGeneratorOptions = RustGeneratorOptions(),
   ): Crate = {
+    // The tests read and write YAML, so they need yaml_serde, which the crates themselves don't
     val files = Try(
-      RustGenerator(using sv).generateFiles(options.copy(crateName = Some(name), serde = true)) ++
-        tests,
+      RustGenerator(using sv)
+        .generateFiles(
+          options.copy(crateName = Some(name), serde = true, python = RustPython.Pyo3Stubs),
+        )
+        .map {
+          case ("Cargo.toml", text) => "Cargo.toml" -> (text + testDependencies)
+          case file => file
+        } ++ tests,
     )
     val testNames = tests.flatMap((_, code) => testPattern.findAllMatchIn(code).map(_.group(1)))
     Crate(name, files, testNames)
@@ -125,7 +132,26 @@ class RustCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
     )
   }
 
-  private lazy val crates: Seq[Crate] = catalogueCrates ++ (metamodelCrate +: featureCrates)
+  /** A crate with the `inlining` schema generated as one `.rs` file. It must compile without
+    * warnings.
+    */
+  private lazy val singleFileCrate: Crate = {
+    val name = "single_file"
+    val feature = Features.all.find(_.name == "inlining").get
+    val test = feature.test.replace("use inlining::", s"use $name::")
+    val files = Try(
+      Seq(
+        "Cargo.toml" -> singleFileManifest(name),
+        "src/lib.rs" -> "#![deny(warnings)]\n\npub mod model;\npub use model::*;\n",
+        "src/model.rs" -> RustGenerator(using load(feature.schema)).serialize(),
+        s"tests/$name.rs" -> test,
+      ),
+    )
+    Crate(name, files, testPattern.findAllMatchIn(test).map(_.group(1)).toSeq)
+  }
+
+  private lazy val crates: Seq[Crate] =
+    catalogueCrates ++ (metamodelCrate +: singleFileCrate +: featureCrates)
 
   /** The errors of `cargo check` by crate, the result of each Rust test by name, and the output of
     * both commands.
@@ -244,6 +270,11 @@ class RustCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
       for test <- metamodelCrate.tests do s"passes $test" in checkTest(metamodelCrate, test)
     }
 
+    "generate one file that compiles without warnings" which {
+      "compiles" in checkCompiles(singleFileCrate)
+      for test <- singleFileCrate.tests do s"passes $test" in checkTest(singleFileCrate, test)
+    }
+
     for c <- featureCrates do
       s"generate a compiling crate for '${c.name}'" which {
         "compiles" in checkCompiles(c)
@@ -253,6 +284,28 @@ class RustCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
 }
 
 object RustCompileSpec {
+  private val testDependencies =
+    "\n[dev-dependencies]\nyaml_serde = \"0.10\"\nserde_json = \"1.0\"\n"
+
+  /** The `Cargo.toml` of the crate with one `.rs` file. The code has no Cargo features, but the
+    * crate declares `serde` anyway, as the tests are run with `--features serde`.
+    */
+  private def singleFileManifest(name: String): String =
+    s"""[package]
+       |name = "$name"
+       |version = "0.0.0"
+       |edition = "2021"
+       |
+       |[dependencies]
+       |chrono = { version = "0.4.41", features = ["serde"] }
+       |serde = { version = "1.0", features = ["derive"] }
+       |serde_json = "1.0"
+       |$testDependencies
+       |[features]
+       |default = ["serde"]
+       |serde = []
+       |""".stripMargin
+
   private val testPattern = """#\[test\]\s*fn (\w+)""".r
 
   /** A `path:line:column: error...` line of `cargo check --message-format=short`. */

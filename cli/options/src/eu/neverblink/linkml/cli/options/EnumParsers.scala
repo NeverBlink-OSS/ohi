@@ -95,6 +95,23 @@ object EnumParsers {
     ),
   )
 
+  given ArgParser[RustDateType] = parser(
+    "rust date type",
+    Seq(
+      RustDateType.Chrono -> Seq("chrono"),
+      RustDateType._String -> Seq("string"),
+    ),
+  )
+
+  given ArgParser[RustPython] = parser(
+    "rust python",
+    Seq(
+      RustPython.None -> Seq("none"),
+      RustPython.Pyo3 -> Seq("pyo3"),
+      RustPython.Pyo3Stubs -> Seq("pyo3_stubs"),
+    ),
+  )
+
   given ArgParser[ScalaErrorHandling] = parser(
     "scala error handling",
     Seq(

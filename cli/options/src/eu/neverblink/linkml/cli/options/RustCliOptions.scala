@@ -4,6 +4,7 @@
 package eu.neverblink.linkml.cli.options
 
 import caseapp.*
+import eu.neverblink.linkml.cli.options.EnumParsers.given
 import eu.neverblink.linkml.generator.options.*
 
 /** The command line options of [[RustGeneratorOptions]]. */
@@ -12,6 +13,8 @@ final case class RustCliOptions(
       "The name of the crate and of its Python module. It must be a Rust identifier. If unset, the schema's name is used, with every character that can't be in an identifier replaced by `_`.",
     )
     crateName: Option[String] = None,
+    @HelpMessage("The Rust types for `date` and `datetime` values. Default: chrono")
+    dateType: RustDateType = RustDateType.Chrono,
     @HelpMessage(
       "Whether the type of a slot with `subproperty_of: X` is an enum with a variant for `X` and for each descendant of `X`. Otherwise, its type is the Rust type of its range. Default: true",
     )
@@ -21,28 +24,29 @@ final case class RustCliOptions(
     )
     handwrittenLib: Boolean = false,
     @HelpMessage(
-      "Whether the `pyo3` feature of the crate is on by default, and the crate is a Python extension module with a `#[pymodule]` function. The PyO3 code of the classes is always generated. Default: false",
+      "The language of the titles and descriptions in the output, for schemas with text in more than one language. Default: en",
     )
-    pyo3: Boolean = false,
+    metadataLanguage: String = "en",
     @HelpMessage(
-      "Whether the `serde` feature of the crate is on by default. The code for it is always generated. Default: false",
+      "Which Python bindings to generate. PyO3 needs the serde code, so `pyo3` and `pyo3_stubs` also generate it. Default: none",
     )
-    serde: Boolean = false,
+    python: RustPython = RustPython.None,
     @HelpMessage(
-      "Whether to generate the code for Python type stubs, behind the `stubgen` feature, and the `stub_gen` program that writes them. Default: true",
+      "Whether to generate the code that loads and dumps the data with serde. In a crate, it is behind the `serde` feature, which is on by default. Default: true",
     )
-    stubgen: Boolean = true,
+    serde: Boolean = true,
 ) {
 
   /** The same options, for the generator. */
   def toOptions: RustGeneratorOptions =
     RustGeneratorOptions(
       crateName = crateName,
+      dateType = dateType,
       expandSubpropertyOf = expandSubpropertyOf,
       handwrittenLib = handwrittenLib,
-      pyo3 = pyo3,
+      metadataLanguage = metadataLanguage,
+      python = python,
       serde = serde,
-      stubgen = stubgen,
     )
 }
 

@@ -1,6 +1,6 @@
 package eu.neverblink.linkml.generator.rust
 
-import eu.neverblink.linkml.generator.options.RustGeneratorOptions
+import eu.neverblink.linkml.generator.options.{RustGeneratorOptions, RustPython}
 
 /** Small schemas for specific cases of the Rust generator, each with a Rust test file for its
   * crate. Most come from the tests of LinkML-Py's Rust generator and of the open pull requests to
@@ -132,8 +132,8 @@ private object Features {
       |        out["prefix_bindings_compact"]["ex"],
       |        yaml("{expansion: 'https://example.org/', source: Schema}")
       |    );
-      |    // A multivalued slot with one value is written as that value
-      |    assert_eq!(out["primitive_values_optional"], yaml("optional-scalar"));
+      |    // A single value is read as a list of one item, and written back as a list
+      |    assert_eq!(out["primitive_values_optional"], yaml("[optional-scalar]"));
       |}
       |""".stripMargin,
   )
@@ -232,7 +232,7 @@ private object Features {
       |    let yaml = "annotations:\n  foo: bar\n  baz:\n    value: 1\n    annotations:\n      qux: quux\n";
       |    let root: Root = yaml_serde::from_str(yaml).expect("load");
       |    let annotations = root.annotations.as_ref().unwrap();
-      |    assert_eq!(annotations["foo"].value, Anything(serde_value::Value::String("bar".into())));
+      |    assert_eq!(annotations["foo"].value, Anything(serde_json::Value::String("bar".into())));
       |    let nested = annotations["baz"].annotations.as_ref().unwrap();
       |    assert_eq!(nested["qux"].tag, "qux");
       |    let dumped = yaml_serde::to_string(&root).unwrap();
@@ -623,7 +623,7 @@ private object Features {
       |    assert_eq!(container.items.unwrap()[0].name.as_deref(), Some("a"));
       |}
       |""".stripMargin,
-    RustGeneratorOptions(pyo3 = true, handwrittenLib = true),
+    RustGeneratorOptions(python = RustPython.Pyo3Stubs, handwrittenLib = true),
   )
 
   /** The example of the Rust page of the docs. */
