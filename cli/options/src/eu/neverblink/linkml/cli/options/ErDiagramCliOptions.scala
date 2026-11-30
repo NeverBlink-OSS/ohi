@@ -13,7 +13,9 @@ final case class ErDiagramCliOptions(
       "Whether to mark optional attributes with a `?` after their type. Mermaid supports this from version 11.16 and rejects the whole diagram in older versions. Default: true",
     )
     optionalMarker: Boolean = true,
-    @HelpMessage("The elements of the schema to include in the output. Default: schema")
+    @HelpMessage(
+      "The elements of the schema to include in the output. `tree_root`: The elements reachable from the tree root class. Without a tree root, the same as `schema`. `schema`: Everything defined in the root schema, and every element reachable from it. This leaves out the unused parts of imported schemas, such as most of `linkml:types`. `skip`: Every element of the root schema and of all its imports. Default: schema",
+    )
     pruningMode: PruningMode = PruningMode.Schema,
     @HelpMessage(
       "The class to use as the tree root, instead of the class with `tree_root: true` in the schema. Only for the `tree_root` pruning mode.",

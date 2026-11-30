@@ -171,6 +171,15 @@ final case class OptionField(attribute: AttributeView) {
     case _ => None
   }
 
+  /** Descriptions of permissible enum values for the CLI option. */
+  val enumValueDescriptions: Seq[(name: String, description: String)] = attribute match {
+    case EnumAttributeView(_, _, ev) =>
+      ev.derivedValues.flatMap(v =>
+        v.pv.description.map(d => (name = v.pv.text, description = Text.oneLine(d.plain))),
+      )
+    case _ => Nil
+  }
+
   val scalaType: String = if required then valueType else s"Option[$valueType]"
 
   /** The default as a Scala expression, and as the user writes it. None if there is none. */

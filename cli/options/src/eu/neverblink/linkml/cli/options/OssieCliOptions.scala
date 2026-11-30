@@ -15,7 +15,9 @@ final case class OssieCliOptions(
       "The language of the titles and descriptions in the output, for schemas with text in more than one language. Default: en",
     )
     metadataLanguage: String = "en",
-    @HelpMessage("Which elements become concepts. Default: skip")
+    @HelpMessage(
+      "Which elements become concepts. `tree_root`: The elements reachable from the tree root class. Without a tree root, the same as `schema`. `schema`: Everything defined in the root schema, and every element reachable from it. This leaves out the unused parts of imported schemas, such as most of `linkml:types`. `skip`: Every element of the root schema and of all its imports. Default: skip",
+    )
     pruningMode: PruningMode = PruningMode.Skip,
     @HelpMessage(
       "The class to use as the tree root, instead of the class with `tree_root: true` in the schema. Only for the `tree_root` pruning mode.",

@@ -15,7 +15,9 @@ final case class LinkMlCliOptions(
       "Whether to write URIs in full, instead of compacting them to CURIEs with the schema's prefixes. Default: false",
     )
     fullUris: Boolean = false,
-    @HelpMessage("The elements of the schema to include in the output. Default: skip")
+    @HelpMessage(
+      "The elements of the schema to include in the output. `tree_root`: The elements reachable from the tree root class. Without a tree root, the same as `schema`. `schema`: Everything defined in the root schema, and every element reachable from it. This leaves out the unused parts of imported schemas, such as most of `linkml:types`. `skip`: Every element of the root schema and of all its imports. Default: skip",
+    )
     pruningMode: PruningMode = PruningMode.Skip,
     @HelpMessage(
       "Whether to copy the classes as they are, instead of deriving them. Default: false",

@@ -22,14 +22,16 @@ final case class JavaCliOptions(
     )
     `package`: Option[String] = None,
     @HelpMessage(
-      "The classes and enums in the output. Each class always comes with its ancestors, and a designated union with its members. Default: skip",
+      "The classes and enums in the output. Each class always comes with its ancestors, and a designated union with its members. `tree_root`: The elements reachable from the tree root class. Without a tree root, the same as `schema`. `schema`: Everything defined in the root schema, and every element reachable from it. This leaves out the unused parts of imported schemas, such as most of `linkml:types`. `skip`: Every element of the root schema and of all its imports. Default: skip",
     )
     pruningMode: PruningMode = PruningMode.Skip,
     @HelpMessage(
       "Whether loading should check the data like the JSON Schema does: the JSON type of every value, patterns, minimum and maximum values, lengths and cardinality. Without it, values are coerced into their types, such as `\"2\"` to `2`, and only the required slots, enums, type designators and unknown keys are checked. Default: false",
     )
     strict: Boolean = false,
-    @HelpMessage("The kind of Java classes to generate. Default: jackson")
+    @HelpMessage(
+      "The kind of Java classes to generate. `jackson`: Classes with Jackson annotations, for Jackson 2.12 or later and Jackson 3. They import only the `com.fasterxml.jackson.annotation` package, used by both Jackson versions. Default: jackson",
+    )
     style: JavaStyle = JavaStyle.Jackson,
     @HelpMessage(
       "The class to use as the tree root, instead of the class with `tree_root: true` in the schema. Only for the `tree_root` pruning mode.",

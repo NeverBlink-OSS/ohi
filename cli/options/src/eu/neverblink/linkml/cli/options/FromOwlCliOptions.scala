@@ -21,7 +21,9 @@ final case class FromOwlCliOptions(
       "Whether to write URIs in full, instead of compacting them to CURIEs with the schema's prefixes. Default: false",
     )
     fullUris: Boolean = false,
-    @HelpMessage("The RDF syntax of the ontology. Turtle also reads N-Triples. Default: ttl")
+    @HelpMessage(
+      "The RDF syntax of the ontology. Turtle also reads N-Triples. `ttl`: Turtle, with prefixes and pretty-printed. `nt`: N-Triples, one statement per line. Default: ttl",
+    )
     inputFormat: RdfFormat = RdfFormat.Ttl,
     @HelpMessage(
       "The `id` of the schema to produce, instead of the `schema_id` of `config`. The default is the ontology IRI.",

@@ -9,7 +9,9 @@ import eu.neverblink.linkml.generator.options.*
 
 /** The command line options of [[RdfsGeneratorOptions]]. */
 final case class RdfsCliOptions(
-    @HelpMessage("The RDF serialization of the output. Default: ttl")
+    @HelpMessage(
+      "The RDF serialization of the output. `ttl`: Turtle, with prefixes and pretty-printed. `nt`: N-Triples, one statement per line. Default: ttl",
+    )
     format: RdfFormat = RdfFormat.Ttl,
     @HelpMessage(
       "Whether to include only the classes and enums of the root schema. This is useful for one output file per schema file, without the imported classes in each. Default: false",
