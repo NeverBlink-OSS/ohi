@@ -1,5 +1,6 @@
 // @ts-check
 import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import starlightLinksValidator from 'starlight-links-validator';
@@ -24,6 +25,14 @@ export default defineConfig({
   site: 'https://ohi.dev',
   base: '/docs',
   trailingSlash: 'always',
+  vite: {
+    define: {
+      // Where src/og/render.ts reads its fonts, wherever Astro is started from.
+      __OG_FONTS_DIR__: JSON.stringify(
+        fileURLToPath(new URL('../../ui/public/fonts/', import.meta.url)),
+      ),
+    },
+  },
   redirects: {
     '/search': '/docs/reference/sdks/#search',
     '/locks': '/docs/reference/sdks/#save-and-reload-file-selections',
@@ -36,6 +45,7 @@ export default defineConfig({
       description: 'Find, download and manage ontologies.',
       favicon: '/favicon.svg',
       customCss: ['./src/styles/theme.css'],
+      routeMiddleware: './src/routeData.ts',
       components: {
         EditLink: './src/components/EditLink.astro',
         Head: './src/components/Head.astro',
