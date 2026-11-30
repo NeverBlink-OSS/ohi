@@ -78,45 +78,38 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
 
   // Types
 
-  /** Maps the `base` of a LinkML type to a Rust type. The `date_type` option decides whether dates
-    * and datetimes are chrono types or strings.
-    */
-  private val baseTypes: Map[String, String] = {
-    val (date, dateTime) =
-      options.dateType match {
-        case RustDateType.Chrono => ("NaiveDate", "DateTime<FixedOffset>")
-        case RustDateType._String => ("String", "String")
-      }
-    Map(
-      "int" -> "i64",
-      "float" -> "f64",
-      "str" -> "String",
-      "String" -> "String",
-      "bool" -> "bool",
-      "Bool" -> "bool",
-      "XSDDate" -> date,
-      "date" -> date,
-      "XSDDateTime" -> dateTime,
-      "datetime" -> dateTime,
-      "Decimal" -> "f64",
-      "LocalizedText" -> RustSupport.localizedTextName,
-    )
+  /** The Rust types of dates and datetimes, which the `date_type` option decides. */
+  private val (date, dateTime) = options.dateType match {
+    case RustDateType.Chrono => ("NaiveDate", "DateTime<FixedOffset>")
+    case RustDateType._String => ("String", "String")
   }
 
-  /** The Rust type of a value of [[t]]: the Rust type of its `base`, or the alias named after [[t]]
-    * if the `base` has no Rust type, or the Rust type of its `typeof` parent, or `String`.
-    */
-  private def typeTarget(t: TypeView): String = t._type.base match {
-    case Some(base) => baseTypes.getOrElse(base, RustRenamer.typeName(t))
-    case None => t._type.typeof.flatMap(p => sv.types.get(p.value)).fold("String")(typeTarget)
+  /** The Rust type of the runtime type of [[t]], if it has one. */
+  private def baseType(t: TypeView): Option[String] = t.runtimeType match {
+    case StringType => Some("String")
+    case IntegerType => Some("i64")
+    case FloatType | DoubleType | DecimalType => Some("f64")
+    case BooleanType => Some("bool")
+    case DateType => Some(date)
+    case DateTimeType => Some(dateTime)
+    case LocalizedTextType => Some(RustSupport.localizedTextName)
+    case _ => None
   }
 
-  /** The target of the alias `pub type <t> = ...`: the Rust type of its `base`, or the Rust type of
-    * its `typeof` parent, or `String`. For example `pub type integer = i64;`.
+  /** The Rust type of a value of [[t]]: the Rust type of its runtime type, or the alias named after
+    * [[t]] if it has a `base` without one, or the Rust type of its `typeof` parent, or `String`.
     */
-  private def aliasTarget(t: TypeView): String = t._type.base.flatMap(baseTypes.get).getOrElse {
+  private def typeTarget(t: TypeView): String = baseType(t).getOrElse {
+    if t._type.base.isDefined then RustRenamer.typeName(t) else parentTarget(t)
+  }
+
+  /** The target of the alias `pub type <t> = ...`: the Rust type of its runtime type, or the Rust
+    * type of its `typeof` parent, or `String`. For example `pub type integer = i64;`.
+    */
+  private def aliasTarget(t: TypeView): String = baseType(t).getOrElse(parentTarget(t))
+
+  private def parentTarget(t: TypeView): String =
     t._type.typeof.flatMap(p => sv.types.get(p.value)).fold("String")(typeTarget)
-  }
 
   /** The Rust type of a value of [[range]], which names a type, an enum or a class. */
   private def rustType(range: String): String =
