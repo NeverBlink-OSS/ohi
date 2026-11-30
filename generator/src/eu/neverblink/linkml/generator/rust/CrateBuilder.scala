@@ -285,6 +285,7 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
     val (container, inlining) = slotMode(slot)
     val name = RustRenamer.slotName(slot)
     val (key, otherKey) = keys(slot)
+    val range = rangeWithSubproperty(cls, slot)
     RustProperty(
       slot.name,
       name,
@@ -292,14 +293,37 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
       otherKey,
       inlining,
       container,
-      rangeWithSubproperty(cls, slot),
+      range,
       slot.slot.required,
       slot.slot.multivalued,
       sv.classes.get(slot.derivedRange.value).exists(inlinedAsDict),
       merge,
       docText(slot.slot),
+      defaultValue(slot, range),
     )
   }
+
+  /** The `ifabsent` value of [[slot]] as a Rust expression, for a slot with one value of a string,
+    * integer or boolean type, or of an enum.
+    */
+  private def defaultValue(slot: SlotView, range: RustRange): Option[String] =
+    if slot.slot.multivalued || range.isUnion then None
+    else {
+      val name = slot.derivedRange.value
+      val enumValue = sv.enums.get(name).flatMap { ev =>
+        rustEnum(ev) match {
+          case e: RustEnum if range.tpe == e.name =>
+            slot.ifAbsent(ev).flatMap(pv => e.values.find(_._2 == pv.text))
+              .map((variant, _) => s"${e.name}::$variant")
+          case _ => None
+        }
+      }
+      enumValue.orElse(sv.types.get(name).flatMap(slot.ifAbsent(_)).collect {
+        case s: String if range.tpe == "String" => RustWriter.rustString(s) + ".to_owned()"
+        case i: Int if range.tpe == "i64" => i.toString
+        case b: Boolean if range.tpe == "bool" => b.toString
+      })
+    }
 
   /** The key of a slot in serialized data, and another key that is accepted when reading. If the
     * slot has an `alias`, the alias is the key, and the slot name is also accepted.

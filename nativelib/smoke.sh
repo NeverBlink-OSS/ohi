@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 #
 # Compile and run nativelib/smoke.c against an unpacked release archive, to check that the archive
-# is usable from C on this platform.
+# is usable from C on this platform. Then the same for nativelib/snippets.c, the C examples of the
+# docs, in a copy of model/converter/examples.
 #
 # Kept out of the workflow files because the compiler and the way a program finds a shared library
 # at run time differ per platform, and that is easier to read (and to run by hand) here.
@@ -21,6 +22,8 @@ prefix="$(cd "$1" && pwd)"
 here="$(cd "$(dirname "$0")" && pwd)"
 work="$(mktemp -d)"
 echo "building in ${work}" >&2
+examples="${work}/examples"
+cp -R "${here}/../model/converter/examples" "${examples}"
 
 if [ ! -d "${prefix}/include" ]; then
   echo "error: ${prefix} has no include/ directory" >&2
@@ -53,6 +56,10 @@ MINGW* | MSYS* | CYGWIN* | Windows_NT)
     -link "$(cygpath -m "${import_libs[0]}")"
   # The loader finds a DLL through PATH.
   PATH="${prefix}/bin:${PATH}" "${work}/smoke.exe"
+  cl -nologo -D_CRT_SECURE_NO_WARNINGS "-I$(cygpath -m "${prefix}/include")" \
+    "$(cygpath -m "${here}/snippets.c")" "-Fe:$(cygpath -m "${work}/snippets.exe")" \
+    -link "$(cygpath -m "${import_libs[0]}")"
+  (cd "${examples}" && PATH="${prefix}/bin:${PATH}" "${work}/snippets.exe")
   ;;
 *)
   # An rpath rather than LD_LIBRARY_PATH/DYLD_LIBRARY_PATH: it is baked into the binary, so the
@@ -62,5 +69,9 @@ MINGW* | MSYS* | CYGWIN* | Windows_NT)
     -Wl,-rpath,"${prefix}/lib"
   # Deliberately no library path in the environment: if this runs, the rpath is right.
   (cd / && "${work}/smoke")
+  cc "${here}/snippets.c" -o "${work}/snippets" \
+    -I"${prefix}/include" -L"${prefix}/lib" -lohi_linkml \
+    -Wl,-rpath,"${prefix}/lib"
+  (cd "${examples}" && "${work}/snippets")
   ;;
 esac

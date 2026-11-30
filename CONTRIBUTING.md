@@ -31,6 +31,7 @@ The build tool is [mill](https://mill-build.org/). The repository includes the `
 | JDK 17 or newer | Everything                                                 |
 | Node 24 and npm | The docs sites, playground and npm package.                |
 | Python 3        | Tests of the Python bindings                               |
+| Rust and cargo  | Tests of the Rust bindings                                 |
 
 In IntelliJ, [import the project as BSP](https://mill-build.org/mill/cli/installation-ide.html#_intellij).
 
@@ -85,8 +86,9 @@ Some source files are generated and committed. CI regenerates them and fails if 
 | `tests.conformance`                                    | the conformance suite's model.yaml |
 | `ohi.model.*`, `cli.ohi.*`, `ohi/python/src/ohi/generated*.py`, `ohi/typescript/src/generated*.ts`, the generated classes in `ohi/java/src/` | `model/ohi/`, `model/ohi/v2/`, `model/ohi/cli/` |
 | Agent skill references in `.agents/skills/linkml/`     | the metamodel, four LinkML docs pages and `tests/resources/models/`, see [.agents/README.md](.agents/README.md#maintenance) |
+| `rust/tests/snippets.rs`, `nativelib/snippets.c`, the tests of the examples on the generator pages | `model/converter/all_converters.yaml` |
 | `ui/src/linkml.d.ts`                                   | `LinkMlJsApi.scala`, with `./mill ui.types` |
-| `python/ohi_linkml/_generated.py`, `LinkMlCGenerators.scala` | `model/converter/all_converters.yaml`, with `LINKML_NATIVE=1 ./mill nativelib.bindings` |
+| `python/ohi_linkml/_generated.py`, `rust/src/generated.rs`, `rust/src/options.rs`, `LinkMlCGenerators.scala` | `model/converter/all_converters.yaml`, with `LINKML_NATIVE=1 ./mill nativelib.bindings` |
 
 The model classes are committed because generating them needs the CLI, which depends on them. So `regenerate` only works when the committed classes compile. If they don't, revert them with `git checkout -- <module>/src` and regenerate again.
 
@@ -116,7 +118,7 @@ If you join them with `+`, mill can format the files before they are written.
 
 ### Scala Native
 
-The library is published for the JVM, Scala.js and Scala Native. The shared library and the [Python bindings](https://linkml.ohi.dev/docs/python-bindings/) are built with Scala Native.
+The library is published for the JVM, Scala.js and Scala Native. The shared library, and with it the [Python](https://linkml.ohi.dev/docs/python-bindings/) and [Rust](https://linkml.ohi.dev/docs/rust-bindings/) bindings, are built with Scala Native.
 
 The Scala Native modules are hidden unless `LINKML_NATIVE=1` is set, because the toolchain is slow to load. The variable is read when the mill daemon starts, so stop a running daemon first (`./mill shutdown`), or use `--no-server`:
 
@@ -124,6 +126,7 @@ The Scala Native modules are hidden unless `LINKML_NATIVE=1` is set, because the
 LINKML_NATIVE=1 ./mill --no-server __.native.__.testForked      # all Scala Native tests
 LINKML_NATIVE=1 ./mill --no-server schemaview.native.compile    # one module
 LINKML_NATIVE=1 ./mill --no-server nativelib.native.pythonTest  # the shared library and the Python bindings
+LINKML_NATIVE=1 ./mill --no-server nativelib.native.rustTest    # the Rust bindings
 ```
 
 ### Native CLI executables

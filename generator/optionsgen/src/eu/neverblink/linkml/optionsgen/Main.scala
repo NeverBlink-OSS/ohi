@@ -7,8 +7,8 @@ import eu.neverblink.linkml.schemaview.{FileSystemImporter, SchemaIssues, Schema
   * @param root
   *   the root of the repository
   * @param part
-  *   `cli` for the command line options, `bindings` for the C and Python bindings, `docs` for the
-  *   data of the generator and importer pages of the docs, the tests of their examples, and the
+  *   `cli` for the command line options, `bindings` for the C, Python and Rust bindings, `docs` for
+  *   the data of the generator and importer pages of the docs, the tests of their examples, and the
   *   pages about the metamodel
   */
 @main def generateOptions(root: String, part: String): Unit = {
@@ -29,6 +29,12 @@ import eu.neverblink.linkml.schemaview.{FileSystemImporter, SchemaIssues, Schema
     case "bindings" =>
       os.write.over(repo / "python" / "ohi_linkml" / "_generated.py", PyBindingsGen(schema))
       os.write.over(
+        repo / "rust" / "src" / "generated.rs",
+        RustBindingsGen(schema, OptionsClass(summon[SchemaView].classes("SerializeOptions"))),
+        createFolders = true,
+      )
+      os.write.over(repo / "rust" / "src" / "options.rs", RustBindingsGen.options)
+      os.write.over(
         repo / "nativelib" / "src" / "eu" / "neverblink" / "linkml" / "nativelib" /
           "LinkMlCGenerators.scala",
         CApiGen(schema),
@@ -40,6 +46,8 @@ import eu.neverblink.linkml.schemaview.{FileSystemImporter, SchemaIssues, Schema
         createFolders = true,
       )
       os.write.over(repo / "python" / "test_snippets.py", SnippetTests.python(schema))
+      os.write.over(repo / "rust" / "tests" / "snippets.rs", SnippetTests.rust(schema))
+      os.write.over(repo / "nativelib" / "snippets.c", SnippetTests.c(schema))
       os.write.over(
         repo / "generator" / "npm" / "snippets.test.mjs",
         SnippetTests.javaScript(schema),

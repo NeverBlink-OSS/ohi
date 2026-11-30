@@ -149,6 +149,8 @@ object RustRange {
   *   whether the struct derives `Merge`
   * @param description
   *   the title and description of the slot in this class, for the doc comment of the field
+  * @param default
+  *   the `ifabsent` value of the slot, as a Rust expression of one value
   */
 final case class RustProperty(
     slot: String,
@@ -163,6 +165,7 @@ final case class RustProperty(
     isKeyValue: Boolean,
     merge: Boolean,
     description: Option[String] = None,
+    default: Option[String] = None,
 )
 
 /** The `serde_utils::InlinedPair` implementation of a class, which converts between an entry

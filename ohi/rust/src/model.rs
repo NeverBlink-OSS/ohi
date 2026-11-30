@@ -640,7 +640,7 @@ pub struct CatalogConfig {
     #[serde(default)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub query_by: Option<String>,
-    /// Complete HTTP search endpoint, including its collection path. Omit both search_url and query_by to use https://api.ohi.dev/search/collections/packages/documents/search. Supply both to select another catalog.
+    /// Complete HTTP search endpoint, including its collection path. Omit both search_url and query_by to use <https://api.ohi.dev/search/collections/packages/documents/search>. Supply both to select another catalog.
     #[serde(default)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub search_url: Option<uri>,

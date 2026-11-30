@@ -24,7 +24,7 @@ const sidebar = [
   },
   { label: 'Importers', items: ['importers', 'importers/owl', 'importers/ossie'] },
   { label: 'Schemas', items: ['validation', 'curies', 'import-maps', 'slot-usage-inheritance'] },
-  { label: 'Using ohi LinkML', items: ['python-bindings', 'verifying-downloads'] },
+  { label: 'Using ohi LinkML', items: ['python-bindings', 'rust-bindings', 'verifying-downloads'] },
   {
     label: 'Reference',
     items: [

@@ -5,6 +5,7 @@ import eu.neverblink.linkml.generator.util.{GeneratedHeader, margin}
 import eu.neverblink.linkml.schemaview.SchemaView
 
 import scala.collection.mutable
+import scala.util.matching.Regex
 
 /** Writes the files of a [[Crate]]. */
 private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions)(using
@@ -317,8 +318,11 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
   private def struct(s: RustClass.Struct): String = {
     val name = s.name
     val out = StringBuilder(doc(s.description))
-    // Only a struct whose fields are all optional can derive Default
-    val derives = if s.properties.forall(_.range.optional) then ", Default" else ""
+    // A struct whose fields are all optional or have an `ifabsent` value has a Default. It is
+    // derived if every field is `None` in it.
+    val defaults = s.properties.exists(_.default.isDefined)
+    val hasDefault = s.properties.forall(p => p.range.optional || p.default.isDefined)
+    val derives = if hasDefault && !defaults then ", Default" else ""
     out ++= s"#[derive(Debug, Clone, PartialEq$derives)]\n"
     out ++= "#[cfg_attr(feature = \"serde\", derive(Serialize, Deserialize))]\n"
     if stubgen then out ++= "#[cfg_attr(feature = \"stubgen\", gen_stub_pyclass)]\n"
@@ -327,9 +331,11 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
     )
     if s.merge then out ++= "#[derive(Merge)]\n"
     out ++= s"pub struct $name {\n"
-    out ++= s.properties.map(p => indent(property(p))).mkString(",\n")
+    out ++= s.properties.map(p => indent(property(p, name))).mkString(",\n")
     out ++= (if s.properties.isEmpty then "}\n" else "\n}\n")
     out ++= constructor(s)
+    if defaults then out ++= defaultFunctions(s)
+    if hasDefault && defaults then out ++= defaultImpl(s)
     if s.properties.nonEmpty then {
       // The required parameters come first, as Python needs the ones with defaults last
       val params = s.properties.filterNot(_.range.optional) ++ s.properties.filter(_.range.optional)
@@ -365,16 +371,24 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
     out.result()
   }
 
-  /** A `new` function that takes the required fields and sets the optional ones to `None`. */
+  /** A `new` function that takes the required fields and sets the optional ones to their `ifabsent`
+    * value or `None`.
+    */
   private def constructor(s: RustClass.Struct): String = {
     val required = s.properties.filterNot(_.range.optional)
     val parameters = required.map(p => s"${p.name}: ${p.range.fieldType}").mkString(", ")
-    val fields = s.properties.map(p => if p.range.optional then s"${p.name}: None" else p.name)
+    val fields = s.properties.map(p =>
+      if p.range.optional then s"${p.name}: ${optionalDefault(p)}" else p.name,
+    )
     val value =
       if fields.isEmpty then s"${s.name} {}" else s"${s.name} { ${fields.mkString(", ")} }"
+    val unset =
+      if s.properties.exists(p => p.range.optional && p.default.isDefined) then
+        "their `ifabsent` value or `None`"
+      else "`None`"
     val description =
-      if required.isEmpty then s"/// A `${s.name}` with all its fields set to `None`."
-      else s"/// A `${s.name}` with the given required fields, and the optional ones set to `None`."
+      if required.isEmpty then s"/// A `${s.name}` with all its fields set to $unset."
+      else s"/// A `${s.name}` with the given required fields, and the optional ones set to $unset."
     val allow = if required.sizeIs > 7 then "    #[allow(clippy::too_many_arguments)]\n" else ""
     margin"""
        |impl ${s.name} {
@@ -386,7 +400,43 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
        |"""
   }
 
-  private def property(p: RustProperty): String = {
+  /** The value of an optional field that the data leaves out. */
+  private def optionalDefault(p: RustProperty): String = p.default.fold("None")(d => s"Some($d)")
+
+  /** The value of a field with an `ifabsent` value that the data leaves out. */
+  private def defaultValue(p: RustProperty): Option[String] =
+    if p.range.optional then p.default.map(d => s"Some($d)") else p.default
+
+  /** The name of the function that serde calls for a field that the data leaves out. */
+  private def defaultFunction(p: RustProperty): String = s"default_${p.name.stripPrefix("r#")}"
+
+  /** A function for each field with an `ifabsent` value, which serde calls when the data leaves the
+    * field out.
+    */
+  private def defaultFunctions(s: RustClass.Struct): String = {
+    val functions = s.properties.flatMap(p =>
+      defaultValue(p).map(value =>
+        s"    fn ${defaultFunction(p)}() -> ${p.range.fieldType} {\n        $value\n    }\n",
+      ),
+    )
+    s"\n#[cfg(feature = \"serde\")]\nimpl ${s.name} {\n${functions.mkString("\n")}}\n"
+  }
+
+  /** The `Default` of a struct whose fields are all optional or have an `ifabsent` value. */
+  private def defaultImpl(s: RustClass.Struct): String = {
+    val fields =
+      s.properties.map(p => s"            ${p.name}: ${defaultValue(p).getOrElse("None")},\n")
+    margin"""
+       |impl Default for ${s.name} {
+       |    fn default() -> Self {
+       |        ${s.name} {
+       |${fields.mkString}        }
+       |    }
+       |}
+       |"""
+  }
+
+  private def property(p: RustProperty, struct: String): String = {
     val out = StringBuilder(doc(p.description))
     if p.merge then out ++= s"#[merge(${mergeStrategy(p)})]\n"
     val optional = if p.range.optional then "_optional" else ""
@@ -411,8 +461,11 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
         )
       case _ =>
     }
-    // A required field must be in the data, and is always written, even as an empty list
-    if p.range.optional then out ++= serdeAttribute("default")
+    // A required field must be in the data, and is always written, even as an empty list. A field
+    // with an `ifabsent` value takes it when the data leaves the field out.
+    if p.default.isDefined then
+      out ++= serdeAttribute(s"default = \"$struct::${defaultFunction(p)}\"")
+    else if p.range.optional then out ++= serdeAttribute("default")
     p.rename.foreach(r => out ++= serdeAttribute(s"rename = ${rustString(r)}"))
     p.alias.foreach(a => out ++= serdeAttribute(s"alias = ${rustString(a)}"))
     if p.range.optional then out ++= serdeAttribute("skip_serializing_if = \"Option::is_none\"")
@@ -927,6 +980,19 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
 }
 
 private object RustWriter {
+
+  private val word = """\S+""".r
+
+  /** [[word]] with the URL it starts with in angle brackets, without the punctuation after the URL.
+    * A URL in angle brackets, parentheses or code doesn't start a word.
+    */
+  private def link(word: String): String =
+    if !word.startsWith("https://") && !word.startsWith("http://") then word
+    else {
+      val url = word.reverse.dropWhile(".,;:)".contains(_)).reverse
+      s"<$url>${word.drop(url.length)}"
+    }
+
   private val optionMapMerge = "strategy = option_map_overwrite"
 
   private def mergeStrategy(p: RustProperty): String =
@@ -974,10 +1040,15 @@ private object RustWriter {
   private def featureGate(feature: Option[String]): String =
     feature.fold("")(f => s"#[cfg(feature = \"$f\")]\n")
 
-  /** [[description]] as `///` doc comment lines, each starting with [[indentation]]. */
+  /** [[description]] as `///` doc comment lines, each starting with [[indentation]]. A bare URL
+    * goes in angle brackets, as rustdoc links only those, and warns about the others.
+    */
   private def doc(description: Option[String], indentation: String = ""): String =
     description.map(_.trim).filter(_.nonEmpty).fold("") { text =>
-      text.linesIterator.map(l => s"$indentation///${if l.isBlank then "" else " " + l}\n").mkString
+      text.linesIterator.map(l =>
+        word.replaceAllIn(l, m => Regex.quoteReplacement(link(m.matched))),
+      )
+        .map(l => s"$indentation///${if l.isBlank then "" else " " + l}\n").mkString
     }
 
   /** [[text]] indented by four spaces, except empty lines. */
