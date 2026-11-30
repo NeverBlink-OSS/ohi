@@ -9,7 +9,9 @@ import eu.neverblink.linkml.generator.options.*
 
 /** The command line options of [[ScalaGeneratorOptions]]. */
 final case class ScalaCliOptions(
-    @HelpMessage("How the functions of the schema report their `errors`. Default: annotation")
+    @HelpMessage(
+      "How the functions of the schema report their `errors`. `annotation`: Each error class gets an exception class, and the method is annotated with `@throws` for each of them. `either`: The method returns `Either[E1 | E2, R]`, with the error classes themselves on the left. No exception classes are generated. A function with no `errors` returns `R` as it is. Default: annotation",
+    )
     errorHandling: ScalaErrorHandling = ScalaErrorHandling.Annotation,
     @HelpMessage(
       "Whether to generate a `Prefixes` object with the schema's `emit_prefixes`. Default: true",

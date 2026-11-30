@@ -14,7 +14,7 @@ final case class StatsCliOptions(
     )
     onlyClassesFromRootSchema: Boolean = true,
     @HelpMessage(
-      "Ignored, and kept only so existing calls still work. Use `only_classes_from_root_schema` instead. Default: schema",
+      "Ignored, and kept only so existing calls still work. Use `only_classes_from_root_schema` instead. `tree_root`: The elements reachable from the tree root class. Without a tree root, the same as `schema`. `schema`: Everything defined in the root schema, and every element reachable from it. This leaves out the unused parts of imported schemas, such as most of `linkml:types`. `skip`: Every element of the root schema and of all its imports. Default: schema",
     )
     pruningMode: PruningMode = PruningMode.Schema,
     @HelpMessage(

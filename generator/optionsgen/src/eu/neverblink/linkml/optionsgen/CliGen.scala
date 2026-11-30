@@ -27,18 +27,27 @@ object CliGen {
       function.options.scalaName.stripSuffix("GeneratorOptions").stripSuffix("ImporterOptions")
     if function.isImporter then s"From${base}CliOptions" else s"${base}CliOptions"
 
+  /** The text with a full stop at the end, if it has none, like "`has_value`". */
+  private def sentence(text: String): String =
+    if text.endsWith(".") || text.endsWith("?") then text else s"$text."
+
   private def options(function: ConverterFunction): String = {
     val c = function.options
     val name = className(function)
     val options = c.fields.filter(_.onCli)
     val fields = options.map { f =>
+      // case-app shows each option on one line, so the values are described on it too. Not those
+      // whose description is only their name, like "YAML."
+      val values = f.enumValueDescriptions
+        .filterNot(v => v.description.stripSuffix(".").equalsIgnoreCase(v.name))
+        .map(v => s" `${v.name}`: ${sentence(v.description)}")
       val default = f.default.fold("")(d => s" Default: ${d.text}")
       if f.valueClass.isDefined then
         val help = Literals.string(s"${f.description} The path to a YAML or JSON file with it.")
         s"""    @HelpMessage($help)
            |    ${f.scalaName}: Option[String] = None,""".stripMargin
       else
-        val help = Literals.string(f.description + default)
+        val help = Literals.string(f.description + values.mkString + default)
         s"""    @HelpMessage($help)
            |    ${f.scalaName}: ${f.scalaType}${f.scalaDefault.fold("")(
             " = ".concat,

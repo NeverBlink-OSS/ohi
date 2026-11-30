@@ -22,7 +22,7 @@ final case class PydanticCliOptions(
     )
     open: Boolean = false,
     @HelpMessage(
-      "The classes and enums in the output. Each class always comes with its ancestors, and a designated union with its members. Default: skip",
+      "The classes and enums in the output. Each class always comes with its ancestors, and a designated union with its members. `tree_root`: The elements reachable from the tree root class. Without a tree root, the same as `schema`. `schema`: Everything defined in the root schema, and every element reachable from it. This leaves out the unused parts of imported schemas, such as most of `linkml:types`. `skip`: Every element of the root schema and of all its imports. Default: skip",
     )
     pruningMode: PruningMode = PruningMode.Skip,
     @HelpMessage(

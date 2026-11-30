@@ -9,16 +9,20 @@ import eu.neverblink.linkml.generator.options.*
 
 /** The command line options of [[OwlGeneratorOptions]]. */
 final case class OwlCliOptions(
-    @HelpMessage("The RDF serialization of the output. Default: ttl")
+    @HelpMessage(
+      "The RDF serialization of the output. `ttl`: Turtle, with prefixes and pretty-printed. `nt`: N-Triples, one statement per line. Default: ttl",
+    )
     format: RdfFormat = RdfFormat.Ttl,
-    @HelpMessage("The annotation property for descriptions. Default: rdfs")
+    @HelpMessage(
+      "The annotation property for descriptions. `rdfs`: `rdfs:comment`, shown by most OWL tools. `linkml`: `skos:definition`, as in the LinkML metamodel and `gen-owl`. Default: rdfs",
+    )
     metadataProfile: OwlMetadataProfile = OwlMetadataProfile.Rdfs,
     @HelpMessage(
       "Whether to describe only the root schema, with an `owl:imports` for each of its imports. Without it, the output includes the imported schemas, like `gen-owl --mergeimports`. Default: false",
     )
     onlyRootSchema: Boolean = false,
     @HelpMessage(
-      "The kind of OWL entity for the permissible values of an enum. Default: individual",
+      "The kind of OWL entity for the permissible values of an enum. `individual`: Named individuals of the enum's class. `class`: Subclasses of the enum's class, as in `gen-owl`. Default: individual",
     )
     permissibleValues: OwlPermissibleValueKind = OwlPermissibleValueKind.Individual,
 ) {

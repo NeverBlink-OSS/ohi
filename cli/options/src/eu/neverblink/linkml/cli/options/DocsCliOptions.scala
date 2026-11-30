@@ -10,7 +10,7 @@ import eu.neverblink.linkml.generator.options.*
 /** The command line options of [[DocsGeneratorOptions]]. */
 final case class DocsCliOptions(
     @HelpMessage(
-      "How the pages link to each other. Has no effect with `single_file`. Default: file",
+      "How the pages link to each other. Has no effect with `single_file`. `file`: Links to the Markdown files, like `../slots/name.md`. For GitHub, GitLab, Docusaurus, MkDocs and VitePress. `folder`: Links to folders, like `../../slots/name/`. For Astro, which serves each page as a folder. Default: file",
     )
     linkStyle: DocsLinkStyle = DocsLinkStyle.File,
     @HelpMessage(
@@ -22,17 +22,19 @@ final case class DocsCliOptions(
     )
     onlyFile: Option[String] = None,
     @HelpMessage(
-      "Where each page has its title. Has no effect with `single_file`. Default: heading",
+      "Where each page has its title. Has no effect with `single_file`. `heading`: A heading at the top of the page, like `# Class: Person`. `front_matter`: A `title` in YAML front matter, with no heading. For Starlight, Hugo and Jekyll. Default: heading",
     )
     pageTitle: DocsPageTitle = DocsPageTitle.Heading,
-    @HelpMessage("The elements of the schema to include in the output. Default: schema")
+    @HelpMessage(
+      "The elements of the schema to include in the output. `tree_root`: The elements reachable from the tree root class. Without a tree root, the same as `schema`. `schema`: Everything defined in the root schema, and every element reachable from it. This leaves out the unused parts of imported schemas, such as most of `linkml:types`. `skip`: Every element of the root schema and of all its imports. Default: schema",
+    )
     pruningMode: PruningMode = PruningMode.Schema,
     @HelpMessage(
       "Whether to write all pages as sections of one document, `docs.md`, instead of one file for each page. Default: false",
     )
     singleFile: Boolean = false,
     @HelpMessage(
-      "How the slots of a class and the parameters of a function are shown. Default: grouped",
+      "How the slots of a class and the parameters of a function are shown. `list`: A list, with the name, range and cardinality of each slot on one line and its description under them. `grouped`: Like `list`, but with a heading and a list for each class the slots of a class come from: its own first, then each ancestor's. `table`: A table, with a column for the name, range, cardinality and description. Default: grouped",
     )
     slotLayout: DocsSlotLayout = DocsSlotLayout.Grouped,
     @HelpMessage(

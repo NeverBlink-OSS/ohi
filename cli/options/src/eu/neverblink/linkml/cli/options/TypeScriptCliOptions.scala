@@ -9,7 +9,9 @@ import eu.neverblink.linkml.generator.options.*
 
 /** The command line options of [[TypeScriptGeneratorOptions]]. */
 final case class TypeScriptCliOptions(
-    @HelpMessage("How the functions of the schema report their `errors`. Default: exception")
+    @HelpMessage(
+      "How the functions of the schema report their `errors`. `exception`: The method returns the value, and its doc comment gets a `@throws` tag for each error class. `result`: The method returns `Result<R, Failure<...> | ...>`: the value or one of the errors. A function with no `errors` returns `R` as it is. Default: exception",
+    )
     errorHandling: TypeScriptErrorHandling = TypeScriptErrorHandling.Exception,
     @HelpMessage(
       "Whether optional values and compact dictionary entries with nothing beyond the key may be null, as in the JSON Schema generator. Default: false",
@@ -28,7 +30,7 @@ final case class TypeScriptCliOptions(
     )
     optionalDefaults: Boolean = false,
     @HelpMessage(
-      "The classes and enums in the output. A designated union always comes with its members. Default: skip",
+      "The classes and enums in the output. A designated union always comes with its members. `tree_root`: The elements reachable from the tree root class. Without a tree root, the same as `schema`. `schema`: Everything defined in the root schema, and every element reachable from it. This leaves out the unused parts of imported schemas, such as most of `linkml:types`. `skip`: Every element of the root schema and of all its imports. Default: skip",
     )
     pruningMode: PruningMode = PruningMode.Skip,
     @HelpMessage(
