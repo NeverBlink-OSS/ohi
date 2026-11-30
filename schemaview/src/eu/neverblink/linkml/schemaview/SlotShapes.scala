@@ -25,6 +25,17 @@ final class SlotShapes(sameShape: (SlotView, SlotView) => Boolean)(using sv: Sch
   /** The results of [[shapesOf]], by slot name. */
   private val shapes = mutable.HashMap.empty[String, collection.Map[String, SlotView]]
 
+  /** The classes with each slot, by slot name, in the order of `sv.classes`. */
+  private lazy val classesWithSlot: collection.Map[String, collection.Seq[ClassView]] = {
+    val result = mutable.HashMap.empty[String, mutable.ArrayBuffer[ClassView]]
+    sv.classes.values.foreach(cls =>
+      cls.derivedAttributes.keys.foreach(name =>
+        result.getOrElseUpdate(name, mutable.ArrayBuffer.empty).addOne(cls),
+      ),
+    )
+    result
+  }
+
   /** The version of the slot that sets the shape of its field in the class.
     *
     * @param cls
@@ -45,8 +56,8 @@ final class SlotShapes(sameShape: (SlotView, SlotView) => Boolean)(using sv: Sch
     */
   private def shapesOf(name: String): collection.Map[String, SlotView] = {
     val result = mutable.HashMap.empty[String, SlotView]
-    sv.classes.values.foreach { start =>
-      if (!result.contains(start.name) && start.derivedAttributes.contains(name)) {
+    classesWithSlot.getOrElse(name, Nil).foreach { start =>
+      if (!result.contains(start.name)) {
         // The classes with the slot that inheritance links to `start`
         val group = mutable.ArrayBuffer(start)
         val seen = mutable.HashSet(start.name)

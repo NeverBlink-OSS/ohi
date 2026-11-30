@@ -275,12 +275,12 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
     val methods = functions.map(fv => generateFunction(fv, options)).mkString("\n\n")
     val body = (exceptions :+ s"${traitDoc.print}trait $name {\n$methods\n}").mkString("\n\n")
     Some(
-      name.concat(".scala") -> s"""package ${options.`package`}
+      name.concat(".scala") -> margin"""package ${options.`package`}
          |
          |import eu.neverblink.linkml.runtime.*
          |
          |$body
-         |""".stripMargin,
+         |""",
     )
   }
 
@@ -336,7 +336,7 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
     val prefixes = sb.toString
     Some(
       "Prefixes.scala" ->
-        indent"""package $pkg
+        indentMargin"""package $pkg
            |
            |/** Prefixes emitted from the `emit_prefixes` schema slot.
            |  */
@@ -345,7 +345,7 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
            |    $prefixes
            |  )
            |}
-           |""".stripMargin,
+           |""",
     )
   }
 
@@ -378,12 +378,12 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
     *   Name of the type/class to alias to
     */
   private def typeDef(pkg: String, typeName: String, typeRange: String, doc: ScalaDoc): String = {
-    s"""package $pkg
+    margin"""package $pkg
        |
        |import eu.neverblink.linkml.runtime.*
        |${doc.print}
        |type $typeName = $typeRange
-       |""".stripMargin
+       |"""
   }
 
   def typeToRuntime(tv: TypeView): String =
@@ -863,10 +863,10 @@ object ScalaGenerator {
       val sb = lang.StringBuilder()
 
       val header =
-        s"""package $pkg
+        margin"""package $pkg
            |
            |import eu.neverblink.linkml.runtime.*
-           |""".stripMargin
+           |"""
       sb.append(header)
       if caseClassOnly then {
         val classDocs = docs.withParams(fields.map(f => f.name -> f.doc.main))
@@ -874,17 +874,17 @@ object ScalaGenerator {
           if inheritsFrom.nonEmpty then inheritsFrom.mkString(") extends ", ", ", "") else ")"
         // Without parents there is no `infer()` declaration to override.
         val body = caseClassBody(name, inferDoc, overridesInfer = inheritsFrom.nonEmpty)
-        sb.append(indent"""
+        sb.append(indentMargin"""
           |$classDocs
           |${caseClassHeader(name)}
           |    ${fields.map(_.generateCaseClassField).mkString("\n")}
           |$constructorEnd $body
-          |""".stripMargin)
+          |""")
         return sb.toString
       }
       if !skipImpl then {
         val caseClassConstructor =
-          indent"""
+          indentMargin"""
             |/** Base implementation of the [[$name]] LinkML class
             |  * 
             |  * @inheritdoc
@@ -892,7 +892,7 @@ object ScalaGenerator {
             |${caseClassHeader(s"${name}Impl")}
             |    ${fields.map(_.generateCaseClassField).mkString("\n")}
             |) extends $name
-            |""".stripMargin
+            |"""
         sb.append(
           indent"$caseClassConstructor ${caseClassBody(s"${name}Impl", "", overridesInfer = true)}\n\n",
         )
@@ -908,18 +908,18 @@ object ScalaGenerator {
         .mkString("\n")
       // Declared on the interface so callers can infer without knowing the implementation type.
       // The implementation narrows the return type to its own `${name}Impl`.
-      val inferDeclaration = indent"""${inferDoc}def infer(): $name
-                |""".stripMargin
+      val inferDeclaration = indentMargin"""${inferDoc}def infer(): $name
+                |"""
       // `indent` drops a trailing newline of an interpolated value. So the annotation and the
       // declaration go into one value.
       val declaration = typeDesignator.foldFast(interfaceDef)(_ + "\n" + interfaceDef)
-      sb.append(indent"""$docs
+      sb.append(indentMargin"""$docs
                 |$declaration $name $inheritanceList {
                 |  $interfaceBody
                 |
                 |  $inferDeclaration
                 |}
-                |""".stripMargin)
+                |""")
       sb.toString
     }
 
@@ -949,22 +949,22 @@ object ScalaGenerator {
       // TODO LNK-170: consider making infer() a typeclass, so that the generated classes are not
       // bound to inference logic.
       val inferMethod =
-        indent"""
+        indentMargin"""
           |$inferDoc
           |${if overridesInfer then "override def" else "def"} infer(): $caseClassName =
           |  ${
             if inferredFields.isEmpty then "this"
-            else indent"""copy(
+            else indentMargin"""copy(
                 |  ${inferredFields.map(_.generateInferPart).mkString(",\n")}
-                |)""".stripMargin
+                |)"""
           }
-          |""".stripMargin
+          |"""
       val combining =
         if !generateSlotCombining then ""
         else {
           val combineRange =
             "combineRange: (Reference[Element], Reference[Element]) => Reference[Element]"
-          indent"""
+          indentMargin"""
           |/** Unfolded slot combining procedure `for metaslot in metaslots` from the spec. This variant
           |  * merges ALL SlotDefinition slots.
           |  * @see
@@ -986,16 +986,16 @@ object ScalaGenerator {
           |  */
           |def combineInherited(other: $caseClassName, $combineRange): $caseClassName =
           |  ${generateCombining(fields.filter(_.inherited))}
-          |""".stripMargin
+          |"""
         }
-      indent"""
+      indentMargin"""
       |{
       |  $combining
       |  $inferMethod
       |
       |  override def hashCode: Int = _root_.scala.util.hashing.MurmurHash3.caseClassHash(this)
       |}
-      |""".stripMargin
+      |"""
     }
 
   /** The body of a slot combining method that combines [[fields]] of `this` and `other`.
@@ -1007,7 +1007,7 @@ object ScalaGenerator {
   private def generateCombining(fields: Seq[ScalaField]): String =
     if (fields.isEmpty) "this"
     else
-      indent"""
+      indentMargin"""
       |{
       |  ${fields.map(f => s"val ${f.combinedName} = ${f.generateCombinedValue}").mkString("\n")}
       |  if (
@@ -1017,7 +1017,7 @@ object ScalaGenerator {
       |    copy(
       |      ${fields.map(f => s"${f.name} = ${f.combinedName}").mkString(",\n")}
       |    )
-      |}""".stripMargin
+      |}"""
 
   /** Scaladoc of the `infer()` method. */
   private val inferDoc: String =
@@ -1069,7 +1069,7 @@ object ScalaGenerator {
         if (sealedInterface) s"$kind $name derives Stringify"
         else s"$kind $name"
 
-      indent"""package $pkg
+      indentMargin"""package $pkg
          |
          |import eu.neverblink.linkml.runtime.*
          |
@@ -1079,7 +1079,7 @@ object ScalaGenerator {
          |object $name {
          |  ${cases.map(_.generateCase).mkString("\n")}
          |}
-         |""".stripMargin
+         |"""
     }
 
   /** Contains elements to include when generating a Scaladoc for a Scala field
@@ -1198,9 +1198,9 @@ object ScalaGenerator {
     /** Generate code for a case class field string with annotations and default values */
     def generateCaseClassField: String = {
       val field = default.foldFast(s"$name: $typeName,")(dv => s"$name: $typeName = $dv,")
-      s"""${annotations.mkString("\n")}
+      margin"""${annotations.mkString("\n")}
          |$field
-         |""".stripMargin.strip()
+         |""".strip()
     }
 
     /** Generate code for an interface getter for the field with documentation */

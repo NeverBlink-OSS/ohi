@@ -693,8 +693,7 @@ object JavaGenerator {
 
   /** A whole file, with the imports that [[body]] needs. */
   private def file(header: String, pkg: String, body: String): String = {
-    val used = imports.filter((name, _) => body.contains(name) && usesName(body, name))
-      .map(_._2).toSeq.sorted
+    val used = usedImports(body).toSeq.map(imports).sorted
     val (libraries, standard) = used.partition(!_.startsWith("java."))
     val sb = new java.lang.StringBuilder(header)
     sb.append("package ").append(pkg).append(";\n\n")
@@ -705,23 +704,27 @@ object JavaGenerator {
     sb.append(body).toString
   }
 
-  /** Whether [[name]] appears as a whole word in [[body]], possibly in a comment or string. An
-    * unused import is harmless.
+  /** The names of [[imports]] that appear as whole words in [[body]], not after a `.`, possibly in
+    * a comment or string. An unused import is harmless. One pass over the words, as a search for
+    * each name is much slower.
     */
-  private def usesName(body: String, name: String): Boolean = {
-    var from = body.indexOf(name)
-    var found = false
-    while !found && from >= 0 do {
-      val end = from + name.length
-      def word(i: Int) = i >= 0 && i < body.length && {
-        val c = body.charAt(i)
-        c.isLetterOrDigit || c == '_' || c == '$'
-      }
-      if !word(from - 1) && !word(end) && (from == 0 || body.charAt(from - 1) != '.') then
-        found = true
-      else from = body.indexOf(name, end)
+  private def usedImports(body: String): collection.Set[String] = {
+    def word(c: Char) = c.isLetterOrDigit || c == '_' || c == '$'
+    val used = mutable.HashSet.empty[String]
+    var i = 0
+    while i < body.length do {
+      if word(body.charAt(i)) then {
+        val start = i
+        while i < body.length && word(body.charAt(i)) do i += 1
+        if i - start <= longestImport && importInitials.indexOf(body.charAt(start)) >= 0 &&
+          (start == 0 || body.charAt(start - 1) != '.')
+        then {
+          val name = body.substring(start, i)
+          if imports.contains(name) then used += name
+        }
+      } else i += 1
     }
-    found
+    used
   }
 
   /** The classes that generated code may use, by simple name. */
@@ -744,6 +747,9 @@ object JavaGenerator {
     "java.util.regex.Pattern",
   ) ++ JacksonWriter.annotations.map("com.fasterxml.jackson.annotation." + _))
     .map(fqn => fqn.substring(fqn.lastIndexOf('.') + 1) -> fqn).toMap
+
+  private val longestImport = imports.keys.map(_.length).max
+  private val importInitials = imports.keys.map(_.head).toSeq.distinct.mkString
 
   /** Builds the body of a Java file, four spaces per level of indentation. */
   final class Code {

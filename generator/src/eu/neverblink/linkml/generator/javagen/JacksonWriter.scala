@@ -1,6 +1,7 @@
 package eu.neverblink.linkml.generator.javagen
 
 import eu.neverblink.linkml.generator.javagen.JavaGenerator.{Code, javaString}
+import eu.neverblink.linkml.generator.util.margin
 
 /** Classes for Jackson, using only the annotations of `com.fasterxml.jackson.annotation`, shared by
   * both Jackson 2 and 3.
@@ -33,11 +34,11 @@ private[javagen] final class JacksonWriter(strict: Boolean) extends StyleWriter 
         s"    @JsonSubTypes.Type(value = $name.class, $names),"
       }
       Seq(
-        s"""@JsonTypeInfo(
+        margin"""@JsonTypeInfo(
            |    use = JsonTypeInfo.Id.NAME,
            |    include = JsonTypeInfo.As.EXISTING_PROPERTY,
            |    property = ${javaString(key)},
-           |    visible = true)""".stripMargin,
+           |    visible = true)""",
         types.mkString("@JsonSubTypes({\n", "\n", "\n})"),
       )
     }

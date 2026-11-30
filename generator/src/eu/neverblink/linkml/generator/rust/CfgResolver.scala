@@ -1,5 +1,7 @@
 package eu.neverblink.linkml.generator.rust
 
+import scala.collection.mutable
+
 /** Removes the `#[cfg(...)]` and `#[cfg_attr(...)]` attributes from generated Rust code when the
   * generator already knows whether their features are on or off:
   *   - `#[cfg(...)]` with a true condition is removed, and its item stays. With a false condition,
@@ -8,56 +10,99 @@ package eu.neverblink.linkml.generator.rust
   *     condition, it is removed.
   *   - A condition that depends on a feature whose state isn't known stays as it is.
   *
-  * The generator writes the code as for a crate with Cargo features. This turns it into code
-  * without them: the single `.rs` file, or a crate in which some options are off.
+  * The generator writes the code as for a crate with Cargo features, mostly without the items of
+  * the features that are off. This turns it into code without them: the single `.rs` file, or a
+  * crate in which some options are off.
   */
 private[rust] object CfgResolver {
 
-  /** Resolves the conditions in [[code]]. [[features]] says which features are on or off. */
-  def resolve(code: String, features: Map[String, Boolean]): String =
-    if features.isEmpty then code else Resolver(code, features).run()
+  /** Resolves the conditions in [[code]]. [[features]] says which features are on or off. Only the
+    * first [[upTo]] characters are read, as the rest must be the output of an earlier call.
+    */
+  def resolve(code: String, features: Map[String, Boolean], upTo: Int = Int.MaxValue): String = {
+    val (resolved, removed) = resolveItems(code, features, upTo)
+    if removed then collapseBlankLines(resolved) else resolved
+  }
+
+  /** [[resolve]] without collapsing the blank lines that removed items leave, and whether it
+    * removed any.
+    */
+  def resolveItems(
+      code: String,
+      features: Map[String, Boolean],
+      upTo: Int = Int.MaxValue,
+  ): (String, Boolean) = {
+    val end = upTo min code.length
+    val first = code.indexOf("#[cfg")
+    // A condition on features that aren't in `features` stays as it is
+    if first < 0 || first >= end || !features.keys.exists(f => code.contains(s"\"$f\"")) then
+      (code, false)
+    else Resolver(code, features).run(end)
+  }
+
+  /** [[code]] with the runs of blank lines that removed items leave collapsed into one. */
+  def collapseBlankLines(code: String): String = {
+    // Not a regex, as that is several times slower on a large crate
+    var run = code.indexOf("\n\n\n")
+    if run < 0 then code
+    else {
+      val out = java.lang.StringBuilder(code.length)
+      var from = 0
+      while run >= 0 do {
+        var end = run + 3
+        while end < code.length && code.charAt(end) == '\n' do end += 1
+        out.append(code, from, run + 2)
+        from = end
+        run = code.indexOf("\n\n\n", end)
+      }
+      out.append(code, from, code.length)
+      out.toString
+    }
+  }
 
   private final class Resolver(code: String, features: Map[String, Boolean]) {
-    private val out = StringBuilder()
+    private val out = java.lang.StringBuilder(code.length)
     // The open brackets around the current position
-    private val brackets = scala.collection.mutable.Stack.empty[Char]
+    private val brackets = java.lang.StringBuilder()
     private var removed = false
+    private val conditions = mutable.HashMap.empty[String, (Option[Boolean], String)]
 
-    def run(): String = {
+    def run(end: Int): (String, Boolean) = {
+      // The code from `from` to `i` is copied to `out` as it is
+      var from = 0
       var i = 0
-      while i < code.length do {
+      while i < end do {
         val skipped = skipLiteral(i)
-        if skipped > i then {
-          out ++= code.substring(i, skipped)
-          i = skipped
-        } else if code.startsWith("#[cfg(", i) || code.startsWith("#[cfg_attr(", i) then
-          i = attribute(i)
-        else {
-          code(i) match {
-            case c @ ('(' | '[' | '{') => brackets.push(c)
-            case ')' | ']' | '}' => if brackets.nonEmpty then brackets.pop()
-            case _ =>
+        if skipped > i then i = skipped
+        else
+          code.charAt(i) match {
+            case '#' if code.startsWith("#[cfg(", i) || code.startsWith("#[cfg_attr(", i) =>
+              out.append(code, from, i)
+              i = attribute(i)
+              from = i
+            case c =>
+              if c == '(' || c == '[' || c == '{' then brackets.append(c)
+              else if (c == ')' || c == ']' || c == '}') && !brackets.isEmpty then
+                brackets.setLength(brackets.length - 1)
+              i += 1
           }
-          out += code(i)
-          i += 1
-        }
       }
-      // Collapse the blank lines that removed items leave behind
-      if removed then out.result().replaceAll("\n{3,}", "\n\n") else out.result()
+      out.append(code, from, code.length)
+      (out.toString, removed)
     }
 
     /** Processes the attribute at [[start]], and returns the position to go on from. */
     private def attribute(start: Int): Int = {
       val end = closing(start + 1) // the `]`
       val content = code.substring(start + 2, end)
-      val (name, arguments) = content.span(_ != '(')
-      val inner = arguments.substring(1, arguments.length - 1)
-      val (condition, rest) = Condition.parse(inner, features)
+      val name = content.substring(0, content.indexOf('('))
+      val inner = content.substring(name.length + 1, content.length - 1)
+      val (condition, rest) = conditions.getOrElseUpdate(inner, Condition.parse(inner, features))
       name match {
         case "cfg" =>
           condition match {
             case None =>
-              out ++= code.substring(start, end + 1)
+              out.append(code, start, end + 1)
               end + 1
             case Some(true) =>
               removed = true
@@ -69,11 +114,11 @@ private[rust] object CfgResolver {
         case _ =>
           condition match {
             case None =>
-              out ++= code.substring(start, end + 1)
+              out.append(code, start, end + 1)
               end + 1
             case Some(true) =>
               val indentation = lineIndentation
-              out ++= splitTopLevel(rest).map(a => s"#[${a.trim}]").mkString("\n" + indentation)
+              out.append(splitTopLevel(rest).map(a => s"#[${a.trim}]").mkString("\n" + indentation))
               end + 1
             case Some(false) =>
               removed = true
@@ -87,23 +132,25 @@ private[rust] object CfgResolver {
       */
     private def dropLine(to: Int): Int = {
       val afterSpaces = skipSpaces(to)
-      val startsLine = out.reverseIterator.takeWhile(_ != '\n').forall(c => c == ' ' || c == '\t')
+      val lineStart = out.lastIndexOf("\n") + 1
+      var startsLine = true
+      for k <- lineStart until out.length do
+        if out.charAt(k) != ' ' && out.charAt(k) != '\t' then startsLine = false
       if afterSpaces < code.length && code(afterSpaces) == '\n' && startsLine then {
-        out.setLength(out.length - out.reverseIterator.takeWhile(_ != '\n').length)
+        out.setLength(lineStart)
         afterSpaces + 1
       } else if startsLine then afterSpaces
       else to
     }
 
-    private def lineIndentation: String =
-      out.reverseIterator.takeWhile(_ != '\n').toSeq.reverse.mkString
+    private def lineIndentation: String = out.substring(out.lastIndexOf("\n") + 1)
 
     /** The end of the item that starts at [[start]]. An item ends after its `;` or its `{...}`
       * block. Inside parentheses, such as the fields of a tuple struct, it ends after its `,` or
       * just before the closing parenthesis.
       */
     private def itemEnd(start: Int): Int = {
-      val inParentheses = brackets.headOption.contains('(')
+      val inParentheses = !brackets.isEmpty && brackets.charAt(brackets.length - 1) == '('
       var depth = 0
       var i = start
       while i < code.length do {

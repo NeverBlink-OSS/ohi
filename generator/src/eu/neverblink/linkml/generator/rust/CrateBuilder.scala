@@ -319,10 +319,18 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
         else (Some(Container.List), SlotInline.Inline)
     }
 
+  private val rangesWithSubproperty = mutable.HashMap.empty[(String, String), RustRange]
+
+  /** The Rust type of the field of [[slot]] in the struct of [[cls]], or the enum of the slot if it
+    * has `subproperty_of`.
+    */
   private def rangeWithSubproperty(cls: ClassView, slot: SlotView): RustRange =
-    subpropertyEnum(slot).fold(rangeOf(cls, slot)) { e =>
-      RustRange(e.name, !slot.slot.required, slotMode(slot)._1)
-    }
+    rangesWithSubproperty.getOrElseUpdate(
+      (cls.name, slot.name),
+      subpropertyEnum(slot).fold(rangeOf(cls, slot)) { e =>
+        RustRange(e.name, !slot.slot.required, slotMode(slot)._1)
+      },
+    )
 
   /** The Rust type of the field of [[slot]] in the struct of [[cls]]. */
   private def rangeOf(cls: ClassView, slot: SlotView): RustRange = {
@@ -362,8 +370,6 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
   private def unionType(cls: ClassView, slot: SlotView): String =
     RustRenamer.unionModuleName(cls) + "::" + SlotUnion.name(RustRenamer.slotName(slot))
 
-  private val reachable = mutable.HashMap.empty[String, collection.Set[String]]
-
   private val boxes = mutable.HashMap.empty[(String, String), Boolean]
 
   /** Whether the field of [[slot]] in the struct of [[cls]] needs a `Box`: when its value can
@@ -377,54 +383,55 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
         (canReach(ranges(slot).head, cls.name) || containsItself(cls, slot)),
     )
 
-  /** Whether a value of [[range]] can contain an object of [[target]], through the ranges of the
-    * slots of the classes in between.
+  /** Whether a value of [[range]], the range of a slot of [[cls]], can contain an object of
+    * [[cls]], through the ranges of the slots of the classes in between. As [[cls]] has [[range]]
+    * among its [[slotRanges]], that's when both are in the same strongly connected component.
     */
-  private def canReach(range: String, target: String): Boolean =
-    reachable.getOrElseUpdate(
-      range, {
-        val seen = mutable.HashSet(range)
-        val todo = mutable.Stack(range)
-        while todo.nonEmpty do slotRanges(todo.pop()).foreach(r => if seen.add(r) then todo.push(r))
-        seen
-      },
-    )(target)
+  private def canReach(range: String, cls: String): Boolean =
+    rangeComponents(range) == rangeComponents(cls)
 
-  private val rangesByClass = mutable.HashMap.empty[String, Seq[String]]
+  /** The strongly connected components of the graph from each class to its [[slotRanges]]. */
+  private lazy val rangeComponents = components(sv.classes.keys, slotRanges)
+
+  private val rangesByClass = mutable.HashMap.empty[String, IndexedSeq[String]]
 
   /** The ranges of the slots of a class, or none for a type or an enum. */
-  private def slotRanges(cls: String): Seq[String] =
+  private def slotRanges(cls: String): IndexedSeq[String] =
     rangesByClass.getOrElseUpdate(
       cls,
-      sv.classes.get(cls).toSeq.flatMap(c => classSlots(c).map(_.derivedRange.value)).distinct,
+      sv.classes.get(cls).fold(Vector.empty)(c =>
+        classSlots(c).map(_.derivedRange.value).distinct.toVector,
+      ),
     )
 
-  /** Whether a value of [[slot]] can contain an object of [[cls]] through fields that have a
-    * single, inlined, unboxed value. Such a chain makes the struct infinitely large. A `Vec` or
-    * `HashMap` keeps its items on the heap, so it doesn't count.
+  /** Whether a value of [[slot]], an inlined slot of [[cls]] that [[canReach]] doesn't box, can
+    * contain an object of [[cls]] through fields that have a single, inlined, unboxed value. Such a
+    * chain makes the struct infinitely large. A `Vec` or `HashMap` keeps its items on the heap, so
+    * it doesn't count. As [[heldDirectly]] of [[cls]] has the classes that [[slot]] holds, that's
+    * when one of them is in the same strongly connected component as [[cls]].
     */
-  private def containsItself(cls: ClassView, slot: SlotView): Boolean = {
-    val seen = mutable.HashSet.from(if slotMode(slot)._1.isEmpty then held(slot) else Nil)
-    val todo = mutable.Stack.from(seen)
-    while todo.nonEmpty && !seen(cls.name) do
-      heldDirectly(todo.pop()).foreach(c => if seen.add(c) then todo.push(c))
-    seen(cls.name)
-  }
+  private def containsItself(cls: ClassView, slot: SlotView): Boolean =
+    slotMode(slot)._1.isEmpty && held(slot).exists(c =>
+      heldComponents(c) == heldComponents(cls.name),
+    )
+
+  /** The strongly connected components of the graph from each class to its [[heldDirectly]]. */
+  private lazy val heldComponents = components(sv.classes.keys, heldDirectly)
 
   /** The classes that a value of [[slot]] can be: its class ranges and their descendants. */
   private def held(slot: SlotView): Seq[String] =
     ranges(slot).flatMap(sv.classes.get).flatMap(c => c +: descendants(c)).map(_.name)
 
-  private val heldByClass = mutable.HashMap.empty[String, Seq[String]]
+  private val heldByClass = mutable.HashMap.empty[String, IndexedSeq[String]]
 
   /** The classes held by the fields of a class that [[containsItself]] follows. */
-  private def heldDirectly(cls: String): Seq[String] =
+  private def heldDirectly(cls: String): IndexedSeq[String] =
     heldByClass.getOrElseUpdate(
       cls,
-      sv.classes.get(cls).toSeq.flatMap { c =>
+      sv.classes.get(cls).fold(Vector.empty) { c =>
         classSlots(c).filter { s =>
           slotMode(s) == (None, SlotInline.Inline) && !canReach(ranges(s).head, c.name)
-        }.flatMap(held).distinct
+        }.flatMap(held).distinct.toVector
       },
     )
 
@@ -498,13 +505,18 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
   private def supers(cls: ClassView): Seq[ClassView] =
     (cls.cls.isA.toSeq ++ cls.cls.mixins).map(p => sv.classes(p.value))
 
+  private val traitSlotsByClass = mutable.HashMap.empty[String, Seq[SlotView]]
+
   /** The slots that the trait of [[cls]] has getters for: the slots that its `is_a` parent and its
     * mixins don't have.
     */
-  private def traitSlots(cls: ClassView): Seq[SlotView] = {
-    val inherited = supers(cls).flatMap(s => classSlots(s).map(_.name)).toSet
-    classSlots(cls).filterNot(s => inherited(s.name))
-  }
+  private def traitSlots(cls: ClassView): Seq[SlotView] =
+    traitSlotsByClass.getOrElseUpdate(
+      cls.name, {
+        val inherited = supers(cls).flatMap(s => classSlots(s).map(_.name)).toSet
+        classSlots(cls).filterNot(s => inherited(s.name))
+      },
+    )
 
   private def polyTrait(cls: ClassView): PolyTrait = {
     val slots = traitSlots(cls)
@@ -577,6 +589,11 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
         ),
       )
 
+  /** The classes that have each class as a mixin, by the name of the mixin. */
+  private lazy val mixinUsers: Map[String, Seq[ClassView]] =
+    sv.sortedClasses.flatMap(c => c.cls.mixins.map(_.value).distinct.map(_ -> c))
+      .groupMap(_._1)(_._2)
+
   /** The return type of the trait getter of [[slot]] as LinkML-Py computes it: the Rust types of
     * the ranges of [[slot]] in [[cls]], its descendants, and the classes that have [[cls]] as a
     * mixin and their descendants, as a union if there is more than one. Optional unless all of them
@@ -585,7 +602,7 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
   private def promotedRange(cls: ClassView, slot: SlotView): RustRange =
     if subpropertyEnum(slot).isDefined then rangeWithSubproperty(cls, slot)
     else {
-      val users = sv.sortedClasses.filter(_.cls.mixins.exists(_.value == cls.name))
+      val users = mixinUsers.getOrElse(cls.name, Nil)
       val holders = (cls +: descendants(cls)) ++
         users.flatMap(u => u +: descendants(u))
       val definitions = holders.flatMap(_.derivedAttributes.get(slot.name))
@@ -683,4 +700,55 @@ private object CrateBuilder {
 
   /** The Rust types that the trait getters don't treat as classes. */
   private val primitives: Set[String] = Set("String", "bool", "f64", "i64")
+
+  /** The strongly connected component of each node of the graph of [[edges]] that can be reached
+    * from [[nodes]], as a number. This is Tarjan's algorithm, with a stack of its own rather than
+    * recursion, as the paths can be long.
+    */
+  private def components(
+      nodes: Iterable[String],
+      edges: String => IndexedSeq[String],
+  ): collection.Map[String, Int] = {
+    val index = mutable.HashMap.empty[String, Int]
+    // The lowest index that can be reached from a node through the nodes not yet in a component
+    val low = mutable.HashMap.empty[String, Int]
+    val open = mutable.ArrayBuffer.empty[String]
+    val isOpen = mutable.HashSet.empty[String]
+    val component = mutable.HashMap.empty[String, Int]
+    var components = 0
+    // The nodes being visited, each with the position of the next edge to follow
+    val path = mutable.Stack.empty[(String, Int)]
+    def visit(node: String): Unit = {
+      index(node) = index.size
+      low(node) = index(node)
+      open += node
+      isOpen += node
+      path.push((node, 0))
+    }
+    for start <- nodes if !index.contains(start) do {
+      visit(start)
+      while path.nonEmpty do {
+        val (node, next) = path.pop()
+        val targets = edges(node)
+        if next < targets.size then {
+          path.push((node, next + 1))
+          val target = targets(next)
+          if !index.contains(target) then visit(target)
+          else if isOpen(target) then low(node) = low(node) min index(target)
+        } else {
+          if low(node) == index(node) then {
+            var member = ""
+            while member != node do {
+              member = open.remove(open.size - 1)
+              isOpen -= member
+              component(member) = components
+            }
+            components += 1
+          }
+          path.headOption.foreach((parent, _) => low(parent) = low(parent) min low(node))
+        }
+      }
+    }
+    component
+  }
 }

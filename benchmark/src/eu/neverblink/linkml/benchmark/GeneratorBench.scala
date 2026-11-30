@@ -15,6 +15,7 @@ import eu.neverblink.linkml.generator.owl.OwlGenerator
 import eu.neverblink.linkml.generator.pydantic.PydanticGenerator
 import eu.neverblink.linkml.generator.javagen.JavaGenerator
 import eu.neverblink.linkml.generator.rdfs.RdfsGenerator
+import eu.neverblink.linkml.generator.rust.RustGenerator
 import eu.neverblink.linkml.generator.shacl.ShaclGenerator
 import eu.neverblink.linkml.generator.stats.StatsGenerator
 import eu.neverblink.linkml.generator.translation.TranslationGenerator
@@ -176,6 +177,21 @@ class GeneratorBench extends CommonParams {
   @Benchmark
   def javaFromSchemaView(bh: Blackhole): Unit =
     bh.consume(JavaGenerator(using schemaView).generate())
+
+  @Benchmark
+  def rustFromYaml(bh: Blackhole): Unit =
+    bh.consume(
+      RustGenerator(using SchemaIssues.orThrow(SchemaView.loadSchemaViewFromString(yaml)))
+        .generateFiles(),
+    )
+
+  @Benchmark
+  def rustFromSchemas(bh: Blackhole): Unit =
+    bh.consume(RustGenerator(using SchemaView(schemaView.schemas)).generateFiles())
+
+  @Benchmark
+  def rustFromSchemaView(bh: Blackhole): Unit =
+    bh.consume(RustGenerator(using schemaView).generateFiles())
 
   @Benchmark
   def ossieFromYaml(bh: Blackhole): Unit =

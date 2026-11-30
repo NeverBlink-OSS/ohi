@@ -284,16 +284,16 @@ object GraphQlDefinition:
         |  _: String
         |}
         |""".stripMargin
-    else if (stub) indent"""{
+    else if (stub) indentMargin"""{
               |  "Empty class stub"
               |  _: String
               |  ${fields.map(_.print.strip()).mkString("\n")}
               |}
-              |""".stripMargin
-    else indent"""{
+              |"""
+    else indentMargin"""{
               |  ${fields.map(_.print.strip()).mkString("\n")}
               |}
-              |""".stripMargin
+              |"""
 
 /** Container for information needed to generate an interface definition
   *
@@ -322,9 +322,9 @@ case class GraphQlInterfaceDefinition(
   val name: String = nameOverride.getOrElse(GraphQlRenamer.className(classView))
 
   override def print: String =
-    indent"""${descriptionFor(classView.cls)}
+    indentMargin"""${descriptionFor(classView.cls)}
             |interface $name $inheritsList $body
-            |""".stripMargin
+            |"""
 
 /** Container for information needed to generate an object ("type") definition
   *
@@ -350,9 +350,9 @@ case class GraphQlTypeDefinition(
   val name: String = GraphQlRenamer.className(classView)
 
   override def print: String = {
-    indent"""${descriptionFor(classView.cls)}
+    indentMargin"""${descriptionFor(classView.cls)}
             |type $name $inheritsList $body
-            |""".stripMargin
+            |"""
   }
 
 /** Container for information needed to generate an enum definition
@@ -372,11 +372,11 @@ case class GraphQlEnumDefinition(
     val serializedValues =
       if values.isEmpty then Seq(GraphQlEnumDefinition.emptyEnumStub)
       else values.map(_.print.strip())
-    indent"""${descriptionFor(enumView._enum)}
+    indentMargin"""${descriptionFor(enumView._enum)}
             |enum $name {
             |  ${serializedValues.mkString("\n")}
             |}
-            |""".stripMargin
+            |"""
   }
 
 object GraphQlEnumDefinition:
@@ -395,9 +395,9 @@ case class GraphQlEnumValueDefinition(pv: PermissibleValue)(using opt: GraphQlGe
     extends GraphQlElement:
   val name: String = GraphQlRenamer.permissibleValueName(pv)
   override def print: String =
-    indent"""${descriptionFor(pv)}
+    indentMargin"""${descriptionFor(pv)}
             |$name
-            |""".stripMargin
+            |"""
 
 /** Container for information needed to generate a scalar definition
   *
@@ -410,9 +410,9 @@ case class GraphQlScalarDefinition(
     extends GraphQlDefinition:
   val name: String = GraphQlRenamer.typeName(typeView)
   override def print: String = {
-    indent"""${descriptionFor(typeView._type)}
+    indentMargin"""${descriptionFor(typeView._type)}
             |scalar $name
-            |""".stripMargin
+            |"""
   }
 
 /** Container for information needed to generate the scalar of an enum whose values are not listed
@@ -426,18 +426,18 @@ case class GraphQlEnumScalarDefinition(
     extends GraphQlDefinition:
   val name: String = GraphQlRenamer.enumName(enumView)
   override def print: String = {
-    indent"""${descriptionFor(enumView._enum)}
+    indentMargin"""${descriptionFor(enumView._enum)}
             |scalar $name
-            |""".stripMargin
+            |"""
   }
 
 /** Container for creating an "Any" scalar
   */
 case class GraphQlAnyScalarDefinition()(using GraphQlGeneratorOptions) extends GraphQlDefinition:
   override def print: String = {
-    indent""""Scalar definition for a linkml:Any class"
+    indentMargin""""Scalar definition for a linkml:Any class"
             |scalar Any
-            |""".stripMargin
+            |"""
   }
 
 /** A field of a GraphQL type or interface.
@@ -475,7 +475,7 @@ case class GraphQlField(
   }
 
   def print: String = {
-    indent"""${descriptionFor(attributeView.slotView.slot)}
+    indentMargin"""${descriptionFor(attributeView.slotView.slot)}
             |$name: $typeExpr
-            |""".stripMargin
+            |"""
   }
