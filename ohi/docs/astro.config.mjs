@@ -60,6 +60,7 @@ export default defineConfig({
       editLink: { baseUrl: `${repoUrl}/edit/main/ohi/docs/` },
       sidebar: [
         { label: 'Welcome', link: '/' },
+        { label: 'FAQ', slug: 'faq' },
         {
           label: 'Getting started',
           items: [
