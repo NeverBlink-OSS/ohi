@@ -26,6 +26,11 @@ object `package` extends Module, LinkMlModelModule {
       Some("model/ohi/sdk.yaml"),
     ),
     ModelOutput(
+      "rust --date-type string",
+      build.ohi.moduleDir / "rust" / "src" / "model.rs",
+      Some("model/ohi/sdk.yaml"),
+    ),
+    ModelOutput(
       "java --clean --package eu.neverblink.ohi.sdk",
       build.ohi.moduleDir / "java" / "src" / "eu" / "neverblink" / "ohi" / "sdk",
       Some("model/ohi/sdk.yaml"),

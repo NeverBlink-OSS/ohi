@@ -1,0 +1,49 @@
+[package]
+name = "ohi-sdk"
+# cli/package-ohi.sh sets the release version
+version = "0.0.0"
+edition = "2021"
+rust-version = "1.85"
+# Keeps Cargo.lock on dependency versions that support rust-version
+resolver = "3"
+description = "Search ontologies on ohi.dev, inspect their metadata and download their files."
+license = "Apache-2.0"
+authors = ["NeverBlink"]
+homepage = "https://ohi.dev"
+documentation = "https://ohi.dev/docs/reference/sdks/"
+repository = "https://github.com/NeverBlink-OSS/ohi"
+readme = "README.md"
+keywords = ["ohi", "ontology", "owl", "rdf", "linkml"]
+categories = ["api-bindings", "science"]
+include = ["src/**/*.rs", "Cargo.toml", "README.md", "LICENSE"]
+
+[lib]
+name = "ohi"
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+reqwest = { version = "0.13", default-features = false, features = ["rustls"], optional = true }
+ureq = { version = "3.1", default-features = false, features = ["rustls"], optional = true }
+
+[dev-dependencies]
+tempfile = "3.20"
+tokio = { version = "1", features = ["rt"] }
+
+[features]
+default = ["serde", "ureq"]
+# Required. The generated model puts its serde code behind this feature.
+serde = []
+# HTTP for the blocking CatalogClient
+ureq = ["dep:ureq"]
+# HTTP for the async AsyncCatalogClient, on tokio
+reqwest = ["dep:reqwest"]
+
+# Need an HTTP library to reach the local test server
+[[test]]
+name = "catalog_ureq"
+required-features = ["ureq"]
+
+[[test]]
+name = "catalog_reqwest"
+required-features = ["reqwest"]

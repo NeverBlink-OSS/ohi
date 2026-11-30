@@ -886,10 +886,8 @@ private[rust] object RustSupport {
 
   /** `src/bin/stub_gen.rs`: the program that writes the Python type stubs. */
   def stubGen(crate: String): String =
-    """#[cfg(feature = "stubgen")]
-      |use CRATE_NAME::stub_utils;
+    """use CRATE_NAME::stub_utils;
       |
-      |#[cfg(feature = "stubgen")]
       |fn main() -> pyo3_stub_gen::Result<()> {
       |    let check_only = std::env::args().skip(1).any(|arg| arg == "--check");
       |    let stub = CRATE_NAME::stub_info()?;
@@ -901,7 +899,6 @@ private[rust] object RustSupport {
       |    }
       |}
       |
-      |#[cfg(feature = "stubgen")]
       |fn check_stubs(stub: &pyo3_stub_gen::StubInfo) -> pyo3_stub_gen::Result<()> {
       |    use std::fs;
       |    use std::io::ErrorKind;
@@ -949,13 +946,6 @@ private[rust] object RustSupport {
       |        msg.push_str("Run `cargo run --bin stub_gen --features stubgen` to regenerate.");
       |        Err(std::io::Error::new(ErrorKind::Other, msg).into())
       |    }
-      |}
-      |
-      |#[cfg(not(feature = "stubgen"))]
-      |fn main() {
-      |    eprintln!(
-      |        "Enable the `stubgen` feature (alongside `pyo3`) to run this generator."
-      |    );
       |}
       |""".stripMargin.replace("CRATE_NAME", crate)
 

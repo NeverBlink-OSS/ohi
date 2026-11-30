@@ -305,6 +305,27 @@ jobs:
           if [[ "$version" == *-* ]]; then tag=next; else tag=latest; fi
           npm publish "$RUNNER_TEMP"/ohi-npm/neverblink-ohi-*.tgz --tag "$tag"
 
+  crates-publish-ohi:
+    name: Publish ohi Rust SDK
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # crates.io trusted publishing
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test crate
+        run: cargo test --manifest-path ohi/rust/Cargo.toml --locked --all-features
+      - uses: rust-lang/crates-io-auth-action@v1
+        id: auth
+      - name: Publish crate
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          bash cli/package-ohi.sh cargo "$RUNNER_TEMP/ohi-rust" "$version"
+          cargo publish --manifest-path "$RUNNER_TEMP/ohi-rust/ohi-sdk/Cargo.toml"
+
   verify-ohi-install:
     name: Verify released ohi on ${{ matrix.os }}
     needs: publish

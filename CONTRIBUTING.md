@@ -137,7 +137,7 @@ The CLI executables are GraalVM native images. Mill downloads GraalVM.
 
 ### ohi SDKs
 
-The Java, Scala, Python and TypeScript SDKs live in [`ohi/`](ohi/). To test them, run from the repository root:
+The Java, Scala, Python, TypeScript and Rust SDKs live in [`ohi/`](ohi/). To test them, run from the repository root:
 
 ```shell
 ./mill --no-server regenerate
@@ -148,6 +148,7 @@ npm --prefix ohi/typescript ci
 python -m unittest discover -s ohi/python/tests -v
 npm --prefix ohi/typescript test
 npm --prefix ohi/typescript run test:browser   # browser checks, needs Chrome
+cargo test --manifest-path ohi/rust/Cargo.toml
 ```
 
 ### ohi contract

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run from the repository root with Python, Node and Chrome available.
+# Run from the repository root with Python, Node, Chrome and Rust available.
 set -euo pipefail
 
 temporary=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/ohi-sdk.XXXXXX")
@@ -39,3 +39,13 @@ mkdir "$temporary/node-consumer"
     assert.deepEqual(await readLock("ohi.lock.json"), expected);
 JS
 )
+
+cargo fmt --manifest-path ohi/rust/Cargo.toml --check
+# With both HTTP libraries, and with neither
+for features in "--all-features" "--no-default-features --features serde"; do
+  # shellcheck disable=SC2086
+  cargo clippy --manifest-path ohi/rust/Cargo.toml --locked --all-targets $features -- -D warnings
+  # shellcheck disable=SC2086
+  cargo test --manifest-path ohi/rust/Cargo.toml --locked $features
+done
+bash cli/package-ohi.sh cargo "$temporary/cargo"

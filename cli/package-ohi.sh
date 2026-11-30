@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Run from the repository root. Stage SDK metadata and license without changing the checkout.
-# Arguments are python|npm, output directory and an optional release version.
+# Arguments: python|npm|cargo, output directory, optional release version.
+# For cargo, the crate goes to <output>/ohi-sdk/, ready for `cargo publish`.
 set -euo pipefail
 
 kind=$1
@@ -43,8 +44,24 @@ PY
       npm pack --pack-destination "$destination"
     )
     ;;
+  cargo)
+    mkdir "$destination/ohi-sdk"
+    cp -R ohi/rust/Cargo.toml ohi/rust/Cargo.lock ohi/rust/README.md ohi/rust/src "$destination/ohi-sdk/"
+    cp LICENSE "$destination/ohi-sdk/LICENSE"
+    if [ -n "$version" ]; then
+      manifest="$destination/ohi-sdk/Cargo.toml"
+      if [ "$(grep -c '^version = "0.0.0"$' "$manifest")" != 1 ]; then
+        echo "Expected one development version in Cargo.toml." >&2
+        exit 1
+      fi
+      sed "s/^version = \"0.0.0\"$/version = \"$version\"/" "$manifest" > "$temporary/Cargo.toml"
+      mv "$temporary/Cargo.toml" "$manifest"
+    fi
+    # Also builds the crate, so it fails if a file is missing
+    cargo package --manifest-path "$destination/ohi-sdk/Cargo.toml"
+    ;;
   *)
-    echo "Expected package kind python or npm, received '$kind'." >&2
+    echo "Expected package kind python, npm or cargo, received '$kind'." >&2
     exit 1
     ;;
 esac
