@@ -68,8 +68,8 @@ pub use model::{
     Agent, Artifact, ArtifactOrigin, ArtifactSelection, ArtifactSelectionOrSubtype, CatalogConfig, CatalogError,
     CatalogErrorCode, CatalogOperation, Citation, Dependency, Domain, DomainGroup, DomainList, FacetCount,
     FacetValueCount, File, FileOrSubtype, Format, GeneratedFile, IndexFile, JsonValue, Lock, LockError, LockErrorCode,
-    LockOperation, LockedFile, PatchedFile, Provenance, Publication, RemoteFile, RevisionInfo, SearchHit, SearchRequest,
-    SearchResult,
+    LockOperation, LockedFile, PatchedFile, Provenance, Publication, RemoteFile, RevisionInfo, SearchHit,
+    SearchRequest, SearchResult,
 };
 pub use pages::{ohi_release_page, Release};
 pub use publication::{decode_publication, InvalidMetadata};
