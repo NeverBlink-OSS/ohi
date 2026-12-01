@@ -1,6 +1,6 @@
 //! The catalog tests with `AsyncCatalogClient` and reqwest.
 
-use ohi::{AsyncCatalogClient, Publication, SearchHit, SearchResult};
+use ohi::{AsyncCatalogClient, DomainList, Publication, SearchHit, SearchResult};
 use tokio::runtime::Runtime;
 
 /// Blocks on the async client, so the shared tests can use it like `CatalogClient`.
@@ -34,6 +34,10 @@ impl Client {
 
     fn get(&self, url: &str) -> Result<Vec<u8>, CatalogException> {
         self.runtime.block_on(self.client.get(url))
+    }
+
+    fn domains(&self) -> Result<DomainList, CatalogException> {
+        self.runtime.block_on(self.client.domains())
     }
 }
 

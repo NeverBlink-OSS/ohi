@@ -12,8 +12,8 @@ use crate::pages::uri_component;
 use crate::publication::{decode_publication, is_new, require_lists, InvalidMetadata};
 use crate::version_tag::parse_version_tag;
 use crate::{
-    CatalogConfig, CatalogError, CatalogErrorCode, CatalogOperation, Format, JsonValue, Publication, SearchHit,
-    SearchRequest, SearchResult,
+    CatalogConfig, CatalogError, CatalogErrorCode, CatalogOperation, DomainList, Format, JsonValue, Publication,
+    SearchHit, SearchRequest, SearchResult,
 };
 
 const SEARCH_PATH: &str = "/search/collections/packages/documents/search";
@@ -193,6 +193,7 @@ pub(crate) struct Catalog {
     latest_url: String,
     latest_revision_url: String,
     files_url: String,
+    pub(crate) domains_url: String,
     query_by: String,
     pub(crate) timeout: Duration,
 }
@@ -263,6 +264,7 @@ impl Catalog {
             latest_url: format!("{base}/search/collections/packages_latest/documents/search"),
             latest_revision_url: format!("{base}/search/collections/packages_latest_revision/documents/search"),
             files_url: format!("{base}/files/packages/"),
+            domains_url: format!("{base}/files/domains_v1.json"),
             query_by: config.query_by.clone().unwrap_or_else(|| DEFAULT_QUERY_BY.to_owned()),
             search_url,
             timeout: Duration::from_millis(timeout_ms),
@@ -419,6 +421,20 @@ impl Catalog {
             .map_err(|e| invalid(format!("The publication metadata is invalid: {e}")).caused_by(e))?;
         decode_publication(text).map_err(|e| invalid(format!("The publication metadata is invalid: {e}")).caused_by(e))
     }
+
+    /// Parses the domain list. Drops unknown fields.
+    pub(crate) fn domain_list(&self, body: &[u8]) -> Result<DomainList, CatalogException> {
+        serde_json::from_slice(body).map_err(|e| {
+            failure(
+                CatalogErrorCode::InvalidResponse,
+                &CatalogOperation::Domains,
+                Some(&self.domains_url),
+                Some(200),
+                format!("The domain list is invalid: {e}"),
+            )
+            .caused_by(e)
+        })
+    }
 }
 
 /// The body, if the response is a complete HTTP 200 without a content encoding.
@@ -556,6 +572,14 @@ impl CatalogClient {
     pub fn get(&self, url: &str) -> Result<Vec<u8>, CatalogException> {
         http_url(url, &CatalogOperation::Get)?;
         self.request(url, CatalogOperation::Get, url)
+    }
+
+    /// Fetches the Hub's domain list, with the metadata of the domain ids that publications and
+    /// search hits hold. Fetch it again to see new domains. Drops unknown fields.
+    pub fn domains(&self) -> Result<DomainList, CatalogException> {
+        let url = &self.catalog.domains_url;
+        let body = self.request(url, CatalogOperation::Domains, url)?;
+        self.catalog.domain_list(&body)
     }
 
     fn request(&self, target: &str, operation: CatalogOperation, url: &str) -> Result<Vec<u8>, CatalogException> {

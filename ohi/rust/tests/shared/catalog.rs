@@ -684,6 +684,68 @@ fn an_invalid_publication_is_an_invalid_response() {
     }
 }
 
+// Domains
+
+#[test]
+fn gets_the_domain_list_next_to_the_search_url() {
+    let server = Server::start();
+    server.route("/files/domains_v1.json", example("domains.json"));
+    let result = server.client().domains().unwrap();
+    let groups: Vec<&str> = result.groups.iter().map(|group| group.id.as_str()).collect();
+    assert_eq!(groups, ["technology", "cross-domain"]);
+    let domains: Vec<&str> = result.domains.iter().map(|domain| domain.id.as_str()).collect();
+    assert_eq!(domains, ["internet-of-things", "units-and-measurement", "sensor-networks"]);
+    assert_eq!(result.domains[0].title, "Internet of things");
+    assert_eq!(result.domains[0].group.as_deref(), Some("technology"));
+    assert_eq!(result.domains[0].deprecated, None);
+    assert_eq!(result.domains[2].deprecated.as_deref(), Some("Use internet-of-things"));
+    assert_eq!(result.domains[2].description, None);
+    assert_eq!(result.domains[2].group, None);
+    assert_eq!(server.requests(), [request("/files/domains_v1.json")]);
+}
+
+#[test]
+fn derives_the_domain_list_url_from_a_prefixed_search_url() {
+    let server = Server::start();
+    server.route("/hub/files/domains_v1.json", example("domains.json"));
+    server.client_at("/hub", "name").domains().unwrap();
+    assert_eq!(server.paths(), ["/hub/files/domains_v1.json"]);
+}
+
+#[test]
+fn discards_unknown_fields_of_the_domain_list() {
+    let server = Server::start();
+    let body = json!({"groups": [], "domains": [{"id": "energy", "title": "Energy", "color": "green"}], "extra": 1});
+    server.route("/files/domains_v1.json", bytes(&body));
+    let result = server.client().domains().unwrap();
+    assert_eq!(result.domains[0].id, "energy");
+    assert!(result.groups.is_empty());
+}
+
+#[test]
+fn an_invalid_domain_list_is_an_invalid_response() {
+    let server = Server::start();
+    for body in [
+        &br#"{"groups": [], "domains": [{"id": "energy"}]}"#[..],
+        br#"{"domains": []}"#,
+        br#"{"groups": []}"#,
+        b"[]",
+        b"\xff",
+    ] {
+        let url = server.route("/files/domains_v1.json", body);
+        let result = server.client().domains();
+        assert_failure(result, CatalogErrorCode::InvalidResponse, CatalogOperation::Domains, &url, Some(200));
+    }
+}
+
+#[test]
+fn keeps_the_status_of_a_domain_list_failure() {
+    let server = Server::start();
+    let url = server.route_status("/files/domains_v1.json", "", 404);
+    let result = server.client().domains();
+    assert_failure(result, CatalogErrorCode::HttpError, CatalogOperation::Domains, &url, Some(404));
+}
+
 // Get
 
 #[test]
