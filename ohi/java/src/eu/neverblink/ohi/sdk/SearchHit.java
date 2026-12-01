@@ -30,6 +30,7 @@ import java.util.Objects;
     "base_url",
     "contributors",
     "description",
+    "domains",
     "element_count",
     "formats",
     "hub_version",
@@ -47,7 +48,6 @@ import java.util.Objects;
     "quality_assessment_sha256",
     "quality_score",
     "revision_id",
-    "tags",
     "title",
     "version",
 })
@@ -63,6 +63,9 @@ public class SearchHit {
 
     @JsonProperty("description")
     private String description;
+
+    @JsonProperty("domains")
+    private List<String> domains;
 
     @JsonProperty("element_count")
     private Long elementCount;
@@ -114,9 +117,6 @@ public class SearchHit {
     @JsonProperty("revision_id")
     private String revisionId;
 
-    @JsonProperty("tags")
-    private List<String> tags;
-
     @JsonProperty("title")
     private String title;
 
@@ -161,6 +161,15 @@ public class SearchHit {
 
     public void setDescription(String description) {
         this.description = description;
+    }
+
+    /** Thematic areas of the ontology, as ids of domains in the Hub. */
+    public List<String> getDomains() {
+        return domains;
+    }
+
+    public void setDomains(List<String> domains) {
+        this.domains = domains;
     }
 
     /** Number of LinkML elements in the publication. */
@@ -332,15 +341,6 @@ public class SearchHit {
         this.revisionId = revisionId;
     }
 
-    /** Thematic areas of the ontology, as ids of tags in the Hub. */
-    public List<String> getTags() {
-        return tags;
-    }
-
-    public void setTags(List<String> tags) {
-        this.tags = tags;
-    }
-
     /** Display title of the ontology. */
     public String getTitle() {
         return title;
@@ -377,6 +377,7 @@ public class SearchHit {
             && Objects.equals(baseUrl, other.baseUrl)
             && Objects.equals(contributors, other.contributors)
             && Objects.equals(description, other.description)
+            && Objects.equals(domains, other.domains)
             && Objects.equals(elementCount, other.elementCount)
             && Objects.equals(formats, other.formats)
             && Objects.equals(hubVersion, other.hubVersion)
@@ -394,7 +395,6 @@ public class SearchHit {
             && Objects.equals(qualityAssessmentSha256, other.qualityAssessmentSha256)
             && Objects.equals(qualityScore, other.qualityScore)
             && Objects.equals(revisionId, other.revisionId)
-            && Objects.equals(tags, other.tags)
             && Objects.equals(title, other.title)
             && Objects.equals(version, other.version)
             && Objects.equals(extraProperties, other.extraProperties);
@@ -402,7 +402,7 @@ public class SearchHit {
 
     @Override
     public int hashCode() {
-        return Objects.hash(authors, baseUrl, contributors, description, elementCount, formats, hubVersion, keywords, licenses, maintainers, name, namespace, nativeElementCount, originalSources, originalVersion, publications, publishedAt, publishers, qualityAssessmentSha256, qualityScore, revisionId, tags, title, version, extraProperties);
+        return Objects.hash(authors, baseUrl, contributors, description, domains, elementCount, formats, hubVersion, keywords, licenses, maintainers, name, namespace, nativeElementCount, originalSources, originalVersion, publications, publishedAt, publishers, qualityAssessmentSha256, qualityScore, revisionId, title, version, extraProperties);
     }
 
     @Override
@@ -412,6 +412,7 @@ public class SearchHit {
             + ", baseUrl=" + getBaseUrl()
             + ", contributors=" + getContributors()
             + ", description=" + getDescription()
+            + ", domains=" + getDomains()
             + ", elementCount=" + getElementCount()
             + ", formats=" + getFormats()
             + ", hubVersion=" + getHubVersion()
@@ -429,7 +430,6 @@ public class SearchHit {
             + ", qualityAssessmentSha256=" + getQualityAssessmentSha256()
             + ", qualityScore=" + getQualityScore()
             + ", revisionId=" + getRevisionId()
-            + ", tags=" + getTags()
             + ", title=" + getTitle()
             + ", version=" + getVersion()
             + ", extraProperties=" + getExtraProperties()
@@ -444,6 +444,7 @@ public class SearchHit {
             @JsonProperty(value = "base_url", required = true) String baseUrl,
             @JsonProperty("contributors") @JsonSetter(contentNulls = Nulls.FAIL) List<Agent> contributors,
             @JsonProperty(value = "description", required = true) String description,
+            @JsonProperty("domains") @JsonSetter(contentNulls = Nulls.FAIL) List<String> domains,
             @JsonProperty("element_count") Long elementCount,
             @JsonProperty(value = "formats", required = true) @JsonSetter(contentNulls = Nulls.FAIL) List<Format> formats,
             @JsonProperty("hub_version") String hubVersion,
@@ -461,7 +462,6 @@ public class SearchHit {
             @JsonProperty("quality_assessment_sha256") String qualityAssessmentSha256,
             @JsonProperty("quality_score") Double qualityScore,
             @JsonProperty("revision_id") String revisionId,
-            @JsonProperty("tags") @JsonSetter(contentNulls = Nulls.FAIL) List<String> tags,
             @JsonProperty(value = "title", required = true) String title,
             @JsonProperty(value = "version", required = true) String version) {
         SearchHit json$item = new SearchHit();
@@ -469,6 +469,7 @@ public class SearchHit {
         json$item.setBaseUrl(baseUrl);
         json$item.setContributors(contributors);
         json$item.setDescription(description);
+        json$item.setDomains(domains);
         json$item.setElementCount(elementCount);
         json$item.setFormats(formats);
         json$item.setHubVersion(hubVersion);
@@ -486,7 +487,6 @@ public class SearchHit {
         json$item.setQualityAssessmentSha256(qualityAssessmentSha256);
         json$item.setQualityScore(qualityScore);
         json$item.setRevisionId(revisionId);
-        json$item.setTags(tags);
         json$item.setTitle(title);
         json$item.setVersion(version);
         return json$item;
