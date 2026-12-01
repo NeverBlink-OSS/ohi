@@ -51,7 +51,7 @@ repository, where anyone can [request](/docs/guides/requesting-ontologies/) or
 ### How is ohi different from other ontology catalogs?
 
 Most ontology catalogs help you browse ontologies and look up their terms. ohi is also a package
-manager for your project. It downloads an ontology together with its dependencies, lets you pick
+manager for your project. It has each ontology in several formats: OWL in Turtle or RDF/XML, RDFS and SHACL in Turtle, as well as LinkML and Apache Ossie in YAML. ohi downloads an ontology together with its dependencies, lets you pick
 the file format, and saves the exact files and their checksums in `ohi.lock.json`, so everyone on
 your team, and your CI, uses the same files.
 
@@ -85,14 +85,6 @@ Find it with `ohi search` or on [ohi.dev](https://ohi.dev/search), then download
 format you want with `ohi get <ontology> --format <format>`. To also get its dependencies and
 record the version for your project, use `ohi add` instead.
 [Download your first ontology](/docs/getting-started/first-ontology/) walks you through it.
-
-### Which ontology file formats can I download?
-
-ohi.dev offers OWL in Turtle (`owl-turtle`) or RDF/XML (`owl-rdfxml`), RDFS in Turtle
-(`rdfs-turtle`), SHACL in Turtle (`shacl-turtle`), LinkML in YAML (`linkml-yaml`) and Apache
-Ossie in YAML (`ossie-yaml`). Not every ontology has every format. To see which files an ontology
-has, run `ohi inspect` on it or open its page on ohi.dev. If you don't pass `--format`, ohi uses
-your project's default format, or `linkml-yaml` outside a project.
 
 ### Are the generated formats the same as the original ontology?
 
@@ -194,18 +186,11 @@ authors. On [Browse](https://ohi.dev/browse) you can filter ontologies by licens
 
 ### How can an AI agent use ohi?
 
-Install the ohi plugin, which teaches coding agents such as Claude Code and Codex to use the ohi
-CLI, including `ohi linkml` for LinkML schemas. Then ask the agent in plain words, for example to
-find a provenance ontology and download it as `owl-turtle`, or to add DCAT to your project. The
-plugin only contains instructions, so you also need `ohi` 0.18.7 or newer installed.
-
-### How do I install the ohi plugin for Claude Code or Codex?
-
-In Claude Code, run `claude plugin marketplace add NeverBlink-OSS/ohi` and then
+Install the [ohi plugin](https://github.com/NeverBlink-OSS/ohi/tree/main/.agents), which teaches coding agents such as Claude Code and Codex to use the ohi
+CLI, including `ohi linkml` for LinkML schemas. In Claude Code, run `claude plugin marketplace add NeverBlink-OSS/ohi` and then
 `claude plugin install ohi@ohi`. In Codex, run `codex plugin marketplace add NeverBlink-OSS/ohi`
-and then `codex plugin add ohi@ohi`. The
-[agent skills README](https://github.com/NeverBlink-OSS/ohi/tree/main/.agents) explains how to
-update the plugin and how to install the skills by hand for other tools.
+and then `codex plugin add ohi@ohi`. The plugin only contains instructions, so you need `ohi` 0.18.7 or newer insalled. Then ask the agent in plain words, for example to
+find a provenance ontology and download it as `owl-turtle`, or to add DCAT to your project.
 
 ### How can I give an AI assistant up-to-date information about ohi?
 
