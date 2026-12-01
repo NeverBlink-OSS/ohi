@@ -57,7 +57,7 @@ your team, and your CI, uses the same files.
 
 ### How is ohi related to ohi LinkML?
 
-They are one command-line tool. ohi helps you find, download and manage ontologies, and ohi
+They are packaged into one command-line tool. ohi helps you find, download and manage ontologies, and ohi
 LinkML, under `ohi linkml`, helps you write, check and convert [LinkML](https://linkml.io/)
 schemas. ohi LinkML was formerly called LinkML-Scala and has its own docs at
 [linkml.ohi.dev](https://linkml.ohi.dev/docs/).
