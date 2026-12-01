@@ -152,8 +152,8 @@ The CLI and the Java, Python, TypeScript and Rust packages all use the ohi LinkM
   </TabItem>
   <TabItem label="Rust">
     `ohi::CatalogClient` is blocking, and `ohi::AsyncCatalogClient` is async. Both are
-    thread-safe. `search`, `inspect`, `latest` and `get` return a `Result` of `SearchResult`,
-    `Publication`, `Option<SearchHit>` and `Vec<u8>`. Data types are structs with a public field
+    thread-safe. `search`, `inspect`, `latest`, `get` and `domains` return a `Result` of
+    `SearchResult`, `Publication`, `Option<SearchHit>`, `Vec<u8>` and `DomainList`. Data types are structs with a public field
     per JSON key, and `Option` for optional fields. `published_at` is a string, such as
     `2026-10-13T10:30:00Z`.
   </TabItem>

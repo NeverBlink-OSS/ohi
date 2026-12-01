@@ -5,7 +5,9 @@ use std::sync::Arc;
 
 use crate::catalog::{http_url, response_body, Catalog, InspectTarget};
 use crate::http::AsyncHttpClient;
-use crate::{CatalogConfig, CatalogException, CatalogOperation, Publication, SearchHit, SearchRequest, SearchResult};
+use crate::{
+    CatalogConfig, CatalogException, CatalogOperation, DomainList, Publication, SearchHit, SearchRequest, SearchResult,
+};
 
 /// Async version of [`CatalogClient`](crate::CatalogClient), with the same methods and settings.
 ///
@@ -93,6 +95,13 @@ impl AsyncCatalogClient {
     pub async fn get(&self, url: &str) -> Result<Vec<u8>, CatalogException> {
         http_url(url, &CatalogOperation::Get)?;
         self.request(url, CatalogOperation::Get, url).await
+    }
+
+    /// See [`CatalogClient::domains`](crate::CatalogClient::domains).
+    pub async fn domains(&self) -> Result<DomainList, CatalogException> {
+        let url = &self.catalog.domains_url;
+        let body = self.request(url, CatalogOperation::Domains, url).await?;
+        self.catalog.domain_list(&body)
     }
 
     async fn request(&self, target: &str, operation: CatalogOperation, url: &str) -> Result<Vec<u8>, CatalogException> {

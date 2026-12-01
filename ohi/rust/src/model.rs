@@ -294,6 +294,7 @@ pub mod slots {
     pub type base_url = uri;
     pub type contributors = Vec<Agent>;
     pub type description = String;
+    pub type domains = Vec<String>;
     pub type element_count = i64;
     pub type format = Format;
     pub type hub_version = String;
@@ -313,7 +314,6 @@ pub mod slots {
     pub type quality_score = f64;
     pub type selections = Vec<ArtifactSelection>;
     pub type sha256 = String;
-    pub type tags = Vec<String>;
     pub type target_url = String;
     pub type title = String;
     pub type url = uri;
@@ -339,7 +339,7 @@ pub mod slots {
     pub type from_ = uri;
     pub type generated = Vec<GeneratedFile>;
     pub type group = String;
-    pub type groups = Vec<TagGroup>;
+    pub type groups = Vec<DomainGroup>;
     pub type hits = Vec<SearchHit>;
     pub type id = String;
     pub type index = Vec<IndexFile>;
@@ -417,7 +417,7 @@ pub enum CatalogErrorCode {
     /// A configured native timeout interrupted the request or body transfer.
     #[serde(rename = "TIMEOUT")]
     Timeout,
-    /// A successful search, publication or tag list response, or HTTP content coding, cannot be decoded.
+    /// A successful search, publication or domain list response, or HTTP content coding, cannot be decoded.
     #[serde(rename = "INVALID_RESPONSE")]
     InvalidResponse,
 }
@@ -445,8 +445,8 @@ pub enum CatalogOperation {
     Inspect,
     #[serde(rename = "GET")]
     Get,
-    #[serde(rename = "TAGS")]
-    Tags,
+    #[serde(rename = "DOMAINS")]
+    Domains,
 }
 
 impl core::fmt::Display for CatalogOperation {
@@ -456,7 +456,7 @@ impl core::fmt::Display for CatalogOperation {
             CatalogOperation::Search => f.write_str("SEARCH"),
             CatalogOperation::Inspect => f.write_str("INSPECT"),
             CatalogOperation::Get => f.write_str("GET"),
-            CatalogOperation::Tags => f.write_str("TAGS"),
+            CatalogOperation::Domains => f.write_str("DOMAINS"),
         }
     }
 }
@@ -720,6 +720,73 @@ impl Dependency {
     /// A `Dependency` with the given required fields, and the optional ones set to `None`.
     pub fn new(base_url: uri) -> Self {
         Dependency { base_url }
+    }
+}
+
+/// A thematic area of an ontology.
+#[derive(Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize)]
+pub struct Domain {
+    /// Why the domain is retired, such as "Use health-and-medicine". New publications can't use it; old publications that use it keep it. Absent on nondeprecated domains.
+    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub deprecated: Option<String>,
+    /// What the domain covers.
+    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// Id of the group the domain belongs to. Absent on a domain in no group.
+    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
+    /// Permanent identifier of the domain, such as health-and-medicine.
+    pub id: String,
+    /// Display name of the domain.
+    pub title: String
+}
+
+impl Domain {
+    /// A `Domain` with the given required fields, and the optional ones set to `None`.
+    pub fn new(id: String, title: String) -> Self {
+        Domain { deprecated: None, description: None, group: None, id, title }
+    }
+}
+
+/// A group of domains.
+#[derive(Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize)]
+pub struct DomainGroup {
+    /// What the group covers.
+    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// Permanent identifier of the group, such as life-sciences.
+    pub id: String,
+    /// Display name of the group.
+    pub title: String
+}
+
+impl DomainGroup {
+    /// A `DomainGroup` with the given required fields, and the optional ones set to `None`.
+    pub fn new(id: String, title: String) -> Self {
+        DomainGroup { description: None, id, title }
+    }
+}
+
+/// Every domain and domain group of the Hub. Publications and search hits hold only domain ids; their metadata is here.
+#[derive(Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize)]
+pub struct DomainList {
+    /// The domains.
+    pub domains: Vec<Domain>,
+    /// The groups of domains.
+    pub groups: Vec<DomainGroup>
+}
+
+impl DomainList {
+    /// A `DomainList` with the given required fields, and the optional ones set to `None`.
+    pub fn new(domains: Vec<Domain>, groups: Vec<DomainGroup>) -> Self {
+        DomainList { domains, groups }
     }
 }
 
@@ -1000,6 +1067,11 @@ pub struct Publication {
     pub dependencies: Vec<Dependency>,
     /// Short description of the ontology's domain and intended use.
     pub description: String,
+    /// Thematic areas of the ontology, as ids of domains in the Hub.
+    #[serde(deserialize_with = "serde_utils::deserialize_primitive_list_or_single_value_optional")]
+    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub domains: Option<Vec<String>>,
     /// Number of LinkML elements in the publication.
     #[serde(default)]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1062,11 +1134,6 @@ pub struct Publication {
     pub revision: Option<RevisionInfo>,
     /// Metadata contract revision, independent of the ontology's version.
     pub schema_version: i64,
-    /// Thematic areas of the ontology, as ids of tags in the Hub.
-    #[serde(deserialize_with = "serde_utils::deserialize_primitive_list_or_single_value_optional")]
-    #[serde(default)]
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub tags: Option<Vec<String>>,
     /// Display title of the ontology.
     pub title: String,
     /// Complete publication version label, including the revision id if present.
@@ -1077,7 +1144,7 @@ impl Publication {
     /// A `Publication` with the given required fields, and the optional ones set to `None`.
     #[allow(clippy::too_many_arguments)]
     pub fn new(artifacts: Vec<Artifact>, authors: Vec<Agent>, base_url: uri, dependencies: Vec<Dependency>, description: String, keywords: Vec<String>, licenses: Vec<String>, name: String, namespace: String, original_sources: Vec<uri>, published_at: String, publisher: String, publishers: Vec<Agent>, schema_version: i64, title: String, version: String) -> Self {
-        Publication { artifacts, authors, base_url, contributors: None, dependencies, description, element_count: None, hub_version: None, keywords, license_files: None, licenses, maintainers: None, name, namespace, namespace_iri: None, native_element_count: None, original_sources, preferred_prefix: None, provenance: None, publications: None, published_at, publisher, publishers, revision: None, schema_version, tags: None, title, version }
+        Publication { artifacts, authors, base_url, contributors: None, dependencies, description, domains: None, element_count: None, hub_version: None, keywords, license_files: None, licenses, maintainers: None, name, namespace, namespace_iri: None, native_element_count: None, original_sources, preferred_prefix: None, provenance: None, publications: None, published_at, publisher, publishers, revision: None, schema_version, title, version }
     }
 }
 
@@ -1136,6 +1203,11 @@ pub struct SearchHit {
     pub contributors: Option<Vec<Agent>>,
     /// Short description of the ontology's domain and intended use.
     pub description: String,
+    /// Thematic areas of the ontology, as ids of domains in the Hub.
+    #[serde(deserialize_with = "serde_utils::deserialize_primitive_list_or_single_value_optional")]
+    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub domains: Option<Vec<String>>,
     /// Number of LinkML elements in the publication.
     #[serde(default)]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1192,11 +1264,6 @@ pub struct SearchHit {
     #[serde(default)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub revision_id: Option<String>,
-    /// Thematic areas of the ontology, as ids of tags in the Hub.
-    #[serde(deserialize_with = "serde_utils::deserialize_primitive_list_or_single_value_optional")]
-    #[serde(default)]
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub tags: Option<Vec<String>>,
     /// Display title of the ontology.
     pub title: String,
     /// Complete publication version label, including the revision id if present.
@@ -1207,7 +1274,7 @@ impl SearchHit {
     /// A `SearchHit` with the given required fields, and the optional ones set to `None`.
     #[allow(clippy::too_many_arguments)]
     pub fn new(authors: Vec<Agent>, base_url: uri, description: String, formats: Vec<Format>, keywords: Vec<String>, licenses: Vec<String>, name: String, namespace: String, original_sources: Vec<uri>, published_at: String, publishers: Vec<Agent>, title: String, version: String) -> Self {
-        SearchHit { authors, base_url, contributors: None, description, element_count: None, formats, hub_version: None, keywords, licenses, maintainers: None, name, namespace, native_element_count: None, original_sources, original_version: None, publications: None, published_at, publishers, quality_assessment_sha256: None, quality_score: None, revision_id: None, tags: None, title, version }
+        SearchHit { authors, base_url, contributors: None, description, domains: None, element_count: None, formats, hub_version: None, keywords, licenses, maintainers: None, name, namespace, native_element_count: None, original_sources, original_version: None, publications: None, published_at, publishers, quality_assessment_sha256: None, quality_score: None, revision_id: None, title, version }
     }
 }
 
@@ -1278,73 +1345,6 @@ impl SearchResult {
     /// A `SearchResult` with the given required fields, and the optional ones set to `None`.
     pub fn new(hits: Vec<SearchHit>, page: i64, per_page: i64, search_cutoff: bool, total: i64) -> Self {
         SearchResult { facet_counts: None, hits, page, per_page, search_cutoff, total }
-    }
-}
-
-/// A thematic area of an ontology.
-#[derive(Debug, Clone, PartialEq)]
-#[derive(Serialize, Deserialize)]
-pub struct Tag {
-    /// Why the tag is retired, such as "Use health-and-medicine". New publications can't use it; old publications that use it keep it. Absent on nondeprecated tags.
-    #[serde(default)]
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub deprecated: Option<String>,
-    /// What the tag covers.
-    #[serde(default)]
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub description: Option<String>,
-    /// Id of the group the tag belongs to. Absent on a tag in no group.
-    #[serde(default)]
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub group: Option<String>,
-    /// Permanent identifier of the tag, such as health-and-medicine.
-    pub id: String,
-    /// Display name of the tag.
-    pub title: String
-}
-
-impl Tag {
-    /// A `Tag` with the given required fields, and the optional ones set to `None`.
-    pub fn new(id: String, title: String) -> Self {
-        Tag { deprecated: None, description: None, group: None, id, title }
-    }
-}
-
-/// A group of tags.
-#[derive(Debug, Clone, PartialEq)]
-#[derive(Serialize, Deserialize)]
-pub struct TagGroup {
-    /// What the group covers.
-    #[serde(default)]
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub description: Option<String>,
-    /// Permanent identifier of the group, such as life-sciences.
-    pub id: String,
-    /// Display name of the group.
-    pub title: String
-}
-
-impl TagGroup {
-    /// A `TagGroup` with the given required fields, and the optional ones set to `None`.
-    pub fn new(id: String, title: String) -> Self {
-        TagGroup { description: None, id, title }
-    }
-}
-
-/// Every tag and tag group of the Hub. Publications and search hits hold only tag ids; their metadata is here.
-#[derive(Debug, Clone, PartialEq)]
-#[derive(Serialize, Deserialize)]
-pub struct TagList {
-    /// The groups of tags.
-    pub groups: Vec<TagGroup>,
-    /// The tags.
-    pub tags: Vec<Tag>
-}
-
-impl TagList {
-    /// A `TagList` with the given required fields, and the optional ones set to `None`.
-    pub fn new(groups: Vec<TagGroup>, tags: Vec<Tag>) -> Self {
-        TagList { groups, tags }
     }
 }
 
