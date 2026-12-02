@@ -105,6 +105,10 @@ If nothing links:
 
 NeverBlink, the team behind ohi, maintains this guide, not AWS. If something does not work, open an [ohi issue](https://github.com/NeverBlink-OSS/ohi/issues) or ask on [Discord](https://discord.gg/DNZXS35cd2). For problems with COA itself, use the [COA issue tracker](https://github.com/aws/context-ontology-accelerator/issues).
 
+:::tip[Found this guide useful?]
+[Star ohi on GitHub](https://github.com/NeverBlink-OSS/ohi) so other teams can find it too.
+:::
+
 ## Resources
 
 - [ohi.dev ontology catalog](https://ohi.dev/)
