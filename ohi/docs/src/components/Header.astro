@@ -1,7 +1,7 @@
 ---
-// Starlight's header as the one of ohi.dev: the logo, the search field, the site's links, the
-// GitHub and Discord links and the theme switch. Phones get the links in the menu
-// (MobileMenuFooter.astro).
+// Starlight's header as the one of ohi.dev: the logo and the name of this area, the search field,
+// the site's links, the GitHub and Discord links and the theme switch. Phones get the links in the
+// menu (MobileMenuFooter.astro).
 import config from 'virtual:starlight/user-config';
 import Search from 'virtual:starlight/components/Search';
 import SiteTitle from './SiteTitle.astro';
@@ -14,7 +14,10 @@ const shouldRenderSearch =
 ---
 
 <div class="header">
-  <div class="brand"><SiteTitle /></div>
+  <div class="brand">
+    <SiteTitle />
+    <span class="area">Docs</span>
+  </div>
   {
     shouldRenderSearch && (
       <div class="search print:hidden">
@@ -50,6 +53,19 @@ const shouldRenderSearch =
   .brand {
     display: flex;
     flex-shrink: 0;
+    align-items: center;
+    gap: 12px;
+  }
+
+  /* The name of the area, after a divider, as a section of ohi.dev. */
+  .area {
+    padding-inline-start: 12px;
+    border-inline-start: 1px solid var(--ohi-border-strong);
+    color: var(--ohi-text-2);
+    font-size: var(--ohi-fs-16);
+    font-weight: 500;
+    line-height: 22px;
+    white-space: nowrap;
   }
 
   .search {
@@ -106,6 +122,13 @@ const shouldRenderSearch =
     }
   }
 
+  /* The GitHub button needs room that the field and the links take below 928 px. */
+  @media (max-width: 57.99rem) {
+    .social-icons {
+      display: none;
+    }
+  }
+
   @media (min-width: 1100px) {
     .header,
     .end,
@@ -123,6 +146,10 @@ const shouldRenderSearch =
 
     .header {
       gap: 12px;
+    }
+
+    .area {
+      font-size: var(--ohi-fs-15);
     }
   }
 </style>
