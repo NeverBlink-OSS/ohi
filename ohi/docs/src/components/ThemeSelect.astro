@@ -1,51 +1,74 @@
 ---
-// Replaces Starlight's theme select with the light/dark toggle of ohi.dev and the LinkML docs.
-// Starlight's own provider reads the same key before the page paints.
+// The theme switch of ohi.dev in place of Starlight's select: a round button that flips
+// html[data-theme] and stores it under the key of ohi.dev (see ThemeProvider.astro). The icons are
+// Lucide's moon and sun, ISC License (LICENSES/Lucide-LICENSE.txt).
+import { THEME_KEY } from '../lib/site';
 ---
 
-<button class="theme-toggle" type="button" aria-label="Toggle theme" title="Toggle theme">
-  <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" /></svg>
-  <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66 4.93 19.07M19.07 4.93l-1.41 1.41" /></svg>
+<button type="button" class="theme-switch" data-theme-key={THEME_KEY}>
+  <svg class="to-dark" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+    <path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"></path>
+  </svg>
+  <svg class="to-light" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+    <circle cx="12" cy="12" r="4"></circle>
+    <path d="M12 2v2"></path>
+    <path d="M12 20v2"></path>
+    <path d="m4.93 4.93 1.41 1.41"></path>
+    <path d="m17.66 17.66 1.41 1.41"></path>
+    <path d="M2 12h2"></path>
+    <path d="M20 12h2"></path>
+    <path d="m6.34 17.66-1.41 1.41"></path>
+    <path d="m19.07 4.93-1.41 1.41"></path>
+  </svg>
+  <span class="sr-only to-dark">Switch to dark theme</span>
+  <span class="sr-only to-light">Switch to light theme</span>
 </button>
 
 <script>
-  // The header and the mobile menu each have a toggle
-  for (const button of document.querySelectorAll('.theme-toggle')) {
+  for (const button of document.querySelectorAll<HTMLButtonElement>('.theme-switch')) {
     button.addEventListener('click', () => {
-      const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
-      document.documentElement.dataset.theme = next;
+      const root = document.documentElement;
+      const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+      root.dataset.theme = next;
       try {
-        localStorage.setItem('starlight-theme', next);
-      } catch (e) {}
+        localStorage.setItem(button.dataset.themeKey!, next);
+      } catch {
+        // Storage blocked: the choice lasts until the page reloads.
+      }
     });
   }
 </script>
 
 <style>
-  .theme-toggle {
+  .theme-switch {
     display: inline-flex;
+    flex-shrink: 0;
     align-items: center;
     justify-content: center;
-    width: 2.25rem;
-    height: 2.25rem;
+    width: 32px;
+    height: 32px;
     padding: 0;
-    border: 1px solid var(--sl-color-hairline-light);
-    border-radius: 0.5rem;
-    background: transparent;
-    color: var(--sl-color-gray-3);
+    border: 1px solid var(--ohi-border-strong);
+    border-radius: 16px;
+    background: var(--ohi-raised);
+    color: var(--ohi-text);
     cursor: pointer;
   }
-  .theme-toggle:hover {
-    border-color: var(--sl-color-gray-4);
-    color: var(--sl-color-white);
+
+  .theme-switch:hover {
+    background: var(--ohi-subtle);
   }
+
   svg {
-    width: 1.125rem;
-    height: 1.125rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
-  /* The moon in dark mode and the sun in light mode, as in the playground */
-  :global(:root[data-theme='light']) .icon-moon,
-  :global(:root:not([data-theme='light'])) .icon-sun {
+
+  :global(html[data-theme='dark']) .to-dark,
+  :global(html:not([data-theme='dark'])) .to-light {
     display: none;
   }
 </style>

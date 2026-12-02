@@ -1,24 +1,31 @@
 ---
-// The logo links to the ohi.dev home page, not to the docs home
-import OhiLogo from '../assets/ohi-logo.svg';
-import OhiLogoDark from '../assets/ohi-logo-dark.svg';
+// The logo of ohi.dev, linking to its home page rather than the docs home: its SVG inline, in the
+// text colour, 107 x 24 px, as on the rest of ohi.dev.
+import source from '../assets/ohi-logo.svg?raw';
+
+// Hidden from assistive technology: the link has the name.
+const svg = source
+  .replace(/\s(?:role|aria-label)="[^"]*"/g, '')
+  .replace('<svg ', '<svg aria-hidden="true" focusable="false" ');
 ---
 
-<a href="/" class="site-title sl-flex" aria-label="ohi.dev home">
-  <OhiLogoDark class="light:sl-hidden" />
-  <OhiLogo class="dark:sl-hidden" />
+<a class="site-title" href="/" aria-label="ohi.dev home">
+  <Fragment set:html={svg} />
 </a>
 
 <style>
   .site-title {
+    display: inline-flex;
+    flex-shrink: 0;
     align-items: center;
-    min-width: 0;
-    color: var(--sl-color-white);
-    text-decoration: none;
+    width: 107px;
+    height: 24px;
+    border-radius: 4px;
+    color: var(--ohi-text);
   }
+
   .site-title :global(svg) {
-    height: calc(var(--sl-nav-height) - 2 * var(--sl-nav-pad-y));
-    width: auto;
-    max-width: 100%;
+    width: 107px;
+    height: 24px;
   }
 </style>

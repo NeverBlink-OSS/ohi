@@ -1,0 +1,167 @@
+/* The ohi.dev design tokens, as on the rest of ohi.dev: keep them the same. theme.css loads the fonts.
+   Light values on :root. Dark values apply when <html data-theme="dark">,
+   or when the system asks for dark and the visitor has not picked a theme. */
+
+:root {
+  color-scheme: light;
+
+  /* Surfaces */
+  --ohi-bg: #FFFFFF;
+  --ohi-raised: #FFFFFF;
+  --ohi-subtle: #F5F7FB;
+  --ohi-border: #E1E5EE;
+  --ohi-border-strong: #7A8296;
+
+  /* Text */
+  --ohi-text: #13203A;
+  --ohi-text-2: #545E73;
+  --ohi-link: #3154A2;
+
+  /* Actions */
+  --ohi-primary: #13203A;
+  --ohi-on-primary: #FFFFFF;
+  --ohi-focus: #3154A2;
+
+  /* Command box: light in light mode, navy in dark mode */
+  --ohi-code-bg: #F5F7FB;
+  --ohi-code-text: #13203A;
+  --ohi-code-border: #C5CDE0;
+
+  /* Brand navy, the same in both modes */
+  --ohi-navy: #13203A;
+
+  /* Badges and filters */
+  --ohi-chip-bg: #EFF2FA;
+  --ohi-chip-text: #3154A2;
+  --ohi-lime: #9FC131;
+  --ohi-lime-tint: #EEF5DA;
+  --ohi-lime-line: #6E8A1E;
+  --ohi-lime-ink: #4F6A12;
+  /* Lint issues: ink for text on the tint, line for borders */
+  --ohi-error-ink: #B42318;
+  --ohi-error-tint: #FEF3F2;
+  --ohi-error-line: #D92D20;
+  --ohi-warning-ink: #93370D;
+  --ohi-warning-tint: #FFFAEB;
+  --ohi-warning-line: #DC6803;
+  /* Quality medals */
+  --ohi-gold: #8A5D00;
+  --ohi-silver: #5A6478;
+  --ohi-bronze: #9A4A1A;
+
+  /* Home decoration */
+  --ohi-halo-a: #BFCDEA80;
+  --ohi-deco-line: #C5CDE0;
+  --ohi-deco-node: #9DAACB;
+  --ohi-deco-hub: #7A8399;
+  --ohi-deco-text: #9AA2B3;
+  --ohi-deco-rel: #ADB4C3;
+
+  /* Fonts. theme.css loads LT Superior and Red Hat Mono.
+     The wordmark is an SVG (src/assets/ohi-logo.svg), so no logo font is loaded. */
+  --ohi-font-ui: "LT Superior", system-ui, sans-serif;
+  --ohi-font-mono: "Red Hat Mono", ui-monospace, monospace;
+
+  /* Corner radii */
+  --ohi-radius-badge: 6px;      /* format badge, type badge, key hint */
+  --ohi-radius-icon: 8px;       /* icon button, copy button in the command box */
+  --ohi-radius-field: 10px;     /* search field, sort, value boxes */
+  --ohi-radius-command: 12px;   /* command box, not found search */
+  --ohi-radius-home-search: 14px;
+  --ohi-radius-card: 16px;      /* use box, defined-in box */
+  --ohi-radius-pill: 999px;     /* buttons, slug pills, filter tags */
+
+  /* Layout */
+  --ohi-header-height: 64px;
+  --ohi-header-height-phone: 56px;
+  --ohi-page-padding: 120px;    /* at 1440 px wide, so content is 1200 px */
+  --ohi-page-padding-phone: 16px;
+  --ohi-filter-column: 256px;
+  --ohi-side-column: 400px;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ohi-bg: #0A0B0E;
+  --ohi-raised: #111318;
+  --ohi-subtle: #171A21;
+  --ohi-border: #262B36;
+  --ohi-border-strong: #6E7585;
+  --ohi-text: #E5E4E4;
+  --ohi-text-2: #9DA3B0;
+  --ohi-link: #8EA8E8;
+  --ohi-primary: #BFCDEA;
+  --ohi-on-primary: #13203A;
+  --ohi-focus: #9FC131;
+  --ohi-code-bg: #13203A;
+  --ohi-code-text: #E5E4E4;
+  --ohi-code-border: #3A4766;
+  --ohi-chip-bg: #172036;
+  --ohi-chip-text: #BFCDEA;
+  --ohi-lime-tint: transparent;
+  --ohi-lime-line: #9FC131;
+  --ohi-lime-ink: #9FC131;
+  --ohi-error-ink: #F97066;
+  --ohi-error-tint: rgb(240 68 56 / 0.14);
+  --ohi-error-line: #F97066;
+  --ohi-warning-ink: #FDB022;
+  --ohi-warning-tint: rgb(247 144 9 / 0.14);
+  --ohi-warning-line: #FDB022;
+  --ohi-gold: #E6B93F;
+  --ohi-silver: #C3C9D4;
+  --ohi-bronze: #DB945C;
+  --ohi-halo-a: #3154A21F;
+  --ohi-deco-line: #353B48;
+  --ohi-deco-node: #3B4256;
+  --ohi-deco-hub: #7C8396;
+  --ohi-deco-text: #5E6472;
+  --ohi-deco-rel: #5B6274;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --ohi-bg: #0A0B0E;
+    --ohi-raised: #111318;
+    --ohi-subtle: #171A21;
+    --ohi-border: #262B36;
+    --ohi-border-strong: #6E7585;
+    --ohi-text: #E5E4E4;
+    --ohi-text-2: #9DA3B0;
+    --ohi-link: #8EA8E8;
+    --ohi-primary: #BFCDEA;
+    --ohi-on-primary: #13203A;
+    --ohi-focus: #9FC131;
+    --ohi-code-bg: #13203A;
+    --ohi-code-text: #E5E4E4;
+    --ohi-code-border: #3A4766;
+    --ohi-chip-bg: #172036;
+    --ohi-chip-text: #BFCDEA;
+    --ohi-lime-tint: transparent;
+    --ohi-lime-line: #9FC131;
+    --ohi-lime-ink: #9FC131;
+    --ohi-error-ink: #F97066;
+    --ohi-error-tint: rgb(240 68 56 / 0.14);
+    --ohi-error-line: #F97066;
+    --ohi-warning-ink: #FDB022;
+    --ohi-warning-tint: rgb(247 144 9 / 0.14);
+    --ohi-warning-line: #FDB022;
+    --ohi-gold: #E6B93F;
+    --ohi-silver: #C3C9D4;
+    --ohi-bronze: #DB945C;
+    --ohi-halo-a: #3154A21F;
+    --ohi-deco-line: #353B48;
+    --ohi-deco-node: #3B4256;
+    --ohi-deco-hub: #7C8396;
+    --ohi-deco-text: #5E6472;
+    --ohi-deco-rel: #5B6274;
+  }
+}
+
+body {
+  background: var(--ohi-bg);
+  color: var(--ohi-text);
+  font-family: var(--ohi-font-ui);
+  font-size: 16px;
+  line-height: 1.4;
+}
