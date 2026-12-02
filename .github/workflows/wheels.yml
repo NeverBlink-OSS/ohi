@@ -160,12 +160,18 @@ jobs:
           fi
           nativelib/smoke.sh "dist/libohi-linkml-$ARCHIVE_VERSION-${{ matrix.platform }}"
 
-      # The runners have Rust, the manylinux containers do not
+      # The runners have Rust, the manylinux containers do not.
+      # In the container HOME is /github/home but we run as root, so rustup would install into
+      # /root instead of $HOME. Set CARGO_HOME and RUSTUP_HOME so install and use agree.
       - name: Setup Rust
         if: matrix.container
         run: |
-          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
-          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          export CARGO_HOME="$HOME/.cargo" RUSTUP_HOME="$HOME/.rustup"
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+            | sh -s -- -y --profile minimal --no-modify-path
+          echo "CARGO_HOME=$CARGO_HOME" >> "$GITHUB_ENV"
+          echo "RUSTUP_HOME=$RUSTUP_HOME" >> "$GITHUB_ENV"
+          echo "$CARGO_HOME/bin" >> "$GITHUB_PATH"
 
       - name: Test the Rust Bindings
         run: |
