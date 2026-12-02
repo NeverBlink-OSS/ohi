@@ -1,6 +1,6 @@
 ---
 // Replaces Starlight's social links. GitHub is the button with the star and fork counts, as on the
-// LinkML landing page and in the playground. The other links stay icons.
+// LinkML landing page and in the playground, round like the theme switch. The other links stay icons.
 import config from 'virtual:starlight/user-config';
 import { Icon } from '@astrojs/starlight/components';
 
@@ -77,50 +77,50 @@ const repo = github && new URL(github.href).pathname.slice(1);
 
 <style>
   a {
-    color: var(--sl-color-gray-3);
+    color: var(--ohi-text);
     text-decoration: none;
-  }
-  a:hover {
-    color: var(--sl-color-white);
   }
   .icon-link {
     padding: 0.5em;
     margin: -0.5em;
   }
-  /* Styled like the theme toggle, and as tall */
+  .icon-link:hover {
+    color: var(--ohi-link);
+  }
+  /* As tall and round as the theme switch */
   .repo-link {
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
-    height: 2.25rem;
-    padding: 0 0.625rem;
-    border: 1px solid var(--sl-color-hairline-light);
-    border-radius: 0.5rem;
+    height: 32px;
+    padding: 0 12px 0 10px;
+    border: 1px solid var(--ohi-border-strong);
+    border-radius: var(--ohi-radius-pill);
+    background: var(--ohi-raised);
     line-height: 1.15;
     white-space: nowrap;
   }
   .repo-link:hover {
-    border-color: var(--sl-color-gray-4);
+    background: var(--ohi-subtle);
   }
   .repo-link :global(.repo-icon) {
     flex: none;
-    font-size: 1.25rem;
+    font-size: 1.125rem;
   }
   .repo-meta {
     display: flex;
     flex-direction: column;
-    gap: 1px;
   }
   .repo-name {
-    font-size: 0.78rem;
+    font-size: var(--ohi-fs-12);
     font-weight: 600;
-    color: var(--sl-color-white);
+    color: var(--ohi-text);
   }
   .repo-stats {
     display: flex;
     gap: 0.6875rem;
     font-size: 0.6875rem;
-    color: var(--sl-color-gray-3);
+    color: var(--ohi-text-2);
   }
   .repo-stats[hidden] {
     display: none;
@@ -134,5 +134,17 @@ const repo = github && new URL(github.href).pathname.slice(1);
     width: 0.75rem;
     height: 0.75rem;
     fill: currentColor;
+  }
+  /* Until 1152 px the header has room for the GitHub icon only. The menu on phones has the whole
+     button. */
+  @media (min-width: 50rem) and (max-width: 71.99rem) {
+    .repo-link {
+      justify-content: center;
+      width: 32px;
+      padding: 0;
+    }
+    .repo-meta {
+      display: none;
+    }
   }
 </style>

@@ -11,10 +11,10 @@
   max-width: 100%;
   margin: 1.25rem 0 0;
   padding: 0.875rem 1.125rem;
-  border: 1px solid #d99500;
-  border-radius: 0.5rem;
-  background: #ffca28;
-  color: #241a00;
+  border: 1px solid var(--ohi-primary);
+  border-radius: var(--ohi-radius-pill);
+  background: var(--ohi-primary);
+  color: var(--ohi-on-primary);
   font-size: 1rem;
   font-weight: 600;
   line-height: 1.4;
@@ -22,8 +22,9 @@
 }
 
 .welcome-page .welcome-start:hover {
-  background: #ffd54f;
-  color: #241a00;
+  background: var(--ohi-primary);
+  color: var(--ohi-on-primary);
+  text-decoration: underline;
 }
 
 .welcome-page h3 {
@@ -34,8 +35,8 @@
   margin-block: 1.5rem;
   padding: 1.5rem;
   border: 1px solid var(--sl-color-gray-5);
-  border-radius: 0.75rem;
-  background: var(--sl-color-gray-7, var(--sl-color-gray-6));
+  border-radius: var(--ohi-radius-card);
+  background: var(--ohi-subtle);
   font-size: 0.9375rem;
   line-height: 1.5;
 }
@@ -88,8 +89,8 @@
   align-items: center;
   padding: 1rem 0.75rem;
   border: 1px solid var(--sl-color-gray-5);
-  border-radius: 0.5rem;
-  background: var(--sl-color-bg);
+  border-radius: var(--ohi-radius-field);
+  background: var(--ohi-bg);
   text-align: center;
 }
 

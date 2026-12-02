@@ -44,13 +44,16 @@ export default defineConfig({
       title: 'ohi.dev',
       description: 'Find, download and manage ontologies.',
       favicon: '/favicon.svg',
-      customCss: ['./src/styles/theme.css'],
+      customCss: ['./src/styles/tokens.css', './src/styles/theme.css'],
       routeMiddleware: './src/routeData.ts',
       components: {
         EditLink: './src/components/EditLink.astro',
         Head: './src/components/Head.astro',
+        Header: './src/components/Header.astro',
+        MobileMenuFooter: './src/components/MobileMenuFooter.astro',
         SiteTitle: './src/components/SiteTitle.astro',
         SocialIcons: './src/components/SocialIcons.astro',
+        ThemeProvider: './src/components/ThemeProvider.astro',
         ThemeSelect: './src/components/ThemeSelect.astro',
       },
       social: [

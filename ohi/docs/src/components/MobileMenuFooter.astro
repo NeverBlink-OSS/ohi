@@ -1,0 +1,57 @@
+---
+// The bottom of the phone menu: the header links of ohi.dev, and GitHub and Discord. The theme
+// switch stays in the header.
+import SocialIcons from './SocialIcons.astro';
+import { SITE_LINKS } from '../lib/site';
+---
+
+<div class="menu-footer">
+  <nav class="site-links" aria-label="ohi.dev">
+    <ul>
+      {
+        SITE_LINKS.map((link) => (
+          <li>
+            <a href={link.href}>{link.label}</a>
+          </li>
+        ))
+      }
+    </ul>
+  </nav>
+  <div class="social-icons"><SocialIcons /></div>
+</div>
+
+<style>
+  .menu-footer {
+    border-top: 1px solid var(--ohi-border);
+    padding-block: 12px;
+  }
+
+  ul {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .site-links a {
+    display: block;
+    padding: 8px 0;
+    color: var(--ohi-text);
+    font-size: var(--ohi-fs-16);
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .site-links a:hover {
+    text-decoration: underline;
+  }
+
+  .social-icons {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding-block: 12px 4px;
+  }
+</style>

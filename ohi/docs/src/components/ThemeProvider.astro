@@ -1,0 +1,20 @@
+---
+// Starlight's theme script with the key of ohi.dev, so the docs and the rest of ohi.dev share one
+// theme: the one a visitor picked, or else the system's, set on <html> before first paint.
+import { THEME_KEY } from '../lib/site';
+---
+
+<script is:inline define:vars={{ key: THEME_KEY }}>
+  window.StarlightThemeProvider = (() => {
+    let theme = null;
+    try {
+      theme = localStorage.getItem(key);
+    } catch {}
+    if (theme !== 'light' && theme !== 'dark') {
+      theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
+    document.documentElement.dataset.theme = theme;
+    // Called by Starlight's theme select, which ThemeSelect.astro replaces.
+    return { updatePickers() {} };
+  })();
+</script>
