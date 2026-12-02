@@ -82,6 +82,7 @@ export default defineConfig({
           label: 'Integrations',
           items: [
             'integrations/cognee',
+            'integrations/auto-ontology',
             'integrations/context-ontology-accelerator',
           ],
         },

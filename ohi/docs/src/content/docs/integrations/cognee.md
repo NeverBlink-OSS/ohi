@@ -148,6 +148,10 @@ If no node has a green ring, check the start of Cognee's log. If there are no `O
 
 NeverBlink, the team behind ohi, maintains this guide, not the Cognee team. If something does not work, open an [ohi issue](https://github.com/NeverBlink-OSS/ohi/issues) or ask on [Discord](https://discord.gg/DNZXS35cd2). For problems with Cognee itself, use the [Cognee issue tracker](https://github.com/topoteretes/cognee/issues).
 
+:::tip[Found this guide useful?]
+[Star ohi on GitHub](https://github.com/NeverBlink-OSS/ohi) so other teams can find it too.
+:::
+
 ## Resources
 
 - [ohi.dev ontology catalog](https://ohi.dev/)
