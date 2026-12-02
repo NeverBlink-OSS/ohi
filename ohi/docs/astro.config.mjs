@@ -83,6 +83,7 @@ export default defineConfig({
           items: [
             'integrations/cognee',
             'integrations/context-ontology-accelerator',
+            'integrations/neo4j',
           ],
         },
         {
