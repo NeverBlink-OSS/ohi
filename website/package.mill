@@ -1,33 +1,25 @@
 package build.website
 
 import mill.*
-import mill.Module
+import millbuild.*
 
-object `package` extends Module {
-  /** Run an npm script of the docs site (website/package.json). Installs npm deps on first run.
-   * Requires Node.js and npm on the PATH.
-   */
-  def runNpm(script: String): Unit = {
-    if (!os.exists(moduleDir / "node_modules"))
-      os.call(("npm", "ci"), cwd = moduleDir, stdout = os.Inherit, stderr = os.Inherit)
-    os.call(("npm", "run", script), cwd = moduleDir, stdout = os.Inherit, stderr = os.Inherit)
-  }
+/** The LinkML docs site. Requires Node.js and npm on the PATH. */
+object `package` extends NpmModule {
 
   /** Build the docs site into website/dist, to be served under /docs/. */
   def build(args: String*) = Task.Command(exclusive = true) {
-    runNpm("build")
+    runNpm("build")()
   }
 
   /** Serve the docs site at http://localhost:4321/docs/, reloading on every change. */
   def serve(args: String*) = Task.Command() {
-    runNpm("dev")
+    runNpm("dev")()
   }
 
   /** Production preview: Build the docs site and serve the result at http://localhost:4321/docs/.
    *  This is required for some funcationality, like search.
    */
   def preview(args: String*) = Task.Command() {
-    runNpm("build")
-    runNpm("preview")
+    runNpm("build", "preview")()
   }
 }

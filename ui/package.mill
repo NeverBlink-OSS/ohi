@@ -1,7 +1,6 @@
 package build.ui
 
 import mill.*
-import mill.Module
 import mill.javalib.Dep
 import mill.scalalib.*
 import millbuild.*
@@ -12,19 +11,34 @@ import java.net.InetSocketAddress
 import java.nio.charset.StandardCharsets
 
 
-object `package` extends Module {
-  /** Bundle the TypeScript playground UI (app.ts + CodeMirror, plus the generation worker) into
-   * ui/public/dist via esbuild. Installs npm deps on first run. Requires Node.js and npm on the PATH.
+object `package` extends NpmModule {
+  /** The Scala.js bundle that build.mjs minifies into ui/public/dist/linkml.js: the main module
+   * written by `generator.js.fullLinkJS`.
    */
-  def buildUiBundle(): Unit = {
-    val uiDir = mill.api.BuildCtx.workspaceRoot / "ui"
-    if (!os.exists(uiDir / "node_modules"))
-      os.call(("npm", "ci"), cwd = uiDir, stdout = os.Inherit, stderr = os.Inherit)
-    os.call(("npm", "run", "build"), cwd = uiDir, stdout = os.Inherit, stderr = os.Inherit)
+  def scalaBundle = Task {
+    val report = build.generator.js.fullLinkJS()
+    PathRef(report.dest.path / report.publicModules.head.jsFileName)
   }
 
+  /** build.mjs reads the path of the Scala.js bundle from LINKML_SCALA_BUNDLE, so that it doesn't
+   * have to know where Mill puts it.
+   */
+  override def npmEnv = Task {
+    super.npmEnv() ++ Map("LINKML_SCALA_BUNDLE" -> scalaBundle().path.toString)
+  }
+
+  /** Bundle the TypeScript playground UI (app.ts + CodeMirror, plus the generation worker) and the
+   * Scala.js bundle into ui/public/dist via esbuild.
+   */
   def bundle(args: String*) = Task.Command(exclusive = true) {
-    buildUiBundle()
+    runNpm("build")()
+  }
+
+  /** Bundle the UI like `bundle`, then bundle it again on every change to ui/src. The Scala.js
+   * bundle is only minified once, at the start.
+   */
+  def watch(args: String*) = Task.Command() {
+    runNpm("watch")()
   }
 
   /** Regenerate ui/src/linkml.d.ts (the LinkML API types the UI is checked against) from the Scala
@@ -33,12 +47,14 @@ object `package` extends Module {
   def types(args: String*) = Task.Command(exclusive = true) {
     // The same as the package's index.d.ts, except that it takes the types generated from the
     // models straight from generator/npm
+    val src = moduleDir / "src"
+    val npmMetadata = build.generator.js.npmMetadata().path
     os.write.over(
-      mill.api.BuildCtx.workspaceRoot / "ui" / "src" / "linkml.d.ts",
+      src / "linkml.d.ts",
       TsDefsGen(
         os.read(build.generator.js.jsApiSource().path),
-        f => os.read(build.generator.js.npmMetadata().path / f),
-        "../../generator/npm/",
+        f => os.read(npmMetadata / f),
+        s"${npmMetadata.relativeTo(src)}/",
       ),
     )
   }
@@ -47,72 +63,68 @@ object `package` extends Module {
    * the Scala.js bundle (which must load in a browser). Requires Node.js and npm on the PATH.
    */
   def check(args: String*) = Task.Command(exclusive = true) {
-    build.generator.js.fullLinkJS()
-    val uiDir = mill.api.BuildCtx.workspaceRoot / "ui"
-    if (!os.exists(uiDir / "node_modules"))
-      os.call(("npm", "ci"), cwd = uiDir, stdout = os.Inherit, stderr = os.Inherit)
-    os.call(("npm", "run", "typecheck"), cwd = uiDir, stdout = os.Inherit, stderr = os.Inherit)
-    os.call(("npm", "test"), cwd = uiDir, stdout = os.Inherit, stderr = os.Inherit)
-    os.call(("npm", "run", "build"), cwd = uiDir, stdout = os.Inherit, stderr = os.Inherit)
+    runNpm("typecheck", "test", "build")()
   }
 
   /** The release the landing page shows install lines for: the latest `v*` tag, without the `v`. */
-  private def releaseVersion(root: os.Path): Option[String] =
+  private def releaseVersion(): Option[String] =
     try
       Some(
         os.proc("git", "describe", "--tags", "--abbrev=0", "--match", "v*")
-          .call(cwd = root, stderr = os.Pipe).out.trim().stripPrefix("v"),
+          .call(cwd = moduleDir, stderr = os.Pipe).out.trim().stripPrefix("v"),
       )
     catch { case _: os.SubprocessException => None }
 
+  /** The landing page and the files at the root of the site. It's not a Mill module, so it has no
+   * moduleDir.
+   */
+  private def pagesDir = mill.api.BuildCtx.workspaceRoot / "pages"
+
   /** pages/index.html with the release version filled into its install lines. */
-  private def landingPage(root: os.Path, version: String): String =
-    os.read(root / "pages" / "index.html").replace("__VERSION__", version)
+  private def landingPage(version: String): String =
+    os.read(pagesDir / "index.html").replace("__VERSION__", version)
 
   /** The deployed site apart from the landing page, as (path in the site, file or folder in the
    * repo).
    */
-  private def siteFiles(root: os.Path): Seq[(String, os.Path)] = {
-    val public = root / "ui" / "public"
+  private def siteFiles: Seq[(String, os.Path)] = {
+    val public = moduleDir / "public"
+    val docs = build.website.moduleDir / "dist"
     val icons = Seq("favicon.svg", "favicon.ico", "apple-touch-icon.png", "neverblink-logo.svg")
     // Starlight writes these into website/dist, but they belong at the root of the site
     val llms = Seq("llms.txt", "llms-full.txt", "llms-small.txt")
     ("playground" -> public) +:
       // The landing page uses the icons and the fonts too
       ((icons :+ "fonts").map(f => f -> public / f) ++
-        llms.map(f => f -> root / "website" / "dist" / f) :+
-        ("robots.txt" -> root / "pages" / "robots.txt") :+
-        ("sitemap.xml" -> root / "pages" / "sitemap.xml") :+
-        ("og.png" -> root / "pages" / "og.png") :+
-        ("docs" -> root / "website" / "dist"))
+        llms.map(f => f -> docs / f) :+
+        ("robots.txt" -> pagesDir / "robots.txt") :+
+        ("sitemap.xml" -> pagesDir / "sitemap.xml") :+
+        ("og.png" -> pagesDir / "og.png") :+
+        ("docs" -> docs))
   }
 
   /** Build the whole site, as it's deployed to https://linkml.ohi.dev/, into out/ui/site.dest.
    */
   def site(args: String*) = Task.Command(exclusive = true) {
-    build.generator.js.fullLinkJS()
-    buildUiBundle()
-    build.website.runNpm("build")
+    runNpm("build")()
+    build.website.runNpm("build")()
 
-    val root = mill.api.BuildCtx.workspaceRoot
-    val version = releaseVersion(root).getOrElse(
+    val version = releaseVersion().getOrElse(
       Task.fail("No v* tag to take the release version from. Fetch them with `git fetch --tags`."),
     )
-    for ((path, source) <- siteFiles(root))
+    for ((path, source) <- siteFiles)
       os.copy(source, Task.dest / os.RelPath(path), createFolders = true)
-    os.write(Task.dest / "index.html", landingPage(root, version))
+    os.write(Task.dest / "index.html", landingPage(version))
     PathRef(Task.dest)
   }
 
   /** Serve the whole site as `site` builds it, at http://localhost:8000/.
    */
   def serve(args: String*) = Task.Command() {
-    build.generator.js.fullLinkJS()
-    buildUiBundle()
-    build.website.runNpm("build")
+    runNpm("build")()
+    build.website.runNpm("build")()
 
-    val root = mill.api.BuildCtx.workspaceRoot
-    val version = releaseVersion(root).getOrElse("0.0.0-SNAPSHOT")
+    val version = releaseVersion().getOrElse("0.0.0-SNAPSHOT")
 
     def respond(exchange: HttpExchange, contentType: String, body: Array[Byte]): Unit = {
       exchange.getResponseHeaders.set("Content-Type", contentType)
@@ -130,13 +142,13 @@ object `package` extends Module {
       "ico" -> "image/x-icon",
     )
 
-    val (folders, files) = siteFiles(root).partition((_, source) => os.isDir(source))
+    val (folders, files) = siteFiles.partition((_, source) => os.isDir(source))
     val fileAt = files.map((path, source) => s"/$path" -> source).toMap
     val singleFiles: HttpHandler = exchange => {
       val path = exchange.getRequestURI.getPath
       val wanted = if (path.endsWith("/")) path + "index.html" else path
       if (wanted == "/index.html")
-        val page = landingPage(root, version).getBytes(StandardCharsets.UTF_8)
+        val page = landingPage(version).getBytes(StandardCharsets.UTF_8)
         respond(exchange, contentTypes("html"), page)
       else fileAt.get(wanted) match {
         case Some(file) =>

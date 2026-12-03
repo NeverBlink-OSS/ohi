@@ -1,4 +1,10 @@
 // @ts-check
+// The ohi.dev docs site. Run it from the repository root with Mill, which installs the npm
+// dependencies and copies the CLI installers from cli/ into public/ first:
+//   ./mill ohi.docs.serve      # dev server (`npm run dev`)
+//   ./mill ohi.docs.build      # build into dist/, as CI does (`npm run build`)
+//   ./mill ohi.docs.preview    # build, then serve dist/ with search (`npm run preview`)
+// Run with npm directly, the site has no install.sh or install.ps1.
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'astro/config';

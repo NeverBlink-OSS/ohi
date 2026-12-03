@@ -11,12 +11,12 @@ import eu.neverblink.linkml.generator.options.{OwlGeneratorOptions, RdfFormat}
 import eu.neverblink.linkml.generator.ossie.expression.Expression
 import eu.neverblink.linkml.generator.owl.{OwlCorpusSpec, OwlGenerator, OwlImporter}
 import eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}
-import org.scalatest.Assertions
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
 import org.virtuslab.yaml.parseYaml
 
 import java.nio.charset.StandardCharsets.UTF_8
+import eu.neverblink.linkml.tests.TestEnvironment
 
 /** Converts the ontologies in the `ossie` folder of linkml-benchmark-schemas to LinkML and back,
   * directly and through OWL, and checks that they keep everything the importer doesn't warn about.
@@ -151,13 +151,11 @@ object OssieCorpusSpec {
   private val corpus: Option[os.Path] =
     Option(System.getenv("LINKML_OSSIE_CORPUS")).filter(_.nonEmpty).map(os.Path(_, os.pwd))
 
-  private val inCi: Boolean = Option(System.getenv("CI")).exists(_.nonEmpty)
-
   /** The YAML of an ontology. Cancels the test if the corpus is missing, and fails it in CI. */
   def text(name: String): String =
     corpus.map(_ / name / "ontology.yaml").filter(os.exists).map(os.read(_)).getOrElse {
       val hint = "Set LINKML_OSSIE_CORPUS to the `ossie` folder of linkml-benchmark-schemas"
-      if inCi then Assertions.fail(s"$name is missing. $hint") else Assertions.cancel(hint)
+      TestEnvironment.missing(s"$name is missing. $hint")
     }
 
   private def load(yaml: String): SchemaView =

@@ -1,5 +1,7 @@
-// Runs the UI tests: `npm test`, and the Mill `ui.check` task. Each test file is bundled with
-// esbuild into dist/test/ first, so the tests run with any Node.js version that has `node --test`.
+// Runs the UI unit tests. Run them with `./mill ui.npm test`, or `./mill ui.check`, which also
+// type-checks and bundles the UI. They need nothing from Mill, so `npm test` in ui/ works too.
+// Each test file is bundled with esbuild into dist/test/ first, so the tests run with any Node.js
+// version that has `node --test`.
 import * as esbuild from "esbuild";
 import { spawnSync } from "node:child_process";
 

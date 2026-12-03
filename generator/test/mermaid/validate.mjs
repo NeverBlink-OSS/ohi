@@ -1,5 +1,9 @@
 // Validates generated Mermaid ER diagrams against the real Mermaid parser.
 //
+// Not run by hand: `./mill generator.jvm.test` copies this folder into Mill's output, installs it
+// (`generator.jvm.test.mermaidValidator`) and passes its path to the tests in
+// LINKML_MERMAID_VALIDATOR.
+//
 // Used by ErDiagramMermaidSpec, which writes one `<name>.mmd` file per model into a directory and
 // runs `node validate.mjs <dir> <out-file>`. For every input file one NDJSON line is written to
 // <out-file>:

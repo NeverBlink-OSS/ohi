@@ -4,7 +4,7 @@ import com.networknt.schema.InputFormat
 import eu.neverblink.linkml.generator.PythonServer
 import eu.neverblink.linkml.generator.options.{JsonOutputFormat, OssieGeneratorOptions}
 import eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}
-import eu.neverblink.linkml.tests.{ModelCatalogue, ModelCatalogueSpec}
+import eu.neverblink.linkml.tests.{ModelCatalogue, ModelCatalogueSpec, TestEnvironment}
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
@@ -19,12 +19,14 @@ class OssieIntegrationSpec extends AnyWordSpec, Matchers, BeforeAndAfterAll, Mod
 
   override def afterAll(): Unit = upstreamValidator.foreach((validator, _) => validator.close())
 
-  /** The Ossie flights example, or a cancelled test when there is no checkout to read it from. */
+  /** The Ossie flights example. Without a checkout to read it from, the test is cancelled, or fails
+    * in CI.
+    */
   private def flightsExample: os.Path =
     ossieRepo.map(_ / "examples" / "flights.yaml").filter(os.exists).getOrElse(
-      cancel(
-        "No apache/ossie checkout to read the examples from. Set LINKML_OSSIE_REPO to one - the " +
-          "`ossieRepo` mill task clones it.",
+      TestEnvironment.missing(
+        "No apache/ossie checkout to read the examples from. Run the tests with Mill, which " +
+          "sets LINKML_OSSIE_REPO to one.",
       ),
     )
 
@@ -58,10 +60,10 @@ class OssieIntegrationSpec extends AnyWordSpec, Matchers, BeforeAndAfterAll, Mod
         "the upstream Ossie validator accepts the output" in {
           processSkip(entry.name, "upstream")
           val (validator, repo) = upstreamValidator.getOrElse(
-            cancel(
-              "No apache/ossie checkout and Python environment to validate with. Set " +
-                "LINKML_OSSIE_REPO to a checkout (the `ossieRepo` mill task clones one) and " +
-                "create the .venv from requirements.txt.",
+            TestEnvironment.missing(
+              "No apache/ossie checkout and Python environment to validate with. Run the tests " +
+                "with Mill, which sets LINKML_OSSIE_REPO to a checkout, and create the .venv " +
+                "from requirements.txt.",
             ),
           )
           val document = os.temp(asYaml, suffix = ".yaml")
@@ -168,7 +170,7 @@ object OssieIntegrationSpec {
   private val repoRoot: os.Path =
     Option(System.getenv("MILL_WORKSPACE_ROOT")).map(os.Path(_)).getOrElse(os.pwd)
 
-  /** The apache/ossie checkout, if one is configured. */
+  /** The apache/ossie checkout, set by Mill to `generator.jvm.test.ossieRepo`. */
   private lazy val ossieRepo: Option[os.Path] =
     Option(System.getenv("LINKML_OSSIE_REPO")).filter(_.nonEmpty).map(os.Path(_, os.pwd))
 
