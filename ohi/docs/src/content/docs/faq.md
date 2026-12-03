@@ -187,7 +187,7 @@ authors. On [Browse](https://ohi.dev/browse) you can filter ontologies by licens
 Install the [ohi plugin](https://github.com/NeverBlink-OSS/ohi/tree/main/.agents), which teaches coding agents such as Claude Code and Codex to use the ohi
 CLI, including `ohi linkml` for LinkML schemas. In Claude Code, run `claude plugin marketplace add NeverBlink-OSS/ohi` and then
 `claude plugin install ohi@ohi`. In Codex, run `codex plugin marketplace add NeverBlink-OSS/ohi`
-and then `codex plugin add ohi@ohi`. The plugin only contains instructions, so you need `ohi` 0.18.7 or newer insalled. Then ask the agent in plain words, for example to
+and then `codex plugin add ohi@ohi`. The plugin only contains instructions, so you need `ohi` 0.18.7 or newer installed. Then ask the agent in plain words, for example to
 find a provenance ontology and download it as `owl-turtle`, or to add DCAT to your project.
 
 ### How can I give an AI assistant up-to-date information about ohi?
