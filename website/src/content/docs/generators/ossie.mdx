@@ -110,7 +110,12 @@ A name that isn't a plain identifier is put in double quotes, as in SQL, such as
 
 ### IRIs
 
-The generator gives a class, enum or named type an `iri` when the schema states its `class_uri`, `enum_uri` or `uri`. A slot gets its `slot_uri`, or the URI LinkML derives, except for a URI of the form `<class URI>.<name>`, as the Ossie importer gives a relationship without an `iri`. An IRI is written as a QName (basically, same thing as short IRIs in Turtle) when one of the root schema's `prefixes` covers it, and as a full IRI otherwise. A full IRI that would be read back as a QName, such as the IRI `ex:Person` when `ex` is a declared prefix or a prefix of the LinkML metamodel, can't be written, so the generator fails with an error. Only the prefixes that some `iri` uses go into the ontology's `prefixes`.
+Every concept and relationship gets an `iri`, with two exceptions:
+
+- A named type gets one only if the schema sets its `uri`.
+- A relationship gets none if its URI is `<class URI>.<name>` in the Ossie importer's default namespace (`https://example.org/books/` for `Books`), because the importer would give it that URI anyway.
+
+IRIs are written as QNames (like `ex:Book`) when one of the schema's `prefixes` covers them, and in full otherwise. Only the prefixes in use end up in the ontology's `prefixes`. If a full IRI would be read back as a QName, such as `ex:Person` with `ex` declared as a prefix, the generator fails with an error.
 
 ### Not mapped
 
