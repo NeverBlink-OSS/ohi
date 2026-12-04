@@ -5,9 +5,8 @@ on:
     branches: ["main"]
     paths:
       - 'model/ohi/v2/**'
-      - 'cli/check-contract.sh'
       - 'cli/contract/**'
-      - 'cli/package.mill' # makes the virtualenv for the check
+      - 'cli/package.mill' # defines the check
       - '.github/workflows/contract.yml'
 
 concurrency:
@@ -39,4 +38,4 @@ jobs:
           java-version: 17
 
       - name: Check the contract schemas
-        run: bash cli/check-contract.sh
+        run: ./mill --no-server cli.contract.test + cli.contract.check

@@ -1,8 +1,8 @@
 # VHS tape for the `validate` command demo GIF.
-# Regenerate with: website/screenshots/generate.sh
-# (that script builds the CLI, puts `ohi` on PATH, and runs vhs)
+# Render it with `./mill website.screenshots`, which builds the native `ohi`, puts it on the PATH
+# and runs vhs in website/.
 
-Output website/src/assets/validate.gif
+Output src/assets/validate.gif
 
 Require ohi
 
@@ -21,7 +21,7 @@ Set PlaybackSpeed 1.0
 # Use a clean prompt and run from the example folder so the typed path stays short.
 Hide
 Type "export PS1='$ '" Enter
-Type "cd website/examples" Enter
+Type "cd examples" Enter
 Type "clear" Enter
 Show
 

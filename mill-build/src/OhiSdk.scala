@@ -15,6 +15,32 @@ package millbuild
 object OhiSdk {
   private val Release = """(\d+)\.(\d+)\.(\d+)""".r
 
+  /** The Python SDK version for this commit: the release, a snapshot version, or
+    * [[PackageFiles.developmentVersion]] when there are no tags.
+    */
+  def pythonVersion(version: GitVersion): String = version match {
+    case GitVersion.Release(tag) => PyPackage.version(tag)
+    case GitVersion.Unknown(_) => PackageFiles.developmentVersion
+    case snapshot: GitVersion.Snapshot => pythonSnapshotVersion(snapshot).get
+  }
+
+  /** The npm package version for this commit: the release, a snapshot version, or
+    * [[PackageFiles.developmentVersion]] when there are no tags.
+    */
+  def npmVersion(version: GitVersion): String = version match {
+    case GitVersion.Release(tag) => tag
+    case GitVersion.Unknown(_) => PackageFiles.developmentVersion
+    case snapshot: GitVersion.Snapshot => npmSnapshotVersion(snapshot).get
+  }
+
+  /** The Rust crate version for this commit: the release, or
+    * [[PackageFiles.developmentVersion]]. There are no Rust snapshots.
+    */
+  def crateVersion(version: GitVersion): String = version match {
+    case GitVersion.Release(tag) => tag
+    case _ => PackageFiles.developmentVersion
+  }
+
   /** The PEP 440 snapshot version of the Python SDK. PyPI rejects local versions (`+...`), so it
     * has no commit hash. The commit count keeps it unique, as long as main has a linear history.
     */

@@ -60,5 +60,5 @@ __pycache__/
 # Wheels, if `python -m build` is run in python/ by hand rather than through Mill
 /python/dist/
 
-# Shared library release archives, from nativelib/package.sh
+# Shared library release archives, if `./mill nativelib.packageArchives` is told to write them here
 /dist/

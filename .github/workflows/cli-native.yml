@@ -61,7 +61,10 @@ jobs:
           arch: x64
       - name: Build and check both executables
         shell: bash
-        run: bash cli/check-native.sh
+        run: |
+          mill=./mill
+          if [ "$RUNNER_OS" = Windows ]; then mill=./mill.bat; fi
+          "$mill" --no-server cli.jvm.checkNativeImage + cli.ohi.jvm.checkNativeImage
       - name: Upload LinkML executable
         uses: actions/upload-artifact@v7
         with:

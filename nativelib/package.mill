@@ -33,6 +33,35 @@ object `package` extends Module, NativeOptional {
     else AliasesModule.run(ev, "regenerateBindings")
   }
 
+  def licenseFile = Task.Source(mill.api.BuildCtx.workspaceRoot / "LICENSE")
+
+  /** Pack builds of the shared library into release archives (see [[NativeLibArchive]]), like
+    * `./mill nativelib.packageArchives 0.13.2 <output folder> linux-x86_64=<build folder> ...`.
+    * The release workflow packs the libraries that CI built on each platform with it. Relative
+    * paths are relative to the repository root.
+    */
+  def packageArchives(
+      @mainargs.arg(positional = true) version: String,
+      @mainargs.arg(positional = true) outDir: String,
+      @mainargs.arg(positional = true) builds: String*,
+  ) = Task.Command {
+    if builds.isEmpty then Task.fail("Name at least one build, as <platform>=<folder>")
+    for build <- builds yield build.split("=", 2) match {
+      case Array(platform, folder) =>
+        val archive = NativeLibArchive.pack(
+          version,
+          platform,
+          PackageFiles.argumentPath(folder),
+          licenseFile().path,
+          Task.dest / platform,
+          PackageFiles.argumentPath(outDir),
+        )
+        println(archive)
+        PathRef(archive)
+      case _ => Task.fail(s"Expected <platform>=<folder>, got $build")
+    }
+  }
+
   object native extends ScalaNativeModule, ScalafmtModule, ScalafixModule {
     override def moduleDir = super.moduleDir / os.up
 
@@ -129,7 +158,7 @@ object `package` extends Module, NativeOptional {
       }
     }
 
-    /** `libohi_linkml.so` and the header, named the way the Python bindings and `package.sh`
+    /** `libohi_linkml.so` and the header, named the way the Python bindings and `libraryArchive`
       * expect.
       */
     def sharedLibrary = Task {
@@ -213,6 +242,31 @@ object `package` extends Module, NativeOptional {
         pythonDir().path,
         mill.api.BuildCtx.workspaceRoot,
       )
+    }
+
+    // The release archive of the library, for C, C++ and Rust
+
+    /** The release archive of the library built here, for this platform. */
+    def libraryArchive = Task {
+      PathRef(
+        NativeLibArchive.pack(
+          build.generator.jvm.publishVersion(),
+          NativeLibArchive.currentPlatform,
+          sharedLibrary().path,
+          licenseFile().path,
+          Task.dest / "staging",
+          Task.dest,
+        ),
+      )
+    }
+
+    /** Unpack `libraryArchive`, then compile and run the C programs of `smoke.sh` against it, as a
+      * C user would. Needs a C compiler: cc, or cl on Windows. Returns the unpacked folder.
+      */
+    def checkArchive(args: String*) = Task.Command(exclusive = true) {
+      val prefix = NativeLibArchive.unpack(libraryArchive().path, Task.dest)
+      os.call(("bash", moduleDir / "smoke.sh", prefix), stdout = os.Inherit, stderr = os.Inherit)
+      PathRef(prefix)
     }
 
     // Rust bindings

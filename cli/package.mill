@@ -42,7 +42,7 @@ object `package` extends Module {
     ) ++ macosTarget
 
     /** Check that the native executable works. On macOS, also check that it runs on macOS 13 and
-      * later. `bash cli/check-native.sh` runs this for both executables.
+      * later. CI runs it for both executables.
       */
     def checkNativeImage(args: String*) = Task.Command {
       val executable = nativeImage().path
@@ -90,9 +90,9 @@ object `package` extends Module {
     }
   }
 
-  /** The compatibility check of the contract schemas, `contract/check.py`, in a virtualenv with
-    * jsoncompat. `bash cli/check-contract.sh` runs its tests, then the check on the schemas of each
-    * release.
+  /** The compatibility check of the contract schemas in `model/ohi/v2`, `contract/check.py`, in a
+    * virtualenv with jsoncompat. `./mill cli.contract.check` checks them against the baseline
+    * release and the latest full release.
     */
   object contract extends PythonModule {
     // jsoncompat needs Python 3.12 or later
@@ -100,9 +100,64 @@ object `package` extends Module {
 
     override def pythonDeps = Task { Seq("jsoncompat==0.6.0") }
 
-    /** Run `check.py <release> <released directory> <current directory>`. */
-    def check(args: String*) = Task.Command {
-      runner().run((moduleDir / "check.py", args))
+    /** The release whose clients the contract must stay compatible with, besides the latest full
+      * release.
+      */
+    def baseline = Task { "0.18.7" }
+
+    /** The contract schemas. `model/` is not a Mill module, so this is the one place that starts
+      * from the workspace root.
+      */
+    def contractSchemas = Task.Source(mill.api.BuildCtx.workspaceRoot / "model" / "ohi" / "v2")
+
+    /** Write the JSON Schemas of what the hub serves into `dest`, from the contract schemas in
+      * `schemas`, with the ohi CLI `ohi`.
+      */
+    private def writeJsonSchemas(ohi: mill.javalib.RunModule.Runner, schemas: os.Path, dest: os.Path)(
+        using mill.api.TaskCtx,
+    ): Unit = {
+      ohi.run(("linkml", "to", "json-schema", "--to", dest / "package.schema.json",
+        schemas / "package.yaml"))
+      // The hub serves search hits. The root of search.yaml is the page of hits that an SDK
+      // returns.
+      ohi.run(("linkml", "to", "json-schema", "--tree-root", "SearchHit", "--to",
+        dest / "search.schema.json", schemas / "search.yaml"))
+    }
+
+    /** The JSON Schemas of what the hub serves, package.schema.json and search.schema.json, from
+      * the contract schemas of this checkout.
+      */
+    def jsonSchemas = Task {
+      writeJsonSchemas(build.cli.ohi.jvm.runner(), contractSchemas().path, Task.dest)
+      PathRef(Task.dest)
+    }
+
+    /** Check that the contract schemas stay compatible with the baseline release and the latest
+      * full release. Needs the release tags, so fetch them first (`git fetch --tags`).
+      */
+    def check() = Task.Command {
+      val ohi = build.cli.ohi.jvm.runner()
+      val current = jsonSchemas().path
+      val python = runner()
+      def git(args: String*) =
+        os.call("git" +: args, cwd = moduleDir).out.trim()
+      // Tags with a - are pre-releases.
+      val latest = git("describe", "--tags", "--abbrev=0", "--match", "v[0-9]*", "--exclude", "*-*")
+      for release <- Seq(s"v${baseline()}", latest).distinct do {
+        val checkout = Task.dest / release
+        os.makeDir.all(checkout)
+        val archive = Task.dest / s"$release.tar"
+        os.call(("git", "archive", "--output", archive, release, "model/ohi"),
+          cwd = mill.api.BuildCtx.workspaceRoot)
+        os.call(("tar", "-xf", archive, "-C", checkout))
+        // Releases before the move keep the contract schemas in model/ohi.
+        val released = Seq(checkout / "model" / "ohi" / "v2", checkout / "model" / "ohi")
+          .find(os.isDir).get
+        val schemas = Task.dest / s"$release-json-schemas"
+        os.makeDir.all(schemas)
+        writeJsonSchemas(ohi, released, schemas)
+        python.run((moduleDir / "check.py", release, schemas, current))
+      }
     }
 
     /** The tests of check.py, `test_check.py`. */
@@ -112,8 +167,7 @@ object `package` extends Module {
   }
 
   /** The check of api.ohi.dev, `check-production.py`, in a virtualenv with the ohi-sdk release of
-    * `baseline`. `bash cli/check-production.sh` installs the ohi executable of the same release and
-    * runs it.
+    * `baseline`. `./mill cli.production.check` runs it with the ohi executable of the same release.
     */
   object production extends PythonModule {
 
@@ -125,9 +179,30 @@ object `package` extends Module {
       Seq(s"ohi-sdk==${baseline()}", "jsonschema[format-nongpl]==4.26.0")
     }
 
-    /** Run `check-production.py <ohi executable> <directory of the contract's JSON Schemas>`. */
-    def check(args: String*) = Task.Command {
-      runner().run((build.cli.moduleDir / "check-production.py", args))
+    /** The ohi executable of `baseline`, installed with `install.sh`, which is what users run. */
+    def baselineExecutable = Task {
+      os.call(
+        ("bash", build.cli.moduleDir / "install.sh"),
+        env = Map(
+          "LINKML_SCALA_VERSION" -> s"v${baseline()}",
+          "LINKML_SCALA_INSTALL_DIR" -> Task.dest.toString,
+          // Otherwise the installer offers to put Task.dest on the PATH
+          "LINKML_SCALA_MODIFY_PROFILE" -> "no",
+        ),
+        stdout = os.Inherit,
+      )
+      PathRef(Task.dest / "ohi")
+    }
+
+    /** Check that api.ohi.dev works for the clients of `baseline`, and that its search hits, and the
+      * publications of a random sample of releases, match the contract schemas.
+      */
+    def check() = Task.Command {
+      runner().run((
+        build.cli.moduleDir / "check-production.py",
+        baselineExecutable().path,
+        build.cli.contract.jsonSchemas().path,
+      ))
     }
   }
 }

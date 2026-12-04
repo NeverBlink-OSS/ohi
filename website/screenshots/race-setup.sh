@@ -8,7 +8,7 @@
 # presses Enter in both panes back-to-back, so they start together.
 #
 # Run from the directory that holds the schema; both `linkml-scala` and `linkml`
-# must be on PATH. Used by generate-comparison.sh.
+# must be on PATH. generate-race.tape sources it (`./mill website.raceGif`).
 #
 # IMPORTANT: this must be *sourced* (not run as `bash race-setup.sh`). A detached
 # tmux server started by a short-lived subprocess gets reaped when that process

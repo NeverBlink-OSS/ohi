@@ -1,0 +1,53 @@
+package build.rust
+
+import mill.*
+import millbuild.*
+
+/** The Rust bindings, the neverblink-linkml crate. `nativelib.native.rustTest` runs their tests
+  * against the library built here.
+  */
+object `package` extends Module {
+  def crateFiles = Task.Sources("Cargo.toml", "Cargo.lock", "README.md", "build.rs", "src")
+
+  def license = Task.Source(mill.api.BuildCtx.workspaceRoot / "LICENSE")
+
+  /** Lay out the crate of a release, ready for `cargo publish`, like
+    * `./mill rust.crate 0.13.2 SHA256SUMS`. Requires cargo on the PATH.
+    *
+    *   - `version`: the crate version, like 0.13.2 (no leading v)
+    *   - `sums`: the SHA256SUMS of the release whose library archives build.rs downloads
+    *   - `--libraryVersion`: the release of those archives, if not `version`, as for a pre-release
+    *
+    * Also runs `cargo package`, which builds the crate, so it downloads and checks the library of
+    * the release for this machine. The release must be published first. Relative paths are
+    * relative to the repository root. Prints the folder of the crate.
+    */
+  def crate(
+      @mainargs.arg(positional = true) version: String,
+      @mainargs.arg(positional = true) sums: String,
+      libraryVersion: String = "",
+  ) = Task.Command {
+    val crate = Task.dest / "neverblink-linkml"
+    crateFiles().foreach(f => os.copy(f.path, crate / f.path.last, createFolders = true))
+    os.copy(license().path, crate / "LICENSE")
+    PackageFiles.setVersion(crate / "Cargo.toml", version)
+
+    val archives = os.read.lines(PackageFiles.argumentPath(sums)).filter(_.matches(""".* \*?ohi-linkml-lib-.*"""))
+    if archives.isEmpty then Task.fail(s"No library archives in $sums")
+    os.write(crate / "checksums.txt", archives.mkString("", "\n", "\n"))
+    os.write(crate / "library-release.txt", s"v${if libraryVersion.isEmpty then version else libraryVersion}\n")
+
+    os.call(
+      (
+        "cargo", "package", "--allow-dirty", "--manifest-path", crate / "Cargo.toml", "--target-dir",
+        Task.dest / "target",
+      ),
+      // The library must come from the release, not from the environment
+      env = Map("LINKML_SCALA_LIB" -> null),
+      stdout = os.Inherit,
+      stderr = os.Inherit,
+    )
+    println(crate)
+    PathRef(crate)
+  }
+}

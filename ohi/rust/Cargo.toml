@@ -1,6 +1,6 @@
 [package]
 name = "ohi-sdk"
-# cli/package-ohi.sh sets the release version
+# `./mill ohi.rust.crate` sets the release version
 version = "0.0.0"
 edition = "2021"
 rust-version = "1.85"

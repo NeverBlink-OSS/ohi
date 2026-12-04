@@ -30,7 +30,7 @@ The build tool is [mill](https://mill-build.org/). The repository includes the `
 |-----------------|------------------------------------------------------------|
 | JDK 17 or newer | Everything                                                 |
 | Node 24 and npm | The docs sites, playground and npm package.                |
-| Python 3        | Tests of the Python bindings, `cli/check-sdks.sh`          |
+| Python 3        | Tests of the Python bindings                               |
 | Rust and cargo  | Tests of the Rust bindings                                 |
 
 In IntelliJ, [import the project as BSP](https://mill-build.org/mill/cli/installation-ide.html#_intellij).
@@ -96,6 +96,8 @@ The docs pages are Markdown files:
 - ohi docs: `ohi/docs/src/content/docs/`. Add a new page to the sidebar in `ohi/docs/astro.config.mjs`.
 
 CI runs `./mill website.build`, `./mill ohi.docs.build` and `./mill ui.check`, then the playground's browser tests. The docs builds fail on broken links between pages and to headings. To run the browser tests yourself, run `./mill ui.check` (or `./mill ui.bundle`) first, then `npx playwright install chromium` once in `ui/` and `./mill ui.npm test:browser`. `website.preview` and `ohi.docs.preview` build a site and serve the result, with search.
+
+The terminal GIFs of the LinkML docs are rendered from the VHS tapes in `website/screenshots/`. `./mill website.screenshots` renders the `ohi` ones, and `./mill website.raceGif` the race of linkml-scala and Python LinkML. Both need [vhs](https://github.com/charmbracelet/vhs), ttyd and ffmpeg on the PATH, and the race also needs tmux.
 
 The `ui`, `website` and `ohi.docs` modules are npm projects, built with the `NpmModule` trait from `mill-build/`. Their commands install the npm dependencies on the first run, and again whenever `package-lock.json` changes. `./mill <module>.npm <script>` runs any other npm script of one of them, with the environment variables that the module's `npmEnv` gives it, like `./mill ui.npm typecheck`. Give a new npm project the same trait. In a command, run all of a module's scripts with one call, like `runNpm("build", "preview")()`, and put any work they need first in the module's `beforeNpm`. Mill runs the tasks a command uses before the command's own code, and maybe at the same time, so two calls, or a call after a plain method, won't run in the order they're written.
 
@@ -169,9 +171,9 @@ Use it in CI too, rather than setting `LINKML_NATIVE` yourself.
 The CLI executables are GraalVM native images. Mill downloads GraalVM.
 
 ```shell
-./mill show cli.jvm.nativeImage         # prints the path of linkml-scala
-./mill show cli.ohi.jvm.nativeImage     # prints the path of ohi
-./mill cli.ohi.jvm.checkNativeImage     # builds ohi and checks that it works, like cli/check-native.sh
+./mill show cli.jvm.nativeImage                               # prints the path of linkml-scala
+./mill show cli.ohi.jvm.nativeImage                           # prints the path of ohi
+./mill cli.jvm.checkNativeImage + cli.ohi.jvm.checkNativeImage  # builds both and checks that they work, as CI does
 ```
 
 ### ohi SDKs
@@ -183,11 +185,13 @@ The Java, Scala, Python, TypeScript and Rust SDKs live in [`ohi/`](ohi/). To tes
 npm --prefix ohi/typescript ci
 ./mill --no-server 'ohi.{model,catalog}.jvm.test.testForked'
 ./mill --no-server ohi.java.test
-./mill --no-server ohi.python.test             # the built package, on Python 3.10
-npm --prefix ohi/typescript test
-npm --prefix ohi/typescript run test:browser   # browser checks, needs Chrome
-cargo test --manifest-path ohi/rust/Cargo.toml
+./mill --no-server ohi.python.check        # tests the built package on Python 3.10, and twine-checks it
+./mill --no-server ohi.typescript.check    # Node and browser tests (needs Chrome), then the packed package
+./mill --no-server ohi.rust.check          # cargo fmt, clippy and test, with each set of HTTP features
+./mill --no-server ohi.rust.crate          # cargo package
 ```
+
+`ohi.python.dist`, `ohi.typescript.pack` and `ohi.rust.crate` build the packages that the release and snapshot workflows publish, at the version of the commit: the release, a snapshot version, or 0.0.0 without tags. Print their paths with `./mill show`.
 
 ### ohi contract
 
@@ -200,8 +204,8 @@ The schemas in [`model/ohi/v2/`](model/ohi/v2/) define what the hub serves. Ever
 A breaking change needs a version 3 next to version 2.
 
 ```shell
-bash cli/check-contract.sh     # the schemas against 0.18.7 and the latest release, run on pull requests
-bash cli/check-production.sh   # api.ohi.dev against the 0.18.7 clients and the schemas, run nightly
+./mill cli.contract.check      # the schemas against 0.18.7 and the latest release, run on pull requests
+./mill cli.production.check    # api.ohi.dev against the 0.18.7 clients and the schemas, run nightly
 ```
 
 ### npm package
