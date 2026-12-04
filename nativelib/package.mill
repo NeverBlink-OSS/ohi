@@ -16,19 +16,19 @@ import mill.scalanativelib.api.*
   *
   * Built with Scala Native. The CLI executable is still a GraalVM native image, see `cli`.
   *
-  * Hidden unless `LINKML_NATIVE=1`, like every other Scala Native module.
+  * Hidden from `./mill`, like every other Scala Native module. Run it with `./mill-native`.
   */
 object `package` extends Module, NativeOptional {
   /** Regenerate the C and Python bindings from `model/converter/all_converters.yaml` with
    * `generator.optionsgen`, then format the result. Run after adding a generator or an option.
    *
-   * Needs `LINKML_NATIVE=1`: the C bindings are Scala Native sources, so formatting them means
-   * resolving that module.
+   * Run it with `./mill-native`: the C bindings are Scala Native sources, so formatting them
+   * means resolving that module.
    */
   def bindings(ev: Evaluator, args: String*) = Task.Command(exclusive = true) {
     if !NativeOptional.nativeEnabled then
       Task.fail(
-        "`bindings` writes Scala Native sources and formats them, so it needs LINKML_NATIVE=1",
+        "`bindings` writes Scala Native sources and formats them. Run it with ./mill-native.",
       )
     else AliasesModule.run(ev, "regenerateBindings")
   }

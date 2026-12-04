@@ -1,6 +1,7 @@
 package millbuild
 
-/** Hides a module's nested `native` module unless [[nativeEnabled]].
+/** Hides a module's nested `native` module unless [[nativeEnabled]], which is when `LINKML_NATIVE=1`.
+ * `./mill-native` sets it and runs without the daemon, which keeps the environment it started with.
  */
 trait NativeOptional extends mill.api.DynamicModule {
   def nativeEnabled: Boolean = NativeOptional.nativeEnabled

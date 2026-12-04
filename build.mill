@@ -36,11 +36,9 @@ import java.net.InetSocketAddress
 
 object `package` extends Module {
 
-  /** Whether to compile and test Scala Native in this run.
-    *
-    * This is disabled by default, because Scala Native has a pretty complex and slow toolchain. To
-    * run it locally: `LINKML_NATIVE=1 ./mill --no-server runtime.native.test.testForked`
-    */
+  // The Scala Native modules are hidden unless LINKML_NATIVE=1 (see NativeOptional), because
+  // Scala Native has a slow toolchain. `./mill-native` sets it, like
+  // `./mill-native runtime.native.test.testForked`.
 
   object LinkMlAliases extends Aliases {
     def lint: Seq[String] = {

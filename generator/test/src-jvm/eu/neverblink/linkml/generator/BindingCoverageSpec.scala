@@ -157,7 +157,7 @@ class BindingCoverageSpec extends AnyWordSpec, Matchers {
         generators(root).filterNot(name => schema.contains(s"parameters: ${name}Options"))
       withClue(
         "add a file to model/converter/generator and import it in all_generators.yaml, then " +
-          "run ./mill regenerate and LINKML_NATIVE=1 ./mill nativelib.bindings: ",
+          "run ./mill regenerate and ./mill-native nativelib.bindings: ",
       )(missing shouldBe empty)
     }
 
@@ -192,7 +192,7 @@ class BindingCoverageSpec extends AnyWordSpec, Matchers {
       // Generated from the options schema, so this catches a stale checked-in copy. An importer
       // has two: itself and its loader.
       val exported = "@exported\\(\"(\\w+)\"\\)".r.findAllMatchIn(generated).size
-      withClue("run LINKML_NATIVE=1 ./mill bindings and commit the result: ")(
+      withClue("run ./mill-native nativelib.bindings and commit the result: ")(
         exported shouldBe generators(root).size + 2 * importers(root).size,
       )
     }
@@ -201,7 +201,7 @@ class BindingCoverageSpec extends AnyWordSpec, Matchers {
       val root = repoRoot.getOrElse(cancel("MILL_WORKSPACE_ROOT is not set"))
       val generated = os.read(root / "python" / "ohi_linkml" / "_generated.py")
       val methods = "\\n    def (\\w+)\\(".r.findAllMatchIn(generated).size
-      withClue("run LINKML_NATIVE=1 ./mill bindings and commit the result: ")(
+      withClue("run ./mill-native nativelib.bindings and commit the result: ")(
         methods shouldBe generators(root).size,
       )
     }
@@ -265,7 +265,7 @@ class BindingCoverageSpec extends AnyWordSpec, Matchers {
         importers(root).filterNot(name => schema.contains(s"parameters: ${name}Options"))
       withClue(
         "add a file to model/converter/importer and import it in all_importers.yaml, then " +
-          "run ./mill regenerate and LINKML_NATIVE=1 ./mill nativelib.bindings: ",
+          "run ./mill regenerate and ./mill-native nativelib.bindings: ",
       )(missing shouldBe empty)
     }
 
@@ -295,7 +295,7 @@ class BindingCoverageSpec extends AnyWordSpec, Matchers {
       }
       withClue(
         "add a loadFrom method to LinkMlJsApi in LinkMlJsApi.scala, then run " +
-          "LINKML_NATIVE=1 ./mill nativelib.bindings: ",
+          "./mill-native nativelib.bindings: ",
       )(missing shouldBe empty)
     }
 

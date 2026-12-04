@@ -1,0 +1,16 @@
+#!/usr/bin/env sh
+
+# Runs ./mill with the Scala Native modules visible, like `./mill-native nativelib.native.pythonTest`.
+#
+# - Sets LINKML_NATIVE=1, which shows the Scala Native modules (see mill-build/src/NativeOptional.scala).
+# - Runs without the Mill daemon. The daemon keeps the environment it was started with, so it would
+#   not see LINKML_NATIVE.
+# - Runs on one thread, because Scala Native modules have to compile one at a time (see
+#   mill-build/src/CommonScalaNativeModule.scala). Pass another `-j` to override it, like
+#   `./mill-native -j 0 __.native.__.testForked`.
+#
+# mill-native.bat does the same on Windows.
+
+set -e
+
+LINKML_NATIVE=1 exec "$(dirname "$0")/mill" --no-server -j 1 "$@"
