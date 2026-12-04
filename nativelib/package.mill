@@ -257,12 +257,24 @@ object `package` extends Module, NativeOptional {
       )
     }
 
-    /** Unpack `libraryArchive`, then compile and run the C programs of `smoke.sh` against it, as a
-      * C user would. Needs a C compiler: cc, or cl on Windows. Returns the unpacked folder.
+    /** `smoke.c`, which checks that the header and library of the archive agree and that a schema
+      * can be loaded and generated from, and `snippets.c`, the C examples of the docs.
+      */
+    def cPrograms = Task.Sources("smoke.c", "snippets.c")
+
+    /** Unpack `libraryArchive`, then compile and run the `cPrograms` against it, as a C user would.
+      * Needs a C compiler: cc, or cl on Windows. Returns the unpacked folder.
       */
     def checkArchive(args: String*) = Task.Command(exclusive = true) {
-      val prefix = NativeLibArchive.unpack(libraryArchive().path, Task.dest)
-      os.call(("bash", moduleDir / "smoke.sh", prefix), stdout = os.Inherit, stderr = os.Inherit)
+      val prefix = NativeLibArchive.unpack(libraryArchive().path, Task.dest / "unpacked")
+      // The examples of the docs read their files from a copy of model/converter/examples
+      val examples = Task.dest / "examples"
+      os.copy(build.moduleDir / "model" / "converter" / "examples", examples)
+      val programs = cPrograms().map(_.path).map { source =>
+        // smoke runs from the root folder, so that it can only find the library through the rpath
+        source -> (if source.last == "snippets.c" then examples else os.root)
+      }
+      NativeLibArchive.checkFromC(prefix, programs, Task.dest / "build")
       PathRef(prefix)
     }
 

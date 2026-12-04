@@ -123,7 +123,7 @@ object SnippetTests {
        |""".stripMargin
   }
 
-  /** `nativelib/snippets.c`, which `nativelib/smoke.sh` runs in a copy of
+  /** `nativelib/snippets.c`, which `nativelib.native.checkArchive` runs in a copy of
     * `model/converter/examples`. Each example reports its result before it frees it.
     */
   def c(schema: OptionsSchema): String = {

@@ -105,6 +105,61 @@ object NativeLibArchive {
     }
   }
 
+  /** Check that an archive unpacked into `prefix` is usable from C on this platform: compile each
+    * C program of `programs` against it, as a C user would, then run it in the folder given with
+    * it. Builds in `work`. Needs cc, or cl on Windows (with the MSVC environment set up).
+    */
+  def checkFromC(prefix: os.Path, programs: Seq[(os.Path, os.Path)], work: os.Path): Unit = {
+    val include = prefix / "include"
+    if !os.isDir(include) then sys.error(s"$prefix has no include folder")
+    val windows = scala.util.Properties.isWin
+    val runtimeDir = prefix / (if windows then "bin" else "lib")
+    val libraries = if os.isDir(runtimeDir) then {
+      os.list(runtimeDir).filter(f => Set("so", "dylib", "dll").contains(f.ext))
+    } else Seq.empty
+    if libraries.isEmpty then sys.error(s"No shared library (.so, .dylib or .dll) in $runtimeDir")
+    println(s"Found ${libraries.head.last}")
+    os.makeDir.all(work)
+
+    for (source, cwd) <- programs do {
+      if windows then {
+        val importLibrary = os.list(prefix / "lib").find(_.ext == "lib")
+          .getOrElse(sys.error(s"No import library (.lib) in ${prefix / "lib"}"))
+        val program = work / s"${source.baseName}.exe"
+        // _CRT_SECURE_NO_WARNINGS: MSVC deprecates sscanf, which smoke.c uses to read the handle
+        // back.
+        os.call(
+          ("cl", "-nologo", "-D_CRT_SECURE_NO_WARNINGS", s"-I$include", source, s"-Fe:$program",
+            "-link", importLibrary),
+          stdout = os.Inherit,
+          stderr = os.Inherit,
+        )
+        // The loader finds a DLL through PATH. System.getenv, unlike sys.env, ignores the case of
+        // the name, which Windows doesn't keep the same.
+        val path = s"$runtimeDir${java.io.File.pathSeparator}${System.getenv("PATH")}"
+        os.call(
+          program,
+          cwd = cwd,
+          env = Map("PATH" -> path),
+          stdout = os.Inherit,
+          stderr = os.Inherit,
+        )
+      } else {
+        val program = work / source.baseName
+        // An rpath rather than LD_LIBRARY_PATH/DYLD_LIBRARY_PATH: it is baked into the program, so
+        // it runs from anywhere, and it survives macOS stripping DYLD_* from protected processes.
+        os.call(
+          ("cc", source, "-o", program, s"-I$include", s"-L$runtimeDir", "-lohi_linkml",
+            s"-Wl,-rpath,$runtimeDir"),
+          stdout = os.Inherit,
+          stderr = os.Inherit,
+        )
+        // Deliberately no library path in the environment: if this runs, the rpath is right.
+        os.call(program, cwd = cwd, stdout = os.Inherit, stderr = os.Inherit)
+      }
+    }
+  }
+
   private def zip(folder: os.Path, archive: os.Path): Unit = {
     val out = new ZipOutputStream(os.write.over.outputStream(archive))
     try
