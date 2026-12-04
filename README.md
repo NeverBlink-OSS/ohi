@@ -37,7 +37,7 @@ ohi version
 ```
 
 Read the scripts before running them: [install.sh](cli/install.sh), [install.ps1](cli/install.ps1).
-For other ways to install (mise, manual download, the JAR) and how to verify a download, see
+For other ways to install (Homebrew, mise, manual download, the JAR) and how to verify a download, see
 **[the install guide](https://ohi.dev/docs/getting-started/install/)**.
 
 ## Ontologies
