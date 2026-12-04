@@ -3,6 +3,10 @@
 every search hit and publication it serves against the contract's JSON Schemas and that release.
 
     check-production.py <ohi executable> <directory of package.schema.json and search.schema.json>
+
+Run it with `bash cli/check-production.sh`, which installs the ohi release and writes the schemas,
+then runs this with `./mill cli.production.check`, in a virtualenv with the same release of ohi-sdk
+and jsonschema.
 """
 
 from concurrent.futures import ThreadPoolExecutor

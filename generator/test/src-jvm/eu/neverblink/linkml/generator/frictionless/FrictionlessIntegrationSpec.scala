@@ -17,14 +17,10 @@ class FrictionlessIntegrationSpec
       ModelCatalogueSpec {
   import FrictionlessIntegrationSpec.*
 
-  val cwd: Path = Option(System.getenv("MILL_WORKSPACE_ROOT"))
-    .map(Path(_))
-    .getOrElse(os.pwd)
-  val frictionless: Path = cwd / ".venv" / "bin" / "frictionless"
-  val python: Path = cwd / ".venv" / "bin" / "python"
+  /** A Python with frictionless installed, see [[PythonServer.testPython]]. */
+  val python: Option[Path] = PythonServer.testPython
 
-  override val globalEnable: Boolean =
-    os.call((frictionless, "--version"), check = false).exitCode == 0 || TestEnvironment.inCi
+  override val globalEnable: Boolean = python.isDefined || TestEnvironment.inCi
 
   override val skipModels: Map[String, String] = Map(
     "aliases" -> "Not expressible: aliases never get mangled, frictionless resources must be lowercase",
@@ -45,9 +41,12 @@ class FrictionlessIntegrationSpec
   lazy val multiTableDir: os.Path = os.temp.dir()
 
   /** Runs the frictionless commands via a persistent server for better performance. */
-  private val server = PythonServer(python, frictionlessScript)
+  private lazy val server = PythonServer(
+    python.getOrElse(TestEnvironment.missing(PythonServer.testPythonMissing)),
+    frictionlessScript,
+  )
 
-  override def afterAll(): Unit = server.close()
+  override def afterAll(): Unit = if python.isDefined then server.close()
 
   def frictionlessCall(args: os.Shellable*): PythonServer.Result = server.call(args*)
 

@@ -4,6 +4,9 @@
     check.py <release> <released directory> <current directory>
 
 Each directory holds package.schema.json and search.schema.json, as schemas.sh writes them.
+
+Run it with `bash cli/check-contract.sh`, which writes the schemas of the releases and runs this on
+each with `./mill cli.contract.check`, in a virtualenv with jsoncompat.
 """
 
 import copy

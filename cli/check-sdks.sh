@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Run from the repository root with Python, Node, Chrome and Rust available.
+# Run from the repository root with Java, Python, Node, Chrome and Rust available. The Python here
+# builds and checks the ohi-sdk distributions; Mill makes the virtualenv for its tests
+# (`ohi.python.test`).
 set -euo pipefail
 
 temporary=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/ohi-sdk.XXXXXX")
@@ -11,9 +13,7 @@ python -m venv "$temporary/build"
 PATH="$temporary/build/bin:$PATH" bash cli/package-ohi.sh python "$temporary/distributions"
 "$temporary/build/bin/python" -m twine check "$temporary"/distributions/*
 
-python -m venv "$temporary/consumer"
-"$temporary/consumer/bin/python" -m pip install --quiet "$temporary"/distributions/*.whl
-"$temporary/consumer/bin/python" -m unittest discover -s ohi/python/tests
+./mill --no-server ohi.python.test
 
 npm --prefix ohi/typescript ci
 npm --prefix ohi/typescript test

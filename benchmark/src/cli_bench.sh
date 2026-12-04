@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
+# Compares the native linkml-scala executable with the `linkml` command of Python LinkML, with
+# hyperfine. Run it with `./mill benchmark.cliBench`, which builds the executable, makes a
+# virtualenv with Python LinkML (`benchmark.python`), fetches the schemas, and passes their paths
+# in NATIVE_IMAGE, LINKML_PY and MODELS_DIR.
 set -euo pipefail
 
-REPO_ROOT="${MILL_WORKSPACE_ROOT:-$(pwd)}"
-MODELS_DIR="$REPO_ROOT/../linkml-benchmark-schemas"
-NATIVE_IMAGE="$REPO_ROOT/out/cli/jvm/nativeImage.dest/linkml-scala"
-LINKML_PY="$REPO_ROOT/.venv/bin/linkml"
+mill_sets="is not set. Run this with \`./mill benchmark.cliBench\`, which sets it"
+MODELS_DIR="${MODELS_DIR:?MODELS_DIR $mill_sets}"
+NATIVE_IMAGE="${NATIVE_IMAGE:?NATIVE_IMAGE $mill_sets}"
+LINKML_PY="${LINKML_PY:?LINKML_PY $mill_sets}"
 
 WARMUP=5
 RUNS=50
@@ -58,24 +62,6 @@ done
 
 command -v hyperfine >/dev/null 2>&1 || {
   echo "hyperfine not found on PATH. Install it to run this benchmark." >&2
-  exit 1
-}
-
-[[ -d "$MODELS_DIR" ]] || {
-  echo "Did not find the linkml-benchmark-schemas directory in the expected location ($MODELS_DIR)." \
-    "Run \`cd ..; git clone https://github.com/NeverBlink-OSS/linkml-benchmark-schemas.git\` to fix" >&2
-  exit 1
-}
-
-[[ -x "$NATIVE_IMAGE" ]] || {
-  echo "No native image executable found at $NATIVE_IMAGE." \
-    "Run \`./mill cli.jvm.nativeImage\` to fix" >&2
-  exit 1
-}
-
-[[ -x "$LINKML_PY" ]] || {
-  echo "No python linkml executable found at $LINKML_PY." \
-    "Run \`uv venv; source .venv/bin/activate; uv pip install -r benchmark/requirements.txt\` to fix" >&2
   exit 1
 }
 

@@ -30,7 +30,7 @@ The build tool is [mill](https://mill-build.org/). The repository includes the `
 |-----------------|------------------------------------------------------------|
 | JDK 17 or newer | Everything                                                 |
 | Node 24 and npm | The docs sites, playground and npm package.                |
-| Python 3        | Tests of the Python bindings                               |
+| Python 3        | Tests of the Python bindings, `cli/check-sdks.sh`          |
 | Rust and cargo  | Tests of the Rust bindings                                 |
 
 In IntelliJ, [import the project as BSP](https://mill-build.org/mill/cli/installation-ide.html#_intellij).
@@ -66,6 +66,17 @@ New code should do this. If it really can't, say why in a comment next to the pa
 In a build file, refer to the module's own folder as `moduleDir`, not as `mill.api.BuildCtx.workspaceRoot / "ui"`, and to another module's folder through that module, like `build.website.moduleDir`. The paths then stay right when a module moves or is renamed. For a Scala module built for several platforms, `moduleDir` is the folder that holds them, like `generator/` for `generator.jvm` and `generator.js`, and for their tests it is the `test/` folder in it, like `generator/test/`.
 
 Use `workspaceRoot` only for folders that aren't part of any module, like `pages/` or `model/`.
+
+### Python environments
+
+Python scripts and the tests that run Python use virtualenvs that mill makes, not a `.venv` you make yourself or the `python` on your PATH. Mill downloads [uv](https://docs.astral.sh/uv/), and uv downloads the Python version the module asks for. For new Python code:
+
+- Add a `PythonModule` with its packages in `pythonDeps`, or in a `requirements.txt` given in `pythonRequirementFiles`, like `benchmark.python`.
+- Run a script from a command, with `runner().run(...)`, like `cli.contract.check`.
+- Run Python tests with a `test` module that extends `PythonTests` and `TestModule.Unittest`, like `cli.contract.test`.
+- Pass the interpreter to Scala tests from `pythonExe()` in `forkEnv`, like `generator.jvm.test.python` does in `LINKML_TEST_PYTHON`.
+
+The Python bindings in `python/` are the exception: `nativelib.native.pythonTest` runs them on the Python that `PYTHON` names, so that CI can test them on the oldest and the newest Python.
 
 ## Docs and sites
 
@@ -152,8 +163,9 @@ LINKML_NATIVE=1 ./mill --no-server nativelib.native.rustTest    # the Rust bindi
 The CLI executables are GraalVM native images. Mill downloads GraalVM.
 
 ```shell
-./mill cli.jvm.nativeImage       # out/cli/jvm/nativeImage.dest/linkml-scala
-./mill cli.ohi.jvm.nativeImage   # out/cli/ohi/jvm/nativeImage.dest/ohi
+./mill show cli.jvm.nativeImage         # prints the path of linkml-scala
+./mill show cli.ohi.jvm.nativeImage     # prints the path of ohi
+./mill cli.ohi.jvm.checkNativeImage     # builds ohi and checks that it works, like cli/check-native.sh
 ```
 
 ### ohi SDKs
@@ -162,11 +174,10 @@ The Java, Scala, Python, TypeScript and Rust SDKs live in [`ohi/`](ohi/). To tes
 
 ```shell
 ./mill --no-server regenerate
-python -m pip install ./ohi/python
 npm --prefix ohi/typescript ci
 ./mill --no-server 'ohi.{model,catalog}.jvm.test.testForked'
 ./mill --no-server ohi.java.test
-python -m unittest discover -s ohi/python/tests -v
+./mill --no-server ohi.python.test             # the built package, on Python 3.10
 npm --prefix ohi/typescript test
 npm --prefix ohi/typescript run test:browser   # browser checks, needs Chrome
 cargo test --manifest-path ohi/rust/Cargo.toml

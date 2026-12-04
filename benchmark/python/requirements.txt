@@ -1,0 +1,2 @@
+# Python dependencies for benchmarks
+linkml==1.12.1

@@ -2,6 +2,7 @@ package build.benchmark
 
 import mill.*
 import mill.javalib.Dep
+import mill.pythonlib.PythonModule
 import mill.scalalib.*
 import millbuild.*
 import com.goyeau.mill.scalafix.ScalafixModule
@@ -35,4 +36,77 @@ object `package` extends ScalaModule, ScalafmtModule, ScalafixModule, JmhModule 
     "-release",
     "17",
   )
+
+  /** Python LinkML, which the benchmarks compare against, with the packages of
+    * `python/requirements.txt`.
+    */
+  object python extends PythonModule {
+    def requirements = Task.Source("requirements.txt")
+
+    override def pythonRequirementFiles = Task { Seq(requirements()) }
+  }
+
+  /** ohi_linkml, the Python bindings, from the wheel of `nativelib.native.pythonWheel`. */
+  object pythonScala extends PythonModule {
+    override def unmanagedWheels = Task {
+      os.list(build.nativelib.native.pythonWheel().path).filter(_.ext == "whl").map(PathRef(_))
+    }
+  }
+
+  // The benchmarks run in the repository root, so that the paths given to them are taken from
+  // where `./mill` runs.
+
+  /** The schemas of linkml-benchmark-schemas, which the generator tests fetch, one folder each. */
+  private def benchmarkModels = Task.Anon {
+    build.generator.jvm.test.benchmarkSchemas().path / "benchmark_data"
+  }
+
+  /** The arguments of a warm_bench script, with `--models-glob` set to [[benchmarkModels]] unless
+    * it is given.
+    */
+  private def warmBenchArgs(args: Seq[String]) = Task.Anon {
+    val models = benchmarkModels()
+    if args.contains("--models-glob") then args
+    else Seq("--models-glob", (models / "*" / "main.yaml").toString) ++ args
+  }
+
+  /** Time the generators of Python LinkML with `src/warm_bench.py`, like
+    * `./mill benchmark.warmBench --iterations 20`.
+    */
+  def warmBench(args: String*) = Task.Command(exclusive = true) {
+    python.runner().run(
+      (moduleDir / "src" / "warm_bench.py", warmBenchArgs(args)()),
+      workingDir = mill.api.BuildCtx.workspaceRoot,
+    )
+  }
+
+  /** Time the same generators of ohi_linkml with `src/warm_bench_scala.py`. Builds the shared
+    * library and the wheel first, so run it with LINKML_NATIVE=1 like the other `nativelib` tasks,
+    * and with `build` installed for the Python that `PYTHON` names.
+    */
+  def warmBenchScala(args: String*) = Task.Command(exclusive = true) {
+    pythonScala.runner().run(
+      (moduleDir / "src" / "warm_bench_scala.py", warmBenchArgs(args)()),
+      workingDir = mill.api.BuildCtx.workspaceRoot,
+    )
+  }
+
+  /** Compare the native linkml-scala executable with the `linkml` command of Python LinkML with
+    * `src/cli_bench.sh`, on the schemas that the generator tests fetch. Needs hyperfine.
+    */
+  def cliBench(args: String*) = Task.Command(exclusive = true) {
+    os.call(
+      ("bash", moduleDir / "src" / "cli_bench.sh", args),
+      env = Map(
+        "MODELS_DIR" -> benchmarkModels().toString,
+        "NATIVE_IMAGE" -> build.cli.jvm.nativeImage().path.toString,
+        "LINKML_PY" -> (python.venvBin().path / "linkml").toString,
+      ),
+      cwd = mill.api.BuildCtx.workspaceRoot,
+      stdin = os.Inherit,
+      stdout = os.Inherit,
+      stderr = os.Inherit,
+    )
+    ()
+  }
 }

@@ -1,6 +1,7 @@
 package build.ohi
 
 import mill.*
+import mill.pythonlib.PythonModule
 import millbuild.*
 
 object `package` extends Module {
@@ -18,5 +19,41 @@ object `package` extends Module {
     */
   def npmSnapshotVersion = Task {
     OhiSdk.npmSnapshotVersion(build.ohi.java.gitVersion())
+  }
+
+  /** The Python SDK, ohi-sdk. `./mill ohi.python.test` runs its tests against the package as it is
+    * distributed, on the oldest Python it supports.
+    */
+  object python extends PythonModule {
+    // `requires-python` in pyproject.toml
+    override def pythonVersion = Task { "3.10" }
+
+    // So that the tests import the installed package, not src/
+    override def sources = Task { Seq.empty[PathRef] }
+
+    def packageFiles = Task.Sources("pyproject.toml", "README.md", "src")
+
+    def license = Task.Source(mill.api.BuildCtx.workspaceRoot / "LICENSE")
+
+    /** The source distribution, and the wheel built from it, at the development version. Built
+      * with uv the way `cli/package-ohi.sh python` builds the published ones with `build`.
+      */
+    def dist = Task {
+      val staged = Task.dest / "package"
+      packageFiles().foreach(f => os.copy(f.path, staged / f.path.last, createFolders = true))
+      os.walk(staged).filter(_.last == "__pycache__").foreach(os.remove.all)
+      os.copy(license().path, staged / "LICENSE")
+      val dist = Task.dest / "dist"
+      uvRunner().run(("build", "--python", pythonVersion(), "--out-dir", dist, staged))
+      PathRef(dist)
+    }
+
+    object test extends PythonTests, mill.pythonlib.TestModule.Unittest {
+      override def sources = Task.Sources(moduleDir / os.up / "tests")
+
+      override def unmanagedWheels = Task {
+        os.list(build.ohi.python.dist().path).filter(_.ext == "whl").map(PathRef(_))
+      }
+    }
   }
 }

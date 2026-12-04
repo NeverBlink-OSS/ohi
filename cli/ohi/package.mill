@@ -1,6 +1,7 @@
 package build.cli.ohi
 
 import mill.*
+import mill.pythonlib.PythonModule
 import mill.scalalib.*
 import millbuild.*
 
@@ -17,6 +18,14 @@ object `package` extends Module {
       build.cli.jvm,
       build.ohi.catalog.jvm,
     )
+
+    /** A Python for `cli/check-ohi.py`, which only needs the standard library. */
+    object python extends PythonModule
+
+    override def checkNativeImage(args: String*) = Task.Command {
+      super.checkNativeImage(args*)()
+      python.runner().run((build.cli.moduleDir / "check-ohi.py", nativeImage().path))
+    }
 
     object test extends ScalaTests, CommonTestModule, UjsonTests {
       override def moduleDeps = super.moduleDeps :+ build.tests.jvm

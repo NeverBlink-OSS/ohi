@@ -1,3 +1,5 @@
+# Python dependencies for `generator.jvm.test.python`.
+#
 # For FrictionlessIntegrationSpec
 frictionless==5.19.0
 # For PydanticRoundTripSpec, which loads data with the generated Python classes

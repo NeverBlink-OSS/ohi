@@ -1,5 +1,12 @@
 #!/usr/bin/env python3
-"""Check a built or installed ohi executable against a local publication and optional version."""
+"""Check a built or installed ohi executable against a local publication and optional version.
+
+    check-ohi.py <ohi executable> [<version>]
+
+`./mill cli.ohi.jvm.checkNativeImage` builds ohi and runs this on it, as `bash cli/check-native.sh`
+does. The release workflow runs it directly, on an ohi that install.sh installed, where there is no
+Mill build to take it from. So it only uses the standard library, and runs on Python 3.10 or later.
+"""
 
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer

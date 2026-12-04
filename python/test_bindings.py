@@ -1,11 +1,16 @@
 """Tests for the ohi LinkML Python bindings.
 
-Run them with ``./mill nativelib.native.pythonTest``, which rebuilds the shared library first. To run them
-against a library you already have, ``python -m unittest discover -s python``.
+Run with ``./mill nativelib.native.pythonTest``. Mill:
 
-``./mill nativelib.native.pythonWheelTest`` runs this same file against an installed wheel, from a copy in
-a temporary directory so that the sources here cannot shadow the package under test. That is what
-``LINKML_SCALA_REPO`` is for: from there, the fixtures are no longer two directories up.
+- builds the shared library and installs it into ``ohi_linkml/_lib``
+- runs the tests with the Python that ``PYTHON`` names, or ``python3`` if it isn't set
+
+``./mill nativelib.native.pythonWheelTest`` and ``./mill nativelib.native.sdistTest`` run this file
+against an installed wheel and an installed source distribution. For those, Mill:
+
+- installs the package into a new virtualenv
+- copies this file into a temporary folder, so that ``python/`` can't shadow the installed package
+- sets ``LINKML_SCALA_REPO`` to the repository root, so that the tests still find the fixtures
 
 These check the binding, not the generators: that every call reaches the library, comes back with
 plausible output, and that failures surface as exceptions rather than crashes. The generators
