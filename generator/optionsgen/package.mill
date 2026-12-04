@@ -20,7 +20,7 @@ object `package` extends ScalaModule, ScalafmtModule, ScalafixModule {
 
   /** Write the generated sources of the part named in `args`: `cli` for the command line options,
     * which `./mill regenerate` writes and formats, `bindings` for the C, Python and Rust bindings,
-    * which `LINKML_NATIVE=1 ./mill nativelib.bindings` writes and formats, or `docs` for the
+    * which `./mill-native nativelib.bindings` writes and formats, or `docs` for the
     * converter pages of the docs site and the tests of their examples, which `./mill regenerate`
     * writes.
     */

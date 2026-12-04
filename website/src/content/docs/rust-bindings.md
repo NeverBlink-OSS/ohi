@@ -58,7 +58,7 @@ The library takes calls from one thread only, so the crate makes them all from a
 You need JDK 17+, clang and cargo. Then:
 
 ```shell
-LINKML_NATIVE=1 ./mill nativelib.native.rustTest
+./mill-native nativelib.native.rustTest
 ```
 
 That builds the library and runs the crate's tests in `rust/` against it. To use that library from your own crate, set `LINKML_SCALA_LIB=out/nativelib/native/sharedLibrary.dest`.

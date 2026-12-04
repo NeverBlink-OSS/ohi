@@ -14,7 +14,7 @@ import ohi_linkml
 # loading happens inside the worker: a loaded schema is a handle into a GraalVM isolate rather than
 # a Python object, so it cannot be pickled across to a forked process.
 #
-# Run it with `LINKML_NATIVE=1 ./mill benchmark.warmBenchScala`, which installs ohi_linkml from the wheel of
+# Run it with `./mill-native benchmark.warmBenchScala`, which installs ohi_linkml from the wheel of
 # `nativelib.native.pythonWheel` into a virtualenv (`benchmark.pythonScala`) and passes on its
 # arguments. Unless given --models-glob, it runs on the schemas that the generator tests fetch.
 

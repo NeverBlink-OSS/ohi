@@ -226,10 +226,10 @@ A loaded schema is an integer handle.
 You need JDK 17+, clang, and Python 3.10 or newer. Then:
 
 ```shell
-LINKML_NATIVE=1 ./mill nativelib.native.installPythonLib
+./mill-native nativelib.native.installPythonLib
 ```
 
-Scala Native modules are hidden in the mill project unless `LINKML_NATIVE=1` – see [CONTRIBUTING](https://github.com/NeverBlink-OSS/ohi/blob/main/CONTRIBUTING.md#scala-native). That task links the library and copies it into `python/ohi_linkml/_lib/`, where the Python package looks for it.
+`./mill-native` runs Mill with the Scala Native modules visible – see [CONTRIBUTING](https://github.com/NeverBlink-OSS/ohi/blob/main/CONTRIBUTING.md#scala-native). That task links the library and copies it into `python/ohi_linkml/_lib/`, where the Python package looks for it.
 
 To use the package, put `python/` on your path:
 
@@ -240,7 +240,7 @@ PYTHONPATH=python python3 -c "import ohi_linkml; print(ohi_linkml.library_path()
 Run the tests with:
 
 ```shell
-LINKML_NATIVE=1 ./mill nativelib.native.pythonTest
+./mill-native nativelib.native.pythonTest
 ```
 
 If you keep the library somewhere else, point `LINKML_SCALA_LIB` at the file (or at the directory
@@ -250,8 +250,8 @@ holding it).
 
 ```shell
 pip install build
-LINKML_NATIVE=1 ./mill nativelib.native.pythonWheel      # out/nativelib/native/pythonWheel.dest/dist/*.whl
-LINKML_NATIVE=1 ./mill nativelib.native.pythonWheelTest  # installs it in a throwaway virtualenv
+./mill-native show nativelib.native.pythonWheel  # builds it and prints the folder that holds it
+./mill-native nativelib.native.pythonWheelTest   # installs it in a throwaway virtualenv
 ```
 
 Releases include wheels for Linux, macOS and Windows on x86-64 and ARM64, glibc and musl.
@@ -261,6 +261,6 @@ Releases include wheels for Linux, macOS and Windows on x86-64 and ARM64, glibc 
 There is also a source distribution, for platforms that we don't have wheels for. The sdist contains Scala Native IR (NIR) and a portable linker. The linking and final compilation is done during `pip install` – this requires Java 17+ and Clang to be installed on your system. You can force pip to install from a wheel with `pip install --only-binary :all: neverblink-linkml`.
 
 ```shell
-LINKML_NATIVE=1 ./mill nativelib.native.sdist      # out/nativelib/native/sdist.dest/*.tar.gz
-LINKML_NATIVE=1 ./mill nativelib.native.sdistTest  # installs it in a virtualenv and runs the tests
+./mill-native show nativelib.native.sdist  # builds it and prints the folder that holds it
+./mill-native nativelib.native.sdistTest   # installs it in a virtualenv and runs the tests
 ```

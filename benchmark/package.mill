@@ -81,7 +81,7 @@ object `package` extends ScalaModule, ScalafmtModule, ScalafixModule, JmhModule 
   }
 
   /** Time the same generators of ohi_linkml with `src/warm_bench_scala.py`. Builds the shared
-    * library and the wheel first, so run it with LINKML_NATIVE=1 like the other `nativelib` tasks,
+    * library and the wheel first, so run it with `./mill-native` like the other `nativelib` tasks,
     * and with `build` installed for the Python that `PYTHON` names.
     */
   def warmBenchScala(args: String*) = Task.Command(exclusive = true) {

@@ -20,8 +20,6 @@ jobs:
   scalafmt-lint:
     name: Scalafmt lint
     runs-on: ubuntu-latest
-    env:
-      LINKML_NATIVE: "1"
     steps:
       - name: Checkout sources
         uses: actions/checkout@v7
@@ -46,7 +44,7 @@ jobs:
         run: |
           ./mill --no-server __.jvm.__.checkFormat
           ./mill --no-server __.js.__.checkFormat
-          ./mill --no-server __.native.__.checkFormat
+          ./mill-native __.native.__.checkFormat
           ./mill --no-server agents.__.checkFormat
 
 
@@ -56,8 +54,6 @@ jobs:
     defaults:
       run:
         shell: bash
-    env:
-      LINKML_NATIVE: "1"
     steps:
       - name: Checkout sources
         uses: actions/checkout@v7
@@ -79,5 +75,4 @@ jobs:
         run: |
           ./mill --no-server __.jvm.__.fix --check
           ./mill --no-server generator.js.fix --check + schemaview.js.__.fix --check
-          # Native modules cannot be compiled in parallel; see CommonScalaNativeModule in build.mill.
-          ./mill --no-server -j 1 schemaview.native.__.fix --check + nativelib.native.fix --check
+          ./mill-native schemaview.native.__.fix --check + nativelib.native.fix --check
