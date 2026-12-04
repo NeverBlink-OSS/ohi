@@ -151,7 +151,7 @@ example.
 
 ### Will a new ohi release break my scripts or code?
 
-From version 0.18.7 onward, you can pin your ohi SDK or CLI release. We maintain compatibility with those releases for a long time, so changes to [ohi.dev](https://ohi.dev) do not require an SDK upgrade. If ohi.dev adds a new format, oolder clients ignore additional metadata fields and skip files in formats they do not recognize. A newer ohi release can change its commands and SDK functions, so read the
+From version 0.18.7 onward, you can pin your ohi SDK or CLI release. We maintain compatibility with those releases for a long time, so changes to [ohi.dev](https://ohi.dev) do not require an SDK upgrade. If ohi.dev adds a new format, older clients ignore additional metadata fields and skip files in formats they do not recognize. A newer ohi release can change its commands and SDK functions, so read the
 [release notes](https://github.com/NeverBlink-OSS/ohi/releases) before you upgrade. See
 [API stability and compatibility](/docs/reference/compatibility/).
 
