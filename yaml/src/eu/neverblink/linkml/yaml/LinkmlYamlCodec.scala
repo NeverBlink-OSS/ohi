@@ -79,7 +79,7 @@ object LinkmlYamlCodec {
                       case v => decodeError("A string in a language specified by the lang tag", v)
                     }
                   case k =>
-                    decodeError("A langauge tag string (key of multilingual string mapping)", k)
+                    decodeError("A language tag string (key of multilingual string mapping)", k)
                 }
               })
             } else decodeError("At least one language entry in the language mapping", mapping)
