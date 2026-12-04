@@ -303,13 +303,13 @@ jobs:
         run: |
           ./mill-native nativelib.native.rustTest
           cargo fmt --manifest-path rust/Cargo.toml --check
-          library=$(./mill-native --ticker false show nativelib.native.sharedLibrary | jq -r . | sed -E 's/^q?ref:v0:[^:]+://')
+          library=$(./mill-native showPath nativelib.native.sharedLibrary)
           LINKML_SCALA_LIB="$library" cargo clippy --manifest-path rust/Cargo.toml --locked --all-targets -- -D warnings
 
       # Builds the release archive, then compiles and runs C programs against the unpacked copy.
       - name: Check that the release archive works from C
         run: |
-          prefix=$(./mill-native --ticker false show nativelib.native.checkArchive | jq -r . | sed -E 's/^q?ref:v0:[^:]+://')
+          prefix=$(./mill-native showPath nativelib.native.checkArchive)
           echo "prefix=$prefix" >> "$GITHUB_ENV"
 
       - name: Check that the pkg-config file resolves

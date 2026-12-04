@@ -55,11 +55,11 @@ Don't write paths into `out/` in code, tests or scripts, like `out/generator/js/
 
 - To tests, in an environment variable set in the test module's `forkEnv`. For example, `metamodel.conformanceSuite` gives the generator's `ConformanceSpec` the conformance suite in `LINKML_CONFORMANCE_SUITE`. When the variable, or anything else a test needs from outside the build, is missing, stop the test with `TestEnvironment.missing` from the `tests` module. It cancels the test on your machine and fails it in CI, where everything should be set up.
 - To npm scripts, in an environment variable or an argument of the `os.call` that runs them. For example, `ui.scalaBundle` gives `ui/build.mjs` the Scala.js bundle in `LINKML_SCALA_BUNDLE`, and `generator.js.verifyPackage` gives `verify-package.mjs` the npm package as an argument.
-- To a shell or CI step, from `./mill show <task>`. For a task that returns a `PathRef`, it prints the path as a JSON string after a `ref:v0:<hash>:` or `qref:v0:<hash>:` prefix.
+- To a shell or CI step, from `./mill --no-server showPath <task> [arguments]`, which runs a task that returns a file or folder and prints just its path, like `crate=$(./mill --no-server showPath rust.crate 0.13.2 SHA256SUMS)`. The output of the task goes to stderr. For other values, use `./mill show <task>`, which prints JSON.
 
 Work out the path from the result of the task that makes the file, like `ui.scalaBundle` does from the report of `fullLinkJS`, rather than from its `.dest` folder. Depending on the task also makes mill build the file first.
 
-New code should do this. If it really can't, say why in a comment next to the path. Some shell scripts and CI workflows still use `out/` paths. Move them over when you change them.
+New code should do this. If it can't, state the reason in a comment next to the path.
 
 ### Paths to source folders
 

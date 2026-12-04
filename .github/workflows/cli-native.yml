@@ -40,6 +40,9 @@ jobs:
           ${{ fromJSON(github.event_name == 'pull_request'
           && '["macos-15", "ubuntu-22.04", "windows-latest"]'
           || '["macos-15", "macos-15-intel", "ubuntu-22.04", "ubuntu-22.04-arm", "windows-latest"]') }}
+    env:
+      # The launcher for this OS. ./mill only supports Linux and macOS.
+      MILL: ${{ startsWith(matrix.os, 'windows') && './mill.bat' || './mill' }}
     steps:
       - uses: actions/checkout@v7
       - name: Relocate the coursier archive cache
@@ -60,20 +63,23 @@ jobs:
         with:
           arch: x64
       - name: Build and check both executables
+        id: build
         shell: bash
         run: |
-          mill=./mill
-          if [ "$RUNNER_OS" = Windows ]; then mill=./mill.bat; fi
-          "$mill" --no-server cli.jvm.checkNativeImage + cli.ohi.jvm.checkNativeImage
+          "$MILL" --no-server cli.jvm.checkNativeImage + cli.ohi.jvm.checkNativeImage
+          linkml_scala=$("$MILL" --no-server showPath cli.jvm.nativeImage)
+          ohi=$("$MILL" --no-server showPath cli.ohi.jvm.nativeImage)
+          echo "linkml-scala=$linkml_scala" >> "$GITHUB_OUTPUT"
+          echo "ohi=$ohi" >> "$GITHUB_OUTPUT"
       - name: Upload LinkML executable
         uses: actions/upload-artifact@v7
         with:
           name: linkml-scala-${{ matrix.os }}
-          path: out/cli/jvm/nativeImage.dest/linkml-scala*
+          path: ${{ steps.build.outputs.linkml-scala }}
           if-no-files-found: error
       - name: Upload ohi executable
         uses: actions/upload-artifact@v7
         with:
           name: ohi-${{ matrix.os }}
-          path: out/cli/ohi/jvm/nativeImage.dest/ohi*
+          path: ${{ steps.build.outputs.ohi }}
           if-no-files-found: error

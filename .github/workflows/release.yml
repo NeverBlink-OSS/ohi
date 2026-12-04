@@ -38,10 +38,8 @@ jobs:
 
       - name: Assembly Uber-JAR
         run: |
-          ./mill cli.jvm.assembly
-          mv out/cli/jvm/assembly.dest/*.jar linkml-scala.jar
-          ./mill cli.ohi.jvm.assembly
-          mv out/cli/ohi/jvm/assembly.dest/*.jar ohi.jar
+          cp "$(./mill --no-server showPath cli.jvm.assembly)" linkml-scala.jar
+          cp "$(./mill --no-server showPath cli.ohi.jvm.assembly)" ohi.jar
 
       - name: Upload Uber-JAR
         uses: actions/upload-artifact@v7
@@ -62,7 +60,7 @@ jobs:
       - name: Build ohi Python distributions
         run: |
           ./mill --no-server ohi.python.check
-          dist=$(./mill --no-server --ticker false show ohi.python.dist | jq -r . | sed -E 's/^q?ref:v0:[^:]+://')
+          dist=$(./mill --no-server showPath ohi.python.dist)
           cp -R "$dist" "$RUNNER_TEMP/ohi-python"
       - name: Upload ohi Python distributions
         uses: actions/upload-artifact@v7
@@ -260,13 +258,16 @@ jobs:
         run: npm install -g npm@latest # Trusted publishing needs npm >= 11.5.1
 
       - name: Assemble npm package
-        run: ./mill generator.js.npmPackage
+        id: npm
+        run: |
+          package=$(./mill --no-server showPath generator.js.npmPackage)
+          echo "path=$package" >> "$GITHUB_OUTPUT"
 
       - name: Verify npm package (examples run + types compile)
         run: ./mill generator.js.verifyPackage
 
       - name: Publish to npm
-        working-directory: out/generator/js/npmPackage.dest
+        working-directory: ${{ steps.npm.outputs.path }}
         run: |
           VERSION=$(node -p "require('./package.json').version")
           if [[ "$VERSION" == *-* ]]; then TAG=next; else TAG=latest; fi
@@ -298,7 +299,7 @@ jobs:
         working-directory: .
         run: |
           version="${GITHUB_REF_NAME#v}"
-          package=$(./mill --no-server --ticker false show ohi.typescript.pack | jq -r . | sed -E 's/^q?ref:v0:[^:]+://')
+          package=$(./mill --no-server showPath ohi.typescript.pack)
           if [[ "$version" == *-* ]]; then tag=next; else tag=latest; fi
           npm publish "$package" --tag "$tag"
 
@@ -319,7 +320,7 @@ jobs:
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
         run: |
-          crate=$(./mill --no-server --ticker false show ohi.rust.crate | jq -r . | sed -E 's/^q?ref:v0:[^:]+://')
+          crate=$(./mill --no-server showPath ohi.rust.crate)
           cargo publish --manifest-path "$crate/Cargo.toml"
 
   crates-publish-linkml:
@@ -338,7 +339,7 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           gh release download "$GITHUB_REF_NAME" --pattern SHA256SUMS --dir "$RUNNER_TEMP"
-          crate=$(./mill --no-server --ticker false show rust.crate "$version" "$RUNNER_TEMP/SHA256SUMS" | jq -r . | sed -E 's/^q?ref:v0:[^:]+://')
+          crate=$(./mill --no-server showPath rust.crate "$version" "$RUNNER_TEMP/SHA256SUMS")
           mkdir -p "$RUNNER_TEMP/linkml-rust"
           cp -R "$crate" "$RUNNER_TEMP/linkml-rust/neverblink-linkml"
       - name: Test crate against the released library
