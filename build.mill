@@ -93,6 +93,18 @@ object `package` extends Module {
     AliasesModule.run(ev, "regenerate")
   }
 
+  /** Run a task that returns a file or folder and print just its path, like
+    * `path=$(./mill --no-server showPath cli.jvm.assembly)`, for CI steps and
+    * scripts. Arguments after the task name go to the task. `show` prints the same path as JSON,
+    * after a `ref:v0:<hash>:` prefix. The output of the task goes to stderr, like with `show`.
+    */
+  def showPath(ev: Evaluator, task: String*) = Task.Command(exclusive = true) {
+    mill.ohibuild.ShowPath(ev, task, Task.log).map { path =>
+      println(path)
+      path.toString
+    }
+  }
+
   /** Generates the derived files of the agent skills in `.agents/`, and checks the skills. Not
     * published.
     */

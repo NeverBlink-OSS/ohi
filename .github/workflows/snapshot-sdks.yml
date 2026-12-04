@@ -74,13 +74,13 @@ jobs:
         if: steps.version.outputs.python
         run: |
           ./mill --no-server ohi.python.check
-          dist=$(./mill --no-server --ticker false show ohi.python.dist | jq -r . | sed -E 's/^q?ref:v0:[^:]+://')
+          dist=$(./mill --no-server showPath ohi.python.dist)
           cp -R "$dist" "$RUNNER_TEMP/ohi-python"
 
       - name: Build npm package
         if: steps.version.outputs.npm
         run: |
-          package=$(./mill --no-server --ticker false show ohi.typescript.pack | jq -r . | sed -E 's/^q?ref:v0:[^:]+://')
+          package=$(./mill --no-server showPath ohi.typescript.pack)
           mkdir -p "$RUNNER_TEMP/ohi-npm"
           cp "$package" "$RUNNER_TEMP/ohi-npm/"
 

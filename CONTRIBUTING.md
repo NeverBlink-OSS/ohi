@@ -55,17 +55,29 @@ Don't write paths into `out/` in code, tests or scripts, like `out/generator/js/
 
 - To tests, in an environment variable set in the test module's `forkEnv`. For example, `metamodel.conformanceSuite` gives the generator's `ConformanceSpec` the conformance suite in `LINKML_CONFORMANCE_SUITE`. When the variable, or anything else a test needs from outside the build, is missing, stop the test with `TestEnvironment.missing` from the `tests` module. It cancels the test on your machine and fails it in CI, where everything should be set up.
 - To npm scripts, in an environment variable or an argument of the `os.call` that runs them. For example, `ui.scalaBundle` gives `ui/build.mjs` the Scala.js bundle in `LINKML_SCALA_BUNDLE`, and `generator.js.verifyPackage` gives `verify-package.mjs` the npm package as an argument.
-- To a shell or CI step, from `./mill show <task>`. For a task that returns a `PathRef`, it prints the path as a JSON string after a `ref:v0:<hash>:` or `qref:v0:<hash>:` prefix.
+- To a shell or CI step, from `./mill --no-server showPath <task> [arguments]`, which runs a task that returns a file or folder and prints just its path, like `crate=$(./mill --no-server showPath rust.crate 0.13.2 SHA256SUMS)`. The output of the task goes to stderr. For other values, use `./mill show <task>`, which prints JSON.
 
 Work out the path from the result of the task that makes the file, like `ui.scalaBundle` does from the report of `fullLinkJS`, rather than from its `.dest` folder. Depending on the task also makes mill build the file first.
 
-New code should do this. If it really can't, say why in a comment next to the path. Some shell scripts and CI workflows still use `out/` paths. Move them over when you change them.
+New code should do this. If it can't, state the reason in a comment next to the path.
 
 ### Paths to source folders
 
 In a build file, refer to the module's own folder as `moduleDir`, not as `mill.api.BuildCtx.workspaceRoot / "ui"`, and to another module's folder through that module, like `build.website.moduleDir`. The paths then stay right when a module moves or is renamed. For a Scala module built for several platforms, `moduleDir` is the folder that holds them, like `generator/` for `generator.jvm` and `generator.js`, and for their tests it is the `test/` folder in it, like `generator/test/`.
 
 Files and folders at the root of the repository come from the root module in `build.mill`: the license as `build.license`, and other folders that aren't part of any module through `build.moduleDir`, like `build.moduleDir / "model"`. Paths given to a command are relative to `build.moduleDir` too. Don't use `mill.api.BuildCtx.workspaceRoot`. Code in `mill-build/src` can't refer to `build`, so a trait there takes such paths from the modules that use it, like `LinkMlModelModule.modelSchema`.
+
+### Scripts
+
+Avoid using shell scripts unless absolutely necessary. Every `./mill` call in a script also starts mill again, and paths between steps have to be passed by hand. Instead, in this order:
+
+- **A mill task or command** in the module the work belongs to, like `cli.contract.check` or `nativelib.native.checkArchive`. It gets its inputs from other tasks, runs on every OS, and can be cached. Put longer code in an object in `mill-build/src`, like `NativeLibArchive`, and keep the build file short.
+- **A single-file Scala script**, for something that isn't part of the build, run with `./mill path/to/Script.scala <arguments>`. Mill compiles it and gives it the libraries listed in its header, like `//| mvnDeps: [com.lihaoyi::os-lib:0.11.10]`.
+- **Python**, when a Python library does the work. See [Python environments](#python-environments).
+
+The same goes for CI: a step should call a mill command, not hold the logic itself. If a `run:` step needs more than a line or two, the logic probably belongs in mill.
+
+Shell is the right choice only where the shell is the point: the installers that users run with `curl … | sh` and their tests (`cli/install.sh`, `cli/test-install.sh`), the scripts that the screenshot tapes run in tmux panes, and launchers like `./mill-native`. If a mill task runs one, it gives the script its paths in environment variables, like `benchmark.cliBench` does for `benchmark/src/cli_bench.sh`.
 
 ### Python environments
 
@@ -76,7 +88,7 @@ Python scripts and the tests that run Python use virtualenvs that mill makes, no
 - Run Python tests with a `test` module that extends `PythonTests` and `TestModule.Unittest`, like `cli.contract.test`.
 - Pass the interpreter to Scala tests from `pythonExe()` in `forkEnv`, like `generator.jvm.test.python` does in `LINKML_TEST_PYTHON`.
 
-The Python bindings in `python/` are the exception: `nativelib.native.pythonTest` runs them on the Python that `PYTHON` names, so that CI can test them on the oldest and the newest Python.
+The Python bindings in `python/` are the exception: `nativelib.native.pythonTest` runs them with the Python specified by `PYTHON`, so that CI can test them on the oldest and the newest Python.
 
 ## Docs and sites
 

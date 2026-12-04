@@ -76,6 +76,8 @@ jobs:
         shell: bash
     env:
       PYTHON: python # so `pip install build` and Mill use the same interpreter on every OS
+      # The launcher for this OS. ./mill-native only supports Linux and macOS.
+      MILL_NATIVE: ${{ startsWith(matrix.os, 'windows') && './mill-native.bat' || './mill-native' }}
 
     steps:
       - name: Checkout Repository
@@ -136,59 +138,53 @@ jobs:
         run: clang --version
 
       - name: Build the Shared Library and Test the Python Bindings
+        id: library
         run: |
-          if [ "$RUNNER_OS" == "Windows" ]; then
-            ./mill-native.bat nativelib.native.pythonTest
-          else
-            ./mill-native nativelib.native.pythonTest
-          fi
+          "$MILL_NATIVE" nativelib.native.pythonTest
+          library=$("$MILL_NATIVE" showPath nativelib.native.sharedLibrary)
+          echo "path=$library" >> "$GITHUB_OUTPUT"
 
       # Make sure the library still loads on macOS 13 (see macosTarget in nativelib/package.mill)
       - name: Check the Minimum macOS Version
         if: runner.os == 'macOS'
+        env:
+          LIBRARY: ${{ steps.library.outputs.path }}
         run: |
-          LIB=$(ls out/nativelib/native/sharedLibrary.dest/*.dylib)
+          LIB=$(ls "$LIBRARY"/*.dylib)
           otool -l "$LIB" | grep -A4 LC_BUILD_VERSION
           otool -l "$LIB" | grep -A4 LC_BUILD_VERSION | grep -q "minos 13.0"
 
       - name: Check the Release Archive Works from C
         run: |
-          if [ "$RUNNER_OS" == "Windows" ]; then
-            ./mill-native.bat nativelib.native.checkArchive
-          else
-            ./mill-native nativelib.native.checkArchive
-          fi
+          "$MILL_NATIVE" nativelib.native.checkArchive
 
       - name: Test the Rust Bindings
         run: |
           if [ "$RUNNER_OS" == "Windows" ]; then
             # Git Bash's /usr/bin/link comes before MSVC's link.exe, which is next to cl.exe
             PATH="$(dirname "$(command -v cl)"):$PATH"
-            ./mill-native.bat nativelib.native.rustTest
-          else
-            ./mill-native nativelib.native.rustTest
           fi
+          "$MILL_NATIVE" nativelib.native.rustTest
 
       - name: Upload Shared Library
         uses: actions/upload-artifact@v7
         with:
           name: linkml-nativelib-${{ matrix.platform }}
-          path: out/nativelib/native/sharedLibrary.dest/*
+          path: ${{ steps.library.outputs.path }}
 
       - name: Build the Python Wheel and Test the Installed Package
+        id: wheel
         run: |
           python -m pip install --quiet build
-          if [ "$RUNNER_OS" == "Windows" ]; then
-            ./mill-native.bat nativelib.native.pythonWheelTest
-          else
-            ./mill-native nativelib.native.pythonWheelTest
-          fi
+          "$MILL_NATIVE" nativelib.native.pythonWheelTest
+          wheel=$("$MILL_NATIVE" showPath nativelib.native.pythonWheel)
+          echo "path=$wheel" >> "$GITHUB_OUTPUT"
 
       - name: Upload Python Wheel
         uses: actions/upload-artifact@v7
         with:
           name: linkml-wheel-${{ matrix.platform }}
-          path: out/nativelib/native/pythonWheel.dest/dist/*.whl
+          path: ${{ steps.wheel.outputs.path }}/*.whl
 
   musl:
     name: musl wheel for ${{ matrix.platform }}
@@ -210,23 +206,28 @@ jobs:
 
       - name: Build and Test the musl Wheel in Alpine
         run: |
-          docker run --rm -v "$PWD:/work" -w /work \
+          # The wheel is copied out to $RUNNER_TEMP/wheel, mounted as /wheel.
+          mkdir -p "$RUNNER_TEMP/wheel"
+          docker run --rm -v "$PWD:/work" -v "$RUNNER_TEMP/wheel:/wheel" -w /work \
             -e LINKML_SCALA_REPO=/work \
             -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" \
             alpine:3.20 sh -c '
               set -e
               # The build runs as root, so hand the outputs back before leaving.
-              trap "chown -R $HOST_UID:$HOST_GID /work/out 2>/dev/null || true" EXIT
+              trap "chown -R $HOST_UID:$HOST_GID /work/out /wheel 2>/dev/null || true" EXIT
               apk add --no-cache bash curl clang lld musl-dev openjdk21 python3 py3-pip git
               git config --global --add safe.directory /work
               python3 -m venv /tmp/venv && /tmp/venv/bin/pip install --quiet build
-              PYTHON=/tmp/venv/bin/python ./mill-native nativelib.native.pythonWheelTest'
+              export PYTHON=/tmp/venv/bin/python
+              ./mill-native nativelib.native.pythonWheelTest
+              wheel=$(./mill-native showPath nativelib.native.pythonWheel)
+              cp "$wheel"/*.whl /wheel/'
 
       - name: Upload musl Python Wheel
         uses: actions/upload-artifact@v7
         with:
           name: linkml-wheel-musl-${{ matrix.platform }}
-          path: out/nativelib/native/pythonWheel.dest/dist/*.whl
+          path: ${{ runner.temp }}/wheel/*.whl
 
   sdist:
     name: Source distribution
@@ -255,15 +256,18 @@ jobs:
           java-version: 17
 
       - name: Build the Source Distribution and Install It From Scratch
+        id: sdist
         run: |
           python -m pip install --quiet build
           ./mill-native nativelib.native.sdistTest
+          sdist=$(./mill-native showPath nativelib.native.sdist)
+          echo "path=$sdist" >> "$GITHUB_OUTPUT"
 
       - name: Upload Source Distribution
         uses: actions/upload-artifact@v7
         with:
           name: linkml-sdist
-          path: out/nativelib/native/sdist.dest/*.tar.gz
+          path: ${{ steps.sdist.outputs.path }}/*.tar.gz
 
   sdist-install:
     name: Install from sdist on ${{ matrix.platform }}
