@@ -93,7 +93,9 @@ object NativeLibArchive {
       val in = new ZipInputStream(os.read.inputStream(archive))
       try
         Iterator.continually(in.getNextEntry).takeWhile(_ != null).filterNot(_.isDirectory).foreach {
-          entry => os.write(dest / os.RelPath(entry.getName), in, createFolders = true)
+          // Read the entry's bytes first: os.write would close `in` after the first entry.
+          entry =>
+            os.write(dest / os.RelPath(entry.getName), in.readAllBytes(), createFolders = true)
         }
       finally in.close()
     } else os.call(("tar", "-xzf", archive, "-C", dest))
