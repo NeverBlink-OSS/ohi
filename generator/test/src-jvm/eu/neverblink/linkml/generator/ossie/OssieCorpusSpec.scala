@@ -65,11 +65,15 @@ class OssieCorpusSpec extends AnyWordSpec, Matchers {
           "keep the verbalizations" in keep(keepReadings)
           "keep the descriptions" in keep(c => (c.description, relationships(c)(_.description)))
           "give the same ontology" in {
+            // Ignore IRIs (and their prefixes) the generator adds where the original has none
+            val withoutIri = original.ontology.filter(_.iri.isEmpty).map(_.concept).toSet
             def readable(o: OssieOntology) = whole(
-              o.copy(ontology =
-                o.ontology.map(c =>
-                  c.copy(relationships =
-                    c.relationships.map(r =>
+              o.copy(
+                prefixes = o.prefixes.filter((p, _) => original.prefixes.contains(p)),
+                ontology = o.ontology.map(c =>
+                  c.copy(
+                    iri = c.iri.filterNot(_ => withoutIri(c.concept)),
+                    relationships = c.relationships.map(r =>
                       if multiRole(s"${c.concept}.${r.name}") then r.copy(verbalizes = Nil) else r,
                     ),
                   ),

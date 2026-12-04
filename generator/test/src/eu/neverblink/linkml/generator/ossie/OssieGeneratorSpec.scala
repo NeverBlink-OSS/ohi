@@ -298,8 +298,47 @@ class OssieGeneratorSpec extends AnyWordSpec, Matchers, OssieFixtures {
       concept(o, "Status").iri shouldBe Some("http://www.w3.org/ns/org#Status")
     }
 
-    "give a class no IRI when the schema states none, as the Ossie importer would make it up" in {
-      concept(ontologyOf(globalIdentifiers), "Person").iri shouldBe None
+    "give a class without a class_uri the URI LinkML derives for it" in {
+      concept(ontologyOf(globalIdentifiers), "Person").iri shouldBe Some("ex:Person")
+    }
+
+    "give a relationship no IRI where the Ossie importer would give the same one without it" in {
+      // The importer's namespace for an ontology named `spec`
+      val sv = SchemaIssues.orThrow(SchemaView.loadSchemaViewFromString("""
+        |id: https://example.org/spec
+        |name: spec
+        |prefixes:
+        |  spec: https://example.org/spec/
+        |default_prefix: spec
+        |enums:
+        |  Genre:
+        |    permissible_values:
+        |      poetry: {}
+        |classes:
+        |  Book:
+        |    attributes:
+        |      kind:
+        |        slot_uri: spec:Book.kind
+        |        range: Genre
+        |      genre:
+        |        range: Genre
+        |""".stripMargin))
+      val o = OssieGenerator(using sv).generate()
+      concept(o, "Book").iri shouldBe Some("spec:Book")
+      concept(o, "Genre").iri shouldBe Some("spec:Genre")
+      relationship(o, "Book", "kind").iri shouldBe None
+      relationship(o, "Book", "genre").iri shouldBe Some("spec:genre")
+    }
+
+    "keep a relationship IRI of the form `<class URI>.<name>` in another namespace" in {
+      val o = ontologyOf("""
+        |classes:
+        |  Book:
+        |    attributes:
+        |      kind:
+        |        slot_uri: ex:Book.kind
+        |""")
+      relationship(o, "Book", "kind").iri shouldBe Some("ex:Book.kind")
     }
 
     "declare only the prefixes the IRIs use, in the schema's order" in {

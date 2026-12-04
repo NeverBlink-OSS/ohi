@@ -66,6 +66,12 @@ class OssieImporter extends SchemaImporter[OssieImporterOptions] {
 
 object OssieImporter {
 
+  /** The schema id of an ontology imported without [[OssieImporterOptions.schemaId]]. */
+  private[ossie] def defaultSchemaId(ontologyName: String): String = {
+    val slug = Case.base(ontologyName)
+    "https://example.org/" + (if slug.isEmpty then "ontology" else slug)
+  }
+
   /** The LinkML type behind each of Ossie's built-in value types. */
   private val linkmlTypes: Map[String, String] = Map(
     BuiltInConcept.boolean -> "boolean",
@@ -164,10 +170,7 @@ object OssieImporter {
     }
 
     private val schemaId: String = {
-      val id = options.schemaId.getOrElse {
-        val slug = Case.base(ontology.name)
-        "https://example.org/" + (if slug.isEmpty then "ontology" else slug)
-      }
+      val id = options.schemaId.getOrElse(defaultSchemaId(ontology.name))
       if (!UriCurieValidator.isValidUri(id))
         throw SchemaConversionException(s"The schema id '$id' isn't a valid URI")
       id

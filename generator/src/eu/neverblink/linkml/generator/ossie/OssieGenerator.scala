@@ -36,6 +36,10 @@ class OssieGenerator(using sv: SchemaView)
 
   override protected def defaultOptions: OssieGeneratorOptions = OssieGeneratorOptions()
 
+  /** The namespace the Ossie importer gives relationships without an `iri`, by default. */
+  private lazy val importedNamespace: String =
+    SchemaCodec.defaultNamespace(OssieImporter.defaultSchemaId(sv.root.name), None, Map.empty)
+
   /** Build the ontology document. Public because callers inspect and post-process it. */
   def generate(options: OssieGeneratorOptions = OssieGeneratorOptions()): OssieOntology = {
     given OssieGeneratorOptions = options
@@ -119,7 +123,7 @@ class OssieGenerator(using sv: SchemaView)
     Concept(
       concept = name,
       conceptType = ConceptType.EntityType,
-      iri = cv.cls.classUri.map(_ => cv.uriStr),
+      iri = Some(cv.uriStr),
       description = cv.cls.description.localized,
       // Ancestors that were pruned away are simply not extended.
       extendsConcepts = cv.parents.flatMap(p => conceptOf.get(p.name)).distinct,
@@ -192,7 +196,8 @@ class OssieGenerator(using sv: SchemaView)
     ordered.map { av =>
       val slot = av.slotView.slot
       val iri = av.slotView.uriStr
-      val memberName = memberOf(iri, cv)
+      val member = memberOf(iri, cv)
+      val memberName = member.map(_._2)
       val name =
         if slot.alias.isDefined then slotName(av.slotView)
         else memberName.getOrElse(slotName(av.slotView))
@@ -212,7 +217,7 @@ class OssieGenerator(using sv: SchemaView)
       Rel(
         relationship = Relationship(
           name = name,
-          iri = Option.when(memberName.isEmpty)(iri),
+          iri = Option.unless(member.exists(_._1.defaultPrefixUri == importedNamespace))(iri),
           // Ossie requires at least one verbalization.
           verbalizes = {
             val first = Verbalization(
@@ -249,15 +254,16 @@ class OssieGenerator(using sv: SchemaView)
       a.cls.attributes.get(slot).exists(_.required) || a.cls.slotUsage.get(slot).exists(_.required),
     ) || sv.slotDefinitions.get(slot).exists(_.slot.required)
 
-  /** The relationship name in a slot IRI of the form `<default IRI of the class>.<name>`, for the
-    * class or an ancestor. The Ossie importer gives relationships without an `iri` such IRIs.
+  /** The class and relationship name in a slot IRI of the form `<default IRI of the class>.<name>`,
+    * for the class or an ancestor. The Ossie importer gives relationships without an `iri` such
+    * IRIs.
     */
-  private def memberOf(iri: String, cv: ClassView): Option[String] =
-    cv.ancestorsWithSelf.iterator.map(_.modelUri.original + ".").collectFirst {
-      case owner
+  private def memberOf(iri: String, cv: ClassView): Option[(ClassView, String)] =
+    cv.ancestorsWithSelf.iterator.map(a => (a, a.modelUri.original + ".")).collectFirst {
+      case (a, owner)
           if iri.startsWith(owner) && iri.length > owner.length &&
             !iri.substring(owner.length).exists(c => c == '/' || c == '#') =>
-        iri.substring(owner.length)
+        (a, iri.substring(owner.length))
     }
 
   /** An enum becomes a value type over strings, constrained to its permissible values. */
@@ -268,7 +274,7 @@ class OssieGenerator(using sv: SchemaView)
     Concept(
       concept = name,
       conceptType = ConceptType.ValueType,
-      iri = ev._enum.enumUri.map(_ => ev.uriStr),
+      iri = Some(ev.uriStr),
       description = ev._enum.description.localized,
       extendsConcepts = Seq(BuiltInConcept.string),
       requires =
