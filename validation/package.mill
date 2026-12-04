@@ -10,7 +10,7 @@ import mill.javalib.Dep
 object `package` extends Module, NativeOptional, LinkMlModelModule {
   def modelGeneratorCli = build.cli.jvm.runner
 
-  def modelSchema = Task { "model/issue-types.yaml" }
+  def modelSchema = Task { (build.moduleDir / "model" / "issue-types.yaml").toString }
 
   def modelPackage = "eu.neverblink.linkml.validation"
 

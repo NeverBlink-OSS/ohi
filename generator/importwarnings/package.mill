@@ -9,7 +9,7 @@ import millbuild.*
 object `package` extends Module, NativeOptional, LinkMlModelModule {
   def modelGeneratorCli = build.cli.jvm.runner
 
-  def modelSchema = Task { "model/import-warnings.yaml" }
+  def modelSchema = Task { (build.moduleDir / "model" / "import-warnings.yaml").toString }
 
   def modelPackage = "eu.neverblink.linkml.generator.importwarnings"
 

@@ -9,7 +9,9 @@ import millbuild.*
 object `package` extends Module, NativeOptional, LinkMlModelModule {
   def modelGeneratorCli = build.cli.jvm.runner
 
-  def modelSchema = Task { "model/converter/all_converters.yaml" }
+  def modelSchema = Task {
+    (build.moduleDir / "model" / "converter" / "all_converters.yaml").toString
+  }
 
   def modelPackage = "eu.neverblink.linkml.generator.options"
 
@@ -22,7 +24,7 @@ object `package` extends Module, NativeOptional, LinkMlModelModule {
       ModelOutput(
         "typescript --optional-defaults",
         build.generator.moduleDir / "npm" / s"$kind-options.d.ts",
-        Some(s"model/converter/all_${kind}s.yaml"),
+        Some(build.moduleDir / "model" / "converter" / s"all_${kind}s.yaml"),
       )
     }
 

@@ -33,8 +33,6 @@ object `package` extends Module, NativeOptional {
     else AliasesModule.run(ev, "regenerateBindings")
   }
 
-  def licenseFile = Task.Source(mill.api.BuildCtx.workspaceRoot / "LICENSE")
-
   /** Pack builds of the shared library into release archives (see [[NativeLibArchive]]), like
     * `./mill nativelib.packageArchives 0.13.2 <output folder> linux-x86_64=<build folder> ...`.
     * The release workflow packs the libraries that CI built on each platform with it. Relative
@@ -46,19 +44,19 @@ object `package` extends Module, NativeOptional {
       @mainargs.arg(positional = true) builds: String*,
   ) = Task.Command {
     if builds.isEmpty then Task.fail("Name at least one build, as <platform>=<folder>")
-    for build <- builds yield build.split("=", 2) match {
+    for spec <- builds yield spec.split("=", 2) match {
       case Array(platform, folder) =>
         val archive = NativeLibArchive.pack(
           version,
           platform,
-          PackageFiles.argumentPath(folder),
-          licenseFile().path,
+          PackageFiles.argumentPath(folder, build.moduleDir),
+          build.license().path,
           Task.dest / platform,
-          PackageFiles.argumentPath(outDir),
+          PackageFiles.argumentPath(outDir, build.moduleDir),
         )
         println(archive)
         PathRef(archive)
-      case _ => Task.fail(s"Expected <platform>=<folder>, got $build")
+      case _ => Task.fail(s"Expected <platform>=<folder>, got $spec")
     }
   }
 
@@ -186,18 +184,17 @@ object `package` extends Module, NativeOptional {
       else ".so"
 
     def headerSource =
-      Task.Source(mill.api.BuildCtx.workspaceRoot / "nativelib" / "include" / "ohi_linkml.h")
+      Task.Source(moduleDir / "include" / "ohi_linkml.h")
 
     // Python bindings
 
     /** The Python package: the sources, packaging metadata and tests. */
-    def pythonDir = Task.Source(mill.api.BuildCtx.workspaceRoot / "python")
+    def pythonDir = Task.Source(build.moduleDir / "python")
 
-    def licenseFile = Task.Source(mill.api.BuildCtx.workspaceRoot / "LICENSE")
 
     /** Where the Python package looks for the library when it is not told otherwise. */
     private def pythonLibDir =
-      mill.api.BuildCtx.workspaceRoot / "python" / "ohi_linkml" / "_lib"
+      build.moduleDir / "python" / "ohi_linkml" / "_lib"
 
     /** Build the library and install it into the Python package, so `import ohi_linkml` works
       * from a source checkout.
@@ -205,14 +202,14 @@ object `package` extends Module, NativeOptional {
     def installPythonLib() = Task.Command(exclusive = true) {
       Python.installLibrary(sharedLibrary().path, pythonLibDir)
       println(s"Installed the shared library into ${pythonLibDir.relativeTo(
-          mill.api.BuildCtx.workspaceRoot,
+          build.moduleDir,
         )}")
     }
 
     /** Run the Python binding's test suite against a freshly installed library. */
     def pythonTest(args: String*) = Task.Command(exclusive = true) {
       installPythonLib()()
-      Python.runTests(mill.api.BuildCtx.workspaceRoot)
+      Python.runTests(build.moduleDir)
     }
 
     /** Build the `neverblink-linkml` wheel for this platform. */
@@ -222,7 +219,7 @@ object `package` extends Module, NativeOptional {
           Task.dest,
           sharedLibrary().path,
           pythonDir().path,
-          licenseFile().path,
+          build.license().path,
           wheelVersion(),
         ),
       )
@@ -240,7 +237,7 @@ object `package` extends Module, NativeOptional {
         Task.dest,
         pythonWheel().path,
         pythonDir().path,
-        mill.api.BuildCtx.workspaceRoot,
+        build.moduleDir,
       )
     }
 
@@ -253,7 +250,7 @@ object `package` extends Module, NativeOptional {
           build.generator.jvm.publishVersion(),
           NativeLibArchive.currentPlatform,
           sharedLibrary().path,
-          licenseFile().path,
+          build.license().path,
           Task.dest / "staging",
           Task.dest,
         ),
@@ -279,7 +276,7 @@ object `package` extends Module, NativeOptional {
     def rustTest(args: String*) = Task.Command(exclusive = true) {
       os.call(
         Seq("cargo", "test", "--locked") ++ args,
-        cwd = mill.api.BuildCtx.workspaceRoot / "rust",
+        cwd = build.rust.moduleDir,
         env = Task.env + ("LINKML_SCALA_LIB" -> sharedLibrary().path.toString),
         stdout = os.Inherit,
         stderr = os.Inherit,
@@ -308,7 +305,7 @@ object `package` extends Module, NativeOptional {
       Python.layOutSdist(
         Task.dest,
         pythonDir().path,
-        licenseFile().path,
+        build.license().path,
         wheelVersion(),
         nirJars().map(_.path),
         linkerClasspath().map(_.path),
@@ -325,7 +322,7 @@ object `package` extends Module, NativeOptional {
       * way in, and run the test suite against the result.
       */
     def sdistTest(args: String*) = Task.Command(exclusive = true) {
-      Python.testSdist(Task.dest, sdist().path, mill.api.BuildCtx.workspaceRoot)
+      Python.testSdist(Task.dest, sdist().path, build.moduleDir)
     }
   }
 }

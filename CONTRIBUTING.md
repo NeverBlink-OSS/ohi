@@ -65,7 +65,7 @@ New code should do this. If it really can't, say why in a comment next to the pa
 
 In a build file, refer to the module's own folder as `moduleDir`, not as `mill.api.BuildCtx.workspaceRoot / "ui"`, and to another module's folder through that module, like `build.website.moduleDir`. The paths then stay right when a module moves or is renamed. For a Scala module built for several platforms, `moduleDir` is the folder that holds them, like `generator/` for `generator.jvm` and `generator.js`, and for their tests it is the `test/` folder in it, like `generator/test/`.
 
-Use `workspaceRoot` only for folders that aren't part of any module, like `pages/` or `model/`.
+Files and folders at the root of the repository come from the root module in `build.mill`: the license as `build.license`, and other folders that aren't part of any module through `build.moduleDir`, like `build.moduleDir / "model"`. Paths given to a command are relative to `build.moduleDir` too. Don't use `mill.api.BuildCtx.workspaceRoot`. Code in `mill-build/src` can't refer to `build`, so a trait there takes such paths from the modules that use it, like `LinkMlModelModule.modelSchema`.
 
 ### Python environments
 

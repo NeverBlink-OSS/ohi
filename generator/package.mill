@@ -238,7 +238,7 @@ object `package` extends Module, NativeOptional {
       val script = npmMetadata().path / "verify-package.mjs"
       val usageSample = npmMetadata().path / "usage.test.ts"
       val snippets = npmMetadata().path / "snippets.test.mjs"
-      val examples = mill.api.BuildCtx.workspaceRoot / "model" / "converter" / "examples"
+      val examples = build.moduleDir / "model" / "converter" / "examples"
       os.call(
         ("node", script.toString, pkg.toString, usageSample.toString, snippets, examples),
         stdout = os.Inherit,

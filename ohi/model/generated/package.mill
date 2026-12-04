@@ -10,7 +10,7 @@ import millbuild.*
 object `package` extends Module, LinkMlModelModule {
   def modelGeneratorCli = build.cli.jvm.runner
 
-  def modelSchema = Task { "model/ohi/all.yaml" }
+  def modelSchema = Task { (build.moduleDir / "model" / "ohi" / "all.yaml").toString }
 
   def modelPackage = "eu.neverblink.ohi.model.generated"
 
@@ -18,22 +18,22 @@ object `package` extends Module, LinkMlModelModule {
     ModelOutput(
       "pydantic",
       build.ohi.moduleDir / "python" / "src" / "ohi" / "generated.py",
-      Some("model/ohi/sdk.yaml"),
+      Some(build.moduleDir / "model" / "ohi" / "sdk.yaml"),
     ),
     ModelOutput(
       "typescript",
       build.ohi.moduleDir / "typescript" / "src" / "generated.ts",
-      Some("model/ohi/sdk.yaml"),
+      Some(build.moduleDir / "model" / "ohi" / "sdk.yaml"),
     ),
     ModelOutput(
       "rust --date-type string",
       build.ohi.moduleDir / "rust" / "src" / "model.rs",
-      Some("model/ohi/sdk.yaml"),
+      Some(build.moduleDir / "model" / "ohi" / "sdk.yaml"),
     ),
     ModelOutput(
       "java --clean --package eu.neverblink.ohi.sdk",
       build.ohi.moduleDir / "java" / "src" / "eu" / "neverblink" / "ohi" / "sdk",
-      Some("model/ohi/sdk.yaml"),
+      Some(build.moduleDir / "model" / "ohi" / "sdk.yaml"),
     ),
   )
 

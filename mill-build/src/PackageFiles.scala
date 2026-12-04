@@ -21,6 +21,8 @@ object PackageFiles {
     )
   }
 
-  /** A path given to a command, relative to the root of the repository unless it is absolute. */
-  def argumentPath(path: String): os.Path = os.Path(path, mill.api.BuildCtx.workspaceRoot)
+  /** A path given to a command, relative to `base` unless it is absolute. Commands pass the root
+    * of the repository, `build.moduleDir`.
+    */
+  def argumentPath(path: String, base: os.Path): os.Path = os.Path(path, base)
 }

@@ -54,7 +54,7 @@ trait GitVersionPublishModule extends PublishModule {
 
   private def describeVersionUnsafe(): GitVersion = {
     val gitOutput = os.proc("git", "describe", "--tags", "--long", "--match", "v*")
-      .call(cwd = mill.api.BuildCtx.workspaceRoot, stderr = os.Pipe)
+      .call(cwd = moduleDir, stderr = os.Pipe)
       .out
       .trim()
     val GitDescribeRegex = """v(.*)-(\d+)-g([0-9a-fA-F]+)""".r
@@ -63,9 +63,9 @@ trait GitVersionPublishModule extends PublishModule {
         if (commitCount == "0") GitVersion.Release(tag)
         else {
           val targetCommit = os.proc("git", "rev-parse", s"HEAD~$commitCount")
-            .call(cwd = mill.api.BuildCtx.workspaceRoot).out.trim()
+            .call(cwd = moduleDir).out.trim()
           val tagsAtCommit = os.proc("git", "tag", "--points-at", targetCommit)
-            .call(cwd = mill.api.BuildCtx.workspaceRoot).out.trim().linesIterator.toList
+            .call(cwd = moduleDir).out.trim().linesIterator.toList
           val latestTag = tagsAtCommit
             .filter(_.startsWith("v"))
             .map(_.stripPrefix("v"))

@@ -105,10 +105,8 @@ object `package` extends Module {
       */
     def baseline = Task { "0.18.7" }
 
-    /** The contract schemas. `model/` is not a Mill module, so this is the one place that starts
-      * from the workspace root.
-      */
-    def contractSchemas = Task.Source(mill.api.BuildCtx.workspaceRoot / "model" / "ohi" / "v2")
+    /** The contract schemas, in model/ohi/v2. */
+    def contractSchemas = Task.Source(build.moduleDir / "model" / "ohi" / "v2")
 
     /** Write the JSON Schemas of what the hub serves into `dest`, from the contract schemas in
       * `schemas`, with the ohi CLI `ohi`.
@@ -147,8 +145,7 @@ object `package` extends Module {
         val checkout = Task.dest / release
         os.makeDir.all(checkout)
         val archive = Task.dest / s"$release.tar"
-        os.call(("git", "archive", "--output", archive, release, "model/ohi"),
-          cwd = mill.api.BuildCtx.workspaceRoot)
+        os.call(("git", "archive", "--output", archive, release, "model/ohi"), cwd = build.moduleDir)
         os.call(("tar", "-xf", archive, "-C", checkout))
         // Releases before the move keep the contract schemas in model/ohi.
         val released = Seq(checkout / "model" / "ohi" / "v2", checkout / "model" / "ohi")

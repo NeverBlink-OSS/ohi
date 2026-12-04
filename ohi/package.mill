@@ -21,11 +21,6 @@ object `package` extends Module {
     OhiSdk.npmSnapshotVersion(build.ohi.java.gitVersion())
   }
 
-  /** The license file that every SDK package ships. It is at the root of the repository, which is
-    * not a module.
-    */
-  def license = Task.Source(mill.api.BuildCtx.workspaceRoot / "LICENSE")
-
   /** The Python SDK, ohi-sdk. `./mill ohi.python.check` runs its tests against the package as it is
     * distributed, on the oldest Python it supports, and checks the distributions with twine.
     */
@@ -50,7 +45,7 @@ object `package` extends Module {
       val staged = os.temp.dir(prefix = "ohi-sdk-") / "package"
       packageFiles().foreach(f => os.copy(f.path, staged / f.path.last, createFolders = true))
       os.walk(staged).filter(_.last == "__pycache__").foreach(os.remove.all)
-      os.copy(build.ohi.license().path, staged / "LICENSE")
+      os.copy(build.license().path, staged / "LICENSE")
       PackageFiles.setVersion(staged / "pyproject.toml", packageVersion())
       val dist = Task.dest / "dist"
       uvRunner().run(("build", "--python", pythonVersion(), "--out-dir", dist, staged))
@@ -93,7 +88,7 @@ object `package` extends Module {
       val staged = Task.dest / "package"
       os.makeDir.all(staged)
       Seq("package.json", "README.md").foreach(f => os.copy(files(f), staged / f))
-      os.copy(build.ohi.license().path, staged / "LICENSE")
+      os.copy(build.license().path, staged / "LICENSE")
       // Compiled straight into the package, so that nothing is read from ohi/typescript/dist
       npmInstall()
       os.call(("npm", "run", "build", "--", "--outDir", staged / "dist"), cwd = moduleDir, env = npmEnv())
@@ -133,7 +128,7 @@ object `package` extends Module {
     def crate = Task {
       val crate = Task.dest / "ohi-sdk"
       crateFiles().foreach(f => os.copy(f.path, crate / f.path.last, createFolders = true))
-      os.copy(build.ohi.license().path, crate / "LICENSE")
+      os.copy(build.license().path, crate / "LICENSE")
       PackageFiles.setVersion(crate / "Cargo.toml", crateVersion())
       os.call(
         ("cargo", "package", "--manifest-path", crate / "Cargo.toml", "--target-dir", Task.dest / "target"),

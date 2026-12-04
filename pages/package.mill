@@ -1,0 +1,16 @@
+package build.pages
+
+import mill.*
+
+/** The landing page of https://linkml.ohi.dev/ and the other files at the root of the site, which
+  * `ui.site` deploys. Only the files named here are deployed, not this build file.
+  */
+object `package` extends Module {
+
+  /** The files copied as they are to the root of the site. */
+  def rootFiles: Seq[os.Path] = Seq("robots.txt", "sitemap.xml", "og.png").map(moduleDir / _)
+
+  /** index.html with the release version filled into its install lines. */
+  def landingPage(version: String): String =
+    os.read(moduleDir / "index.html").replace("__VERSION__", version)
+}

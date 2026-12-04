@@ -9,8 +9,6 @@ import millbuild.*
 object `package` extends Module {
   def crateFiles = Task.Sources("Cargo.toml", "Cargo.lock", "README.md", "build.rs", "src")
 
-  def license = Task.Source(mill.api.BuildCtx.workspaceRoot / "LICENSE")
-
   /** Lay out the crate of a release, ready for `cargo publish`, like
     * `./mill rust.crate 0.13.2 SHA256SUMS`. Requires cargo on the PATH.
     *
@@ -29,10 +27,10 @@ object `package` extends Module {
   ) = Task.Command {
     val crate = Task.dest / "neverblink-linkml"
     crateFiles().foreach(f => os.copy(f.path, crate / f.path.last, createFolders = true))
-    os.copy(license().path, crate / "LICENSE")
+    os.copy(build.license().path, crate / "LICENSE")
     PackageFiles.setVersion(crate / "Cargo.toml", version)
 
-    val archives = os.read.lines(PackageFiles.argumentPath(sums)).filter(_.matches(""".* \*?ohi-linkml-lib-.*"""))
+    val archives = os.read.lines(PackageFiles.argumentPath(sums, build.moduleDir)).filter(_.matches(""".* \*?ohi-linkml-lib-.*"""))
     if archives.isEmpty then Task.fail(s"No library archives in $sums")
     os.write(crate / "checksums.txt", archives.mkString("", "\n", "\n"))
     os.write(crate / "library-release.txt", s"v${if libraryVersion.isEmpty then version else libraryVersion}\n")

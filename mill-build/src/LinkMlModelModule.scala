@@ -18,8 +18,8 @@ trait LinkMlModelModule extends Module {
     */
   def modelGeneratorCli: Task[RunModule.Runner]
 
-  /** The schema to generate from: a path (absolute, or relative to the workspace root), or a name
-    * like `linkml:meta`.
+  /** The schema to generate from: an absolute path, like
+    * `(build.moduleDir / "model" / "schema-stats.yaml").toString`, or a name like `linkml:meta`.
     */
   def modelSchema: T[String]
 
@@ -34,20 +34,17 @@ trait LinkMlModelModule extends Module {
 
   /** Generate the classes of this module and the [[otherModelOutputs]] from [[modelSchema]]. */
   def regenerate() = Task.Command {
-    val root = mill.api.BuildCtx.workspaceRoot
     val cli = modelGeneratorCli()
     val schema = modelSchema()
     val to = moduleDir / "src" / os.SubPath(modelPackage.replace('.', '/'))
     cli.run(
       Seq("generate", "scala", "--clean", "--to", to.toString, "--package", modelPackage, schema),
-      workingDir = root,
     )
     unusedModelFiles.foreach(file => os.remove(to / file))
     otherModelOutputs.foreach { output =>
       cli.run(
         Seq("generate") ++ output.generator.split(' ') ++
-          Seq("--to", output.file.toString, output.schema.getOrElse(schema)),
-        workingDir = root,
+          Seq("--to", output.file.toString, output.schema.fold(schema)(_.toString)),
       )
     }
   }
@@ -60,4 +57,4 @@ trait LinkMlModelModule extends Module {
   * @param schema
   *   the schema, if not the module's own
   */
-final case class ModelOutput(generator: String, file: os.Path, schema: Option[String] = None)
+final case class ModelOutput(generator: String, file: os.Path, schema: Option[os.Path] = None)
