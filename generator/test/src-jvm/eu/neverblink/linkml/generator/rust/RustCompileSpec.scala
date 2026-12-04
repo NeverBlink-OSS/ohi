@@ -3,7 +3,7 @@ package eu.neverblink.linkml.generator.rust
 import eu.neverblink.linkml.generator.DumpChecks.*
 import eu.neverblink.linkml.generator.options.{RustGeneratorOptions, RustPython}
 import eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}
-import eu.neverblink.linkml.tests.{ModelCatalogue, ModelCatalogueSpec, Resources}
+import eu.neverblink.linkml.tests.{ModelCatalogue, ModelCatalogueSpec, Resources, TestEnvironment}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
 
@@ -31,13 +31,11 @@ class RustCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
       .filter(java.io.File(_).canExecute)
       .find(c => Try(os.proc(c, "--version").call(check = false).exitCode == 0).getOrElse(false))
 
-  private val inCi: Boolean = Option(System.getenv("CI")).exists(_.nonEmpty)
-
   private def requireCargo(): Unit =
-    if cargo.isEmpty then {
-      if inCi then fail("cargo is not installed")
-      else cancel("Install Rust with cargo (https://rustup.rs) to enable this test")
-    }
+    if cargo.isEmpty then
+      TestEnvironment.missing(
+        "cargo is not installed. Install Rust with cargo (https://rustup.rs) to enable this test",
+      )
 
   private val document =
     "Not supported: a document of a tree root with `tree_root_as` that isn't one object"

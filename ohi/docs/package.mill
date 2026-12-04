@@ -1,23 +1,22 @@
 package build.ohi.docs
 
 import mill.*
-import mill.Module
+import millbuild.*
 
-object `package` extends Module {
-  /** Requires Node.js and npm on PATH. Installs dependencies when node_modules is absent. */
-  def runNpm(script: String): Unit = {
-    if (!os.exists(moduleDir / "node_modules"))
-      os.call(("npm", "ci"), cwd = moduleDir, stdout = os.Inherit, stderr = os.Inherit)
-    os.call(("npm", "run", script), cwd = moduleDir, stdout = os.Inherit, stderr = os.Inherit)
-  }
+/** `cli/`, where the installers are. Outside the module to avoid a name clash with `build`.
+  */
+private def cliDir = build.cli.moduleDir
+
+/** The ohi docs site. Requires Node.js and npm on the PATH. */
+object `package` extends NpmModule {
 
   /** Puts the CLI installers where Astro will publish them, so that they are served from
     * https://ohi.dev/install.sh and https://ohi.dev/install.ps1. Copied on every build
     * instead of being kept here, so that `cli/` stays the only copy in the repository.
     */
-  def copyInstaller(): Unit = Seq("install.sh", "install.ps1").foreach(name =>
+  override def beforeNpm(): Unit = Seq("install.sh", "install.ps1").foreach(name =>
     os.copy.over(
-      mill.api.BuildCtx.workspaceRoot / "cli" / name,
+      cliDir / name,
       moduleDir / "public" / name,
       createFolders = true,
     ),
@@ -25,20 +24,16 @@ object `package` extends Module {
 
   /** Build the ohi docs and check internal links. */
   def build(args: String*) = Task.Command(exclusive = true) {
-    copyInstaller()
-    runNpm("build")
+    runNpm("build")()
   }
 
   /** Serve the ohi docs at http://localhost:4321/docs/ with live reload. */
   def serve(args: String*) = Task.Command() {
-    copyInstaller()
-    runNpm("dev")
+    runNpm("dev")()
   }
 
   /** Build and preview the ohi docs locally, including search. */
   def preview(args: String*) = Task.Command() {
-    copyInstaller()
-    runNpm("build")
-    runNpm("preview")
+    runNpm("build", "preview")()
   }
 }

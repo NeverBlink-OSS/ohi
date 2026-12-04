@@ -7,7 +7,7 @@ import eu.neverblink.linkml.cli.Validate
 import eu.neverblink.linkml.generator.DocumentModels.*
 import eu.neverblink.linkml.generator.jsonschema.JsonSchemaGenerator
 import eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}
-import eu.neverblink.linkml.tests.{ModelCatalogue, ModelCatalogueSpec}
+import eu.neverblink.linkml.tests.{ModelCatalogue, ModelCatalogueSpec, TestEnvironment}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
 
@@ -24,8 +24,6 @@ class PydanticRoundTripSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
 
   private val repoRoot: os.Path =
     Option(System.getenv("MILL_WORKSPACE_ROOT")).map(os.Path(_)).getOrElse(os.pwd)
-
-  val inCi: Boolean = Option(System.getenv("CI")).exists(_.nonEmpty)
 
   /** The Python interpreter to run the checks with, if it has pydantic and jsonschema. */
   private lazy val python: Option[os.Path] = {
@@ -165,10 +163,10 @@ class PydanticRoundTripSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
   }
 
   private def requirePython(): Unit =
-    if python.isEmpty then {
-      if inCi then fail("No .venv with pydantic and jsonschema")
-      else cancel("Create a .venv from requirements.txt to enable this test")
-    }
+    if python.isEmpty then
+      TestEnvironment.missing(
+        "No .venv with pydantic and jsonschema. Create one from requirements.txt to enable this test",
+      )
 
   /** The checker's result for one model, after checking that it generated and imported. */
   private def modelResult(variant: String, model: String): ModelResult = {

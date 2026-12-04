@@ -1,5 +1,8 @@
-// Browser tests for the playground: `npm run test:browser`. They run against public/ as built by
-// `npm run build`, served by test/serve.mjs.
+// Browser tests for the playground. They run against public/, served by test/serve.mjs, so build
+// it with the Scala.js bundle first. From the repository root:
+//   ./mill ui.bundle                 # or `./mill ui.check`
+//   ./mill ui.npm test:browser
+// Run `npx playwright install chromium` in ui/ once before the first run.
 import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({

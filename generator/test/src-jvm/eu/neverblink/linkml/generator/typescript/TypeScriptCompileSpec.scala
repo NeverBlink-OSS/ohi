@@ -3,7 +3,7 @@ package eu.neverblink.linkml.generator.typescript
 import eu.neverblink.linkml.generator.DocumentModels.*
 import eu.neverblink.linkml.generator.options.{TypeScriptErrorHandling, TypeScriptGeneratorOptions}
 import eu.neverblink.linkml.schemaview.{ClassView, SchemaView}
-import eu.neverblink.linkml.tests.{ModelCatalogue, ModelCatalogueSpec}
+import eu.neverblink.linkml.tests.{ModelCatalogue, ModelCatalogueSpec, TestEnvironment}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
 
@@ -14,7 +14,8 @@ import scala.util.Try
   *
   * Each data file is the generated model followed by `export const data: <tree root type> = <the
   * JSON>`, so `tsc` checks the JSON as an object literal (which includes excess property checks).
-  * The compiler is installed by `./mill generator.jvm.test.typescriptCompiler`.
+  * The compiler is installed by the `generator.jvm.test.typescriptCompiler` mill task, which Mill
+  * passes in `LINKML_TYPESCRIPT_COMPILER`.
   */
 class TypeScriptCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
   import TypeScriptCompileSpec.*
@@ -25,8 +26,6 @@ class TypeScriptCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
       .filter(_.nonEmpty)
       .map(os.Path(_, os.pwd))
       .filter(dir => os.exists(dir / "node_modules" / "typescript"))
-
-  val inCi: Boolean = Option(System.getenv("CI")).exists(_.nonEmpty)
 
   private val bounds = "TypeScript types cannot express minimum_value/maximum_value"
   private val pattern = "TypeScript types cannot express patterns"
@@ -170,10 +169,11 @@ class TypeScriptCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
   }
 
   private def requireCompiler(): Unit =
-    if compiler.isEmpty then {
-      if inCi then fail("The TypeScript compiler is not installed")
-      else cancel("Run `./mill generator.jvm.test.typescriptCompiler` to enable this test")
-    }
+    if compiler.isEmpty then
+      TestEnvironment.missing(
+        "The TypeScript compiler is not installed. Run the tests with Mill, which installs it " +
+          "(needs Node.js 22+ and npm on the PATH) and sets LINKML_TYPESCRIPT_COMPILER",
+      )
 
   private def errorsIn(file: String, fromLine: Int): Seq[Diagnostic] =
     diagnostics.getOrElse(file, Nil).filter(_.line > fromLine)

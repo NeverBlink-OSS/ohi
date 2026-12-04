@@ -4,7 +4,7 @@ import eu.neverblink.linkml.generator.options.FrictionlessGeneratorOptions
 import com.github.plokhotnyuk.jsoniter_scala.core.{WriterConfig, writeToString}
 import eu.neverblink.linkml.generator.PythonServer
 import eu.neverblink.linkml.tests.ModelCatalogue.InstanceInFormats
-import eu.neverblink.linkml.tests.{ModelCatalogue, ModelCatalogueSpec}
+import eu.neverblink.linkml.tests.{ModelCatalogue, ModelCatalogueSpec, TestEnvironment}
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
@@ -24,7 +24,7 @@ class FrictionlessIntegrationSpec
   val python: Path = cwd / ".venv" / "bin" / "python"
 
   override val globalEnable: Boolean =
-    os.call((frictionless, "--version"), check = false).exitCode == 0 || System.getenv("CI") != null
+    os.call((frictionless, "--version"), check = false).exitCode == 0 || TestEnvironment.inCi
 
   override val skipModels: Map[String, String] = Map(
     "aliases" -> "Not expressible: aliases never get mangled, frictionless resources must be lowercase",

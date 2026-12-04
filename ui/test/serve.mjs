@@ -1,5 +1,7 @@
-// Serves public/ for the browser tests (see playwright.config.ts), on the port given as the first
-// argument. Run `npm run build` first, so public/dist/ is there.
+// Serves public/ for the browser tests, on the port given as the first argument. Playwright starts
+// it (see playwright.config.ts), so run the tests rather than this script:
+//   ./mill ui.bundle                 # builds public/dist/, with the Scala.js bundle
+//   ./mill ui.npm test:browser
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";

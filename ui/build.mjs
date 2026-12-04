@@ -1,14 +1,19 @@
-// esbuild bundler for the playground UI. Invoked by `npm run build` and by the
-// Mill `ui.bundle`, `ui.check`, `ui.site` and `ui.serve` tasks. Bundles src/main.ts + CodeMirror into
-// public/dist/app.js and the generation worker into public/dist/worker.js, and minifies the
-// (large, separately built) Scala.js bundle into public/dist/linkml.js.
+// esbuild bundler for the playground UI. Bundles src/main.ts + CodeMirror into public/dist/app.js
+// and the generation worker into public/dist/worker.js, and minifies the (large, separately built)
+// Scala.js bundle into public/dist/linkml.js.
+//
+// Run it through Mill, which builds the Scala.js bundle and passes its path in LINKML_SCALA_BUNDLE:
+//   ./mill ui.bundle     # once (`npm run build`)
+//   ./mill ui.watch      # and again on every change to src/ (`npm run watch`)
+// `ui.check`, `ui.site` and `ui.serve` run it too. Run with npm directly, it leaves out linkml.js.
 import * as esbuild from "esbuild";
 import { existsSync, rmSync } from "node:fs";
 
-// The Scala.js bundle, emitted by Mill's `generator.js.fullLinkJS`. We run esbuild
-// over it to strip whitespace and rename locals.
+// The Scala.js bundle, emitted by Mill's `generator.js.fullLinkJS`. The Mill `ui.*` tasks pass its
+// path in LINKML_SCALA_BUNDLE (see `ui.scalaBundle`). We run esbuild over it to strip whitespace
+// and rename locals.
 // Loaded at runtime by app.js as a sibling `public/dist/linkml.js`.
-const SCALA_BUNDLE = "../out/generator/js/fullLinkJS.dest/main.js";
+const SCALA_BUNDLE = process.env.LINKML_SCALA_BUNDLE;
 
 // Everything the browser loads is in public/, served as /playground/ on the site.
 const DIST = "public/dist";
@@ -63,15 +68,18 @@ function buildMermaid() {
 }
 
 // Minify the Scala.js bundle into dist/linkml.js. Skipped (with a warning) when
-// the bundle hasn't been built yet, so `npm run build`/typecheck still work on
-// their own; the Mill tasks build fullLinkJS first.
+// LINKML_SCALA_BUNDLE is not set, so `npm run build` still works on its own; the
+// Mill tasks build fullLinkJS first and set it.
 async function minifyScalaBundle() {
-  if (!existsSync(SCALA_BUNDLE)) {
+  if (!SCALA_BUNDLE) {
     console.warn(
-      `Scala.js bundle not found at ${SCALA_BUNDLE}; skipping ${DIST}/linkml.js ` +
-        "(run `./mill generator.js.fullLinkJS` first).",
+      `LINKML_SCALA_BUNDLE is not set; skipping ${DIST}/linkml.js ` +
+        "(run `./mill ui.bundle` to build it with the Scala.js bundle).",
     );
     return;
+  }
+  if (!existsSync(SCALA_BUNDLE)) {
+    throw new Error(`LINKML_SCALA_BUNDLE is ${SCALA_BUNDLE}, which does not exist.`);
   }
   await esbuild.build({
     entryPoints: [SCALA_BUNDLE],

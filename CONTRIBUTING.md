@@ -49,6 +49,24 @@ In IntelliJ, [import the project as BSP](https://mill-build.org/mill/cli/install
 | Build a runnable jar         | `./mill cli.jvm.assembly`, `./mill cli.ohi.jvm.assembly` |
 | Publish to the local Ivy repository | `./mill __.publishLocal`              |
 
+### Paths to build outputs
+
+Don't write paths into `out/` in code, tests or scripts, like `out/generator/js/fullLinkJS.dest/main.js`. Where mill puts a task's output is up to mill, and the path says nothing about which task has to run first, so it breaks quietly when a task is renamed or hasn't run yet. Instead, have a mill task return the path, and pass it on:
+
+- To tests, in an environment variable set in the test module's `forkEnv`. For example, `metamodel.conformanceSuite` gives the generator's `ConformanceSpec` the conformance suite in `LINKML_CONFORMANCE_SUITE`. When the variable, or anything else a test needs from outside the build, is missing, stop the test with `TestEnvironment.missing` from the `tests` module. It cancels the test on your machine and fails it in CI, where everything should be set up.
+- To npm scripts, in an environment variable or an argument of the `os.call` that runs them. For example, `ui.scalaBundle` gives `ui/build.mjs` the Scala.js bundle in `LINKML_SCALA_BUNDLE`, and `generator.js.verifyPackage` gives `verify-package.mjs` the npm package as an argument.
+- To a shell or CI step, from `./mill show <task>`. For a task that returns a `PathRef`, it prints the path as a JSON string after a `ref:v0:<hash>:` or `qref:v0:<hash>:` prefix.
+
+Work out the path from the result of the task that makes the file, like `ui.scalaBundle` does from the report of `fullLinkJS`, rather than from its `.dest` folder. Depending on the task also makes mill build the file first.
+
+New code should do this. If it really can't, say why in a comment next to the path. Some shell scripts and CI workflows still use `out/` paths. Move them over when you change them.
+
+### Paths to source folders
+
+In a build file, refer to the module's own folder as `moduleDir`, not as `mill.api.BuildCtx.workspaceRoot / "ui"`, and to another module's folder through that module, like `build.website.moduleDir`. The paths then stay right when a module moves or is renamed. For a Scala module built for several platforms, `moduleDir` is the folder that holds them, like `generator/` for `generator.jvm` and `generator.js`, and for their tests it is the `test/` folder in it, like `generator/test/`.
+
+Use `workspaceRoot` only for folders that aren't part of any module, like `pages/` or `model/`.
+
 ## Docs and sites
 
 | Site        | Sources                 | Serve locally           | Address                       |
@@ -66,9 +84,9 @@ The docs pages are Markdown files:
 - LinkML docs: `website/src/content/docs/`. Add a new page to the sidebar in `website/astro.config.mjs` and to the list in `index.md`. Some pages are copied into the agent skills, so after editing a page, run `./mill agents.generate` (see [Generated files](#generated-files)).
 - ohi docs: `ohi/docs/src/content/docs/`. Add a new page to the sidebar in `ohi/docs/astro.config.mjs`.
 
-CI runs `./mill website.build`, `./mill ohi.docs.build` and `./mill ui.check`, then the playground's browser tests. The docs builds fail on broken links between pages and to headings. To run the browser tests yourself, run `./mill ui.check` (or `npm run build` in `ui/`) first, then `npx playwright install chromium` once and `npm run test:browser` in `ui/`. `website.preview` and `ohi.docs.preview` build a site and serve the result, with search.
+CI runs `./mill website.build`, `./mill ohi.docs.build` and `./mill ui.check`, then the playground's browser tests. The docs builds fail on broken links between pages and to headings. To run the browser tests yourself, run `./mill ui.check` (or `./mill ui.bundle`) first, then `npx playwright install chromium` once in `ui/` and `./mill ui.npm test:browser`. `website.preview` and `ohi.docs.preview` build a site and serve the result, with search.
 
-The first run of any of these commands installs the npm dependencies.
+The `ui`, `website` and `ohi.docs` modules are npm projects, built with the `NpmModule` trait from `mill-build/`. Their commands install the npm dependencies on the first run, and again whenever `package-lock.json` changes. `./mill <module>.npm <script>` runs any other npm script of one of them, with the environment variables that the module's `npmEnv` gives it, like `./mill ui.npm typecheck`. Give a new npm project the same trait. In a command, run all of a module's scripts with one call, like `runNpm("build", "preview")()`, and put any work they need first in the module's `beforeNpm`. Mill runs the tasks a command uses before the command's own code, and maybe at the same time, so two calls, or a call after a plain method, won't run in the order they're written.
 
 ## Generated files
 
@@ -92,7 +110,7 @@ Some source files are generated and committed. CI regenerates them and fails if 
 
 The model classes are committed because generating them needs the CLI, which depends on them. So `regenerate` only works when the committed classes compile. If they don't, revert them with `git checkout -- <module>/src` and regenerate again.
 
-The metamodel and the conformance suite come from a copy of [NeverBlink-OSS/linkml-model](https://github.com/NeverBlink-OSS/linkml-model) in `out/`. Mill does not update it on its own. To regenerate from the latest version, as CI does, run `./mill clean metamodel.definitionsRepo` first.
+The metamodel and the conformance suite come from a copy of [NeverBlink-OSS/linkml-model](https://github.com/NeverBlink-OSS/linkml-model) kept by the `metamodel.definitionsRepo` task. Mill does not update it on its own. To regenerate from the latest version, as CI does, run `./mill clean metamodel.definitionsRepo` first.
 
 To regenerate one model, run these as separate commands:
 

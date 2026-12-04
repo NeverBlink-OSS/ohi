@@ -4,7 +4,7 @@ import eu.neverblink.linkml.generator.options.ErDiagramGeneratorOptions
 import com.github.plokhotnyuk.jsoniter_scala.core.{JsonValueCodec, readFromString}
 import com.github.plokhotnyuk.jsoniter_scala.macros.JsonCodecMaker
 import eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}
-import eu.neverblink.linkml.tests.{ModelCatalogue, ModelCatalogueSpec}
+import eu.neverblink.linkml.tests.{ModelCatalogue, ModelCatalogueSpec, TestEnvironment}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
 
@@ -15,8 +15,9 @@ import org.scalatest.wordspec.AnyWordSpec
   * statement away without reporting anything. So, we also parse validator outputs to assert if the
   * diagram covers the intended entities, attributes, keys, cardinalities and labels.
   *
-  * Requires the Mermaid install prepared by the `generator.jvm.test.mermaidValidator` mill task.
-  * Without it the tests cancel, unless `CI` is set, in which case they fail.
+  * Requires the Mermaid install of the `generator.jvm.test.mermaidValidator` mill task, which Mill
+  * passes in `LINKML_MERMAID_VALIDATOR`. Without it the tests cancel, unless `CI` is set, in which
+  * case they fail.
   */
 class ErDiagramMermaidSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
   import ErDiagramMermaidSpec.*
@@ -170,9 +171,9 @@ class ErDiagramMermaidSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
     case Some(_) => ()
     case None =>
       val message =
-        "Mermaid is not installed. Run `./mill generator.jvm.test.mermaidValidator` (needs Node.js " +
-          "18+ and npm on the PATH) to prepare it."
-      if inCi then fail(message) else cancel(message)
+        "Mermaid is not installed. Run the tests with Mill, which installs it (needs Node.js 18+ " +
+          "and npm on the PATH) and sets LINKML_MERMAID_VALIDATOR."
+      TestEnvironment.missing(message)
   }
 
   private def unquote(name: String): String =
@@ -308,8 +309,6 @@ private object ErDiagramMermaidSpec {
       .filter(_.nonEmpty)
       .map(os.Path(_, os.pwd))
       .filter(dir => os.exists(dir / "node_modules" / "mermaid") && os.exists(dir / "validate.mjs"))
-
-  val inCi: Boolean = Option(System.getenv("CI")).exists(_.nonEmpty)
 
   /** Run every `.mmd` file in [[dir]] through Mermaid, keyed by file name. */
   def runValidator(dir: os.Path): Map[String, Parsed] = {

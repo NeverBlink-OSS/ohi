@@ -1,4 +1,10 @@
 // @ts-check
+// The LinkML docs site, published under https://linkml.ohi.dev/docs/. Run it from the repository
+// root with Mill, which installs the npm dependencies first:
+//   ./mill website.serve      # dev server (`npm run dev`)
+//   ./mill website.build      # build into dist/, as CI does (`npm run build`)
+//   ./mill website.preview    # build, then serve dist/ with search (`npm run preview`)
+// `./mill ui.site` and `./mill ui.serve` build it as part of the whole site.
 import fs from 'node:fs';
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
