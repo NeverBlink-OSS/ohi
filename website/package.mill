@@ -1,7 +1,11 @@
 package build.website
 
 import mill.*
+import mill.pythonlib.PythonModule
 import millbuild.*
+
+// `build` inside the module is its `build` command
+import build.cli as cliModule
 
 /** The LinkML docs site. Requires Node.js and npm on the PATH. */
 object `package` extends NpmModule {
@@ -21,5 +25,93 @@ object `package` extends NpmModule {
    */
   def preview(args: String*) = Task.Command() {
     runNpm("build", "preview")()
+  }
+
+  /** Python LinkML on Python 3.14, which the race GIF compares linkml-scala with. The same release
+   *  as the benchmarks use (benchmark/python/requirements.txt).
+   */
+  object linkmlPython extends PythonModule {
+    override def pythonVersion = Task { "3.14" }
+
+    override def pythonDeps = Task { Seq("linkml==1.12.1") }
+  }
+
+  /** Render the GIFs of the `ohi` CLI in src/assets from the VHS tapes in screenshots/, apart from
+   *  generate-race.tape (see `raceGif`). Builds the native `ohi` and puts it on the PATH of the
+   *  tapes. Needs vhs, ttyd and ffmpeg on the PATH.
+   */
+  def screenshots() = Task.Command(exclusive = true) {
+    val ohi = cliModule.ohi.jvm.nativeImage().path
+    val tapes = os.list(moduleDir / "screenshots")
+      .filter(tape => tape.ext == "tape" && tape.last != "generate-race.tape")
+    Screenshots.render(tapes, Map("ohi" -> ohi), moduleDir, Task.dest, Task.env)
+  }
+
+  /** Render src/assets/generate-race.gif, the `generate shacl` race of the native linkml-scala and
+   *  Python LinkML (`linkmlPython`), from screenshots/generate-race.tape. Needs vhs, ttyd, ffmpeg
+   *  and tmux on the PATH.
+   */
+  def raceGif() = Task.Command(exclusive = true) {
+    val commands = Map(
+      "linkml-scala" -> cliModule.jvm.nativeImage().path,
+      "linkml" -> linkmlPython.venvBin().path / "linkml",
+    )
+    // Dot decimals in the output of `time`
+    val env = Task.env + ("LC_ALL" -> "C")
+    Screenshots.render(
+      Seq(moduleDir / "screenshots" / "generate-race.tape"),
+      commands,
+      moduleDir,
+      Task.dest,
+      env,
+      extraTools = Seq("tmux"),
+      // Run both once first, so the recorded run is warm. The first Python run compiles bytecode
+      // and is much slower, which would overrun the tape.
+      warmUp = Seq(
+        Seq("linkml-scala", "generate", "shacl", "core.yaml"),
+        Seq("linkml", "generate", "shacl", "core.yaml"),
+      ),
+    )
+  }
+}
+
+/** Renders VHS tapes with the given commands on the PATH. */
+object Screenshots {
+  def render(
+      tapes: Seq[os.Path],
+      commands: Map[String, os.Path],
+      website: os.Path,
+      dest: os.Path,
+      env: Map[String, String],
+      extraTools: Seq[String] = Seq.empty,
+      warmUp: Seq[Seq[String]] = Seq.empty,
+  ): Unit = {
+    val missing = (Seq("vhs", "ttyd", "ffmpeg") ++ extraTools).filterNot { tool =>
+      os.proc("sh", "-c", s"command -v $tool").call(check = false, env = env).exitCode == 0
+    }
+    if missing.nonEmpty then
+      throw new Exception(s"Install ${missing.mkString(", ")} first. vhs: https://github.com/charmbracelet/vhs")
+
+    // The commands under the names the tapes type
+    val bin = dest / "bin"
+    os.makeDir.all(bin)
+    for (name, target) <- commands do os.symlink(bin / name, target)
+    val withBin = env + ("PATH" -> s"$bin${java.io.File.pathSeparator}${env.getOrElse("PATH", "")}")
+
+    // By their path in `bin`: Java looks a program up on its own PATH, not on the one it passes on
+    for command <- warmUp do
+      os.proc(bin / command.head, command.tail).call(cwd = website / "examples", env = withBin, check = false)
+
+    os.makeDir.all(website / "src" / "assets")
+    // A tape that uses tmux starts a server of its own, so start and end without one
+    def killTmux() =
+      if extraTools.contains("tmux") then
+        os.proc("tmux", "kill-server").call(check = false, stderr = os.Pipe)
+    for tape <- tapes do {
+      println(s"Rendering ${tape.relativeTo(website)}")
+      killTmux()
+      try os.call(("vhs", tape), cwd = website, env = withBin, stdout = os.Inherit, stderr = os.Inherit)
+      finally killTmux()
+    }
   }
 }

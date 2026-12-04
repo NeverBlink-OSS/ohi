@@ -120,7 +120,7 @@ mod download {
         }
 
         let release = manifest_file("library-release.txt")
-            .expect("rust/package.sh writes library-release.txt with checksums.txt");
+            .expect("`./mill rust.crate` writes library-release.txt with checksums.txt");
         let url = format!("{RELEASES}/{}/{archive}", release.trim());
         let bytes = fetch(&url).unwrap_or_else(|error| {
             panic!("Could not download the ohi LinkML library from {url}: {error}{HINT}")
@@ -149,7 +149,7 @@ mod download {
         );
     }
 
-    /// The platform part of the archive's name, as in `nativelib/package.sh`.
+    /// The platform part of the archive's name, as in `NativeLibArchive` in mill-build.
     fn platform() -> Option<&'static str> {
         let os = env::var("CARGO_CFG_TARGET_OS").ok()?;
         let arch = env::var("CARGO_CFG_TARGET_ARCH").ok()?;
@@ -175,7 +175,7 @@ mod download {
         })
     }
 
-    /// A file next to `Cargo.toml`, which `rust/package.sh` writes.
+    /// A file next to `Cargo.toml`, which `./mill rust.crate` writes.
     fn manifest_file(name: &str) -> Option<String> {
         let path = Path::new(&env::var_os("CARGO_MANIFEST_DIR")?).join(name);
         fs::read_to_string(path).ok()

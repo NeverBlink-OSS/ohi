@@ -10,7 +10,7 @@
  *   gcc nativelib/smoke.c -o smoke $(PKG_CONFIG_PATH=<prefix> pkg-config --cflags --libs ohi-linkml)
  *   LD_LIBRARY_PATH=<prefix>/lib ./smoke
  *
- * or just run nativelib/smoke.sh <prefix>, which handles the per-platform details.
+ * or run `./mill-native nativelib.native.checkArchive`, which handles the per-platform details.
  */
 
 #include <ohi_linkml.h>

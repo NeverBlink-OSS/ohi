@@ -1,8 +1,8 @@
 # VHS tape: side-by-side `generate shacl` race, native linkml-scala vs Python linkml.
-# Regenerate with: website/screenshots/generate-comparison.sh
-# (builds the native image, sets up a Python 3.14 linkml venv, puts both on PATH)
+# Render it with `./mill website.raceGif`, which builds the native linkml-scala, makes a virtualenv
+# with Python LinkML on Python 3.14, puts both on the PATH and runs vhs in website/.
 
-Output website/src/assets/generate-race.gif
+Output src/assets/generate-race.gif
 
 Require linkml-scala
 Require linkml
@@ -20,7 +20,7 @@ Set Theme "Catppuccin Mocha"
 
 # Build the two-pane session with both commands pre-typed (hidden setup).
 Hide
-Type "cd website/examples" Enter
+Type "cd examples" Enter
 Type "source ../screenshots/race-setup.sh core.yaml" Enter
 Type "clear" Enter
 # Schedule the synchronized start, then attach so we record the panes.

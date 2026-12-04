@@ -76,7 +76,7 @@ object `package` extends ScalaModule, ScalafmtModule, ScalafixModule, JmhModule 
   def warmBench(args: String*) = Task.Command(exclusive = true) {
     python.runner().run(
       (moduleDir / "src" / "warm_bench.py", warmBenchArgs(args)()),
-      workingDir = mill.api.BuildCtx.workspaceRoot,
+      workingDir = build.moduleDir,
     )
   }
 
@@ -87,7 +87,7 @@ object `package` extends ScalaModule, ScalafmtModule, ScalafixModule, JmhModule 
   def warmBenchScala(args: String*) = Task.Command(exclusive = true) {
     pythonScala.runner().run(
       (moduleDir / "src" / "warm_bench_scala.py", warmBenchArgs(args)()),
-      workingDir = mill.api.BuildCtx.workspaceRoot,
+      workingDir = build.moduleDir,
     )
   }
 
@@ -102,7 +102,7 @@ object `package` extends ScalaModule, ScalafmtModule, ScalafixModule, JmhModule 
         "NATIVE_IMAGE" -> build.cli.jvm.nativeImage().path.toString,
         "LINKML_PY" -> (python.venvBin().path / "linkml").toString,
       ),
-      cwd = mill.api.BuildCtx.workspaceRoot,
+      cwd = build.moduleDir,
       stdin = os.Inherit,
       stdout = os.Inherit,
       stderr = os.Inherit,

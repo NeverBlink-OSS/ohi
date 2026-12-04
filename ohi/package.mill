@@ -21,8 +21,8 @@ object `package` extends Module {
     OhiSdk.npmSnapshotVersion(build.ohi.java.gitVersion())
   }
 
-  /** The Python SDK, ohi-sdk. `./mill ohi.python.test` runs its tests against the package as it is
-    * distributed, on the oldest Python it supports.
+  /** The Python SDK, ohi-sdk. `./mill ohi.python.check` runs its tests against the package as it is
+    * distributed, on the oldest Python it supports, and checks the distributions with twine.
     */
   object python extends PythonModule {
     // `requires-python` in pyproject.toml
@@ -31,21 +31,35 @@ object `package` extends Module {
     // So that the tests import the installed package, not src/
     override def sources = Task { Seq.empty[PathRef] }
 
-    def packageFiles = Task.Sources("pyproject.toml", "README.md", "src")
+    def packageFiles = Task.Sources("pyproject.toml", "README.md", "src", "tests")
 
-    def license = Task.Source(mill.api.BuildCtx.workspaceRoot / "LICENSE")
+    /** The version of the distributions: the release, a snapshot version, or 0.0.0 without tags. */
+    def packageVersion = Task { OhiSdk.pythonVersion(build.ohi.java.gitVersion()) }
 
-    /** The source distribution, and the wheel built from it, at the development version. Built
-      * with uv the way `cli/package-ohi.sh python` builds the published ones with `build`.
+    /** The source distribution, and the wheel built from it, at `packageVersion`. Release and
+      * snapshot CI publish these.
       */
     def dist = Task {
-      val staged = Task.dest / "package"
+      // Staged outside the repository: inside it, hatchling would put the repository's .gitignore
+      // into the source distribution, and leave out what that file ignores
+      val staged = os.temp.dir(prefix = "ohi-sdk-") / "package"
       packageFiles().foreach(f => os.copy(f.path, staged / f.path.last, createFolders = true))
       os.walk(staged).filter(_.last == "__pycache__").foreach(os.remove.all)
-      os.copy(license().path, staged / "LICENSE")
+      os.copy(build.license().path, staged / "LICENSE")
+      PackageFiles.setVersion(staged / "pyproject.toml", packageVersion())
       val dist = Task.dest / "dist"
       uvRunner().run(("build", "--python", pythonVersion(), "--out-dir", dist, staged))
+      // uv adds a .gitignore, which is not a distribution, and CI publishes everything in here
+      os.remove(dist / ".gitignore")
+      os.remove.all(staged / os.up)
       PathRef(dist)
+    }
+
+    /** Run the tests, and check the distributions with twine, as PyPI would. */
+    def check() = Task.Command {
+      test.testForked()()
+      val files = os.list(dist().path)
+      uvRunner().run(("tool", "run", "--from", "twine==7.0.0", "twine", "check", files))
     }
 
     object test extends PythonTests, mill.pythonlib.TestModule.Unittest {
@@ -53,6 +67,86 @@ object `package` extends Module {
 
       override def unmanagedWheels = Task {
         os.list(build.ohi.python.dist().path).filter(_.ext == "whl").map(PathRef(_))
+      }
+    }
+  }
+
+  /** The TypeScript SDK, @neverblink/ohi. Requires Node.js and npm on the PATH, and Chrome for the
+    * browser tests.
+    */
+  object typescript extends NpmModule {
+    def packageFiles = Task.Sources("package.json", "package-lock.json", "tsconfig.json", "README.md", "src")
+
+    /** The version of the package: the release, a snapshot version, or 0.0.0 without tags. */
+    def packageVersion = Task { OhiSdk.npmVersion(build.ohi.java.gitVersion()) }
+
+    /** The npm package, `neverblink-ohi-<version>.tgz`, at `packageVersion`. Release and snapshot CI
+      * publish it.
+      */
+    def pack = Task {
+      val files = packageFiles().map(f => f.path.last -> f.path).toMap
+      val staged = Task.dest / "package"
+      os.makeDir.all(staged)
+      Seq("package.json", "README.md").foreach(f => os.copy(files(f), staged / f))
+      os.copy(build.license().path, staged / "LICENSE")
+      // Compiled straight into the package, so that nothing is read from ohi/typescript/dist
+      npmInstall()
+      os.call(("npm", "run", "build", "--", "--outDir", staged / "dist"), cwd = moduleDir, env = npmEnv())
+      val version = packageVersion()
+      if version != PackageFiles.developmentVersion then
+        os.call(("npm", "version", version, "--no-git-tag-version", "--ignore-scripts"), cwd = staged)
+      os.call(("npm", "pack", "--pack-destination", Task.dest), cwd = staged)
+      PathRef(os.list(Task.dest).find(_.ext == "tgz").get)
+    }
+
+    /** Run the tests in Node.js and in Chrome, then install the package into a new npm project and
+      * use it from there (`test/consumer.mjs`).
+      */
+    def check() = Task.Command {
+      runNpm("test", "test:browser")()
+      val consumer = Task.dest / "consumer"
+      os.makeDir.all(consumer)
+      os.call(("npm", "init", "--yes"), cwd = consumer)
+      os.call(("npm", "install", pack().path), cwd = consumer, stdout = os.Inherit)
+      // From a copy, so that the import resolves to the installed package and not to this folder
+      os.copy(moduleDir / "test" / "consumer.mjs", consumer / "consumer.mjs")
+      val publication = build.ohi.moduleDir / "examples" / "sensors-package.json"
+      os.call(("node", consumer / "consumer.mjs", publication), cwd = consumer, stdout = os.Inherit)
+    }
+  }
+
+  /** The Rust SDK, the ohi-sdk crate. Requires cargo on the PATH. */
+  object rust extends Module {
+    def crateFiles = Task.Sources("Cargo.toml", "Cargo.lock", "README.md", "src")
+
+    /** The version of the crate: the release, or 0.0.0. */
+    def crateVersion = Task { OhiSdk.crateVersion(build.ohi.java.gitVersion()) }
+
+    /** The crate at `crateVersion`, ready for `cargo publish --manifest-path <crate>/Cargo.toml`.
+      * `cargo package` builds it first, so this fails if a file is missing.
+      */
+    def crate = Task {
+      val crate = Task.dest / "ohi-sdk"
+      crateFiles().foreach(f => os.copy(f.path, crate / f.path.last, createFolders = true))
+      os.copy(build.license().path, crate / "LICENSE")
+      PackageFiles.setVersion(crate / "Cargo.toml", crateVersion())
+      os.call(
+        ("cargo", "package", "--manifest-path", crate / "Cargo.toml", "--target-dir", Task.dest / "target"),
+        stdout = os.Inherit,
+      )
+      PathRef(crate)
+    }
+
+    /** Check the formatting, then run clippy and the tests with both HTTP libraries and with
+      * neither.
+      */
+    def check() = Task.Command {
+      def cargo(args: String*) =
+        os.call("cargo" +: args, cwd = moduleDir, stdout = os.Inherit, stderr = os.Inherit)
+      cargo("fmt", "--check")
+      for features <- Seq(Seq("--all-features"), Seq("--no-default-features", "--features", "serde")) do {
+        cargo(Seq("clippy", "--locked", "--all-targets") ++ features ++ Seq("--", "-D", "warnings")*)
+        cargo(Seq("test", "--locked") ++ features*)
       }
     }
   }

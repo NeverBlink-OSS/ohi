@@ -36,6 +36,11 @@ import java.net.InetSocketAddress
 
 object `package` extends Module {
 
+  /** The license of the repository, which every package ships. Take it from here, as
+    * `build.license`, rather than from a path to the repository root.
+    */
+  def license = Task.Source("LICENSE")
+
   // The Scala Native modules are hidden unless LINKML_NATIVE=1 (see NativeOptional), because
   // Scala Native has a slow toolchain. `./mill-native` sets it, like
   // `./mill-native runtime.native.test.testForked`.
@@ -80,7 +85,7 @@ object `package` extends Module {
     override def pythonDeps = Task { Seq(s"yamllint==${YamlLint.version}") }
 
     override def run(args: mill.api.Args) = Task.Command {
-      YamlLint.run(mill.api.BuildCtx.workspaceRoot, pythonExe().path, args.value)
+      YamlLint.run(build.moduleDir, pythonExe().path, args.value)
     }
   }
 
@@ -103,7 +108,7 @@ object `package` extends Module {
     override def mvnDeps = Seq(mvn"com.lihaoyi::os-lib:0.11.10")
 
     def generate() = Task.Command {
-      runner().run(Seq(mill.api.BuildCtx.workspaceRoot.toString))
+      runner().run(Seq(build.moduleDir.toString))
     }
 
     object test extends ScalaTests, CommonTestModule {

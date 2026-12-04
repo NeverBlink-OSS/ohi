@@ -151,26 +151,13 @@ jobs:
           otool -l "$LIB" | grep -A4 LC_BUILD_VERSION
           otool -l "$LIB" | grep -A4 LC_BUILD_VERSION | grep -q "minos 13.0"
 
-      - name: Resolve the Archive Version
-        run: |
-          if [ "$GITHUB_REF_TYPE" == "tag" ]; then
-            echo "ARCHIVE_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
-          else
-            echo "ARCHIVE_VERSION=0.0.0-ci" >> "$GITHUB_ENV"
-          fi
-
       - name: Check the Release Archive Works from C
         run: |
-          nativelib/package.sh "$ARCHIVE_VERSION" "${{ matrix.platform }}" \
-            out/nativelib/native/sharedLibrary.dest dist
           if [ "$RUNNER_OS" == "Windows" ]; then
-            # Windows' own tar is bsdtar, which reads zip.
-            # The GNU tar we have on PATH does not, hence the full path.
-            /c/Windows/System32/tar.exe -xf "dist/ohi-linkml-lib-${{ matrix.platform }}.zip" -C dist
+            ./mill-native.bat nativelib.native.checkArchive
           else
-            tar -xzf "dist/ohi-linkml-lib-${{ matrix.platform }}.tar.gz" -C dist
+            ./mill-native nativelib.native.checkArchive
           fi
-          nativelib/smoke.sh "dist/libohi-linkml-$ARCHIVE_VERSION-${{ matrix.platform }}"
 
       - name: Test the Rust Bindings
         run: |

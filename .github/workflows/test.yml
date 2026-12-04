@@ -113,7 +113,7 @@ jobs:
 
       - name: Check installed ohi SDK packages on Python 3.10, Node 20 and Rust 1.85
         if: matrix.java == 17
-        run: bash cli/check-sdks.sh
+        run: ./mill --no-server ohi.python.check + ohi.typescript.check + ohi.rust.check + ohi.rust.crate
 
       - name: Check installer against controlled releases
         if: matrix.java == 17
@@ -303,20 +303,18 @@ jobs:
         run: |
           ./mill-native nativelib.native.rustTest
           cargo fmt --manifest-path rust/Cargo.toml --check
-          LINKML_SCALA_LIB="$PWD/out/nativelib/native/sharedLibrary.dest" \
-            cargo clippy --manifest-path rust/Cargo.toml --locked --all-targets -- -D warnings
+          library=$(./mill-native --ticker false show nativelib.native.sharedLibrary | jq -r . | sed -E 's/^q?ref:v0:[^:]+://')
+          LINKML_SCALA_LIB="$library" cargo clippy --manifest-path rust/Cargo.toml --locked --all-targets -- -D warnings
 
-      # Builds the release archive, then compiles and runs a C program against the unpacked copy.
+      # Builds the release archive, then compiles and runs C programs against the unpacked copy.
       - name: Check that the release archive works from C
         run: |
-          nativelib/package.sh 0.0.0-ci linux-x86_64 out/nativelib/native/sharedLibrary.dest dist
-          tar -xzf dist/ohi-linkml-lib-linux-x86_64.tar.gz -C dist
-          nativelib/smoke.sh dist/libohi-linkml-0.0.0-ci-linux-x86_64
+          prefix=$(./mill-native --ticker false show nativelib.native.checkArchive | jq -r . | sed -E 's/^q?ref:v0:[^:]+://')
+          echo "prefix=$prefix" >> "$GITHUB_ENV"
 
       - name: Check that the pkg-config file resolves
         run: |
-          prefix="$PWD/dist/libohi-linkml-0.0.0-ci-linux-x86_64"
           flags=$(PKG_CONFIG_PATH="$prefix" pkg-config --cflags --libs ohi-linkml)
           echo "pkg-config: $flags"
-          gcc nativelib/smoke.c -o dist/smoke-pc $flags
-          LD_LIBRARY_PATH="$prefix/lib" dist/smoke-pc
+          gcc nativelib/smoke.c -o "$RUNNER_TEMP/smoke-pc" $flags
+          LD_LIBRARY_PATH="$prefix/lib" "$RUNNER_TEMP/smoke-pc"

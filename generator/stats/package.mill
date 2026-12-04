@@ -7,7 +7,7 @@ import millbuild.*
 object `package` extends Module, NativeOptional, LinkMlModelModule {
   def modelGeneratorCli = build.cli.jvm.runner
 
-  def modelSchema = Task { "model/schema-stats.yaml" }
+  def modelSchema = Task { (build.moduleDir / "model" / "schema-stats.yaml").toString }
 
   def modelPackage = "eu.neverblink.linkml.generator.stats.model"
 

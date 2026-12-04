@@ -61,10 +61,9 @@ jobs:
           python-version: '3.10'
       - name: Build ohi Python distributions
         run: |
-          version="${GITHUB_REF_NAME#v}"
-          python -m pip install --quiet build twine
-          bash cli/package-ohi.sh python "$RUNNER_TEMP/ohi-python" "$version"
-          python -m twine check "$RUNNER_TEMP/ohi-python/"*
+          ./mill --no-server ohi.python.check
+          dist=$(./mill --no-server --ticker false show ohi.python.dist | jq -r . | sed -E 's/^q?ref:v0:[^:]+://')
+          cp -R "$dist" "$RUNNER_TEMP/ohi-python"
       - name: Upload ohi Python distributions
         uses: actions/upload-artifact@v7
         with:
@@ -133,15 +132,15 @@ jobs:
           path: nativelib-builds
 
       # Packaged here rather than on each runner so every archive is built by the same tar/zip.
-      # The layout is the usual include/ + lib/ install prefix, see nativelib/package.sh.
+      # The layout is the usual include/ + lib/ install prefix, see NativeLibArchive in mill-build.
       - name: Package Shared Libraries
         run: |
-          version="${GITHUB_REF_NAME#v}"
+          builds=()
           for platform in macos-arm64 macos-x86_64 linux-x86_64 linux-arm64 \
                           windows-x86_64 windows-arm64; do
-            nativelib/package.sh "$version" "$platform" \
-              "nativelib-builds/linkml-nativelib-$platform" .
+            builds+=("$platform=nativelib-builds/linkml-nativelib-$platform")
           done
+          ./mill --no-server nativelib.packageArchives "${GITHUB_REF_NAME#v}" . "${builds[@]}"
 
       # See: https://linkml.ohi.dev/docs/verifying-downloads/
       - name: Generate Checksums
@@ -299,9 +298,9 @@ jobs:
         working-directory: .
         run: |
           version="${GITHUB_REF_NAME#v}"
-          bash cli/package-ohi.sh npm "$RUNNER_TEMP/ohi-npm" "$version"
+          package=$(./mill --no-server --ticker false show ohi.typescript.pack | jq -r . | sed -E 's/^q?ref:v0:[^:]+://')
           if [[ "$version" == *-* ]]; then tag=next; else tag=latest; fi
-          npm publish "$RUNNER_TEMP"/ohi-npm/neverblink-ohi-*.tgz --tag "$tag"
+          npm publish "$package" --tag "$tag"
 
   crates-publish-ohi:
     name: Publish ohi Rust SDK
@@ -320,9 +319,8 @@ jobs:
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
         run: |
-          version="${GITHUB_REF_NAME#v}"
-          bash cli/package-ohi.sh cargo "$RUNNER_TEMP/ohi-rust" "$version"
-          cargo publish --manifest-path "$RUNNER_TEMP/ohi-rust/ohi-sdk/Cargo.toml"
+          crate=$(./mill --no-server --ticker false show ohi.rust.crate | jq -r . | sed -E 's/^q?ref:v0:[^:]+://')
+          cargo publish --manifest-path "$crate/Cargo.toml"
 
   crates-publish-linkml:
     name: Publish LinkML Rust bindings
@@ -340,7 +338,9 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           gh release download "$GITHUB_REF_NAME" --pattern SHA256SUMS --dir "$RUNNER_TEMP"
-          bash rust/package.sh "$version" "$RUNNER_TEMP/SHA256SUMS" "$RUNNER_TEMP/linkml-rust"
+          crate=$(./mill --no-server --ticker false show rust.crate "$version" "$RUNNER_TEMP/SHA256SUMS" | jq -r . | sed -E 's/^q?ref:v0:[^:]+://')
+          mkdir -p "$RUNNER_TEMP/linkml-rust"
+          cp -R "$crate" "$RUNNER_TEMP/linkml-rust/neverblink-linkml"
       - name: Test crate against the released library
         env:
           LINKML_SCALA_REPO: ${{ github.workspace }}

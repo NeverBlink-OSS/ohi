@@ -3,8 +3,7 @@
 
     check-ohi.py <ohi executable> [<version>]
 
-`./mill cli.ohi.jvm.checkNativeImage` builds ohi and runs this on it, as `bash cli/check-native.sh`
-does. The release workflow runs it directly, on an ohi that install.sh installed, where there is no
+`./mill cli.ohi.jvm.checkNativeImage` builds ohi and runs this on it. The release workflow runs it directly, on an ohi that install.sh installed, where there is no
 Mill build to take it from. So it only uses the standard library, and runs on Python 3.10 or later.
 """
 

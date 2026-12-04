@@ -73,16 +73,16 @@ jobs:
       - name: Build Python distributions
         if: steps.version.outputs.python
         run: |
-          python -m pip install --quiet build twine
-          bash cli/package-ohi.sh python "$RUNNER_TEMP/ohi-python" "${{ steps.version.outputs.python }}"
-          python -m twine check "$RUNNER_TEMP/ohi-python/"*
+          ./mill --no-server ohi.python.check
+          dist=$(./mill --no-server --ticker false show ohi.python.dist | jq -r . | sed -E 's/^q?ref:v0:[^:]+://')
+          cp -R "$dist" "$RUNNER_TEMP/ohi-python"
 
       - name: Build npm package
         if: steps.version.outputs.npm
         run: |
-          npm --prefix ohi/typescript ci
-          npm --prefix ohi/typescript run build
-          bash cli/package-ohi.sh npm "$RUNNER_TEMP/ohi-npm" "${{ steps.version.outputs.npm }}"
+          package=$(./mill --no-server --ticker false show ohi.typescript.pack | jq -r . | sed -E 's/^q?ref:v0:[^:]+://')
+          mkdir -p "$RUNNER_TEMP/ohi-npm"
+          cp "$package" "$RUNNER_TEMP/ohi-npm/"
 
       - name: Upload Python distributions
         if: steps.version.outputs.python

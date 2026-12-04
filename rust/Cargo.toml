@@ -1,6 +1,6 @@
 [package]
 name = "neverblink-linkml"
-# rust/package.sh sets the release version
+# `./mill rust.crate` sets the release version
 version = "0.0.0"
 edition = "2021"
 rust-version = "1.88"
@@ -15,7 +15,7 @@ repository = "https://github.com/NeverBlink-OSS/ohi"
 readme = "README.md"
 keywords = ["linkml", "schema", "codegen", "shacl", "json-schema"]
 categories = ["api-bindings", "development-tools"]
-# rust/package.sh writes checksums.txt and library-release.txt, which let build.rs download the
+# `./mill rust.crate` writes checksums.txt and library-release.txt, which let build.rs download the
 # library
 include = [
     "src/**/*.rs",

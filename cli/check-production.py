@@ -1,24 +1,26 @@
 #!/usr/bin/env python3
 """Check api.ohi.dev with a released ohi executable and the installed ohi-sdk release, then check
-every search hit and publication it serves against the contract's JSON Schemas and that release.
+every search hit it serves, and the publications of a random sample of releases, against the
+contract's JSON Schemas and that release.
 
     check-production.py <ohi executable> <directory of package.schema.json and search.schema.json>
 
-Run it with `bash cli/check-production.sh`, which installs the ohi release and writes the schemas,
-then runs this with `./mill cli.production.check`, in a virtualenv with the same release of ohi-sdk
-and jsonschema.
+Run it with `./mill cli.production.check`, which installs the ohi release with install.sh, writes
+the schemas (`cli.contract.jsonSchemas`), and runs this in a virtualenv with the same release of
+ohi-sdk and jsonschema.
 """
 
 from concurrent.futures import ThreadPoolExecutor
 from itertools import chain, count
 import json
 from pathlib import Path
+import random
 import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from jsonschema import Draft202012Validator
+from jsonschema import Draft202012Validator, FormatChecker
 from ohi import CatalogClient, CatalogException, SearchRequest, decode_publication
 
 binary = str(Path(sys.argv[1]).resolve())
@@ -26,6 +28,9 @@ schemas = Path(sys.argv[2])
 # Locked by ohi 0.18.7. The hub generated the locked file, so a regeneration that changes it
 # fails the sync.
 baseline = Path(__file__).resolve().parent / "contract" / "baseline"
+# How many publications to check. Each one is a request to the hub, so checking all of them takes
+# long. A different sample each run covers them all over time.
+SAMPLE = 100
 
 
 def ohi(*arguments):
@@ -69,9 +74,22 @@ def documents(collection):
         yield from (hit["document"] for hit in hits)
 
 
+# The draft's own format checks, except that an `iri` in ASCII is checked as a `uri`. jsonschema
+# checks an IRI with a full grammar parse that takes about 17 ms, against microseconds for a URI.
+# The only difference between the two is that an IRI can have characters outside ASCII, so only
+# those IRIs, which are rare, still get the full parse.
+format_checker = FormatChecker(Draft202012Validator.FORMAT_CHECKER.checkers)
+is_uri, _ = format_checker.checkers["uri"]
+is_iri, iri_raises = format_checker.checkers["iri"]
+format_checker.checkers["iri"] = (
+    lambda value: is_uri(value) if isinstance(value, str) and value.isascii() else is_iri(value),
+    iri_raises,
+)
+
+
 def validator(file):
     schema = json.loads((schemas / f"{file}.schema.json").read_text(encoding="utf-8"))
-    return Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER)
+    return Draft202012Validator(schema, format_checker=format_checker)
 
 
 search_hit = validator("search")
@@ -101,9 +119,10 @@ for collection in ("packages", "packages_latest", "packages_latest_revision"):
     for document in indexed:
         releases.add(document["base_url"])
         problems += mismatches(search_hit, document, f"{collection}, {document['base_url']}")
+sample = random.sample(sorted(releases), min(SAMPLE, len(releases)))
 with ThreadPoolExecutor(12) as pool:
-    problems += chain.from_iterable(pool.map(publication_mismatches, releases))
+    problems += chain.from_iterable(pool.map(publication_mismatches, sample))
 
-print(f"Checked the search hits and publications of {len(releases)} releases.")
+print(f"Checked the search hits of {len(releases)} releases, and the publications of {len(sample)} of them.")
 if problems:
     sys.exit("\n".join(["These do not match the contract:", *problems]))
