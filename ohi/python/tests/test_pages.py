@@ -1,3 +1,10 @@
+"""Run with `./mill ohi.python.test`. Mill:
+
+- builds ohi-sdk from ohi/python (`ohi.python.dist`) and installs the wheel, so the tests import
+  the installed package rather than `src/`
+- makes the virtualenv on Python 3.10, the oldest that ohi-sdk supports
+"""
+
 import unittest
 from types import SimpleNamespace
 

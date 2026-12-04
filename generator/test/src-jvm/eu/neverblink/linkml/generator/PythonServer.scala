@@ -38,6 +38,16 @@ final class PythonServer(python: os.Path, script: String, scriptArgs: os.Shellab
 object PythonServer {
   final case class Result(exitCode: Int, output: String)
 
+  /** The interpreter of `generator.jvm.test.python`, a virtualenv with the packages of
+    * `generator/test/python/requirements.txt`. Mill passes it in `LINKML_TEST_PYTHON`.
+    */
+  lazy val testPython: Option[os.Path] =
+    Option(System.getenv("LINKML_TEST_PYTHON")).filter(_.nonEmpty).map(os.Path(_)).filter(os.exists)
+
+  /** What to tell the user when [[testPython]] is missing. */
+  val testPythonMissing: String =
+    "LINKML_TEST_PYTHON is not set. Run the tests with Mill, which sets it up."
+
   given JsonValueCodec[Result] = JsonCodecMaker.make
   given JsonValueCodec[Seq[String]] = JsonCodecMaker.make
 

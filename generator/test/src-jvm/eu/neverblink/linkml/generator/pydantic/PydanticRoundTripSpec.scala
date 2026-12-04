@@ -5,6 +5,7 @@ import com.github.plokhotnyuk.jsoniter_scala.core.*
 import com.github.plokhotnyuk.jsoniter_scala.macros.{CodecMakerConfig, JsonCodecMaker}
 import eu.neverblink.linkml.cli.Validate
 import eu.neverblink.linkml.generator.DocumentModels.*
+import eu.neverblink.linkml.generator.PythonServer
 import eu.neverblink.linkml.generator.jsonschema.JsonSchemaGenerator
 import eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}
 import eu.neverblink.linkml.tests.{ModelCatalogue, ModelCatalogueSpec, TestEnvironment}
@@ -17,7 +18,8 @@ import scala.util.Try
   * must load, dump back to the same JSON (or, where noted, equivalent JSON), and the dump must
   * validate against the JSON Schema of the same model. Invalid data must not load.
   *
-  * Needs a `.venv` in the repository with pydantic and jsonschema, from `requirements.txt`.
+  * Runs them with the Python that Mill passes in `LINKML_TEST_PYTHON`, see
+  * [[eu.neverblink.linkml.generator.PythonServer.testPython]].
   */
 class PydanticRoundTripSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
   import PydanticRoundTripSpec.*
@@ -25,14 +27,8 @@ class PydanticRoundTripSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
   private val repoRoot: os.Path =
     Option(System.getenv("MILL_WORKSPACE_ROOT")).map(os.Path(_)).getOrElse(os.pwd)
 
-  /** The Python interpreter to run the checks with, if it has pydantic and jsonschema. */
-  private lazy val python: Option[os.Path] = {
-    val python = repoRoot / ".venv" / "bin" / "python"
-    Option.when(
-      os.exists(python) &&
-        os.call((python, "-c", "import pydantic, jsonschema"), check = false).exitCode == 0,
-    )(python)
-  }
+  /** The Python interpreter to run the checks with, which has pydantic and jsonschema. */
+  private lazy val python: Option[os.Path] = PythonServer.testPython
 
   override val skipInstances: Map[(String, String), String] = Map(
     "memberCardinality" -> "twoStrings" -> "Not yet implemented: cardinality in `any_of` members",
@@ -165,7 +161,7 @@ class PydanticRoundTripSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
   private def requirePython(): Unit =
     if python.isEmpty then
       TestEnvironment.missing(
-        "No .venv with pydantic and jsonschema. Create one from requirements.txt to enable this test",
+        PythonServer.testPythonMissing,
       )
 
   /** The checker's result for one model, after checking that it generated and imported. */

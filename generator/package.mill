@@ -2,6 +2,7 @@ package build.generator
 
 import mill.*
 import mill.javalib.Dep
+import mill.pythonlib.PythonModule
 import mill.scalalib.*
 import millbuild.*
 
@@ -70,6 +71,16 @@ object `package` extends Module, NativeOptional {
           .filter((_, source) => os.exists(source))
           .foreach((d, source) => os.copy.over(source, Task.dest / d))
         PathRef(Task.dest)
+      }
+
+      /** A virtualenv with the Python packages of `python/requirements.txt`, for the tests that
+        * run Python: FrictionlessIntegrationSpec, PydanticRoundTripSpec and the upstream
+        * validator in OssieIntegrationSpec. Mill downloads uv, and uv the Python, if needed.
+        */
+      object python extends PythonModule {
+        def requirements = Task.Source("requirements.txt")
+
+        override def pythonRequirementFiles = Task { Seq(requirements()) }
       }
 
       /** The version of npm on the PATH, if there is one. Checked on every run, so that the npm
@@ -157,7 +168,8 @@ object `package` extends Module, NativeOptional {
       // Point BenchmarkSchemaSpec, OwlCorpusSpec, RdfsCorpusSpec and OssieCorpusSpec at the
       // fetched datasets, so they are cloned before the tests run, ErDiagramMermaidSpec at the
       // Mermaid install, TypeScriptCompileSpec at the TypeScript compiler, OssieIntegrationSpec at
-      // the apache/ossie checkout, and ConformanceSpec at the LinkML conformance suite.
+      // the apache/ossie checkout, ConformanceSpec at the LinkML conformance suite, and the specs
+      // that run Python at the interpreter of `python`.
       override def forkEnv = super.forkEnv() ++ Map(
         "LINKML_CONFORMANCE_SUITE" -> build.metamodel.conformanceSuite().path.toString,
         "LINKML_BENCHMARK_SCHEMAS" -> (benchmarkSchemas().path / "benchmark_data").toString,
@@ -167,6 +179,7 @@ object `package` extends Module, NativeOptional {
         "LINKML_MERMAID_VALIDATOR" -> mermaidValidator().path.toString,
         "LINKML_TYPESCRIPT_COMPILER" -> typescriptCompiler().path.toString,
         "LINKML_OSSIE_REPO" -> ossieRepo().path.toString,
+        "LINKML_TEST_PYTHON" -> python.pythonExe().path.toString,
       ) ++
         // From the shell that runs `./mill`, not from the Mill daemon, which may have been started
         // from another one. With CI set, TestEnvironment.missing fails tests instead of

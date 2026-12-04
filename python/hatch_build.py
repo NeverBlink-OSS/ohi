@@ -6,6 +6,10 @@ distribution that includes Scala Native IR and Scala Native's linker, so
 the target-specific half of the build happens here, on the machine doing the install.
 It needs a JVM and clang, and nothing from the network.
 
+Mill runs it through ``python -m build``: ``./mill nativelib.native.pythonWheelTest`` for a wheel and
+``./mill nativelib.native.sdistTest`` for the source distribution. Both need ``build`` installed
+for the Python that ``PYTHON`` names (``python3`` if it is not set).
+
 Set ``LINKML_SCALA_WHEEL_PLATFORM`` to override the whole platform tag. Run it like::
 
     python hatch_build.py ohi_linkml/_lib/libohi_linkml.so

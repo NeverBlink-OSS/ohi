@@ -1,3 +1,9 @@
+"""Tests for check.py. Run with `./mill cli.contract.test`. Mill:
+
+- makes a virtualenv on Python 3.12 with jsoncompat, which check.py needs
+- runs the tests from cli/contract, so `from check import breaks` finds check.py
+"""
+
 import copy
 import unittest
 

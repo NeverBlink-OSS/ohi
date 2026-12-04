@@ -62,8 +62,8 @@ class OssieIntegrationSpec extends AnyWordSpec, Matchers, BeforeAndAfterAll, Mod
           val (validator, repo) = upstreamValidator.getOrElse(
             TestEnvironment.missing(
               "No apache/ossie checkout and Python environment to validate with. Run the tests " +
-                "with Mill, which sets LINKML_OSSIE_REPO to a checkout, and create the .venv " +
-                "from requirements.txt.",
+                "with Mill, which sets LINKML_OSSIE_REPO to a checkout and LINKML_TEST_PYTHON " +
+                "to a Python with its dependencies.",
             ),
           )
           val document = os.temp(asYaml, suffix = ".yaml")
@@ -167,9 +167,6 @@ object OssieIntegrationSpec {
     OssieGenerator().serialize()
   }
 
-  private val repoRoot: os.Path =
-    Option(System.getenv("MILL_WORKSPACE_ROOT")).map(os.Path(_)).getOrElse(os.pwd)
-
   /** The apache/ossie checkout, set by Mill to `generator.jvm.test.ossieRepo`. */
   private lazy val ossieRepo: Option[os.Path] =
     Option(System.getenv("LINKML_OSSIE_REPO")).filter(_.nonEmpty).map(os.Path(_, os.pwd))
@@ -178,12 +175,10 @@ object OssieIntegrationSpec {
     * checkout it comes from.
     */
   private lazy val upstreamValidator: Option[(PythonServer, os.Path)] = {
-    val python = repoRoot / ".venv" / "bin" / "python"
     for
       r <- ossieRepo
       if os.exists(r / "validation" / "validate.py") && os.exists(r / "ontology" / "ontology.json")
-      if os.exists(python)
-      if os.call((python, "-c", "import jsonschema, yaml"), check = false).exitCode == 0
+      python <- PythonServer.testPython
     yield (PythonServer(python, PythonServer.runScript, r / "validation" / "validate.py"), r)
   }
 

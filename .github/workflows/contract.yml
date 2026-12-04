@@ -7,6 +7,7 @@ on:
       - 'model/ohi/v2/**'
       - 'cli/check-contract.sh'
       - 'cli/contract/**'
+      - 'cli/package.mill' # makes the virtualenv for the check
       - '.github/workflows/contract.yml'
 
 concurrency:
@@ -36,11 +37,6 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-
-      - name: Setup Python
-        uses: actions/setup-python@v6
-        with:
-          python-version: '3.13'
 
       - name: Check the contract schemas
         run: bash cli/check-contract.sh

@@ -12,6 +12,10 @@ from linkml_runtime import SchemaView
 # Benchmark script for measuring the post-parsing performance of linkml generators.
 # Loads the schemas provided by a glob pattern including imports outside the measured code.
 # Collects time to execute and runs simple aggregates
+#
+# Run it with `./mill benchmark.warmBench`, which makes a virtualenv with Python LinkML
+# (`benchmark.python`) and passes on its arguments, like `./mill benchmark.warmBench --iterations 20`.
+# Unless given --models-glob, it runs on the schemas that the generator tests fetch.
 
 GENERATORS = {
     "LinkmlPython.jsonSchema": lambda schema: JsonSchemaGenerator(schema).serialize(),

@@ -2,6 +2,7 @@ package build.cli
 
 import mill.*
 import mill.javalib.Dep
+import mill.pythonlib.PythonModule
 import mill.scalalib.*
 import millbuild.*
 import com.carlosedp.aliases.*
@@ -40,6 +41,21 @@ object `package` extends Module {
       "-H:-IncludeMethodData",
     ) ++ macosTarget
 
+    /** Check that the native executable works. On macOS, also check that it runs on macOS 13 and
+      * later. `bash cli/check-native.sh` runs this for both executables.
+      */
+    def checkNativeImage(args: String*) = Task.Command {
+      val executable = nativeImage().path
+      if _root_.scala.util.Properties.isMac then {
+        val loadCommands = os.call(("otool", "-l", executable)).out.lines()
+        val start = loadCommands.indexWhere(_.contains("LC_BUILD_VERSION"))
+        val buildVersion = loadCommands.slice(start, start + 5)
+        println(buildVersion.mkString("\n"))
+        if start < 0 || !buildVersion.exists(_.contains("minos 13.0")) then
+          Task.fail(s"${executable.last} is not built for macOS 13.0")
+      }
+    }
+
     // Without this, the minimum macOS version is the one of the build machine.
     private def macosTarget =
       if _root_.scala.util.Properties.isMac then
@@ -61,8 +77,57 @@ object `package` extends Module {
       build.cli.options.jvm,
     )
 
+    override def checkNativeImage(args: String*) = Task.Command {
+      super.checkNativeImage(args*)()
+      val model = build.tests.moduleDir / "resources" / "models" / "basic" / "model.yaml"
+      val output = os.call((nativeImage().path, "validate", model)).out.text()
+      print(output)
+      if !output.contains("Schema is valid.") then Task.fail("linkml-scala did not validate the model")
+    }
+
     object test extends ScalaTests, CommonTestModule {
       override def moduleDeps = super.moduleDeps :+ build.tests.jvm
+    }
+  }
+
+  /** The compatibility check of the contract schemas, `contract/check.py`, in a virtualenv with
+    * jsoncompat. `bash cli/check-contract.sh` runs its tests, then the check on the schemas of each
+    * release.
+    */
+  object contract extends PythonModule {
+    // jsoncompat needs Python 3.12 or later
+    override def pythonVersion = Task { "3.12" }
+
+    override def pythonDeps = Task { Seq("jsoncompat==0.6.0") }
+
+    /** Run `check.py <release> <released directory> <current directory>`. */
+    def check(args: String*) = Task.Command {
+      runner().run((moduleDir / "check.py", args))
+    }
+
+    /** The tests of check.py, `test_check.py`. */
+    object test extends PythonTests, mill.pythonlib.TestModule.Unittest {
+      override def sources = Task.Sources(moduleDir / os.up)
+    }
+  }
+
+  /** The check of api.ohi.dev, `check-production.py`, in a virtualenv with the ohi-sdk release of
+    * `baseline`. `bash cli/check-production.sh` installs the ohi executable of the same release and
+    * runs it.
+    */
+  object production extends PythonModule {
+
+    /** The release whose clients api.ohi.dev must keep working for. */
+    def baseline = Task { "0.18.7" }
+
+    override def pythonDeps = Task {
+      // jsonschema checks dates and URLs only with the packages of format-nongpl installed.
+      Seq(s"ohi-sdk==${baseline()}", "jsonschema[format-nongpl]==4.26.0")
+    }
+
+    /** Run `check-production.py <ohi executable> <directory of the contract's JSON Schemas>`. */
+    def check(args: String*) = Task.Command {
+      runner().run((build.cli.moduleDir / "check-production.py", args))
     }
   }
 }

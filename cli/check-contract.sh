@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Run from the repository root with Java and Python 3.12 or later available and the release tags
-# fetched.
+# Run from the repository root with Java available and the release tags fetched. Mill makes the
+# virtualenv for contract/check.py (`cli.contract`).
 # Fails when the contract schemas in model/ohi/v2 break compatibility with the baseline release
 # or the latest full release.
 set -euo pipefail
@@ -10,9 +10,7 @@ baseline=v0.18.7
 temporary=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/ohi-contract.XXXXXX")
 trap 'rm -rf "$temporary"' EXIT
 
-python -m venv "$temporary/python"
-"$temporary/python/bin/python" -m pip install --quiet jsoncompat==0.6.0
-"$temporary/python/bin/python" -m unittest discover -s cli/contract
+./mill --no-server cli.contract.test
 
 mkdir "$temporary/current"
 bash cli/contract/schemas.sh model/ohi/v2 "$temporary/current"
@@ -26,5 +24,5 @@ for release in $(printf '%s\n' "$baseline" "$latest" | sort -u); do
   released="$temporary/$release/model/ohi/v2"
   [ -d "$released" ] || released="$temporary/$release/model/ohi"
   bash cli/contract/schemas.sh "$released" "$temporary/$release"
-  "$temporary/python/bin/python" cli/contract/check.py "$release" "$temporary/$release" "$temporary/current"
+  ./mill --no-server cli.contract.check "$release" "$temporary/$release" "$temporary/current"
 done
