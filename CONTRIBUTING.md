@@ -67,6 +67,18 @@ In a build file, refer to the module's own folder as `moduleDir`, not as `mill.a
 
 Files and folders at the root of the repository come from the root module in `build.mill`: the license as `build.license`, and other folders that aren't part of any module through `build.moduleDir`, like `build.moduleDir / "model"`. Paths given to a command are relative to `build.moduleDir` too. Don't use `mill.api.BuildCtx.workspaceRoot`. Code in `mill-build/src` can't refer to `build`, so a trait there takes such paths from the modules that use it, like `LinkMlModelModule.modelSchema`.
 
+### Scripts
+
+Avoid using shell scripts unless absolutely necessary. Every `./mill` call in a script also starts mill again, and paths between steps have to be passed by hand. Instead, in this order:
+
+- **A mill task or command** in the module the work belongs to, like `cli.contract.check` or `nativelib.native.checkArchive`. It gets its inputs from other tasks, runs on every OS, and can be cached. Put longer code in an object in `mill-build/src`, like `NativeLibArchive`, and keep the build file short.
+- **A single-file Scala script**, for something that isn't part of the build, run with `./mill path/to/Script.scala <arguments>`. Mill compiles it and gives it the libraries listed in its header, like `//| mvnDeps: [com.lihaoyi::os-lib:0.11.10]`.
+- **Python**, when a Python library does the work. See [Python environments](#python-environments).
+
+The same goes for CI: a step should call a mill command, not hold the logic itself. If a `run:` step needs more than a line or two, the logic probably belongs in mill.
+
+Shell is the right choice only where the shell is the point: the installers that users run with `curl … | sh` and their tests (`cli/install.sh`, `cli/test-install.sh`), the scripts that the screenshot tapes run in tmux panes, and launchers like `./mill-native`. If a mill task runs one, it gives the script its paths in environment variables, like `benchmark.cliBench` does for `benchmark/src/cli_bench.sh`.
+
 ### Python environments
 
 Python scripts and the tests that run Python use virtualenvs that mill makes, not a `.venv` you make yourself or the `python` on your PATH. Mill downloads [uv](https://docs.astral.sh/uv/), and uv downloads the Python version the module asks for. For new Python code:
@@ -76,7 +88,7 @@ Python scripts and the tests that run Python use virtualenvs that mill makes, no
 - Run Python tests with a `test` module that extends `PythonTests` and `TestModule.Unittest`, like `cli.contract.test`.
 - Pass the interpreter to Scala tests from `pythonExe()` in `forkEnv`, like `generator.jvm.test.python` does in `LINKML_TEST_PYTHON`.
 
-The Python bindings in `python/` are the exception: `nativelib.native.pythonTest` runs them on the Python that `PYTHON` names, so that CI can test them on the oldest and the newest Python.
+The Python bindings in `python/` are the exception: `nativelib.native.pythonTest` runs them with the Python specified by `PYTHON`, so that CI can test them on the oldest and the newest Python.
 
 ## Docs and sites
 
