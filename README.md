@@ -79,7 +79,7 @@ It tells you exactly what is wrong with your schema, and where:
 ![LinkML schema validation in the CLI](./website/src/assets/validate.gif)
 
 - **Runs everywhere.** Native binaries, the JVM, Node.js, the browser (no install – try the [playground](https://linkml.ohi.dev/playground/)), Python, and C, C++ or Rust.
-- **Fast.** [22.9–38.5x faster](https://linkml.ohi.dev/docs/benchmarks/) than LinkML-Python, even on very large schemas.
+- **Fast.** [60–180x faster](https://linkml.ohi.dev/docs/benchmarks/) than LinkML-Python, even on very large schemas.
 - **Consistent.** Every generator is rigorously tested against the same [set of LinkML models](https://github.com/NeverBlink-OSS/ohi/tree/main/tests/resources/models).
 
 Run `ohi linkml --help` for the full list of generators and importers, or read
