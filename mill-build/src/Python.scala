@@ -101,7 +101,8 @@ object Python {
       (venvPython.toString, "-c", "import ohi_linkml; print(ohi_linkml.__file__)"),
       cwd = dest,
     ).out.trim()
-    if !importedFrom.startsWith(venv.toString) then
+    // Compared as paths: on Windows, Python prints `\` and `venv` may be written with `/`.
+    if !os.Path(importedFrom).startsWith(venv) then
       throw new Exception(s"ohi_linkml was imported from $importedFrom, not from $venv")
 
     os.copy.over(source / "test_bindings.py", dest / "test_bindings.py")
