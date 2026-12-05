@@ -263,6 +263,16 @@ object OssieImporter {
         ),
       )
 
+      val slotClashes = concept.relationships.map(_.name).distinct.groupBy(Case.base)
+        .filter(_._2.sizeIs > 1)
+      if slotClashes.nonEmpty then
+        throw SchemaConversionException(
+          s"Relationships of ${concept.concept} that differ only in naming style cannot both be " +
+            "imported: " + slotClashes.toSeq.sortBy(_._1).map { (slot, from) =>
+              s"${from.mkString(" and ")} would both become '$slot'"
+            }.mkString("; "),
+        )
+
       val name = elementNames(concept.concept)
       ClassDefinition(
         name = name,
