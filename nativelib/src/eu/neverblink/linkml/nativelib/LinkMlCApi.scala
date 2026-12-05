@@ -91,8 +91,8 @@ object LinkMlCApi {
   def free(buffer: CString): Unit =
     if buffer != null then stdlib.free(buffer)
 
-  /** Deprecated since 0.19.0, does nothing. It used to set up the one thread that could call the library.
-    * Scala Native now sets up each thread on its first call.
+  /** Deprecated since 0.19.0, does nothing. It used to set up the one thread that could call the
+    * library. Scala Native now sets up each thread on its first call.
     */
   @exported("linkml_init_threads")
   def initThreads(): CInt = 0
