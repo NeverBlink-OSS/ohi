@@ -1,0 +1,35 @@
+[codespell]
+# Ref: https://github.com/codespell-project/codespell#using-a-config-file
+# Third-party content kept as published upstream: benchmark resources, W3C RDF test suites,
+# the CIM example schema. Invalid-data fixtures contain intentional misspellings (e.g. `tru`).
+skip = .git,.git-meta,.gitignore,.gitattributes,.*cache,.venv,.tox,.eggs,*.egg-info,__pycache__,node_modules,out,target,*.svg,package-lock.json,*.lock,*.css,*.min.*,.codespellrc,./benchmark/resources,./rdf/test/resources/*-w3c,./website/examples/core.yaml,./tests/resources/models/*/invalid
+check-hidden = true
+# Ignore camelCase and PascalCase identifiers (common in Scala code),
+# base64 data URIs (embedded fonts/images), words truncated with an ellipsis (agent skill TSVs),
+# and glob-style character classes like `[Ff]alse`
+ignore-regex = \b[a-z]+[A-Z]\w*\b|\b[A-Z][a-z]+[A-Z]\w*\b|data:[^,"']*;base64,[A-Za-z0-9+/=]+|\b\w+…|\[[A-Z][a-z]\][a-z]+
+ignore-words-list =
+  # variable name, short for "ancestor"
+  anc,
+  # "café" split by escapes in unicode test strings
+  caf,
+  # serde's `ser` module, and "ser/des"
+  ser,
+  # Scala macro idiom for a list of parameter lists
+  paramss,
+  # the `scala.compiletime` package
+  compiletime,
+  # OWL term
+  disjointness,
+  # fragment of escaped test strings like "c\nd"
+  nd,
+  # both spellings are in use
+  unparseable,
+  # used in the Frictionless spec text
+  implementors,
+  # JUnit method that un-stalls a release latch
+  unstall,
+  # intentional typos of "generate"/"validate"/"open" in tests and docs of typo handling
+  genrate,
+  valdate,
+  opne
