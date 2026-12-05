@@ -42,10 +42,10 @@ object `package` extends JavaModule, GitVersionPublishModule {
   )
 
   object test extends JavaTests, TestModule.Junit5 {
-    def mvnDeps = Seq(mvn"org.junit.jupiter:junit-jupiter:5.14.4")
+    def mvnDeps = Seq(mvn"org.junit.jupiter:junit-jupiter:5.14.5")
 
     /** Aligns the JUnit Platform launcher that Mill adds with the engine. */
-    def bomMvnDeps = Seq(mvn"org.junit:junit-bom:5.14.4")
+    def bomMvnDeps = Seq(mvn"org.junit:junit-bom:5.14.5")
 
     def forkEnv =
       super.forkEnv() ++ Map("OHI_EXAMPLES" -> (build.ohi.moduleDir / "examples").toString)
