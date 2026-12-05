@@ -91,11 +91,11 @@ object LinkMlCApi {
   def free(buffer: CString): Unit =
     if buffer != null then stdlib.free(buffer)
 
-  /** Correct the stack bounds Scala Native recorded when the library was loaded. Call once, from
-    * the thread that loaded it and that will make every call. See the C file for why.
+  /** Deprecated since 0.19.0, does nothing. It used to set up the one thread that could call the library.
+    * Scala Native now sets up each thread on its first call.
     */
   @exported("linkml_init_threads")
-  def initThreads(): CInt = Attach.linkml_init_threads_impl()
+  def initThreads(): CInt = 0
 
   // Internals
 

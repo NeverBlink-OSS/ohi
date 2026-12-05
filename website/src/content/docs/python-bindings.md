@@ -193,7 +193,6 @@ void      linkml_close    (long long handle);
 void      linkml_free     (char*);
 
 int       linkml_abi_version(void);
-int       linkml_init_threads(void);
 char*     linkml_build_info (char** err);
 ```
 
@@ -219,7 +218,7 @@ The options of `linkml_load_string` also take `read_files`, to read the schemas 
 
 A loaded schema is an integer handle.
 
-**One thread.** Due to a current limitation in Scala Native, the library has to be used from a single thread, which calls `linkml_init_threads()` once before anything else. The Python bindings do this for you: they own a worker thread and send all requests to it. Calling ohi LinkML from multiple threads in Python is safe, but the calls will be executed serially.
+**Any thread, one call at a time.** You can call the library from any thread, without any setup. Calls from different threads run one at a time.
 
 ## Building it yourself
 

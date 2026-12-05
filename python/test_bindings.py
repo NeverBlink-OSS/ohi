@@ -945,8 +945,7 @@ class HandleTest(unittest.TestCase):
                 self.assertIn("Thing", second.json_schema())
 
     def test_exiting_with_a_schema_still_open_does_not_hang(self):
-        # The schema's finaliser runs during shutdown, after Python has stopped the worker thread
-        # for good. A close that waited for the worker then would never return.
+        # The schema's finaliser runs during shutdown. It must not reach into the library then.
         script = textwrap.dedent(
             f"""
             import ohi_linkml
@@ -970,8 +969,8 @@ class RuntimeTest(unittest.TestCase):
         self.assertTrue(ohi_linkml.library_path().is_file())
 
     def test_other_threads_can_call_in(self):
-        # Every thread has to attach to the isolate before its first call. Getting that wrong takes
-        # the whole process down rather than raising, so this test either passes or nothing does.
+        # Scala Native sets up each thread on its first call. Getting that wrong takes the whole
+        # process down rather than raising, so this test either passes or nothing does.
         results: list[str] = []
         errors: list[BaseException] = []
 
@@ -991,6 +990,55 @@ class RuntimeTest(unittest.TestCase):
         self.assertEqual([], errors)
         self.assertEqual(4, len(results))
         self.assertEqual(1, len(set(results)), "the same schema should generate the same output")
+
+    def test_a_schema_can_move_between_threads(self):
+        loaded = ohi_linkml.load_string(PERSON)
+        generated: list[str] = []
+        thread = threading.Thread(target=lambda: generated.append(loaded.graphql()))
+        thread.start()
+        thread.join()
+        self.assertIn("type Person", generated[0])
+        loaded.close()
+
+    def test_many_threads_survive_garbage_collection(self):
+        # A small heap makes the collector run often (about 20 times here) while other threads wait
+        # for their turn. A collector that missed a thread's stack would free objects that thread
+        # still uses.
+        script = textwrap.dedent(
+            f"""
+            import threading
+            import ohi_linkml
+
+            outputs = set()
+            errors = []
+
+            def work():
+                try:
+                    for _ in range(50):
+                        with ohi_linkml.load_string({PERSON!r}) as loaded:
+                            outputs.add(loaded.json_schema() + loaded.shacl())
+                except BaseException as error:
+                    errors.append(error)
+
+            threads = [threading.Thread(target=work) for _ in range(8)]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+            assert not errors, errors
+            assert len(outputs) == 1, len(outputs)
+            """
+        )
+        env = dict(
+            os.environ,
+            PYTHONPATH=str(Path(ohi_linkml.__file__).resolve().parents[1]),
+            GC_INITIAL_HEAP_SIZE="1M",
+            GC_MAXIMUM_HEAP_SIZE="16M",
+        )
+        finished = subprocess.run(
+            [sys.executable, "-c", script], env=env, capture_output=True, text=True, timeout=300
+        )
+        self.assertEqual(0, finished.returncode, finished.stderr)
 
     def test_non_ascii_survives_the_round_trip(self):
         # The generators UTF-8 encode straight into unmanaged memory, so this covers the encoder as

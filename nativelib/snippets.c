@@ -40,7 +40,6 @@ static void check(const char *name, const char *result, const char *error) {
 }
 
 static void docs(void) {
-    linkml_init_threads();
     char *report = NULL, *error = NULL;
     long long schema =
         linkml_load_file("prov-o.linkml.yaml", NULL, &report, &error);
@@ -57,7 +56,6 @@ static void docs(void) {
 }
 
 static void er_diagram(void) {
-    linkml_init_threads();
     char *report = NULL, *error = NULL;
     long long schema =
         linkml_load_file("prov-o.linkml.yaml", NULL, &report, &error);
@@ -74,7 +72,6 @@ static void er_diagram(void) {
 }
 
 static void frictionless(void) {
-    linkml_init_threads();
     char *report = NULL, *error = NULL;
     long long schema =
         linkml_load_file("prov-o.linkml.yaml", NULL, &report, &error);
@@ -93,7 +90,6 @@ static void frictionless(void) {
 static void from_ossie(void) {
     char *document = read_file("prov-o.ossie.yaml");
     /* document is the text of prov-o.ossie.yaml. */
-    linkml_init_threads();
     char *not_imported = NULL, *report = NULL, *error = NULL;
     long long schema = linkml_load_ossie(
         document,
@@ -115,7 +111,6 @@ static void from_ossie(void) {
 static void from_owl(void) {
     char *document = read_file("prov-o.ttl");
     /* document is the text of prov-o.ttl. */
-    linkml_init_threads();
     char *not_imported = NULL, *report = NULL, *error = NULL;
     long long schema = linkml_load_owl(
         document,
@@ -135,7 +130,6 @@ static void from_owl(void) {
 }
 
 static void graphql(void) {
-    linkml_init_threads();
     char *report = NULL, *error = NULL;
     long long schema =
         linkml_load_file("prov-o.linkml.yaml", NULL, &report, &error);
@@ -152,7 +146,6 @@ static void graphql(void) {
 }
 
 static void java(void) {
-    linkml_init_threads();
     char *report = NULL, *error = NULL;
     long long schema =
         linkml_load_file("prov-o.linkml.yaml", NULL, &report, &error);
@@ -169,7 +162,6 @@ static void java(void) {
 }
 
 static void json_schema(void) {
-    linkml_init_threads();
     char *report = NULL, *error = NULL;
     long long schema =
         linkml_load_file("prov-o.linkml.yaml", NULL, &report, &error);
@@ -186,7 +178,6 @@ static void json_schema(void) {
 }
 
 static void linkml(void) {
-    linkml_init_threads();
     char *report = NULL, *error = NULL;
     long long schema =
         linkml_load_file("prov-o.linkml.yaml", NULL, &report, &error);
@@ -199,7 +190,6 @@ static void linkml(void) {
 }
 
 static void ossie(void) {
-    linkml_init_threads();
     char *report = NULL, *error = NULL;
     long long schema =
         linkml_load_file("prov-o.linkml.yaml", NULL, &report, &error);
@@ -212,7 +202,6 @@ static void ossie(void) {
 }
 
 static void owl(void) {
-    linkml_init_threads();
     char *report = NULL, *error = NULL;
     long long schema =
         linkml_load_file("prov-o.linkml.yaml", NULL, &report, &error);
@@ -229,7 +218,6 @@ static void owl(void) {
 }
 
 static void pydantic(void) {
-    linkml_init_threads();
     char *report = NULL, *error = NULL;
     long long schema =
         linkml_load_file("prov-o.linkml.yaml", NULL, &report, &error);
@@ -246,7 +234,6 @@ static void pydantic(void) {
 }
 
 static void rdfs(void) {
-    linkml_init_threads();
     char *report = NULL, *error = NULL;
     long long schema =
         linkml_load_file("prov-o.linkml.yaml", NULL, &report, &error);
@@ -263,7 +250,6 @@ static void rdfs(void) {
 }
 
 static void rust(void) {
-    linkml_init_threads();
     char *report = NULL, *error = NULL;
     long long schema =
         linkml_load_file("prov-o.linkml.yaml", NULL, &report, &error);
@@ -276,7 +262,6 @@ static void rust(void) {
 }
 
 static void scala(void) {
-    linkml_init_threads();
     char *report = NULL, *error = NULL;
     long long schema =
         linkml_load_file("prov-o.linkml.yaml", NULL, &report, &error);
@@ -293,7 +278,6 @@ static void scala(void) {
 }
 
 static void shacl(void) {
-    linkml_init_threads();
     char *report = NULL, *error = NULL;
     long long schema =
         linkml_load_file("prov-o.linkml.yaml", NULL, &report, &error);
@@ -306,7 +290,6 @@ static void shacl(void) {
 }
 
 static void stats(void) {
-    linkml_init_threads();
     char *report = NULL, *error = NULL;
     long long schema =
         linkml_load_file("prov-o.linkml.yaml", NULL, &report, &error);
@@ -323,7 +306,6 @@ static void stats(void) {
 }
 
 static void translation(void) {
-    linkml_init_threads();
     char *report = NULL, *error = NULL;
     long long schema =
         linkml_load_file("prov-o.linkml.yaml", NULL, &report, &error);
@@ -340,7 +322,6 @@ static void translation(void) {
 }
 
 static void typescript(void) {
-    linkml_init_threads();
     char *report = NULL, *error = NULL;
     long long schema =
         linkml_load_file("prov-o.linkml.yaml", NULL, &report, &error);
