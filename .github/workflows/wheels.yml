@@ -89,6 +89,13 @@ jobs:
       - name: Relocate the coursier archive cache
         run: echo "COURSIER_ARCHIVE_CACHE=${{ runner.temp }}/cs-arc" >> "$GITHUB_ENV"
 
+      # Mill's launcher asks PowerShell for the Windows folders to find the Scala CLI config, and
+      # PowerShell hangs on windows-arm64. With the path set, it skips the lookup. The file
+      # doesn't need to exist.
+      - name: Set the Scala CLI config path (windows-arm64 only)
+        if: matrix.platform == 'windows-arm64'
+        run: echo "SCALA_CLI_CONFIG=${{ runner.temp }}/scala-cli-config.json" >> "$GITHUB_ENV"
+
       - name: Cache Dependencies
         uses: coursier/cache-action@v8
         # Also hash the build files that declare dependencies: by default only build.mill and
