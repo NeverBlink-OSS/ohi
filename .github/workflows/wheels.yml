@@ -89,6 +89,15 @@ jobs:
       - name: Relocate the coursier archive cache
         run: echo "COURSIER_ARCHIVE_CACHE=${{ runner.temp }}/cs-arc" >> "$GITHUB_ENV"
 
+      # Git Bash runs as x64, so mill.bat sees PROCESSOR_ARCHITECTURE=AMD64 and picks the amd64
+      # native launcher. Emulated on arm64, it hangs asking PowerShell for the Windows folders. The
+      # -jvm suffix makes mill.bat use the JVM launcher instead.
+      - name: Use the JVM Mill launcher (windows-arm64 only)
+        if: matrix.platform == 'windows-arm64'
+        run: |
+          version=$(sed -n 's#^//| mill-version: *##p' build.mill | tr -d '\r')
+          echo "MILL_VERSION=$version-jvm" >> "$GITHUB_ENV"
+
       - name: Cache Dependencies
         uses: coursier/cache-action@v8
         # Also hash the build files that declare dependencies: by default only build.mill and
