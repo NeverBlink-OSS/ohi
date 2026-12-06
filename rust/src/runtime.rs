@@ -14,7 +14,7 @@ use serde_json::Value;
 use crate::Error;
 
 /// Bumped in lockstep with `LinkMlNativeApi.abiVersion` on the Scala side.
-const EXPECTED_ABI_VERSION: c_int = 6;
+const EXPECTED_ABI_VERSION: c_int = 7;
 
 #[cfg(target_os = "macos")]
 const LIBRARY_NAME: &str = "libohi_linkml.dylib";
@@ -212,6 +212,29 @@ impl Runtime {
         }
     }
 
+    /// Call a generator that also returns what it could not express, and return its document and
+    /// the warnings as JSON.
+    pub(crate) fn document_with_warnings(
+        &self,
+        function: &'static str,
+        handle: i64,
+        options: Option<CString>,
+    ) -> crate::Result<(String, Option<String>)> {
+        let api = &self.api;
+        let generate: DocumentWithWarnings = api.symbol(function)?;
+        let (mut warnings, mut error) = (ptr::null_mut(), ptr::null_mut());
+        let result = unsafe { generate(handle, opt(&options), &mut warnings, &mut error) };
+        // Take all three, so none leaks whichever way the call went.
+        let message = api.take(error);
+        let warnings = api.take(warnings);
+        match api.take(result) {
+            Some(text) => Ok((text, warnings)),
+            None => Err(failure(
+                message.unwrap_or_else(|| format!("{function} failed")),
+            )),
+        }
+    }
+
     /// Release a schema handle. Releasing one that is already gone does nothing.
     pub(crate) fn close(&self, handle: i64) -> crate::Result<()> {
         let api = &self.api;
@@ -221,6 +244,8 @@ impl Runtime {
 }
 
 type Document = unsafe extern "C" fn(c_longlong, *const c_char, Out) -> *mut c_char;
+type DocumentWithWarnings =
+    unsafe extern "C" fn(c_longlong, *const c_char, Out, Out) -> *mut c_char;
 type LoadImported = unsafe extern "C" fn(*const c_char, *const c_char, Out, Out, Out) -> c_longlong;
 
 /// The library, and the functions that do not depend on a generator.

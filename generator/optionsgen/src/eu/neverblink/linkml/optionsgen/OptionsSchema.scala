@@ -58,6 +58,14 @@ final case class ConverterFunction(fv: FunctionView) {
   /** What loads the schema an importer makes, such as `load_owl`. None for a generator. */
   def loader: Option[Loader] = Option.when(isImporter)(Loader(this))
 
+  /** The variant that also returns the warnings, for a generator with the `warns` extension. */
+  def withWarnings: Option[WithWarnings] =
+    Option.when(fv.function.extensions.get("warns").exists(_.extensionValue.value.strip == "true")) {
+      if isImporter || returns != Returns.Document then
+        sys.error(s"Function $name: only a generator of one document can have `warns`")
+      WithWarnings(this)
+    }
+
   val returns: Returns = fv.returns match {
     case Some(_: TypeView) => Returns.Document
     case Some(cv: ClassView) if cv.isAny => Returns.Any
@@ -91,6 +99,19 @@ final case class Loader(importer: ConverterFunction) {
   /** The importer's options, without those that only shape the schema's text. */
   val fields: Seq[OptionField] =
     importer.options.fields.filterNot(f => SchemaImporter.textOptions.contains(f.name))
+}
+
+/** Generates a document like [[generator]], and also returns what it could not express. */
+final case class WithWarnings(generator: ConverterFunction) {
+
+  /** The name, such as `jsonld_context_with_warnings`. */
+  val name: String = generator.name + "_with_warnings"
+
+  /** The Scala name, such as `jsonldContextWithWarnings`. */
+  val scalaName: String = generator.scalaName + "WithWarnings"
+
+  /** The exported C function. */
+  val symbol: String = s"linkml_$name"
 }
 
 /** What a function returns. All but a document are JSON. */

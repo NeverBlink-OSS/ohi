@@ -6,6 +6,7 @@ import com.github.plokhotnyuk.jsoniter_scala.core.{
   writeToStream,
   writeToString,
 }
+import eu.neverblink.linkml.generator.options.{GeneratedDocument, GeneratorWarning}
 import eu.neverblink.linkml.rdf.io.{CharSink, StringSink, Utf8ByteSink}
 
 import java.io.OutputStream
@@ -32,6 +33,29 @@ trait DocumentGenerator[O] {
 
   /** The whole document as a string. Materializes it - prefer [[writeTo]] where a stream exists. */
   def serialize(options: O = defaultOptions): String
+}
+
+/** A [[DocumentGenerator]] that also says what it could not express: a function with the `warns`
+  * extension in `model/converter`.
+  */
+trait WarningGenerator[O] extends DocumentGenerator[O] {
+
+  /** Like [[writeTo]], and returns the warnings. */
+  def writeWithWarnings(out: OutputStream, options: O = defaultOptions): Seq[GeneratorWarning]
+
+  /** Like [[serialize]], with the warnings. */
+  def serializeWithWarnings(options: O = defaultOptions): GeneratedDocument
+}
+
+object WarningGenerator {
+
+  /** One line for each kind, with the first ten places. */
+  def lines(warnings: Seq[GeneratorWarning]): Seq[String] =
+    warnings.map { w =>
+      val shown = w.places.take(10).mkString(", ")
+      val more = if w.places.sizeIs > 10 then s", and ${w.places.size - 10} more" else ""
+      s"${w.kind} (${w.places.size}): $shown$more"
+    }
 }
 
 /** A [[DocumentGenerator]] that serializes a model with jsoniter, which writes UTF-8 bytes itself.

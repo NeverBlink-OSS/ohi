@@ -1,4 +1,5 @@
 // The messages between the page and the generation worker (see worker.ts).
+import type { GeneratorWarning } from "../linkml";
 import type { BuildInfo, Direction, OptionValues, TargetResult } from "../catalog/types.js";
 
 export interface ConvertRequest {
@@ -37,6 +38,8 @@ export type ConvertResponse =
       htmlMs?: number;
       /** Set when the schema failed to load at all, so the report is a failure rather than a result. */
       fatal?: true;
+      /** What a generator with `warns` could not express. */
+      warnings?: GeneratorWarning[];
     }
   | { id: number; ok: false; error: string };
 

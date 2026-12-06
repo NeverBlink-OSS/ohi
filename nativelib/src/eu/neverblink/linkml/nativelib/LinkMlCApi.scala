@@ -107,6 +107,20 @@ object LinkMlCApi {
   ): CString =
     write(error, out => body(handle, string(options), out))
 
+  /** Generate a document, as `linkml_jsonld_context_with_warnings` does. `*warnings` is set only if
+    * it succeeds.
+    */
+  private[nativelib] def documentWithWarnings(
+      handle: CLongLong,
+      options: CString,
+      warnings: Ptr[CString],
+      error: Ptr[CString],
+      body: (Long, String, OutputStream) => String,
+  ): CString = {
+    clear(warnings)
+    write(error, out => set(warnings, body(handle, string(options), out)))
+  }
+
   /** Import a document and load the schema it describes, as `linkml_load_ossie` and
     * `linkml_load_owl` do.
     */

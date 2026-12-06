@@ -3,6 +3,8 @@
 
 import {
   LinkML,
+  type GeneratedDocument,
+  type GeneratorWarning,
   type LoadResult,
   type ImportReport,
   type ImportResult,
@@ -50,6 +52,8 @@ const shaclFull: string = view.shacl({ only_classes_from_root_schema: true, form
 const rdfs: string = view.rdfs();
 const rdfsFull: string = view.rdfs({ format: "ttl" });
 const jsonldContext: string = view.jsonldContext({ tree_root: "Person", full_uris: true });
+const jsonldWarnings: GeneratedDocument = view.jsonldContextWithWarnings({ frame: true });
+const firstWarning: GeneratorWarning | undefined = jsonldWarnings.warnings[0];
 const linkml: string = view.linkml();
 const linkmlFull: string = view.linkml({ pruning_mode: "skip", skip_class_derivation: true, format: "json" });
 const scala: Record<string, string> = view.scala({ package: "com.example" });
@@ -141,6 +145,8 @@ void [
   rdfs,
   rdfsFull,
   jsonldContext,
+  jsonldWarnings,
+  firstWarning,
   linkml,
   linkmlFull,
   scala,

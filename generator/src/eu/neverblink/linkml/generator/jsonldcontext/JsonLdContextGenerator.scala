@@ -1,8 +1,17 @@
 package eu.neverblink.linkml.generator.jsonldcontext
 
-import com.github.plokhotnyuk.jsoniter_scala.core.{JsonValueCodec, WriterConfig}
-import eu.neverblink.linkml.generator.JsonDocumentGenerator
-import eu.neverblink.linkml.generator.options.JsonLdContextGeneratorOptions
+import com.github.plokhotnyuk.jsoniter_scala.core.{
+  JsonValueCodec,
+  WriterConfig,
+  writeToStream,
+  writeToString,
+}
+import eu.neverblink.linkml.generator.{JsonDocumentGenerator, WarningGenerator}
+import eu.neverblink.linkml.generator.options.{
+  GeneratedDocument,
+  GeneratorWarning,
+  JsonLdContextGeneratorOptions,
+}
 import eu.neverblink.linkml.runtime.PrefixMap
 import eu.neverblink.linkml.schemaview.*
 import eu.neverblink.linkml.schemaview.CollectionForm.SimpleDict
@@ -13,7 +22,8 @@ import scala.collection.mutable
   * goes to [[JsonLdContextDocument.warnings]].
   */
 class JsonLdContextGenerator(using sv: SchemaView)
-    extends JsonDocumentGenerator[JsonLdContextGeneratorOptions, JsonLdContextDocument] {
+    extends JsonDocumentGenerator[JsonLdContextGeneratorOptions, JsonLdContextDocument],
+      WarningGenerator[JsonLdContextGeneratorOptions] {
 
   override protected def defaultOptions: JsonLdContextGeneratorOptions =
     JsonLdContextGeneratorOptions()
@@ -28,6 +38,25 @@ class JsonLdContextGenerator(using sv: SchemaView)
       options: JsonLdContextGeneratorOptions = defaultOptions,
   ): JsonLdContextDocument =
     new JsonLdContextBuilder(options).document
+
+  def writeWithWarnings(
+      out: java.io.OutputStream,
+      options: JsonLdContextGeneratorOptions = defaultOptions,
+  ): Seq[GeneratorWarning] = {
+    val document = generate(options)
+    writeToStream(document, out, writerConfig(options))(using codec)
+    document.warnings
+  }
+
+  def serializeWithWarnings(
+      options: JsonLdContextGeneratorOptions = defaultOptions,
+  ): GeneratedDocument = {
+    val document = generate(options)
+    GeneratedDocument(
+      writeToString(document, writerConfig(options))(using codec),
+      document.warnings,
+    )
+  }
 }
 
 private object JsonLdContextBuilder {
@@ -71,12 +100,8 @@ private final class JsonLdContextBuilder(options: JsonLdContextGeneratorOptions)
   private def warn(where: String, kind: String): Unit =
     warnings.getOrElseUpdate(kind, mutable.LinkedHashSet.empty) += where
 
-  private def warningLines: Seq[String] =
-    warnings.toSeq.map { (kind, places) =>
-      val shown = places.take(10).mkString(", ")
-      val more = if places.sizeIs > 10 then s", and ${places.size - 10} more" else ""
-      s"$kind (${places.size}): $shown$more"
-    }
+  private def generatorWarnings: Seq[GeneratorWarning] =
+    warnings.toSeq.map((kind, places) => GeneratorWarning(kind, places.toSeq))
 
   // Root schema's prefixes win
   private val declaredPrefixes: Seq[(String, String)] = {
@@ -643,11 +668,11 @@ private final class JsonLdContextBuilder(options: JsonLdContextGeneratorOptions)
     val termEntries = compacted(withoutEnumValues(Context(terms))).entries
     val valueEntries = enumValues.map((value, iri) => value -> Entry.Simple(compact(iri)))
     val context = Context(prefixEntries ++ termEntries ++ valueEntries)
-    if !options.frame then JsonLdContextDocument(context, warningLines)
+    if !options.frame then JsonLdContextDocument(context, generatorWarnings)
     else {
       val built = frame
       val list = treeRoot.exists(_.treeRootInlineType(None) == InlineType.list)
-      JsonLdContextDocument(context, warningLines, Some(built), options.contextUrl, !list)
+      JsonLdContextDocument(context, generatorWarnings, Some(built), options.contextUrl, !list)
     }
   }
 }
