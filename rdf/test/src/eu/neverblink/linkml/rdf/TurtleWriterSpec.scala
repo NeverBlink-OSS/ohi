@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.rdf
 
+import eu.neverblink.linkml.rdf.io.StringSink
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
 
@@ -14,6 +15,14 @@ class TurtleWriterSpec extends AnyWordSpec, Matchers {
   private val o = iri("o")
 
   private def turtle(write: RdfSink => Unit): String = RdfUtils.toTurtle(write)
+
+  private def turtleUpTo(maxDepth: Int)(write: RdfSink => Unit): String = {
+    val sink = new StringSink
+    val writer = new TurtleWriter(sink, maxDepth)
+    write(writer)
+    writer.finish()
+    sink.result
+  }
 
   "TurtleWriter" should {
     "write nothing for an empty document" in {
@@ -305,7 +314,7 @@ class TurtleWriterSpec extends AnyWordSpec, Matchers {
     "nest inline blank nodes deeper than the initial frame stack" in {
       val depth = 20
       val nodes = (1 to depth).map(i => InlineBlankNode(i.toString))
-      val out = turtle { sink =>
+      val out = turtleUpTo(depth) { sink =>
         sink.triple(s, p, nodes.head)
         nodes.sliding(2).foreach(pair => sink.triple(pair.head, p, pair.last))
         sink.triple(nodes.last, p, o)
@@ -367,6 +376,110 @@ class TurtleWriterSpec extends AnyWordSpec, Matchers {
           sink.triple(b, iri("q"), b)
         }
       }.getMessage should include("referenced twice")
+    }
+  }
+
+  "TurtleWriter, on the nesting limit," should {
+    "label a blank node nested too deep, and write its triples after the statement" in {
+      val b1 = InlineBlankNode("1")
+      val b2 = InlineBlankNode("2")
+      val b3 = InlineBlankNode("3")
+      turtleUpTo(2) { sink =>
+        sink.namespace("ex", ex)
+        sink.triple(s, p, b1)
+        sink.triple(b1, p, b2)
+        sink.triple(b2, p, b3)
+        sink.triple(b3, p, o)
+        sink.triple(b3, iri("q"), o)
+        sink.triple(b2, iri("q"), o)
+        sink.triple(s, iri("q"), o)
+        sink.triple(o, p, s)
+      } shouldBe
+        """PREFIX ex: <http://example.org/>
+          |
+          |ex:s ex:p [
+          |    ex:p [
+          |      ex:p _:3 ;
+          |      ex:q ex:o
+          |    ]
+          |  ] ;
+          |  ex:q ex:o .
+          |
+          |_:3 ex:p ex:o ;
+          |  ex:q ex:o .
+          |
+          |ex:o ex:p ex:s .
+          |""".stripMargin
+    }
+
+    "nest inside a labelled blank node up to the limit again" in {
+      val nodes = (1 to 5).map(i => InlineBlankNode(i.toString))
+      turtleUpTo(2) { sink =>
+        sink.namespace("ex", ex)
+        sink.triple(s, p, nodes.head)
+        nodes.sliding(2).foreach(pair => sink.triple(pair.head, p, pair.last))
+        sink.triple(nodes.last, p, o)
+      } shouldBe
+        """PREFIX ex: <http://example.org/>
+          |
+          |ex:s ex:p [
+          |    ex:p [
+          |      ex:p _:3
+          |    ]
+          |  ] .
+          |
+          |_:3 ex:p [
+          |    ex:p [
+          |      ex:p ex:o
+          |    ]
+          |  ] .
+          |""".stripMargin
+    }
+
+    "label the inline members of a list nested too deep, but not the list" in {
+      val b1 = InlineBlankNode("1")
+      val b2 = InlineBlankNode("2")
+      turtleUpTo(1) { sink =>
+        sink.namespace("ex", ex)
+        sink.triple(s, p, b1)
+        sink.beginList(b1, p)
+        sink.listMember(b2)
+        sink.beginList(b2, p)
+        sink.listMember(o)
+        sink.endList()
+        sink.listMember(s)
+        sink.endList()
+      } shouldBe
+        """PREFIX ex: <http://example.org/>
+          |
+          |ex:s ex:p [
+          |    ex:p (
+          |      _:2
+          |      ex:s
+          |    )
+          |  ] .
+          |
+          |_:2 ex:p (
+          |    ex:o
+          |  ) .
+          |""".stripMargin
+    }
+
+    "leave out a labelled blank node without triples" in {
+      val b1 = InlineBlankNode("1")
+      turtleUpTo(1) { sink =>
+        sink.namespace("ex", ex)
+        sink.triple(s, p, InlineBlankNode("0"))
+        sink.triple(InlineBlankNode("0"), p, b1)
+        sink.triple(s, iri("q"), o)
+      } shouldBe
+        """PREFIX ex: <http://example.org/>
+          |
+          |ex:s ex:p [
+          |    ex:p _:1
+          |  ] ;
+          |  ex:q ex:o .
+          |""".stripMargin
     }
   }
 
