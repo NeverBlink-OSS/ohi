@@ -1,11 +1,11 @@
 ---
-title: Use ohi with Neo4j
+title: Use ohi with Neo4j (RDFLib)
 description: Download standard OWL ontologies such as FOAF and W3C Organization with ohi and load them into Neo4j with rdflib-neo4j.
 head:
   - tag: title
     content: 'Load OWL ontologies into Neo4j with ohi and rdflib-neo4j | ohi.dev'
 sidebar:
-  label: Neo4j
+  label: Neo4j (RDFLib)
 ---
 
 Use ohi to load standard ontologies into [Neo4j](https://neo4j.com/) with [rdflib-neo4j](https://neo4j.com/labs/rdflib-neo4j/). Neo4j lets you pick any labels you like, so the same thing often gets different labels in different projects. An ontology gives you a fixed set of terms instead.
@@ -115,16 +115,17 @@ Every node has the `Resource` label and a `uri` property. Types become labels, s
 
 Run these queries in Neo4j Browser, or in the Query tab of the Aura console.
 
-1. See the W3C Organization classes under `Organization`:
+1. See how the W3C Organization classes relate to each other and to FOAF:
 
    ```cypher
-   MATCH (class:Class)-[:subClassOf]->(:Resource {uri: "http://www.w3.org/ns/org#Organization"})
-   RETURN class.uri
+   MATCH p = (class:Class)-[:subClassOf]->(:Class)
+   WHERE class.uri STARTS WITH "http://www.w3.org/ns/org#"
+   RETURN p
    ```
 
-   You should see the URIs of `FormalOrganization`, `OrganizationalUnit` and `OrganizationalCollaboration`. They come from the file ohi downloaded.
+   You should see `FormalOrganization`, `OrganizationalUnit` and `OrganizationalCollaboration` linked to `Organization`, and `Organization` linked to FOAF's `Agent`. They come from the files ohi downloaded. The circles show each class's label.
 
-   ![Neo4j Browser table with the URIs of FormalOrganization, OrganizationalUnit and OrganizationalCollaboration](../../../assets/integrations/neo4j-classes.png)
+   ![Neo4j Browser graph of W3C Organization classes linked by subClassOf to Organization, and to FOAF's Agent and Organization](../../../assets/integrations/rdflib-neo4j-graph-classes.png)
 
 2. Find everyone who belongs to an organization. Your data only says Engineering is an `OrganizationalUnit`. The ontology says that's a kind of `Organization`, so the query uses the ontology to find it:
 
@@ -138,7 +139,7 @@ Run these queries in Neo4j Browser, or in the Query tab of the Aura console.
 
    You should see Alice and Engineering, with the labels `Resource` and `OrganizationalUnit`. Without the ontology, this query returns nothing.
 
-   ![Neo4j Browser table with Alice, Engineering and the labels Resource and OrganizationalUnit](../../../assets/integrations/neo4j-members.png)
+   ![Neo4j Browser table with Alice, Engineering and the labels Resource and OrganizationalUnit](../../../assets/integrations/rdflib-neo4j-members.png)
 
 ## Update the ontologies
 
