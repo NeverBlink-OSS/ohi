@@ -178,6 +178,24 @@ object LinkMlCGenerators {
   def typescript(handle: CLongLong, options: CString, error: Ptr[CString]): CString =
     LinkMlCApi.document(handle, options, error, LinkMlNativeApi.typescript)
 
+  /** Like `linkml_jsonld_context`, and sets `*warnings` to what it could not express, as a JSON
+    * array of `GeneratorWarning`.
+    */
+  @exported("linkml_jsonld_context_with_warnings")
+  def jsonldContextWithWarnings(
+      handle: CLongLong,
+      options: CString,
+      warnings: Ptr[CString],
+      error: Ptr[CString],
+  ): CString =
+    LinkMlCApi.documentWithWarnings(
+      handle,
+      options,
+      warnings,
+      error,
+      LinkMlNativeApi.jsonldContextWithWarnings,
+    )
+
   /** Like `from_ossie`, but loads the schema instead of writing it, and returns its handle.
     * Options: `schema_id`.
     */

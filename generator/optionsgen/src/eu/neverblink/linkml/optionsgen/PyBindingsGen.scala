@@ -31,11 +31,16 @@ object PyBindingsGen {
        |from ._runtime import runtime
        |
        |if TYPE_CHECKING:
-       |    from . import Schema
+       |    from . import GeneratedDocument, Schema
        |
        |# Every exported function taking (handle, options) and returning a document or NULL.
        |DOCUMENT_FUNCTIONS = (
        |${symbols(generators.map(_.symbol))}
+       |)
+       |
+       |# Every exported function taking (handle, options, warnings) and returning a document or NULL.
+       |WARNING_FUNCTIONS = (
+       |${symbols(generators.flatMap(_.withWarnings).map(_.symbol))}
        |)
        |
        |# Every exported function taking (document, options) and returning a document or NULL.
@@ -52,7 +57,8 @@ object PyBindingsGen {
        |class Generators:
        |    \"\"\"Mixin holding one method per generator. Mixed into :class:`ohi_linkml.Schema`.\"\"\"
        |
-       |${generators.map(renderGenerator).mkString("\n")}
+       |${(generators.map(renderGenerator) ++ generators.flatMap(_.withWarnings).map(renderWithWarnings))
+        .mkString("\n")}
        |${importers.map(renderImporter).mkString("\n\n")}
        |
        |${loaders.map(renderLoader).mkString("\n\n")}
@@ -73,6 +79,17 @@ object PyBindingsGen {
     val method = if function.returns == Returns.Document then "_document" else "_json"
     val body = call(s"self.$method", Seq(quoted(function.symbol)), params)
     s"$signature\n${doc("        ", function, Nil)}\n$body\n"
+  }
+
+  private def renderWithWarnings(variant: WithWarnings): String = {
+    val function = variant.generator
+    val params = function.options.fields
+    val first = if params.isEmpty then Seq("self") else Seq("self", "*")
+    val signature = this.signature("    ", variant.name, params, first, "GeneratedDocument")
+    val description =
+      s"Like :meth:`${function.name}`, and also returns what it could not express."
+    val body = call("self._document_with_warnings", Seq(quoted(variant.symbol)), params)
+    s"$signature\n${doc("        ", description, this.params(params))}\n$body\n"
   }
 
   private def renderImporter(function: ConverterFunction): String = {

@@ -69,3 +69,7 @@ The frame matches objects of the tree root class, embeds inlined objects, and le
 - Objects of the tree root class inside other objects, which also show up at the top.
 
 The generator emits a warning every time it encounters one of these limitations.
+
+## Warnings
+
+The CLI prints the warnings to stderr. In the bindings, `jsonld_context_with_warnings` (`jsonldContextWithWarnings` in JavaScript) returns the document with its warnings.

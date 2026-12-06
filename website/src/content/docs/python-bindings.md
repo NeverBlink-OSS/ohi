@@ -78,7 +78,8 @@ an Ossie ontology. Both exceptions are a `LinkMlError`, as is any other failure.
 schema.json_schema(open=False, tree_root=None, tree_root_inline_type=None, indentation_step=2)
 schema.shacl(open=False, only_classes_from_root_schema=False, format="ttl")
 schema.rdfs(only_classes_from_root_schema=False, format="ttl")
-schema.jsonld_context(tree_root=None, full_uris=False, indentation_step=2)
+schema.jsonld_context(tree_root=None, full_uris=False, indentation_step=2, frame=False, context_url=None)
+schema.jsonld_context_with_warnings(tree_root=None, full_uris=False, indentation_step=2, frame=False, context_url=None)
 schema.linkml(pruning_mode="skip", tree_root=None, skip_class_derivation=False, format="yaml")
 schema.frictionless(pruning_mode="skip", tree_root=None, skip_classes_without_identifier=False)
 schema.graphql(pruning_mode="schema", tree_root=None)
@@ -185,6 +186,7 @@ The library is compiled with [Scala Native](https://scala-native.org/), and expo
 char* linkml_shacl      (long long handle, const char* opts, char** err);
 char* linkml_json_schema(long long handle, const char* opts, char** err);
 /* rdfs, jsonld_context, owl, linkml, frictionless, graphql, typescript, pydantic, java, rust, er_diagram, docs, scala, stats, lint - same shape */
+char* linkml_jsonld_context_with_warnings(long long handle, const char* opts, char** warnings, char** err);
 
 long long linkml_load_file(const char* path, const char* opts, char** report, char** err);
 long long linkml_load_owl (const char* doc, const char* opts, char** not_imported, char** report, char** err);

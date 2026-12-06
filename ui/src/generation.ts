@@ -12,6 +12,7 @@ import { showPage } from "./output/page-view.js";
 import { setReversibleOutput } from "./output/panel.js";
 import { showReport } from "./output/report-view.js";
 import { showStats } from "./output/stats-view.js";
+import { showWithWarnings } from "./output/warnings.js";
 import { showError, showFiles, showText } from "./output/text-view.js";
 import { activeKey, activeStep, optionValues, state, stepById, stepLang } from "./state.js";
 import type { ConvertRequest, ConvertResponse, WorkerMessage } from "./worker/protocol.js";
@@ -130,7 +131,8 @@ function onResult(res: ConvertResponse): void {
   } else if (res.kind === "stats") {
     showStats(res.result as SchemaStats);
   } else {
-    showText((res.result as string) || "Schema is clean", stepLang(step, res.direction));
+    const text = (res.result as string) || "Schema is clean";
+    showWithWarnings(text, stepLang(step, res.direction), res.warnings ?? []);
   }
   const displayMs = Math.round(performance.now() - start);
 

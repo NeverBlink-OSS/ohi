@@ -129,6 +129,17 @@ int main(void) {
         out = linkml_stats(handle, "{\"only_classes_from_root_schema\":false}", &error);
         expect("stats", out, &error, "\"only_classes_from_root_schema\": false");
 
+        /* The warnings are a JSON array, set next to the document. */
+        char *warnings = NULL;
+        out = linkml_jsonld_context_with_warnings(handle, NULL, &warnings, &error);
+        if (warnings == NULL || warnings[0] != '[') {
+            fail("jsonld-context sets the warnings", warnings);
+        } else {
+            ok("jsonld-context sets the warnings");
+        }
+        linkml_free(warnings);
+        expect("jsonld-context with warnings", out, &error, "@context");
+
         out = linkml_lint(handle, NULL, &error);
         expect("lint returns a report", out, &error, "issues");
 

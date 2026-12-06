@@ -674,6 +674,34 @@ class GeneratorTest(unittest.TestCase):
         self.assertEqual(1.1, context["@version"])
         self.assertIn("name", context)
 
+    def test_jsonld_context_with_warnings(self):
+        text = (
+            "id: https://example.org/warns\n"
+            "name: warns\n"
+            "imports:\n  - linkml:types\n"
+            "default_range: string\n"
+            "classes:\n"
+            "  Thing:\n"
+            "    tree_root: true\n"
+            "    attributes:\n"
+            "      dropped:\n"
+            "        alias: \"nope:dropped\"\n"
+        )
+        with ohi_linkml.load_string(text) as schema:
+            generated = schema.jsonld_context_with_warnings()
+            self.assertEqual(schema.jsonld_context(), generated.document)
+            self.assertEqual(
+                [
+                    {
+                        "kind": "Key that isn't a valid term",
+                        "places": ["Thing.dropped ('nope:dropped')"],
+                    }
+                ],
+                generated.warnings,
+            )
+        # And none for a schema the context can express.
+        self.assertEqual([], self.schema.jsonld_context_with_warnings().warnings)
+
     def test_rdf_format_defaults_to_turtle(self):
         self.assertEqual(self.schema.shacl(), self.schema.shacl(format="ttl"))
         self.assertNotEqual(self.schema.shacl(format="ttl"), self.schema.shacl(format="nt"))

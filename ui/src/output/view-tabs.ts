@@ -79,7 +79,7 @@ export function showFileTabs(names: string[], active: string | null, pick: (name
  * out first, which takes seconds for a large page. */
 export class TwinTabs {
   /** Whether the Code half is showing. */
-  code = false;
+  code: boolean;
   private text: string | null = null;
   private lang: OutputLang = "text";
   /** Whether the output editor holds older code than [[text]]. */
@@ -89,17 +89,27 @@ export class TwinTabs {
    * @param label what the view's own half is called, such as "Diagram"
    * @param view the element of the view's own half
    * @param switched what to do once the user has switched halves
+   * @param codeFirst whether the Code tab comes first and shows first
    */
   constructor(
-    private readonly label: string,
+    private label: string,
     private readonly view: HTMLElement,
     private readonly switched: () => void,
-  ) {}
+    private readonly codeFirst = false,
+  ) {
+    this.code = codeFirst;
+  }
+
+  /** Rename the view's own half, before [[showTabs]]. */
+  setLabel(label: string): void {
+    this.label = label;
+  }
 
   /** Put the two tabs in the tab bar. */
   showTabs(): void {
     tabsAreViews = true;
-    fillTabs([this.label, "Code"], this.code ? "Code" : this.label, (label, btn) => {
+    const labels = this.codeFirst ? ["Code", this.label] : [this.label, "Code"];
+    fillTabs(labels, this.code ? "Code" : this.label, (label, btn) => {
       const code = label === "Code";
       if (code === this.code) return;
       this.code = code;

@@ -20,8 +20,8 @@ import type { ImportReport } from "../../generator/npm/import-warnings.js";
 export * from "../../generator/npm/import-warnings.js";
 
 // The generators and their options, generated from model/converter/all_generators.yaml.
-import type { GeneratorFunctions, StatsGeneratorOptions } from "../../generator/npm/generator-options.js";
-export type { DocsGeneratorOptions, ErDiagramGeneratorOptions, File, Files, FrictionlessGeneratorOptions, GraphQlGeneratorOptions, JavaGeneratorOptions, JsonLdContextGeneratorOptions, JsonSchemaGeneratorOptions, LinkMlGeneratorOptions, MetadataLanguageOptions, OssieGeneratorOptions, OwlGeneratorOptions, PruningOptions, PydanticGeneratorOptions, RdfOptions, RdfsGeneratorOptions, RustGeneratorOptions, ScalaGeneratorOptions, SchemaOutputOptions, SerializeOptions, ShaclGeneratorOptions, StatsGeneratorOptions, TranslationGeneratorOptions, TypeScriptGeneratorOptions, DocsLinkStyle, DocsPageTitle, DocsSlotLayout, JavaStyle, JsonOutputFormat, OwlMetadataProfile, OwlPermissibleValueKind, RdfFormat, RustDateType, RustPython, ScalaErrorHandling, TypeScriptErrorHandling, GeneratorFunctions } from "../../generator/npm/generator-options.js";
+import type { GeneratedDocument, GeneratorFunctions, StatsGeneratorOptions } from "../../generator/npm/generator-options.js";
+export type { DocsGeneratorOptions, ErDiagramGeneratorOptions, File, Files, FrictionlessGeneratorOptions, GeneratedDocument, GeneratorWarning, GraphQlGeneratorOptions, JavaGeneratorOptions, JsonLdContextGeneratorOptions, JsonSchemaGeneratorOptions, LinkMlGeneratorOptions, MetadataLanguageOptions, OssieGeneratorOptions, OwlGeneratorOptions, PruningOptions, PydanticGeneratorOptions, RdfOptions, RdfsGeneratorOptions, RustGeneratorOptions, ScalaGeneratorOptions, SchemaOutputOptions, SerializeOptions, ShaclGeneratorOptions, StatsGeneratorOptions, TranslationGeneratorOptions, TypeScriptGeneratorOptions, DocsLinkStyle, DocsPageTitle, DocsSlotLayout, JavaStyle, JsonOutputFormat, OwlMetadataProfile, OwlPermissibleValueKind, RdfFormat, RustDateType, RustPython, ScalaErrorHandling, TypeScriptErrorHandling, GeneratorFunctions } from "../../generator/npm/generator-options.js";
 
 // The importers and their options, generated from model/converter/all_importers.yaml.
 import type { ImporterFunctions } from "../../generator/npm/importer-options.js";
@@ -39,6 +39,8 @@ export interface SchemaView extends GeneratorFunctions {
   stats(params?: StatsGeneratorOptions): SchemaStats;
   /** The schema as it was loaded, without its imports merged in, as YAML or JSON. */
   serialize(params?: SerializeOptions): string;
+  /** Like {@link GeneratorFunctions.jsonldContext}, and also returns what it could not express. */
+  jsonldContextWithWarnings(...args: Parameters<GeneratorFunctions["jsonldContext"]>): GeneratedDocument;
 }
 
 /**

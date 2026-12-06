@@ -58,7 +58,7 @@ object TsDefsGen {
     ),
     ModelTypes(
       "generator-options",
-      Seq("GeneratorFunctions", "StatsGeneratorOptions"),
+      Seq("GeneratedDocument", "GeneratorFunctions", "StatsGeneratorOptions"),
       "The generators and their options, generated from model/converter/all_generators.yaml.",
     ),
     ModelTypes(
@@ -108,6 +108,19 @@ object TsDefsGen {
       .filterNot(_.mods.exists(_.is[Mod.Private]))
       .filterNot(d => generatedNames(d.name.value))
 
+    // The generators that also return their warnings, such as `jsonldContextWithWarnings`
+    val withWarnings = findClass(parsed, "SchemaViewJs").toList.flatMap(collectDefs)
+      .map(_.name.value)
+      .filter(_.endsWith("WithWarnings"))
+      .sorted
+      .map { name =>
+        val generator = name.stripSuffix("WithWarnings")
+        s"""
+           |  /** Like {@link GeneratorFunctions.$generator}, and also returns what it could not express. */
+           |  $name(...args: Parameters<GeneratorFunctions["$generator"]>): GeneratedDocument;""".stripMargin
+      }
+      .mkString
+
     val deprecatedImporters = importerNames.toSeq.sorted.map { name =>
       val loader = "load" + name.capitalize
       s"""  /**
@@ -152,7 +165,7 @@ object TsDefsGen {
        |  /** {@inheritDoc GeneratorFunctions.stats} */
        |  stats(params?: StatsGeneratorOptions): SchemaStats;
        |  /** The schema as it was loaded, without its imports merged in, as YAML or JSON. */
-       |  serialize(params?: SerializeOptions): string;
+       |  serialize(params?: SerializeOptions): string;$withWarnings
        |}
        |
        |/**
@@ -210,6 +223,11 @@ object TsDefsGen {
        |
        |export declare const $exportedName: ${exportedName}Api;
        |""".stripMargin
+  }
+
+  private def findClass(t: Tree, name: String): Option[Defn.Class] = t match {
+    case c: Defn.Class if c.name.value == name => Some(c)
+    case _ => t.children.iterator.flatMap(findClass(_, name)).nextOption()
   }
 
   private def findObject(t: Tree): Option[Defn.Object] = t match {
