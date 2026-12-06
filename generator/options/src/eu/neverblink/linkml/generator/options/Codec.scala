@@ -13,6 +13,7 @@ object Codec {
   given LinkmlYamlDecoder[JsonSchemaGeneratorOptions] = LinkmlYamlCodec.derivedDecoder
   given LinkmlYamlDecoder[ShaclGeneratorOptions] = LinkmlYamlCodec.derivedDecoder
   given LinkmlYamlDecoder[RdfsGeneratorOptions] = LinkmlYamlCodec.derivedDecoder
+  given LinkmlYamlDecoder[JsonLdContextGeneratorOptions] = LinkmlYamlCodec.derivedDecoder
   given LinkmlYamlDecoder[LinkMlGeneratorOptions] = LinkmlYamlCodec.derivedDecoder
   given LinkmlYamlDecoder[FrictionlessGeneratorOptions] = LinkmlYamlCodec.derivedDecoder
   given LinkmlYamlDecoder[GraphQlGeneratorOptions] = LinkmlYamlCodec.derivedDecoder

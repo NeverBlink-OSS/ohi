@@ -82,6 +82,13 @@ object LinkMlCGenerators {
   def jsonSchema(handle: CLongLong, options: CString, error: Ptr[CString]): CString =
     LinkMlCApi.document(handle, options, error, LinkMlNativeApi.jsonSchema)
 
+  /** Generate a JSON-LD 1.1 context for the JSON data of the schema. Options: `full_uris`,
+    * `indentation_step`, `tree_root`.
+    */
+  @exported("linkml_jsonld_context")
+  def jsonldContext(handle: CLongLong, options: CString, error: Ptr[CString]): CString =
+    LinkMlCApi.document(handle, options, error, LinkMlNativeApi.jsonldContext)
+
   /** Materialize a derived LinkML schema: imports resolved, slots pushed into attributes, and the
     * elements out of scope pruned. Options: `format`, `full_uris`, `pruning_mode`,
     * `skip_class_derivation`, `tree_root`.

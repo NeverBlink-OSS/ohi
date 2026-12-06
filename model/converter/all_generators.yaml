@@ -11,6 +11,7 @@ imports:
   - generator/json-schema
   - generator/shacl
   - generator/rdfs
+  - generator/jsonld-context
   - generator/linkml
   - generator/frictionless
   - generator/graphql

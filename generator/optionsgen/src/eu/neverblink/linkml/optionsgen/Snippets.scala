@@ -44,6 +44,7 @@ object Snippets {
     "json_schema" -> "prov-o.schema.json",
     "shacl" -> "prov-o.shacl.ttl",
     "rdfs" -> "prov-o.rdfs.ttl",
+    "jsonld_context" -> "prov-o.context.jsonld",
     "linkml" -> "prov-o.derived.yaml",
     "frictionless" -> "datapackage/",
     "graphql" -> "prov-o.graphql",

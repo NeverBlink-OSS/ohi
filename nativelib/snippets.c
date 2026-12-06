@@ -177,6 +177,22 @@ static void json_schema(void) {
     linkml_close(schema);
 }
 
+static void jsonld_context(void) {
+    char *report = NULL, *error = NULL;
+    long long schema =
+        linkml_load_file("prov-o.linkml.yaml", NULL, &report, &error);
+    char *output = linkml_jsonld_context(
+        schema,
+        "{\"full_uris\": true}",
+        &error
+    );
+    check("jsonld_context", output, error);
+    linkml_free(output);
+    linkml_free(report);
+    linkml_free(error);
+    linkml_close(schema);
+}
+
 static void linkml(void) {
     char *report = NULL, *error = NULL;
     long long schema =
@@ -346,6 +362,7 @@ int main(void) {
     graphql();
     java();
     json_schema();
+    jsonld_context();
     linkml();
     ossie();
     owl();

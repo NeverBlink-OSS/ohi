@@ -914,6 +914,93 @@
       "classes": []
     },
     {
+      "name": "jsonld_context",
+      "kind": "generator",
+      "page": "generators/jsonld-context",
+      "playground": "https://linkml.ohi.dev/playground/?ohi=w3c/prov-o@2013&target=jsonldContext",
+      "description": "Generate a JSON-LD 1.1 context for the JSON data of the schema.",
+      "snippets": [
+        {
+          "sdk": "Cli",
+          "label": "CLI",
+          "lang": "shell",
+          "code": "ohi get w3c/prov-o\nohi linkml to jsonld-context --full-uris \\\n  --to prov-o.context.jsonld prov-o.linkml.yaml"
+        },
+        {
+          "sdk": "Python",
+          "label": "Python",
+          "lang": "python",
+          "code": "import ohi_linkml\n\nwith ohi_linkml.load_file(\"prov-o.linkml.yaml\") as schema:\n    output = schema.jsonld_context(full_uris=True)"
+        },
+        {
+          "sdk": "JavaScript",
+          "label": "JavaScript",
+          "lang": "js",
+          "code": "import { readFileSync } from \"node:fs\";\nimport { LinkML } from \"@neverblink/linkml\";\n\nconst yaml = readFileSync(\"prov-o.linkml.yaml\", \"utf8\");\nconst { view, report } = LinkML.loadFromString(yaml, {});\nif (!view) throw new Error(JSON.stringify(report));\nconst output = view.jsonldContext({ full_uris: true });"
+        },
+        {
+          "sdk": "Rust",
+          "label": "Rust",
+          "lang": "rust",
+          "code": "use ohi_linkml::{load_file, JsonLdContextGeneratorOptions};\n\nlet schema = load_file(\"prov-o.linkml.yaml\", &Default::default())?;\nlet output = schema.jsonld_context(&JsonLdContextGeneratorOptions {\n    full_uris: true,\n    ..Default::default()\n})?;"
+        },
+        {
+          "sdk": "C",
+          "label": "C",
+          "lang": "c",
+          "code": "#include <stddef.h>\n#include \"ohi_linkml.h\"\n\nchar *report = NULL, *error = NULL;\nlong long schema =\n    linkml_load_file(\"prov-o.linkml.yaml\", NULL, &report, &error);\nchar *output = linkml_jsonld_context(\n    schema,\n    \"{\\\"full_uris\\\": true}\",\n    &error\n);\nlinkml_free(output);\nlinkml_free(report);\nlinkml_free(error);\nlinkml_close(schema);"
+        },
+        {
+          "sdk": "Scala",
+          "label": "Scala",
+          "lang": "scala",
+          "code": "import eu.neverblink.linkml.generator.options.*\nimport eu.neverblink.linkml.generator.jsonldcontext.JsonLdContextGenerator\nimport eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}\n\nval loaded = SchemaView.loadSchemaViewFromUri(\"prov-o.linkml.yaml\")\ngiven SchemaView = SchemaIssues.orThrow(loaded)\nval output = JsonLdContextGenerator().serialize(\n  JsonLdContextGeneratorOptions(fullUris = true),\n)"
+        }
+      ],
+      "options": [
+        {
+          "name": "full_uris",
+          "type": {
+            "kind": "type",
+            "name": "boolean",
+            "collection": null
+          },
+          "required": false,
+          "default": "false",
+          "description": "Whether to write URIs in full, instead of compacting them to CURIEs with the schema's prefixes.",
+          "cli": "--full-uris",
+          "scala": "fullUris"
+        },
+        {
+          "name": "indentation_step",
+          "type": {
+            "kind": "type",
+            "name": "integer",
+            "collection": null
+          },
+          "required": false,
+          "default": "2",
+          "description": "The number of spaces for each level of indentation in the output.",
+          "cli": "--indentation-step",
+          "scala": "indentationStep"
+        },
+        {
+          "name": "tree_root",
+          "type": {
+            "kind": "type",
+            "name": "string",
+            "collection": null
+          },
+          "required": false,
+          "default": null,
+          "description": "The class at the top of the JSON documents, instead of the class with `tree_root: true`.",
+          "cli": "--tree-root",
+          "scala": "treeRoot"
+        }
+      ],
+      "classes": []
+    },
+    {
       "name": "linkml",
       "kind": "generator",
       "page": "generators/linkml",

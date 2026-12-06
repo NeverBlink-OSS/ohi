@@ -1,6 +1,7 @@
 package eu.neverblink.linkml.cli
 
 import caseapp.*
+import com.github.plokhotnyuk.jsoniter_scala.core.{WriterConfig, writeToStream}
 import eu.neverblink.linkml.cli.options.*
 import eu.neverblink.linkml.cli.options.EnumParsers.given
 import eu.neverblink.linkml.generator.docs.{DocsGenerator, DocsSite}
@@ -8,6 +9,7 @@ import eu.neverblink.linkml.generator.erdiagram.ErDiagramGenerator
 import eu.neverblink.linkml.generator.graphql.GraphQlGenerator
 import eu.neverblink.linkml.generator.javagen.JavaGenerator
 import eu.neverblink.linkml.generator.rust.RustGenerator
+import eu.neverblink.linkml.generator.jsonldcontext.{JsonLdContextDocument, JsonLdContextGenerator}
 import eu.neverblink.linkml.generator.jsonschema.JsonSchemaGenerator
 import eu.neverblink.linkml.generator.linkml.LinkMlGenerator
 import eu.neverblink.linkml.generator.ossie.OssieGenerator
@@ -129,6 +131,34 @@ object Rdfs extends StreamGenerate[RdfsOptions] {
       out,
       options.generator.toOptions,
     )
+}
+
+// JSON-LD context
+
+@HelpMessage("Generate a JSON-LD context\nWarnings about what it can't express go to stderr.")
+@ArgsName("<input-file>")
+final case class JsonLdContextOptions(
+    @Recurse
+    common: GenerateOptions,
+    @Recurse
+    generator: JsonLdContextCliOptions = JsonLdContextCliOptions(),
+) extends HasGenerateOptions
+
+object JsonLdContext extends StreamGenerate[JsonLdContextOptions] {
+  override protected def generatorName: String = "jsonld-context"
+
+  override protected[cli] def generate(options: JsonLdContextOptions, out: OutputStream)(using
+      SchemaView,
+  ): Unit = {
+    val generatorOptions = options.generator.toOptions
+    val document = JsonLdContextGenerator().generate(generatorOptions)
+    writeToStream(
+      document,
+      out,
+      WriterConfig.withIndentionStep(generatorOptions.indentationStep),
+    )(using JsonLdContextDocument.codec)
+    document.warnings.foreach(w => printLine(s"Not expressible in JSON-LD: $w", toStderr = true))
+  }
 }
 
 // OWL

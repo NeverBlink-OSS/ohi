@@ -143,6 +143,20 @@ mod examples {
     }
 
     #[test]
+    fn jsonld_context() -> Result<(), Box<dyn std::error::Error>> {
+        in_examples();
+        use ohi_linkml::{load_file, JsonLdContextGeneratorOptions};
+
+        let schema = load_file("prov-o.linkml.yaml", &Default::default())?;
+        let output = schema.jsonld_context(&JsonLdContextGeneratorOptions {
+            full_uris: true,
+            ..Default::default()
+        })?;
+        assert!(!output.is_empty());
+        Ok(())
+    }
+
+    #[test]
     fn linkml() -> Result<(), Box<dyn std::error::Error>> {
         in_examples();
         use ohi_linkml::{load_file, LinkMlGeneratorOptions};
