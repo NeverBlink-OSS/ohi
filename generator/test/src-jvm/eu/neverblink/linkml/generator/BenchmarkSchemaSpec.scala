@@ -2,6 +2,7 @@ package eu.neverblink.linkml.generator
 
 import eu.neverblink.linkml.generator.options.{
   ErDiagramGeneratorOptions,
+  JsonLdContextGeneratorOptions,
   JsonOutputFormat,
   LinkMlGeneratorOptions,
   OssieGeneratorOptions,
@@ -23,6 +24,8 @@ import eu.neverblink.linkml.generator.frictionless.FrictionlessGenerator
 import eu.neverblink.linkml.schemaview.SchemaIssues
 import eu.neverblink.linkml.schemaview.SchemaView
 import io.circe.parser.parse as parseJson
+import _root_.no.hasmac.jsonld.JsonLd
+import _root_.no.hasmac.jsonld.document.JsonDocument
 import org.eclipse.rdf4j.rio.{RDFFormat, Rio}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
@@ -144,6 +147,19 @@ class BenchmarkSchemaSpec extends AnyWordSpec, Matchers {
                   .map(_.getMessage).mkString(": ")
                 fail(s"the context did not load: $reason")
             }
+          }
+
+          "JSON-LD frame works in a JSON-LD processor" in {
+            skip.get((name, "jsonld-context")).foreach(cancel(_))
+            val frame = JsonLdContextGenerator(using sv).serialize(
+              JsonLdContextGeneratorOptions(frame = true),
+            )
+            noException should be thrownBy
+              JsonLd.frame(
+                JsonDocument.of(StringReader("[]")),
+                JsonDocument.of(StringReader(frame)),
+              )
+                .get()
           }
 
           "data package output parses as JSON" in {
