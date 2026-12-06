@@ -1,0 +1,28 @@
+id: https://linkml.ohi.dev/model/converter/generator/jsonld-context
+name: jsonld-context-generator
+prefixes:
+  converter: https://linkml.ohi.dev/model/converter#
+default_prefix: converter
+imports:
+  - ../shared
+
+classes:
+  JsonLdContextGeneratorOptions:
+    description: Options of the JSON-LD context generator.
+    slots:
+      - tree_root
+      - full_uris
+      - indentation_step
+    slot_usage:
+      tree_root:
+        description: >-
+          The class at the top of the JSON documents, instead of the class with `tree_root: true`.
+      full_uris:
+        examples:
+          - value: true
+
+functions:
+  jsonld_context:
+    description: Generate a JSON-LD 1.1 context for the JSON data of the schema.
+    parameters: JsonLdContextGeneratorOptions
+    returns: string

@@ -459,6 +459,13 @@ fn shacl_and_rdfs() {
 }
 
 #[test]
+fn jsonld_context() {
+    let loaded = load(&person());
+    let context = loaded.jsonld_context(&Default::default()).unwrap();
+    assert!(context.contains("\"@version\": 1.1") && context.contains("\"name\""));
+}
+
+#[test]
 fn every_other_generator() {
     let loaded = load(&person());
     assert!(loaded

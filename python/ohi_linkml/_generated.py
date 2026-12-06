@@ -25,6 +25,7 @@ DOCUMENT_FUNCTIONS = (
     "linkml_graphql",
     "linkml_java",
     "linkml_json_schema",
+    "linkml_jsonld_context",
     "linkml_linkml",
     "linkml_ossie",
     "linkml_owl",
@@ -249,6 +250,29 @@ class Generators:
             open=open,
             tree_root=tree_root,
             tree_root_inline_type=tree_root_inline_type,
+        )
+
+    def jsonld_context(
+        self,
+        *,
+        full_uris: bool = False,
+        indentation_step: int = 2,
+        tree_root: str | None = None,
+    ) -> str:
+        """Generate a JSON-LD 1.1 context for the JSON data of the schema.
+
+        :param full_uris: Whether to write URIs in full, instead of compacting them to CURIEs
+            with the schema's prefixes.
+        :param indentation_step: The number of spaces for each level of indentation in the
+            output.
+        :param tree_root: The class at the top of the JSON documents, instead of the class with
+            `tree_root: true`.
+        """
+        return self._document(
+            "linkml_jsonld_context",
+            full_uris=full_uris,
+            indentation_step=indentation_step,
+            tree_root=tree_root,
         )
 
     def linkml(

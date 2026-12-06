@@ -43,6 +43,9 @@ private object Options {
 
   def rdfs(json: String): RdfsGeneratorOptions = model(json, RdfsGeneratorOptions())
 
+  def jsonldContext(json: String): JsonLdContextGeneratorOptions =
+    model(json, JsonLdContextGeneratorOptions())
+
   def linkml(json: String): LinkMlGeneratorOptions = model(json, LinkMlGeneratorOptions())
 
   def frictionless(json: String): FrictionlessGeneratorOptions =

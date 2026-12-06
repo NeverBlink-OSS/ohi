@@ -178,6 +178,24 @@ class DocSnippetsSpec extends AnyWordSpec {
     }
   }
 
+  "the jsonld_context examples" should {
+    "run on the command line" in {
+      ohiLinkml("to jsonld-context --full-uris --to prov-o.context.jsonld prov-o.linkml.yaml")
+    }
+    "run in Scala" in {
+      import eu.neverblink.linkml.generator.options.*
+      import eu.neverblink.linkml.generator.jsonldcontext.JsonLdContextGenerator
+      import eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}
+
+      val loaded = SchemaView.loadSchemaViewFromUri("prov-o.linkml.yaml")
+      given SchemaView = SchemaIssues.orThrow(loaded)
+      val output = JsonLdContextGenerator().serialize(
+        JsonLdContextGeneratorOptions(fullUris = true),
+      )
+      assert(output.nonEmpty)
+    }
+  }
+
   "the linkml examples" should {
     "run on the command line" in {
       ohiLinkml("to linkml --full-uris --to prov-o.derived.yaml prov-o.linkml.yaml")

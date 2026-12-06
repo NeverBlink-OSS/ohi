@@ -110,6 +110,20 @@ export const TARGETS: Target[] = [
     call: (_, v, o) => v.graphql(converterOptions(o)),
   },
   {
+    id: "java",
+    label: "Java",
+    docs: "generators/java/",
+    lang: "java",
+    options: [
+      { key: "package", type: "text", label: "Package", title: "Without it, the schema's name" },
+      { key: "pruning_mode", type: "select", label: "Pruning", choices: ["tree_root", "schema", "skip"], default: "skip" },
+      TREE_ROOT,
+      { key: "open", type: "checkbox", label: "Open", title: "Allow additional properties" },
+      { key: "strict", type: "checkbox", label: "Strict", title: "Check the JSON types and the constraints of the schema while loading" },
+    ],
+    call: (_, v, o) => v.java(converterOptions(o)),
+  },
+  {
     id: "jsonSchema",
     label: "JSON Schema",
     docs: "generators/json-schema/",
@@ -119,6 +133,17 @@ export const TARGETS: Target[] = [
       { key: "tree_root", type: "text", label: "Tree root", placeholder: "Class name (optional)" },
     ],
     call: (_, v, o) => v.jsonSchema(converterOptions(o)),
+  },
+  {
+    id: "jsonldContext",
+    label: "JSON-LD context",
+    docs: "generators/jsonld-context/",
+    lang: "json",
+    options: [
+      TREE_ROOT,
+      { key: "full_uris", type: "checkbox", label: "Full URIs" },
+    ],
+    call: (_, v, o) => v.jsonldContext(converterOptions(o)),
   },
   {
     id: "translation",
@@ -148,17 +173,6 @@ export const TARGETS: Target[] = [
     call: (api, v, o) => api.lint(v, !!o.inferMessages),
   },
   {
-    id: "stats",
-    label: "Statistics",
-    docs: "generators/stats/",
-    lang: "json",
-    view: "stats",
-    options: [
-      { key: "only_classes_from_root_schema", type: "checkbox", label: "Root schema only", default: true },
-    ],
-    call: (_, v, o) => v.stats(converterOptions(o)),
-  },
-  {
     id: "owl",
     label: "OWL 2",
     docs: "generators/owl/",
@@ -185,18 +199,15 @@ export const TARGETS: Target[] = [
     call: (_, v, o) => v.pydantic(converterOptions(o)),
   },
   {
-    id: "java",
-    label: "Java",
-    docs: "generators/java/",
-    lang: "java",
+    id: "rdfs",
+    label: "RDFS",
+    docs: "generators/rdfs/",
+    lang: "turtle",
     options: [
-      { key: "package", type: "text", label: "Package", title: "Without it, the schema's name" },
-      { key: "pruning_mode", type: "select", label: "Pruning", choices: ["tree_root", "schema", "skip"], default: "skip" },
-      TREE_ROOT,
-      { key: "open", type: "checkbox", label: "Open", title: "Allow additional properties" },
-      { key: "strict", type: "checkbox", label: "Strict", title: "Check the JSON types and the constraints of the schema while loading" },
+      { key: "only_classes_from_root_schema", type: "checkbox", label: "Root schema only" },
+      { key: "format", type: "select", label: "Format", choices: ["ttl", "nt"], default: "ttl" },
     ],
-    call: (_, v, o) => v.java(converterOptions(o)),
+    call: (_, v, o) => v.rdfs(converterOptions(o)),
   },
   {
     id: "rust",
@@ -212,17 +223,6 @@ export const TARGETS: Target[] = [
       { key: "metadata_language", type: "text", label: "Language", placeholder: "en", title: "Language of titles and descriptions given in more than one language" },
     ],
     call: (_, v, o) => v.rust(converterOptions(o)),
-  },
-  {
-    id: "rdfs",
-    label: "RDFS",
-    docs: "generators/rdfs/",
-    lang: "turtle",
-    options: [
-      { key: "only_classes_from_root_schema", type: "checkbox", label: "Root schema only" },
-      { key: "format", type: "select", label: "Format", choices: ["ttl", "nt"], default: "ttl" },
-    ],
-    call: (_, v, o) => v.rdfs(converterOptions(o)),
   },
   {
     id: "scala",
@@ -254,6 +254,17 @@ export const TARGETS: Target[] = [
       { key: "format", type: "select", label: "Format", choices: ["ttl", "nt"], default: "ttl" },
     ],
     call: (_, v, o) => v.shacl(converterOptions(o)),
+  },
+  {
+    id: "stats",
+    label: "Statistics",
+    docs: "generators/stats/",
+    lang: "json",
+    view: "stats",
+    options: [
+      { key: "only_classes_from_root_schema", type: "checkbox", label: "Root schema only", default: true },
+    ],
+    call: (_, v, o) => v.stats(converterOptions(o)),
   },
   {
     id: "typescript",

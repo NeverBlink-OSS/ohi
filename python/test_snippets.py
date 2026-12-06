@@ -103,6 +103,13 @@ class DocSnippetsTest(unittest.TestCase):
             output = schema.json_schema(tree_root="Entity")
         self.assertTrue(output)
 
+    def test_jsonld_context(self) -> None:
+        import ohi_linkml
+
+        with ohi_linkml.load_file("prov-o.linkml.yaml") as schema:
+            output = schema.jsonld_context(full_uris=True)
+        self.assertTrue(output)
+
     def test_linkml(self) -> None:
         import ohi_linkml
 

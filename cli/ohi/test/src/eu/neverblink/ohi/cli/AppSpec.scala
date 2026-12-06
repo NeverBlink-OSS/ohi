@@ -19,6 +19,7 @@ class AppSpec extends AnyWordSpec, Matchers {
     ("linkml to json-schema", JsonSchema, "Generate a JSON Schema"),
     ("linkml to shacl", Shacl, "Generate SHACL shapes"),
     ("linkml to rdfs", Rdfs, "Generate an RDF Schema (RDFS) vocabulary"),
+    ("linkml to jsonld-context", JsonLdContext, "Generate a JSON-LD context"),
     ("linkml to owl", Owl, "Generate an OWL 2 ontology"),
     ("linkml to linkml", LinkMl, "Generate the materialized, derived LinkML schema"),
     ("linkml to frictionless", Frictionless, "Generate a Frictionless Data Package"),

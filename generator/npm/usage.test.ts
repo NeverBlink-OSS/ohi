@@ -49,6 +49,7 @@ const shacl: string = view.shacl();
 const shaclFull: string = view.shacl({ only_classes_from_root_schema: true, format: "ttl" });
 const rdfs: string = view.rdfs();
 const rdfsFull: string = view.rdfs({ format: "ttl" });
+const jsonldContext: string = view.jsonldContext({ tree_root: "Person", full_uris: true });
 const linkml: string = view.linkml();
 const linkmlFull: string = view.linkml({ pruning_mode: "skip", skip_class_derivation: true, format: "json" });
 const scala: Record<string, string> = view.scala({ package: "com.example" });
@@ -139,6 +140,7 @@ void [
   shaclFull,
   rdfs,
   rdfsFull,
+  jsonldContext,
   linkml,
   linkmlFull,
   scala,

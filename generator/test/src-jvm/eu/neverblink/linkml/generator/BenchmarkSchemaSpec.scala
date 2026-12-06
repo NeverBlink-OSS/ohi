@@ -11,6 +11,7 @@ import eu.neverblink.linkml.generator.options.{
 import com.networknt.schema.InputFormat
 import eu.neverblink.linkml.generator.erdiagram.ErDiagramGenerator
 import eu.neverblink.linkml.generator.graphql.GraphQlGenerator
+import eu.neverblink.linkml.generator.jsonldcontext.JsonLdContextGenerator
 import eu.neverblink.linkml.generator.jsonschema.JsonSchemaGenerator
 import eu.neverblink.linkml.generator.linkml.LinkMlGenerator
 import eu.neverblink.linkml.generator.ossie.{OssieGenerator, OssieSchema}
@@ -130,6 +131,19 @@ class BenchmarkSchemaSpec extends AnyWordSpec, Matchers {
           "RDFS output parses as RDF" in {
             skip.get((name, "rdfs")).foreach(cancel(_))
             assertParsesAsRdf(RdfsGenerator(using sv).serialize())
+          }
+
+          "JSON-LD context loads in a JSON-LD processor" in {
+            skip.get((name, "jsonld-context")).foreach(cancel(_))
+            val context = JsonLdContextGenerator(using sv).serialize()
+            val document = context.trim.stripSuffix("}") + ", \"@graph\": []}"
+            try Rio.parse(StringReader(document), "https://example.org/", RDFFormat.JSONLD)
+            catch {
+              case e: Exception =>
+                val reason = Iterator.iterate[Throwable](e)(_.getCause).takeWhile(_ != null)
+                  .map(_.getMessage).mkString(": ")
+                fail(s"the context did not load: $reason")
+            }
           }
 
           "data package output parses as JSON" in {

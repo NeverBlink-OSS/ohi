@@ -1,0 +1,189 @@
+package eu.neverblink.linkml.generator.jsonldcontext
+
+import eu.neverblink.linkml.generator.options.JsonLdContextGeneratorOptions
+import eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}
+import io.circe.parser.parse
+import org.eclipse.rdf4j.model.Model
+import org.eclipse.rdf4j.model.util.Models
+import org.eclipse.rdf4j.rio.{RDFFormat, Rio}
+import org.scalatest.matchers.should.Matchers
+import org.scalatest.wordspec.AnyWordSpec
+
+import java.io.StringReader
+
+/** Cases the model catalogue doesn't cover. */
+class JsonLdContextGeneratorSpec extends AnyWordSpec, Matchers {
+  import JsonLdContextIntegrationSpec.{contextOf, readJsonLd}
+
+  private def schemaOf(classes: String, prefixes: String = ""): SchemaView =
+    SchemaIssues.orThrow(
+      SchemaView.loadSchemaViewFromString(
+        s"""id: https://example.org/s/
+           |name: s
+           |prefixes:
+           |  linkml: https://w3id.org/linkml/
+           |  ex: https://example.org/s/
+           |$prefixes
+           |default_prefix: ex
+           |default_range: string
+           |imports:
+           |  - linkml:types
+           |classes:
+           |$classes
+           |""".stripMargin,
+      ),
+    )
+
+  private def rdfOf(json: String)(using sv: SchemaView): Model =
+    readJsonLd(contextOf(sv), parse(json).fold(throw _, identity))
+
+  private def turtle(document: String): Model =
+    Rio.parse(
+      StringReader(
+        "@prefix ex: <https://example.org/s/> .\n" +
+          "@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n" + document,
+      ),
+      "",
+      RDFFormat.TURTLE,
+    )
+
+  private def warnings(using SchemaView): Seq[String] =
+    JsonLdContextGenerator().generate().warnings
+
+  // `date` differs between Order and Line
+  private val orders =
+    """  Order:
+      |    tree_root: true
+      |    attributes:
+      |      date:
+      |        range: date
+      |      lines:
+      |        range: Line
+      |        multivalued: true
+      |        inlined_as_list: true
+      |  Line:
+      |    attributes:
+      |      date:
+      |        slot_uri: ex:lineDate
+      |      quantity:
+      |        range: integer
+      |      parts:
+      |        range: Line
+      |        multivalued: true
+      |        inlined_as_list: true
+      |""".stripMargin
+
+  "JsonLdContextGenerator" should {
+    "give a key a scoped context where it means something else" in {
+      given SchemaView = schemaOf(orders)
+      val actual = rdfOf("""{"date": "2026-01-02", "lines": [{"date": "soon", "quantity": 2}]}""")
+      val expected = turtle(
+        """[ ex:date "2026-01-02"^^xsd:date ;
+          |  ex:lines [ ex:lineDate "soon" ; ex:quantity 2 ] ] .""".stripMargin,
+      )
+      Models.isomorphic(actual, expected) shouldBe true
+      warnings shouldBe empty
+    }
+
+    "keep the scoped context in objects of the same class inside each other" in {
+      given SchemaView = schemaOf(orders)
+      val actual = rdfOf(
+        """{"lines": [{"date": "soon", "parts": [{"date": "later", "quantity": 1}]}]}""",
+      )
+      val expected = turtle(
+        """[ ex:lines [ ex:lineDate "soon" ;
+          |             ex:parts [ ex:lineDate "later" ; ex:quantity 1 ] ] ] .""".stripMargin,
+      )
+      Models.isomorphic(actual, expected) shouldBe true
+      warnings shouldBe empty
+    }
+
+    "warn when objects inside each other need their own meanings of a key" in {
+      // `child` and `x` differ between A and B, which nest in each other
+      given SchemaView = schemaOf(
+        """  Root:
+          |    tree_root: true
+          |    attributes:
+          |      child:
+          |        range: A
+          |        inlined: true
+          |  A:
+          |    attributes:
+          |      x:
+          |      child:
+          |        range: B
+          |        inlined: true
+          |  B:
+          |    attributes:
+          |      x:
+          |        range: integer
+          |      child:
+          |        range: A
+          |        inlined: true
+          |""".stripMargin,
+      )
+      warnings should contain(
+        "Key with different meanings in nested objects (1): A (child, x)",
+      )
+    }
+
+    "warn about a key that means different things without a tree root" in {
+      given SchemaView = schemaOf(
+        """  A:
+          |    attributes:
+          |      x:
+          |  B:
+          |    attributes:
+          |      x:
+          |        range: integer
+          |""".stripMargin,
+      )
+      warnings should contain(
+        "Key with different meanings at the top (1): x (A, B)",
+      )
+    }
+
+    "leave out a prefix that is also a key" in {
+      given SchemaView = schemaOf(
+        """  Thing:
+          |    tree_root: true
+          |    attributes:
+          |      other:
+          |        range: uriorcurie
+          |""".stripMargin,
+        prefixes = "  other: https://example.org/other/",
+      )
+      warnings should contain(
+        "Prefix that is also a key (1): other",
+      )
+      contextOf(summon[SchemaView]).hcursor.downField("other").downField("@id").as[String] shouldBe
+        Right("ex:other")
+    }
+
+    "warn about a key that looks like a CURIE of another IRI" in {
+      given SchemaView = schemaOf(
+        """  Thing:
+          |    tree_root: true
+          |    attributes:
+          |      kept:
+          |        alias: ex:kept
+          |      dropped:
+          |        alias: "nope:dropped"
+          |""".stripMargin,
+      )
+      warnings shouldBe Seq(
+        "Key that isn't a valid term (1): Thing.dropped ('nope:dropped')",
+      )
+      val actual = rdfOf("""{"ex:kept": "a", "nope:dropped": "b"}""")
+      Models.isomorphic(actual, turtle("""[ ex:kept "a" ; <nope:dropped> "b" ] .""")) shouldBe true
+    }
+
+    "write URIs in full with full_uris" in {
+      given SchemaView = schemaOf(orders)
+      val context =
+        JsonLdContextGenerator().serialize(JsonLdContextGeneratorOptions(fullUris = true))
+      context should include("\"https://example.org/s/date\"")
+      context should not include "\"ex:date\""
+    }
+  }
+}

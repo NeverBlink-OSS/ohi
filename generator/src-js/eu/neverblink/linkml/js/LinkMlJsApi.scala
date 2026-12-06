@@ -13,6 +13,7 @@ import eu.neverblink.linkml.generator.javagen.JavaGenerator
 import eu.neverblink.linkml.generator.rust.RustGenerator
 import eu.neverblink.linkml.generator.shacl.ShaclGenerator
 import eu.neverblink.linkml.generator.stats.StatsGenerator
+import eu.neverblink.linkml.generator.jsonldcontext.JsonLdContextGenerator
 import eu.neverblink.linkml.generator.rdfs.RdfsGenerator
 import eu.neverblink.linkml.generator.translation.TranslationGenerator
 import eu.neverblink.linkml.generator.linkml.LinkMlGenerator
@@ -64,6 +65,9 @@ final class SchemaViewJs private[js] (private[js] val underlying: SchemaView) {
 
   def rdfs(params: Params = js.undefined): String =
     RdfsGenerator().serialize(decode[RdfsGeneratorOptions](params))
+
+  def jsonldContext(params: Params = js.undefined): String =
+    JsonLdContextGenerator().serialize(decode[JsonLdContextGeneratorOptions](params))
 
   def linkml(params: Params = js.undefined): String =
     LinkMlJsApi.converting(LinkMlGenerator().serialize(decode[LinkMlGeneratorOptions](params)))
