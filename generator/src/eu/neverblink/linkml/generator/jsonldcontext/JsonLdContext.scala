@@ -17,7 +17,10 @@ final case class Context(
     entries: Seq[(String, Entry)],
     reset: Boolean = false,
     vocab: Option[String] = None,
-)
+) {
+  // Contexts are nested deep and used as map keys
+  override val hashCode: Int = scala.util.hashing.MurmurHash3.caseClassHash(this)
+}
 
 /** A term or prefix definition. */
 enum Entry {
