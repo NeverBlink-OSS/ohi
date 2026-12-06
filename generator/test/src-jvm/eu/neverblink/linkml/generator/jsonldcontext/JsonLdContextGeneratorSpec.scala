@@ -15,7 +15,7 @@ import java.io.StringReader
 class JsonLdContextGeneratorSpec extends AnyWordSpec, Matchers {
   import JsonLdContextIntegrationSpec.{contextOf, readJsonLd}
 
-  private def schemaOf(classes: String, prefixes: String = ""): SchemaView =
+  private def schemaOf(classes: String, prefixes: String = "", extra: String = ""): SchemaView =
     SchemaIssues.orThrow(
       SchemaView.loadSchemaViewFromString(
         s"""id: https://example.org/s/
@@ -24,6 +24,7 @@ class JsonLdContextGeneratorSpec extends AnyWordSpec, Matchers {
            |  linkml: https://w3id.org/linkml/
            |  ex: https://example.org/s/
            |$prefixes
+           |$extra
            |default_prefix: ex
            |default_range: string
            |imports:
@@ -158,6 +159,46 @@ class JsonLdContextGeneratorSpec extends AnyWordSpec, Matchers {
       )
       contextOf(summon[SchemaView]).hcursor.downField("other").downField("@id").as[String] shouldBe
         Right("ex:other")
+    }
+
+    "add the prefixes from default_curi_maps that the terms use" in {
+      given SchemaView = schemaOf(
+        """  Person:
+          |    tree_root: true
+          |    attributes:
+          |      id:
+          |        identifier: true
+          |      name:
+          |        slot_uri: foaf:name
+          |""".stripMargin,
+        extra = "default_curi_maps:\n  - semweb_context",
+      )
+      val context = contextOf(summon[SchemaView]).hcursor
+      context.downField("foaf").as[String] shouldBe Right("http://xmlns.com/foaf/0.1/")
+      context.downField("prov").succeeded shouldBe false
+      val actual = rdfOf("""{"id": "foaf:bob", "name": "Bob"}""")
+      val expected = turtle(
+        """<http://xmlns.com/foaf/0.1/bob> <http://xmlns.com/foaf/0.1/name> "Bob" .""",
+      )
+      Models.isomorphic(actual, expected) shouldBe true
+    }
+
+    "add the prefixes in emit_prefixes" in {
+      given SchemaView = schemaOf(
+        """  Thing:
+          |    tree_root: true
+          |    attributes:
+          |      id:
+          |        identifier: true
+          |      label:
+          |""".stripMargin,
+        extra = "default_curi_maps:\n  - semweb_context\nemit_prefixes:\n  - prov",
+      )
+      val actual = rdfOf("""{"id": "prov:x", "label": "X"}""")
+      contextOf(summon[SchemaView]).hcursor.downField("prov").as[String] shouldBe
+        Right("http://www.w3.org/ns/prov#")
+      val expected = turtle("""<http://www.w3.org/ns/prov#x> ex:label "X" .""")
+      Models.isomorphic(actual, expected) shouldBe true
     }
 
     "warn about a key that looks like a CURIE of another IRI" in {
