@@ -3,9 +3,9 @@ import type { Option, OptionValues } from "./types.js";
 
 /** The tree root override, for the generators that only reach it through the pruning mode.
  *
- * Outside the `tree_root` mode the field does nothing, so it is not offered. JSON Schema is the
- * exception: it has no pruning mode and applies its override unconditionally, so it declares a
- * field of its own.
+ * Outside the `tree_root` mode the field does nothing, so it is not offered. JSON Schema and the
+ * JSON-LD context have no pruning mode and always apply the override, so they declare a field of
+ * their own.
  */
 export const TREE_ROOT: Option = {
   key: "tree_root",

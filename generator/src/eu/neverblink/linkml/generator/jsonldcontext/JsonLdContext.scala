@@ -17,7 +17,10 @@ final case class Context(
     entries: Seq[(String, Entry)],
     reset: Boolean = false,
     vocab: Option[String] = None,
-)
+) {
+  // Contexts are nested deep and used as map keys
+  override val hashCode: Int = scala.util.hashing.MurmurHash3.caseClassHash(this)
+}
 
 /** A term or prefix definition. */
 enum Entry {
@@ -40,12 +43,38 @@ enum Entry {
   )
 }
 
-/** A generated context.
+/** A frame, which embeds the objects of `properties` and leaves the others as references.
+  *
+  * @param types
+  *   Classes of the matched objects, only at the top
+  * @param anyType
+  *   Match every object with a type. Without it, a frame with properties drops the objects that
+  *   have none of them.
+  */
+final case class Frame(
+    types: Seq[String] = Nil,
+    anyType: Boolean = false,
+    embed: Option[String] = None,
+    omitDefault: Boolean = false,
+    properties: Seq[(String, Frame)] = Nil,
+)
+
+/** A generated context, or a frame with it.
   *
   * @param warnings
   *   What the context can't express, one line per kind
+  * @param contextUrl
+  *   URL of the context, written in the frame instead of the context
+  * @param omitGraph
+  *   Whether a frame that matches one object gives the object, not a list
   */
-final case class JsonLdContextDocument(context: Context, warnings: Seq[String])
+final case class JsonLdContextDocument(
+    context: Context,
+    warnings: Seq[String],
+    frame: Option[Frame] = None,
+    contextUrl: Option[String] = None,
+    omitGraph: Boolean = true,
+)
 
 object JsonLdContextDocument {
 
@@ -54,7 +83,15 @@ object JsonLdContextDocument {
     def encodeValue(x: JsonLdContextDocument, out: JsonWriter): Unit = {
       out.writeObjectStart()
       out.writeKey("@context")
-      writeContext(x.context, out, depth = 0, version = true)
+      x.contextUrl match {
+        case Some(url) if x.frame.isDefined => out.writeVal(url)
+        case _ => writeContext(x.context, out, depth = 0, version = true)
+      }
+      x.frame.foreach { frame =>
+        out.writeKey("@omitGraph")
+        out.writeVal(x.omitGraph)
+        writeFrameFields(frame, out)
+      }
       out.writeObjectEnd()
     }
 
@@ -105,6 +142,38 @@ object JsonLdContextDocument {
     }
     out.writeObjectEnd()
     if context.reset then out.writeArrayEnd()
+  }
+
+  private def writeFrameFields(frame: Frame, out: JsonWriter): Unit = {
+    frame.types match {
+      case Seq() if frame.anyType =>
+        out.writeKey("@type")
+        out.writeObjectStart()
+        out.writeObjectEnd()
+      case Seq() =>
+      case Seq(only) =>
+        out.writeKey("@type")
+        out.writeVal(only)
+      case types =>
+        out.writeKey("@type")
+        out.writeArrayStart()
+        types.foreach(out.writeVal)
+        out.writeArrayEnd()
+    }
+    frame.embed.foreach { embed =>
+      out.writeKey("@embed")
+      out.writeVal(embed)
+    }
+    if frame.omitDefault then {
+      out.writeKey("@omitDefault")
+      out.writeVal(true)
+    }
+    frame.properties.foreach { (key, nested) =>
+      out.writeKey(key)
+      out.writeObjectStart()
+      writeFrameFields(nested, out)
+      out.writeObjectEnd()
+    }
   }
 
   private def writeTerm(term: Entry.Term, out: JsonWriter, depth: Int): Unit = {

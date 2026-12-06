@@ -305,6 +305,7 @@ pub mod slots {
     pub type classes = NameStyle;
     pub type config = OwlImportConfig;
     pub type content = String;
+    pub type context_url = String;
     pub type crate_name = String;
     pub type datatype = String;
     pub type datatypes = Vec<DatatypeMapping>;
@@ -315,6 +316,7 @@ pub mod slots {
     pub type error_handling = ScalaErrorHandling;
     pub type expand_subproperty_of = bool;
     pub type format = JsonOutputFormat;
+    pub type frame = bool;
     pub type generate_emit_prefixes = bool;
     pub type handwritten_lib = bool;
     pub type imports = Vec<ImportMapping>;
@@ -1235,6 +1237,13 @@ impl Default for JavaGeneratorOptions {
 #[derive(Debug, Clone, PartialEq)]
 #[derive(Serialize, Deserialize)]
 pub struct JsonLdContextGeneratorOptions {
+    /// With `frame`, the URL of the context, to put in the frame instead of the context.
+    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub context_url: Option<String>,
+    /// Whether to write a JSON-LD frame instead of the context. The frame turns RDF of the schema's data back into JSON of the same shape.
+    #[serde(default = "JsonLdContextGeneratorOptions::default_frame")]
+    pub frame: bool,
     /// Whether to write URIs in full, instead of compacting them to CURIEs with the schema's prefixes.
     #[serde(default = "JsonLdContextGeneratorOptions::default_full_uris")]
     pub full_uris: bool,
@@ -1249,12 +1258,16 @@ pub struct JsonLdContextGeneratorOptions {
 
 impl JsonLdContextGeneratorOptions {
     /// A `JsonLdContextGeneratorOptions` with the given required fields, and the optional ones set to `None`.
-    pub fn new(full_uris: bool, indentation_step: i64) -> Self {
-        JsonLdContextGeneratorOptions { full_uris, indentation_step, tree_root: None }
+    pub fn new(frame: bool, full_uris: bool, indentation_step: i64) -> Self {
+        JsonLdContextGeneratorOptions { context_url: None, frame, full_uris, indentation_step, tree_root: None }
     }
 }
 
 impl JsonLdContextGeneratorOptions {
+    fn default_frame() -> bool {
+        false
+    }
+
     fn default_full_uris() -> bool {
         false
     }
@@ -1267,6 +1280,8 @@ impl JsonLdContextGeneratorOptions {
 impl Default for JsonLdContextGeneratorOptions {
     fn default() -> Self {
         JsonLdContextGeneratorOptions {
+            context_url: None,
+            frame: false,
             full_uris: false,
             indentation_step: 2,
             tree_root: None,

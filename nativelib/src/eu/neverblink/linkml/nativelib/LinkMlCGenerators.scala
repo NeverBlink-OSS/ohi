@@ -82,8 +82,8 @@ object LinkMlCGenerators {
   def jsonSchema(handle: CLongLong, options: CString, error: Ptr[CString]): CString =
     LinkMlCApi.document(handle, options, error, LinkMlNativeApi.jsonSchema)
 
-  /** Generate a JSON-LD 1.1 context for the JSON data of the schema. Options: `full_uris`,
-    * `indentation_step`, `tree_root`.
+  /** Generate a JSON-LD 1.1 context or frame for the JSON data of the schema. Options:
+    * `context_url`, `frame`, `full_uris`, `indentation_step`, `tree_root`.
     */
   @exported("linkml_jsonld_context")
   def jsonldContext(handle: CLongLong, options: CString, error: Ptr[CString]): CString =

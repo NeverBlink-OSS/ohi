@@ -7,6 +7,11 @@ import eu.neverblink.linkml.runtime.*
 
 /** Options of the JSON-LD context generator.
   *
+  * @param contextUrl
+  *   With `frame`, the URL of the context, to put in the frame instead of the context.
+  * @param frame
+  *   Whether to write a JSON-LD frame instead of the context. The frame turns RDF of the schema's
+  *   data back into JSON of the same shape.
   * @param fullUris
   *   Whether to write URIs in full, instead of compacting them to CURIEs with the schema's
   *   prefixes.
@@ -18,6 +23,10 @@ import eu.neverblink.linkml.runtime.*
   *   From schema: https://linkml.ohi.dev/model/converter/generator/jsonld-context
   */
 final case class JsonLdContextGeneratorOptions(
+    @named("context_url")
+    contextUrl: Option[String] = None,
+    @serializeDefault
+    frame: Boolean = false,
     @named("full_uris")
     @serializeDefault
     fullUris: Boolean = false,
