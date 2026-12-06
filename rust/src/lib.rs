@@ -18,8 +18,9 @@
 //! The build downloads the library of this release from GitHub, unless `LINKML_SCALA_LIB`
 //! points at one. See <https://linkml.ohi.dev/docs/rust-bindings/> for more.
 //!
-//! The library takes calls from one thread only, so the crate makes them all from a thread of its
-//! own. Every function here can be called from any thread, but the calls run one at a time.
+//! Every function here can be called from any thread. The calls into the library run one at a
+//! time, on the stack of the calling thread. Very deep `is_a` chains can need more than the 2 MiB
+//! of a spawned thread, and running out crashes the process.
 
 use std::collections::BTreeMap;
 use std::ffi::CString;

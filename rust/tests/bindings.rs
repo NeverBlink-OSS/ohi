@@ -410,7 +410,7 @@ fn build_info_describes_the_library() {
     assert!(!info["linkml_scala_version"].as_str().unwrap().is_empty());
     assert!(info["scala_version"].as_str().unwrap().starts_with("3."));
     assert_eq!("SCALA_NATIVE", info["platform"]);
-    assert_eq!(5, info["abi_version"]);
+    assert_eq!(6, info["abi_version"]);
 }
 
 // Generators
@@ -607,8 +607,15 @@ fn library_path_points_at_a_real_file() {
 
 #[test]
 fn other_threads_can_call_in() {
-    let results: Vec<String> = (0..4)
-        .map(|_| thread::spawn(|| load(&person()).json_schema(&Default::default()).unwrap()))
+    let results: Vec<String> = (0..8)
+        .map(|_| {
+            thread::spawn(|| {
+                (0..10)
+                    .map(|_| load(&person()).json_schema(&Default::default()).unwrap())
+                    .collect::<Vec<_>>()
+                    .concat()
+            })
+        })
         .collect::<Vec<_>>()
         .into_iter()
         .map(|handle| handle.join().unwrap())

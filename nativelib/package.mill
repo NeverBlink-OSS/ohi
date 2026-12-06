@@ -73,9 +73,8 @@ object `package` extends Module, NativeOptional {
 
     override def nativeBuildTarget = BuildTarget.LibraryDynamic
 
-    /** The Python bindings drive the library from one dedicated thread, which is the only
-      * arrangement Scala Native supports for a library another runtime loads. Multithreading
-      * support would only cost us safepoint checks we never benefit from.
+    /** Single-threaded: calls from different threads run one at a time. Multithreading support
+      * would let them run at once, but costs safepoint checks in every call.
       */
     override def nativeMultithreading = Task {
       Some(false)
@@ -95,13 +94,6 @@ object `package` extends Module, NativeOptional {
         .map(t => t.contains("apple") || t.contains("darwin"))
         .getOrElse(_root_.scala.util.Properties.isMac)
       if isMac then LTO.Full else LTO.Thin
-    }
-
-    /** Override needed for Scala Native 0.15.2. Remove after upgrading. */
-    override def runClasspath = Task {
-      val ours = compile().classes.path
-      val classpath = super.runClasspath()
-      classpath.filter(_.path == ours) ++ classpath.filterNot(_.path == ours)
     }
 
     override def nativeBaseName = Task {
