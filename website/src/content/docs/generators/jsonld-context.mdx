@@ -28,12 +28,13 @@ The context is for documents whose top object is the tree root class, or a list 
 | Identifier | Alias of `@id` |
 | Type designator | Alias of `@type`, plus a term for each class |
 | Reference, `uri`, `curie`, `uriorcurie` | `"@type": "@id"` |
-| Other types | `"@type"` with the type's URI |
+| Other types, except `integer` and `boolean` | `"@type"` with the type's URI |
 | Enum | `"@type": "@vocab"`, with a term for each value |
 | `implicit_prefix` | `"@type": "@vocab"`, with the prefix as `@vocab` |
 | `langstring` | `"@container": "@language"` |
 | Dict keyed by the identifier | `"@container": "@id"` |
 | Dict keyed by a `key` slot | `"@container": "@index"` |
+| Other multivalued slots | `"@container": "@set"` |
 
 A key with different meanings in different classes gets a scoped context.
 
@@ -53,3 +54,18 @@ The RDF made with the context won't have `rdf:type` for an object, unless the JS
 - A prefix with the same name as a key.
 - A key with different meanings in different classes, without a tree root, or in objects nested in each other.
 - Too many such keys: scoped contexts stop at 10,000 terms.
+
+## Frames
+
+When the `frame` option is enabled, the generator writes a [JSON-LD frame](https://www.w3.org/TR/json-ld11-framing/) with the context in it. Alternatively, you can reference an external context by setting the `context_url` option. Framing RDF of the schema's data gives JSON of the same shape as the schema's JSON, with `@type` on each object. Frame with native types, such as `useNativeTypes` in JSON-LD processors.
+
+The frame matches objects of the tree root class, embeds inlined objects, and leaves references as IRIs. Besides the limits above, these don't come back as they were:
+
+- `float`, `double` and `decimal` values. Their key is the slot's full IRI instead of its name.
+- A number or boolean in a slot whose other ranges are enums or references.
+- Text without a language, which ends up under `@none`.
+- `uri` values, which can become CURIEs.
+- String identifiers, and references to them, which become full IRIs.
+- Objects of the tree root class inside other objects, which also show up at the top.
+
+The generator emits a warning every time it encounters one of these limitations.

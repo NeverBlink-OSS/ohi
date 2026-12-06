@@ -255,12 +255,18 @@ class Generators:
     def jsonld_context(
         self,
         *,
+        context_url: str | None = None,
+        frame: bool = False,
         full_uris: bool = False,
         indentation_step: int = 2,
         tree_root: str | None = None,
     ) -> str:
-        """Generate a JSON-LD 1.1 context for the JSON data of the schema.
+        """Generate a JSON-LD 1.1 context or frame for the JSON data of the schema.
 
+        :param context_url: With `frame`, the URL of the context, to put in the frame instead of
+            the context.
+        :param frame: Whether to write a JSON-LD frame instead of the context. The frame turns
+            RDF of the schema's data back into JSON of the same shape.
         :param full_uris: Whether to write URIs in full, instead of compacting them to CURIEs
             with the schema's prefixes.
         :param indentation_step: The number of spaces for each level of indentation in the
@@ -270,6 +276,8 @@ class Generators:
         """
         return self._document(
             "linkml_jsonld_context",
+            context_url=context_url,
+            frame=frame,
             full_uris=full_uris,
             indentation_step=indentation_step,
             tree_root=tree_root,

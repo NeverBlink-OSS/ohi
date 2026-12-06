@@ -142,6 +142,7 @@ export const TARGETS: Target[] = [
     options: [
       TREE_ROOT,
       { key: "full_uris", type: "checkbox", label: "Full URIs" },
+      { key: "frame", type: "checkbox", label: "Frame", title: "A JSON-LD frame with the context in it" },
     ],
     call: (_, v, o) => v.jsonldContext(converterOptions(o)),
   },

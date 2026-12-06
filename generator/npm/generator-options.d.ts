@@ -150,6 +150,13 @@ export interface JavaGeneratorOptions {
 
 /** Options of the JSON-LD context generator. */
 export interface JsonLdContextGeneratorOptions {
+  /** With `frame`, the URL of the context, to put in the frame instead of the context. */
+  context_url?: string;
+  /**
+   * Whether to write a JSON-LD frame instead of the context. The frame turns RDF of the schema's data back into JSON of the same shape.
+   * @defaultValue false
+   */
+  frame?: boolean;
   /**
    * Whether to write URIs in full, instead of compacting them to CURIEs with the schema's prefixes.
    * @defaultValue false
@@ -607,7 +614,7 @@ export interface GeneratorFunctions {
   /** Generate a JSON Schema. */
   jsonSchema(params?: JsonSchemaGeneratorOptions): string;
 
-  /** Generate a JSON-LD 1.1 context for the JSON data of the schema. */
+  /** Generate a JSON-LD 1.1 context or frame for the JSON data of the schema. */
   jsonldContext(params?: JsonLdContextGeneratorOptions): string;
 
   /** Materialize a derived LinkML schema: imports resolved, slots pushed into attributes, and the elements out of scope pruned. */

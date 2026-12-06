@@ -86,7 +86,7 @@ impl Schema {
         self.document("linkml_json_schema", options)
     }
 
-    /// Generate a JSON-LD 1.1 context for the JSON data of the schema.
+    /// Generate a JSON-LD 1.1 context or frame for the JSON data of the schema.
     pub fn jsonld_context(&self, options: &JsonLdContextGeneratorOptions) -> Result<String> {
         self.document("linkml_jsonld_context", options)
     }

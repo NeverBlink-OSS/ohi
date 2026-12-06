@@ -2,6 +2,7 @@ package eu.neverblink.linkml.generator.jsonldcontext
 
 import eu.neverblink.linkml.generator.options.JsonLdContextGeneratorOptions
 import eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}
+import io.circe.Json
 import io.circe.parser.parse
 import org.eclipse.rdf4j.model.Model
 import org.eclipse.rdf4j.model.util.Models
@@ -117,7 +118,7 @@ class JsonLdContextGeneratorSpec extends AnyWordSpec, Matchers {
           |  B:
           |    attributes:
           |      x:
-          |        range: integer
+          |        range: date
           |      child:
           |        range: A
           |        inlined: true
@@ -136,7 +137,7 @@ class JsonLdContextGeneratorSpec extends AnyWordSpec, Matchers {
           |  B:
           |    attributes:
           |      x:
-          |        range: integer
+          |        range: date
           |""".stripMargin,
       )
       warnings should contain(
@@ -226,5 +227,59 @@ class JsonLdContextGeneratorSpec extends AnyWordSpec, Matchers {
       context should include("\"https://example.org/s/date\"")
       context should not include "\"ex:date\""
     }
+
+    "write a frame that embeds inlined objects down to the first cycle" in {
+      given SchemaView = schemaOf(orders)
+      val frame = frameOf(JsonLdContextGeneratorOptions(frame = true))
+      frame("@type") shouldBe Json.fromString("ex:Order")
+      frame("@omitGraph") shouldBe Json.True
+      val lines = frame("https://example.org/s/lines").hcursor
+      lines.get[String]("@embed") shouldBe Right("@always")
+      val parts = lines.downField("https://example.org/s/parts")
+      parts.get[String]("@embed") shouldBe Right("@always")
+      parts.keys.map(_.toSet) shouldBe Some(Set("@embed", "@omitDefault"))
+    }
+
+    "never embed references in a frame" in {
+      given SchemaView = schemaOf(
+        """  Book:
+          |    tree_root: true
+          |    attributes:
+          |      author:
+          |        range: Person
+          |  Person:
+          |    attributes:
+          |      id:
+          |        identifier: true
+          |        range: uri
+          |""".stripMargin,
+      )
+      val frame = frameOf(JsonLdContextGeneratorOptions(frame = true))
+      frame("https://example.org/s/author").hcursor.get[String]("@embed") shouldBe
+        Right("@never")
+    }
+
+    "refer to the context by its URL in a frame" in {
+      given SchemaView = schemaOf(orders)
+      val url = "https://example.org/s.context.jsonld"
+      val frame = frameOf(JsonLdContextGeneratorOptions(frame = true, contextUrl = Some(url)))
+      frame("@context") shouldBe Json.fromString(url)
+    }
+
+    "keep the list of a list document in a frame" in {
+      given SchemaView = schemaOf(
+        """  Thing:
+          |    tree_root: true
+          |    extensions:
+          |      tree_root_as: list
+          |    attributes:
+          |      name:
+          |""".stripMargin,
+      )
+      frameOf(JsonLdContextGeneratorOptions(frame = true))("@omitGraph") shouldBe Json.False
+    }
   }
+
+  private def frameOf(options: JsonLdContextGeneratorOptions)(using SchemaView): Map[String, Json] =
+    parse(JsonLdContextGenerator().serialize(options)).fold(throw _, identity).asObject.get.toMap
 }
