@@ -35,7 +35,7 @@ extern "C" {
 #endif
 
 /* Bumped whenever a change to the exported functions or to the options JSON breaks callers. */
-#define LINKML_ABI_VERSION 6
+#define LINKML_ABI_VERSION 7
 
 /* The ABI version this library was built with. Compare against LINKML_ABI_VERSION. */
 int linkml_abi_version(void);
@@ -90,6 +90,12 @@ char *linkml_java(long long handle, const char *options, char **error);
 char *linkml_rust(long long handle, const char *options, char **error);
 char *linkml_frictionless(long long handle, const char *options, char **error);
 char *linkml_docs(long long handle, const char *options, char **error);
+
+/* Generators that also say what they could not express. Like the generator without
+ * "_with_warnings", and on success *warnings gets a JSON array of GeneratorWarning
+ * (model/converter/shared.yaml): {"kind": ..., "places": [...]}. Release it with linkml_free. */
+char *linkml_jsonld_context_with_warnings(long long handle, const char *options, char **warnings,
+                                          char **error);
 
 /* Importers, deprecated: use the loaders below and linkml_serialize instead. Each takes a document
  * and returns an ImportResult in JSON: the LinkML schema it describes in "schema", and what could

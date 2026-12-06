@@ -839,6 +839,7 @@ body { background: var(--bg); }
 .panel--busy .report,
 .panel--busy .diagram,
 .panel--busy .md-page,
+.panel--busy .warnings,
 .panel--busy .file-tabs { opacity: 0.45; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -970,6 +971,20 @@ body { background: var(--bg); }
   transform-origin: 0 0;
   will-change: transform;
 }
+
+/* What a generator could not express, on the tab next to its output. */
+.warnings {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  margin: 0;
+  padding: 12px 16px 12px 32px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+.warnings li + li { margin-top: 6px; }
+.warnings strong { color: var(--text); font-weight: 600; }
 
 /* Shown instead of a diagram that is too big to draw, and for render failures. */
 .diagram-notice {

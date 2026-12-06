@@ -312,6 +312,7 @@ pub mod slots {
     pub type date_type = RustDateType;
     pub type default_prefix = String;
     pub type derived_attributes = bool;
+    pub type document = String;
     pub type enums_from_individuals = bool;
     pub type error_handling = ScalaErrorHandling;
     pub type expand_subproperty_of = bool;
@@ -321,6 +322,7 @@ pub mod slots {
     pub type handwritten_lib = bool;
     pub type imports = Vec<ImportMapping>;
     pub type input_format = RdfFormat;
+    pub type kind = String;
     pub type link_style = DocsLinkStyle;
     pub type metadata = Vec<MetadataSources>;
     pub type metadata_profile = OwlMetadataProfile;
@@ -339,6 +341,7 @@ pub mod slots {
     pub type page_title = DocsPageTitle;
     pub type path = String;
     pub type permissible_values = NameStyle;
+    pub type places = Vec<String>;
     pub type prefix = String;
     pub type prefixes = Vec<NamespacePrefix>;
     pub type properties = Vec<String>;
@@ -1031,6 +1034,41 @@ impl Default for FrictionlessGeneratorOptions {
             skip_classes_without_identifier: false,
             tree_root: None,
         }
+    }
+}
+
+/// What a generator with the `warns` extension produced: the document, and what it could not express.
+#[derive(Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize)]
+pub struct GeneratedDocument {
+    /// The generated document.
+    pub document: String,
+    /// One entry for each kind of thing that could not be expressed. Empty if all was.
+    pub warnings: Vec<GeneratorWarning>
+}
+
+impl GeneratedDocument {
+    /// A `GeneratedDocument` with the given required fields, and the optional ones set to `None`.
+    pub fn new(document: String, warnings: Vec<GeneratorWarning>) -> Self {
+        GeneratedDocument { document, warnings }
+    }
+}
+
+/// One kind of thing a generator could not express, and where it is in the schema.
+#[derive(Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize)]
+pub struct GeneratorWarning {
+    /// What could not be expressed, such as "Value of range Any".
+    pub kind: String,
+    /// The elements of the schema it is about, such as "Person.age".
+    #[serde(deserialize_with = "serde_utils::deserialize_primitive_list_or_single_value")]
+    pub places: Vec<String>
+}
+
+impl GeneratorWarning {
+    /// A `GeneratorWarning` with the given required fields, and the optional ones set to `None`.
+    pub fn new(kind: String, places: Vec<String>) -> Self {
+        GeneratorWarning { kind, places }
     }
 }
 

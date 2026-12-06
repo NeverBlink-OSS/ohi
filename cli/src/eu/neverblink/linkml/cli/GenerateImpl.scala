@@ -16,6 +16,7 @@ import eu.neverblink.linkml.generator.ossie.OssieGenerator
 import eu.neverblink.linkml.generator.owl.OwlGenerator
 import eu.neverblink.linkml.generator.options.JsonOutputFormat
 import eu.neverblink.linkml.generator.util.GeneratedHeader
+import eu.neverblink.linkml.generator.WarningGenerator
 import eu.neverblink.linkml.generator.rdfs.RdfsGenerator
 import eu.neverblink.linkml.generator.scala.ScalaGenerator
 import eu.neverblink.linkml.generator.pydantic.PydanticGenerator
@@ -157,7 +158,8 @@ object JsonLdContext extends StreamGenerate[JsonLdContextOptions] {
       out,
       WriterConfig.withIndentionStep(generatorOptions.indentationStep),
     )(using JsonLdContextDocument.codec)
-    document.warnings.foreach(w => printLine(s"Not expressible in JSON-LD: $w", toStderr = true))
+    WarningGenerator.lines(document.warnings)
+      .foreach(w => printLine(s"Not expressible in JSON-LD: $w", toStderr = true))
   }
 }
 

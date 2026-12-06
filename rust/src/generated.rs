@@ -14,6 +14,8 @@ pub use crate::options::DocsSlotLayout;
 pub use crate::options::ErDiagramGeneratorOptions;
 pub use crate::options::File;
 pub use crate::options::FrictionlessGeneratorOptions;
+pub use crate::options::GeneratedDocument;
+pub use crate::options::GeneratorWarning;
 pub use crate::options::GraphQlGeneratorOptions;
 pub use crate::options::JavaGeneratorOptions;
 pub use crate::options::JavaStyle;
@@ -156,6 +158,14 @@ impl Schema {
     /// `JSON.parse(text) as X` and dump it with `JSON.stringify(x)`.
     pub fn typescript(&self, options: &TypeScriptGeneratorOptions) -> Result<String> {
         self.document("linkml_typescript", options)
+    }
+
+    /// Like [`Schema::jsonld_context`], and also returns what it could not express.
+    pub fn jsonld_context_with_warnings(
+        &self,
+        options: &JsonLdContextGeneratorOptions,
+    ) -> Result<GeneratedDocument> {
+        self.document_with_warnings("linkml_jsonld_context_with_warnings", options)
     }
 }
 

@@ -7,6 +7,7 @@ import com.github.plokhotnyuk.jsoniter_scala.core.{
   WriterConfig,
   writeToArrayReentrant,
 }
+import eu.neverblink.linkml.generator.options.GeneratorWarning
 
 /** A JSON-LD context.
   *
@@ -62,7 +63,7 @@ final case class Frame(
 /** A generated context, or a frame with it.
   *
   * @param warnings
-  *   What the context can't express, one line per kind
+  *   What the context can't express
   * @param contextUrl
   *   URL of the context, written in the frame instead of the context
   * @param omitGraph
@@ -70,7 +71,7 @@ final case class Frame(
   */
 final case class JsonLdContextDocument(
     context: Context,
-    warnings: Seq[String],
+    warnings: Seq[GeneratorWarning],
     frame: Option[Frame] = None,
     contextUrl: Option[String] = None,
     omitGraph: Boolean = true,

@@ -466,6 +466,34 @@ fn jsonld_context() {
 }
 
 #[test]
+fn jsonld_context_with_warnings() {
+    let loaded = load(&schema(
+        "warns",
+        "
+classes:
+  Thing:
+    tree_root: true
+    attributes:
+      dropped:
+        alias: \"nope:dropped\"
+",
+    ));
+    let generated = loaded
+        .jsonld_context_with_warnings(&Default::default())
+        .unwrap();
+    assert_eq!(
+        generated.document,
+        loaded.jsonld_context(&Default::default()).unwrap()
+    );
+    assert_eq!(generated.warnings.len(), 1);
+    assert_eq!(generated.warnings[0].kind, "Key that isn't a valid term");
+    assert_eq!(
+        generated.warnings[0].places,
+        vec!["Thing.dropped ('nope:dropped')"]
+    );
+}
+
+#[test]
 fn every_other_generator() {
     let loaded = load(&person());
     assert!(loaded

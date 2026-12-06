@@ -28,7 +28,7 @@ __all__ = [
 ]
 
 # Bumped in lockstep with LinkMlNativeApi.abiVersion on the Scala side.
-_EXPECTED_ABI_VERSION = 6
+_EXPECTED_ABI_VERSION = 7
 
 _LIB_STEM = "libohi_linkml"
 
@@ -262,6 +262,27 @@ class Runtime:
             raise _failure(message, f"{function} failed without saying why")
         return text
 
+    def document_with_warnings(
+        self, function: str, handle: int, options: Mapping[str, Any] | None = None
+    ) -> tuple[str, list[dict[str, Any]]]:
+        """Call a generator that also returns what it could not express.
+
+        :param function: the exported name, e.g. ``linkml_jsonld_context_with_warnings``.
+        :return: the document, and one ``GeneratorWarning`` for each kind of warning.
+        :raises LinkMlError: if the library reported a failure.
+        """
+        warnings, error = _Chars(), _Chars()
+        result = getattr(self._lib, function)(
+            handle, _options(options), ctypes.byref(warnings), ctypes.byref(error)
+        )
+        # Take all three, so none leaks whichever way the call went.
+        message = self._take(error)
+        warnings_json = self._take(warnings)
+        text = self._take(result)
+        if text is None:
+            raise _failure(message, f"{function} failed without saying why")
+        return text, json.loads(warnings_json) if warnings_json else []
+
     def json_document(
         self, function: str, handle: int, options: Mapping[str, Any] | None = None
     ) -> Any:
@@ -360,7 +381,12 @@ class Runtime:
         self._lib.linkml_build_info.restype = _Chars
 
         # Imported here, since the generated module imports this one.
-        from ._generated import DOCUMENT_FUNCTIONS, IMPORT_FUNCTIONS, LOAD_FUNCTIONS
+        from ._generated import (
+            DOCUMENT_FUNCTIONS,
+            IMPORT_FUNCTIONS,
+            LOAD_FUNCTIONS,
+            WARNING_FUNCTIONS,
+        )
 
         # Importers take a document instead of a handle.
         for name in IMPORT_FUNCTIONS:
@@ -378,6 +404,11 @@ class Runtime:
         for name in (*DOCUMENT_FUNCTIONS, "linkml_lint", "linkml_serialize"):
             function = getattr(self._lib, name)
             function.argtypes = [handle, ctypes.c_char_p, chars_out]
+            function.restype = _Chars
+
+        for name in WARNING_FUNCTIONS:
+            function = getattr(self._lib, name)
+            function.argtypes = [handle, ctypes.c_char_p, chars_out, chars_out]
             function.restype = _Chars
 
         self._lib.linkml_free.argtypes = [_Chars]

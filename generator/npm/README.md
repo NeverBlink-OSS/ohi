@@ -93,7 +93,8 @@ generators, their options and the defaults are the functions of
 | `jsonSchema(options?)` | `string` | JSON Schema |
 | `shacl(options?)` | `string` | SHACL shapes, `ttl` (default) or `nt` |
 | `rdfs(options?)` | `string` | RDFS, `ttl` (default) or `nt` |
-| `jsonldContext(options?)` | `string` | JSON-LD 1.1 context |
+| `jsonldContext(options?)` | `string` | JSON-LD 1.1 context or frame |
+| `jsonldContextWithWarnings(options?)` | `GeneratedDocument` | the same, with `warnings`: what it can't express, as `{ kind, places }` |
 | `owl(options?)` | `string` | OWL 2 ontology, `ttl` (default) or `nt` |
 | `linkml(options?)` | `string` | derived/pruned LinkML schema |
 | `scala(options?)` | `Files` | filename → generated Scala |

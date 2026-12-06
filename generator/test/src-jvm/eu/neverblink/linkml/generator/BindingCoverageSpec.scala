@@ -95,6 +95,11 @@ class BindingCoverageSpec extends AnyWordSpec, Matchers {
       .flatMap(p => "(?m)^functions:\\n  (\\w+):".r.findAllMatchIn(os.read(p)).map(_.group(1)))
       .sorted
 
+  /** The generators with the `warns` extension, which have a `_with_warnings` variant. */
+  private def warningGenerators(root: os.Path): Int =
+    os.list(root / "model" / "converter" / "generator")
+      .count(p => "(?m)^    extensions:\\n      warns: true$".r.findFirstIn(os.read(p)).nonEmpty)
+
   /** The functions without a page on the docs site that shows their examples and options, which
     * `website/src/content/docs/<kind>s/<name>.mdx` does with `<Usage name="<function>" />`.
     */
@@ -143,7 +148,9 @@ class BindingCoverageSpec extends AnyWordSpec, Matchers {
       val targets = playgroundTargets(root)
       // The playground drives the JS API, so its target ids are the facade's method names.
       // `serialize` writes the schema back as it is, so it is no target.
-      val missing = jsMethods(root).filterNot(_ == "serialize").filterNot(targets)
+      val missing =
+        jsMethods(root).filterNot(_ == "serialize").filterNot(_.endsWith("WithWarnings"))
+          .filterNot(targets)
       withClue("add a target to ui/src/catalog/targets.ts, then run ./mill ui.check: ")(
         missing shouldBe empty,
       )
@@ -190,10 +197,10 @@ class BindingCoverageSpec extends AnyWordSpec, Matchers {
           "LinkMlCGenerators.scala",
       )
       // Generated from the options schema, so this catches a stale checked-in copy. An importer
-      // has two: itself and its loader.
+      // has two: itself and its loader. A generator with `warns` has two too.
       val exported = "@exported\\(\"(\\w+)\"\\)".r.findAllMatchIn(generated).size
       withClue("run ./mill-native nativelib.bindings and commit the result: ")(
-        exported shouldBe generators(root).size + 2 * importers(root).size,
+        exported shouldBe generators(root).size + warningGenerators(root) + 2 * importers(root).size,
       )
     }
 
@@ -202,7 +209,7 @@ class BindingCoverageSpec extends AnyWordSpec, Matchers {
       val generated = os.read(root / "python" / "ohi_linkml" / "_generated.py")
       val methods = "\\n    def (\\w+)\\(".r.findAllMatchIn(generated).size
       withClue("run ./mill-native nativelib.bindings and commit the result: ")(
-        methods shouldBe generators(root).size,
+        methods shouldBe generators(root).size + warningGenerators(root),
       )
     }
 

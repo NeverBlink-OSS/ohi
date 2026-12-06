@@ -1,7 +1,13 @@
 // The types of the catalog of everything the playground can run (see targets.ts and
 // importers.ts), and of the LinkML API's results that the UI shows.
 import type { Format as OhiFormat } from "@neverblink/ohi";
-import type { LinkMLApi, SchemaStats, SchemaValidationReport, SchemaView } from "../linkml";
+import type {
+  GeneratedDocument,
+  LinkMLApi,
+  SchemaStats,
+  SchemaValidationReport,
+  SchemaView,
+} from "../linkml";
 import type { OutputLang } from "../lib/editor.js";
 
 /** `fromLinkml` runs a generator over a LinkML schema; `toLinkml` runs an importer over a document in
@@ -28,7 +34,12 @@ export type { IssueLocation, SchemaIssue, SchemaValidationReport } from "../link
 /** The schema statistics, generated from model/schema-stats.yaml into linkml.d.ts. */
 export type { SchemaStats } from "../linkml";
 
-export type TargetResult = string | Record<string, string> | SchemaValidationReport | SchemaStats;
+export type TargetResult =
+  | string
+  | Record<string, string>
+  | SchemaValidationReport
+  | SchemaStats
+  | GeneratedDocument;
 
 /** The build info, generated from model/build-info.yaml into linkml.d.ts. */
 export type { BuildInfo } from "../linkml";
@@ -49,6 +60,9 @@ export interface Target extends Step {
    * `diagram` renders the result with Mermaid, behind a Diagram/Code tab pair. `page` renders it
    * as Markdown, with Home, Back and Forward buttons. `stats` renders the statistics as tables. */
   view?: "report" | "diagram" | "page" | "stats";
+  /** Whether `call` returns a `GeneratedDocument`: the text, and what the generator could not
+   * express, which the panel lists above it. */
+  warns?: boolean;
   /** Runs in the worker only. `api` is injected rather than imported so this module stays free of
    * the multi-MB Scala.js bundle, which the UI thread never loads. For a `page`, `page` is the path
    * of the page to show, such as `index.md`. */
