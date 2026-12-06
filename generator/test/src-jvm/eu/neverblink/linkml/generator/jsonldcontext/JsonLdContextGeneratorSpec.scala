@@ -259,6 +259,32 @@ class JsonLdContextGeneratorSpec extends AnyWordSpec, Matchers {
         Right("@never")
     }
 
+    "embed inlined objects in a frame for a slot that also takes references" in {
+      given SchemaView = schemaOf(
+        """  Person:
+          |    tree_root: true
+          |    attributes:
+          |      home:
+          |        any_of:
+          |          - range: uri
+          |          - range: Address
+          |        inlined: true
+          |  Address:
+          |    attributes:
+          |      street:
+          |""".stripMargin,
+      )
+      val options = JsonLdContextGeneratorOptions(frame = true)
+      val framed = JsonLdFrameIntegrationSpec.frameRdf(
+        turtle("""[ a ex:Person ; ex:home [ ex:street "Main" ] ] ."""),
+        JsonLdContextGenerator().serialize(options),
+      )
+      framed.hcursor.downField("home").get[String]("street") shouldBe Right("Main")
+      JsonLdContextGenerator().generate(options).warnings should contain(
+        "Slot with both references and inlined objects, framed as embedded (1): home (Person)",
+      )
+    }
+
     "refer to the context by its URL in a frame" in {
       given SchemaView = schemaOf(orders)
       val url = "https://example.org/s.context.jsonld"

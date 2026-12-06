@@ -618,19 +618,28 @@ private final class JsonLdContextBuilder(options: JsonLdContextGeneratorOptions)
 
   private var frameBudget = 10000
 
-  /** Embeds inlined objects down to the first cycle, and never embeds references. Keys are IRIs, as
-    * a term with a map container would read the frame as a map.
+  /** Embeds inlined objects down to the first cycle, and never embeds references. A slot with both
+    * embeds them all, so no inlined object is lost. Keys are IRIs, as a term with a map container
+    * would read the frame as a map.
     */
   private def frameProperties(classes: Seq[String], path: Set[Seq[String]]): Seq[(String, Frame)] =
-    positionTerms(classes).flatMap { (_, base) =>
+    positionTerms(classes).flatMap { (term, base) =>
       val key = base.entry match {
         case t: Entry.Term => t.id
         case Entry.Simple(id) => id
       }
       base.entry match {
-        case Entry.Term(_, Some("@id"), _, _, _, _) =>
+        case Entry.Term(_, Some("@id"), _, _, _, _) if base.ranges.isEmpty =>
           Some(key -> Frame(embed = Some("@never"), omitDefault = true))
         case _ if base.ranges.nonEmpty =>
+          base.entry match {
+            case Entry.Term(_, Some("@id"), _, _, _, _) =>
+              frameWarn(
+                s"$term (${classes.mkString(", ")})",
+                "Slot with both references and inlined objects, framed as embedded",
+              )
+            case _ =>
+          }
           val nested =
             if path.contains(base.ranges) || frameBudget <= 0 then Nil
             else {
