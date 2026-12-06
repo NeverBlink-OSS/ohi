@@ -45,7 +45,9 @@ private object JsonLdContextBuilder {
     * @param ranges
     *   Classes of the inlined objects in its values
     */
-  final case class Base(entry: Entry, ranges: Seq[String] = Nil)
+  final case class Base(entry: Entry, ranges: Seq[String] = Nil) {
+    override val hashCode: Int = scala.util.hashing.MurmurHash3.productHash(this)
+  }
 
   /** Classes of the objects at one place in a document, with their scoped terms. */
   final case class Position(classes: Seq[String], terms: Seq[(String, Base)])
@@ -406,10 +408,15 @@ private final class JsonLdContextBuilder(options: JsonLdContextGeneratorOptions)
   // Type-scoped terms of classes with a type designator
   private val typeScoped = mutable.LinkedHashMap.empty[String, mutable.LinkedHashMap[String, Base]]
 
+  private val positionTermsCache = mutable.HashMap.empty[Seq[String], Seq[(String, Base)]]
+
   /** Terms at a place with objects of `classes`. Where they disagree, the first wins, and a type
     * designator gets type-scoped terms.
     */
   private def positionTerms(classes: Seq[String]): Seq[(String, Base)] =
+    positionTermsCache.getOrElseUpdate(classes, positionTermsUncached(classes))
+
+  private def positionTermsUncached(classes: Seq[String]): Seq[(String, Base)] =
     positionVersions(classes).map { (key, byClass) =>
       val distinct = byClass.map(_._2).distinctBy(sameRdf)
       if distinct.sizeIs > 1 then {
@@ -592,12 +599,13 @@ private final class JsonLdContextBuilder(options: JsonLdContextGeneratorOptions)
       .sortBy(_._1)
   }
 
-  private def withoutEnumValues(context: Context): Context = {
-    val outer = enumValues.toMap
+  private val outerEnumValues = enumValues.toMap
+
+  private def withoutEnumValues(context: Context): Context =
     context.copy(entries = context.entries.map {
       case (key, t: Entry.Term) if readsEnumValues(t) =>
         val rest = t.context.get.entries.filterNot {
-          case (value, Entry.Simple(iri)) => outer.get(value).contains(iri)
+          case (value, Entry.Simple(iri)) => outerEnumValues.get(value).contains(iri)
           case _ => false
         }
         key -> t.copy(context = Option.when(rest.nonEmpty)(t.context.get.copy(entries = rest)))
@@ -605,7 +613,6 @@ private final class JsonLdContextBuilder(options: JsonLdContextGeneratorOptions)
         key -> t.copy(context = t.context.map(withoutEnumValues))
       case other => other
     })
-  }
 
   // Frame
 
@@ -644,8 +651,9 @@ private final class JsonLdContextBuilder(options: JsonLdContextGeneratorOptions)
   private lazy val frame: Frame = {
     if treeRoot.isEmpty then warn(sv.root.name, "Frame without a tree root")
     // The frame matches the root class everywhere, not only at the top
-    val nested = reachable.filterNot(rootClasses.contains).flatMap(termsOf).flatMap(_._2.ranges) ++
-      rootClasses.flatMap(termsOf).flatMap(_._2.ranges)
+    val roots = rootClasses.toSet
+    val nested = (reachable.filterNot(roots).flatMap(termsOf) ++ rootClasses.flatMap(termsOf))
+      .flatMap(_._2.ranges).toSet
     rootClasses.filter(nested.contains).foreach(
       frameWarn(_, "Tree root class inside other objects"),
     )
