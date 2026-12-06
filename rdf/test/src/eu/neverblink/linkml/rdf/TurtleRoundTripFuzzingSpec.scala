@@ -20,10 +20,11 @@ class TurtleRoundTripFuzzingSpec extends AnyWordSpec, Matchers, ScalaCheckProper
       prefixes: Seq[String],
       bufferSize: Int,
       write: RdfSink => Unit,
+      maxDepth: Int = TurtleWriter.DefaultMaxDepth,
   ): Seq[Triple] = {
     val out = new ByteArrayOutputStream
     val sink = new Utf8ByteSink(out)
-    val writer = new TurtleWriter(sink)
+    val writer = new TurtleWriter(sink, maxDepth)
     prefixes.zipWithIndex.foreach((name, i) => writer.namespace(s"p$i", name))
     write(writer)
     writer.finish()
@@ -55,6 +56,16 @@ class TurtleRoundTripFuzzingSpec extends AnyWordSpec, Matchers, ScalaCheckProper
             true
       }
     }
+
+    "read back blank nodes nested deeper than the limit, as the same graph" in {
+      forAll(Gen.listOf(statement), Gen.choose(1, 3)) { (statements, maxDepth) =>
+        val write = (sink: RdfSink) => statements.foreach(_(sink))
+        val pushed = new CollectingRdfSink
+        write(pushed)
+        // The labelled nodes' triples come after their statement, so the order differs
+        treeShaped(roundTrip(Nil, 256, write, maxDepth)) shouldBe treeShaped(pushed.triples)
+      }
+    }
   }
 }
 
@@ -78,6 +89,27 @@ object TurtleRoundTripFuzzingSpec {
 
   private val obj = triple.map(t => labeled(t.obj))
 
+  /** The triples about something other than an inline blank node or a list cell, each with those
+    * written out in full, and how many times each one occurs. Two documents with the same triples,
+    * in any order and with any labels for those nodes, give the same result.
+    */
+  private def treeShaped(triples: Seq[Triple]): Map[String, Int] = {
+    // Every other blank node is `labeled`
+    def isTree(node: Node) = node match {
+      case b: AnyBlankNode => !b.id.startsWith("b")
+      case _ => false
+    }
+    val bySubject = triples.groupBy(_.subj)
+    def show(node: Node): String = node match {
+      case r: Resource if isTree(r) =>
+        bySubject.getOrElse(r, Nil).map(t => s"${t.pred} ${show(t.obj)}").sorted
+          .mkString("[", "; ", "]")
+      case other => other.toString
+    }
+    triples.filterNot(t => isTree(t.subj)).map(t => s"${t.subj} ${t.pred} ${show(t.obj)}")
+      .groupMapReduce(identity)(_ => 1)(_ + _)
+  }
+
   /** Up to a few of `gen`, so that nesting does not blow up the size. */
   private def few[T](gen: Gen[T]): Gen[List[T]] = Gen.choose(0, 4).flatMap(Gen.listOfN(_, gen))
 
@@ -91,7 +123,8 @@ object TurtleRoundTripFuzzingSpec {
           inner => (s: RdfSink) => (subj: Resource) =>
             {
               inlineLabels += 1
-              val node = InlineBlankNode(s"inline#$inlineLabels")
+              // A valid label, as a node nested too deep is written with it
+              val node = InlineBlankNode(s"inline$inlineLabels")
               s.triple(subj, pred, node)
               inner.foreach(_(s)(node))
             }

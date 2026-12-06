@@ -21,4 +21,7 @@ final class StringSink extends CharSink {
   def append(c: Char): Unit = sb.append(c)
   def append(s: String): Unit = sb.append(s)
   def result: String = sb.toString
+
+  /** Empty the buffer, to use it again. */
+  def clear(): Unit = sb.setLength(0)
 }
