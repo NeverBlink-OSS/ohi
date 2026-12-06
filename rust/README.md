@@ -28,8 +28,7 @@ The crate finds the library at run time in this order:
 To use a library you already have, or to build offline, set `LINKML_SCALA_LIB` when building and
 turn off the `download` feature.
 
-The library takes calls from one thread only, so the crate makes them all from a thread of its own.
-Every function can be called from any thread, but the calls run one at a time.
+Every function can be called from any thread. The calls into the library run one at a time.
 
 See <https://linkml.ohi.dev/docs/rust-bindings/> for more.
 

@@ -69,8 +69,9 @@ object LinkMlNativeApi {
     *     names are in snake case, and a tree root override is a `tree_root` option of its own. The
     *     options of loading, linting and the importers are in snake case too.
     *   - 5: added `linkml_load_ossie`, `linkml_load_owl` and `linkml_serialize`.
+    *   - 6: any thread can call the library. `linkml_init_threads` does nothing.
     */
-  final val abiVersion: Int = 5
+  final val abiVersion: Int = 6
 
   private val schemas = new ConcurrentHashMap[_root_.java.lang.Long, SchemaView]()
 

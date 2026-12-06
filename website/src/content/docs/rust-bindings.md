@@ -51,7 +51,9 @@ The API follows the [Python bindings](/docs/python-bindings/#the-api):
 
 Reports, statistics and build info are `serde_json::Value`s, in the shape of the LinkML models in [`model/`](https://github.com/NeverBlink-OSS/ohi/tree/main/model).
 
-The library takes calls from one thread only, so the crate makes them all from a worker thread of its own. `Schema` is `Send` and `Sync`, and every function can be called from any thread, but the calls run one at a time.
+`Schema` is `Send` and `Sync`, and every function can be called from any thread. The calls into the library run one at a time.
+
+Calls run on the stack of the thread that makes them. A spawned thread's default 2 MiB is enough for the schemas we tested, including large ones like the CIM, but very deep `is_a` chains need more. Running out of stack crashes the process instead of returning an error. For such schemas, call from a thread with a bigger stack, such as one from `std::thread::Builder::new().stack_size(8 * 1024 * 1024)`.
 
 ## Building it yourself
 

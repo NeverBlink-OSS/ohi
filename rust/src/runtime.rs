@@ -1,16 +1,12 @@
 //! Loading the shared library, and calling into it.
 //!
-//! Scala Native cannot take calls from a thread it did not create, except from the thread that
-//! loaded the library (scala-native#4951). So one worker thread loads the library and makes every
-//! call, and the other threads hand it their calls through a channel.
+//! Any thread can call the library. The calls run one at a time.
 
 use std::env;
 use std::ffi::{c_char, c_int, c_longlong, CStr, CString};
-use std::panic::{self, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::ptr;
-use std::sync::{mpsc, OnceLock};
-use std::thread;
+use std::sync::OnceLock;
 
 use libloading::Library;
 use serde_json::Value;
@@ -18,10 +14,7 @@ use serde_json::Value;
 use crate::Error;
 
 /// Bumped in lockstep with `LinkMlNativeApi.abiVersion` on the Scala side.
-const EXPECTED_ABI_VERSION: c_int = 5;
-
-/// The stack of the worker. `linkml_init_threads` assumes 8 MiB, and the Rust default is 2 MiB.
-const STACK_SIZE: usize = 16 * 1024 * 1024;
+const EXPECTED_ABI_VERSION: c_int = 6;
 
 #[cfg(target_os = "macos")]
 const LIBRARY_NAME: &str = "libohi_linkml.dylib";
@@ -31,7 +24,6 @@ const LIBRARY_NAME: &str = "libohi_linkml.dll";
 const LIBRARY_NAME: &str = "libohi_linkml.so";
 
 type Out = *mut *mut c_char;
-type Job = Box<dyn FnOnce(&Api) + Send>;
 
 /// Where to look for the library, best guess first.
 fn candidates() -> Vec<PathBuf> {
@@ -89,71 +81,27 @@ pub(crate) fn runtime() -> crate::Result<&'static Runtime> {
         .map_err(Clone::clone)
 }
 
-/// The loaded library, and the worker thread that makes every call into it.
+/// The loaded library.
 pub(crate) struct Runtime {
-    jobs: mpsc::Sender<Job>,
+    api: Api,
     path: PathBuf,
 }
 
 impl Runtime {
     fn start(path: PathBuf) -> crate::Result<Runtime> {
-        let (jobs, queue) = mpsc::channel::<Job>();
-        let (ready, started) = mpsc::sync_channel(1);
-        let library = path.clone();
-        thread::Builder::new()
-            .name("linkml-scala".to_owned())
-            .stack_size(STACK_SIZE)
-            .spawn(move || {
-                let api = match Api::load(&library) {
-                    Ok(api) => api,
-                    Err(error) => {
-                        let _ = ready.send(Err(error));
-                        return;
-                    }
-                };
-                let _ = ready.send(Ok(()));
-                for job in queue {
-                    // A panic is reported to the caller by the dropped reply channel.
-                    let _ = panic::catch_unwind(AssertUnwindSafe(|| job(&api)));
-                }
-            })
-            .map_err(|error| {
-                Error::LinkMl(format!("Could not start the worker thread: {error}"))
-            })?;
-        started
-            .recv()
-            .unwrap_or_else(|_| Err(Error::LinkMl("The worker thread stopped".to_owned())))?;
-        Ok(Runtime { jobs, path })
-    }
-
-    /// Run `work` on the worker, and return its result here.
-    fn call<R: Send + 'static>(
-        &self,
-        work: impl FnOnce(&Api) -> crate::Result<R> + Send + 'static,
-    ) -> crate::Result<R> {
-        let (reply, result) = mpsc::sync_channel(1);
-        self.jobs
-            .send(Box::new(move |api| {
-                let _ = reply.send(work(api));
-            }))
-            .map_err(|_| Error::LinkMl("The worker thread stopped".to_owned()))?;
-        result.recv().unwrap_or_else(|_| {
-            Err(Error::LinkMl(
-                "The call into the library panicked".to_owned(),
-            ))
-        })
+        let api = Api::load(&path)?;
+        Ok(Runtime { api, path })
     }
 
     pub(crate) fn build_info(&self) -> crate::Result<Value> {
-        self.call(|api| {
-            let mut error = ptr::null_mut();
-            let result = unsafe { (api.build_info)(&mut error) };
-            let message = api.take(error);
-            let text = api.take(result).ok_or_else(|| {
-                Error::LinkMl(message.unwrap_or_else(|| "linkml_build_info failed".to_owned()))
-            })?;
-            parse(&text)
-        })
+        let api = &self.api;
+        let mut error = ptr::null_mut();
+        let result = unsafe { (api.build_info)(&mut error) };
+        let message = api.take(error);
+        let text = api.take(result).ok_or_else(|| {
+            Error::LinkMl(message.unwrap_or_else(|| "linkml_build_info failed".to_owned()))
+        })?;
+        parse(&text)
     }
 
     /// Load a schema from the file system. Returns its handle, 0 if it had fatal problems, and
@@ -163,12 +111,11 @@ impl Runtime {
         path: CString,
         options: Option<CString>,
     ) -> crate::Result<(i64, Value)> {
-        self.call(move |api| {
-            let (mut report, mut error) = (ptr::null_mut(), ptr::null_mut());
-            let handle =
-                unsafe { (api.load_file)(path.as_ptr(), opt(&options), &mut report, &mut error) };
-            api.loaded(handle, report, error)
-        })
+        let api = &self.api;
+        let (mut report, mut error) = (ptr::null_mut(), ptr::null_mut());
+        let handle =
+            unsafe { (api.load_file)(path.as_ptr(), opt(&options), &mut report, &mut error) };
+        api.loaded(handle, report, error)
     }
 
     /// Load a schema from memory, resolving imports against `imports`: the root by its `path`
@@ -180,35 +127,33 @@ impl Runtime {
         imports: Vec<(CString, CString)>,
         options: Option<CString>,
     ) -> crate::Result<(i64, Value)> {
-        self.call(move |api| {
-            let names: Vec<*const c_char> = imports.iter().map(|(name, _)| name.as_ptr()).collect();
-            let bodies: Vec<*const c_char> =
-                imports.iter().map(|(_, body)| body.as_ptr()).collect();
-            let count = c_int::try_from(imports.len())
-                .map_err(|_| Error::LinkMl("Too many imports".to_owned()))?;
-            let (mut report, mut error) = (ptr::null_mut(), ptr::null_mut());
-            let handle = unsafe {
-                (api.load_string)(
-                    opt(&path),
-                    opt(&schema),
-                    if count == 0 {
-                        ptr::null()
-                    } else {
-                        names.as_ptr()
-                    },
-                    if count == 0 {
-                        ptr::null()
-                    } else {
-                        bodies.as_ptr()
-                    },
-                    count,
-                    opt(&options),
-                    &mut report,
-                    &mut error,
-                )
-            };
-            api.loaded(handle, report, error)
-        })
+        let api = &self.api;
+        let names: Vec<*const c_char> = imports.iter().map(|(name, _)| name.as_ptr()).collect();
+        let bodies: Vec<*const c_char> = imports.iter().map(|(_, body)| body.as_ptr()).collect();
+        let count = c_int::try_from(imports.len())
+            .map_err(|_| Error::LinkMl("Too many imports".to_owned()))?;
+        let (mut report, mut error) = (ptr::null_mut(), ptr::null_mut());
+        let handle = unsafe {
+            (api.load_string)(
+                opt(&path),
+                opt(&schema),
+                if count == 0 {
+                    ptr::null()
+                } else {
+                    names.as_ptr()
+                },
+                if count == 0 {
+                    ptr::null()
+                } else {
+                    bodies.as_ptr()
+                },
+                count,
+                opt(&options),
+                &mut report,
+                &mut error,
+            )
+        };
+        api.loaded(handle, report, error)
     }
 
     /// Call a loader, such as `linkml_load_owl`: import a document and load the schema it
@@ -219,32 +164,31 @@ impl Runtime {
         document: CString,
         options: Option<CString>,
     ) -> crate::Result<(i64, Value, Value)> {
-        self.call(move |api| {
-            let load: LoadImported = api.symbol(function)?;
-            let (mut not_imported, mut report, mut error) =
-                (ptr::null_mut(), ptr::null_mut(), ptr::null_mut());
-            let handle = unsafe {
-                load(
-                    document.as_ptr(),
-                    opt(&options),
-                    &mut not_imported,
-                    &mut report,
-                    &mut error,
-                )
-            };
-            // Take all three, so none leaks whichever way the call went.
-            let message = api.take(error);
-            let report = api.take(report);
-            let not_imported = api.take(not_imported);
-            if let Some(message) = message {
-                return Err(failure(message));
-            }
-            Ok((
-                handle,
-                parse_or_empty(report)?,
-                parse_or_empty(not_imported)?,
-            ))
-        })
+        let api = &self.api;
+        let load: LoadImported = api.symbol(function)?;
+        let (mut not_imported, mut report, mut error) =
+            (ptr::null_mut(), ptr::null_mut(), ptr::null_mut());
+        let handle = unsafe {
+            load(
+                document.as_ptr(),
+                opt(&options),
+                &mut not_imported,
+                &mut report,
+                &mut error,
+            )
+        };
+        // Take all three, so none leaks whichever way the call went.
+        let message = api.take(error);
+        let report = api.take(report);
+        let not_imported = api.take(not_imported);
+        if let Some(message) = message {
+            return Err(failure(message));
+        }
+        Ok((
+            handle,
+            parse_or_empty(report)?,
+            parse_or_empty(not_imported)?,
+        ))
     }
 
     /// Call a function taking a handle and options, such as a generator, and return its document.
@@ -254,34 +198,32 @@ impl Runtime {
         handle: i64,
         options: Option<CString>,
     ) -> crate::Result<String> {
-        self.call(move |api| {
-            let generate: Document = api.symbol(function)?;
-            let mut error = ptr::null_mut();
-            let result = unsafe { generate(handle, opt(&options), &mut error) };
-            // Take both, so neither leaks whichever way the call went.
-            let message = api.take(error);
-            match api.take(result) {
-                Some(text) => Ok(text),
-                None => Err(failure(
-                    message.unwrap_or_else(|| format!("{function} failed")),
-                )),
-            }
-        })
+        let api = &self.api;
+        let generate: Document = api.symbol(function)?;
+        let mut error = ptr::null_mut();
+        let result = unsafe { generate(handle, opt(&options), &mut error) };
+        // Take both, so neither leaks whichever way the call went.
+        let message = api.take(error);
+        match api.take(result) {
+            Some(text) => Ok(text),
+            None => Err(failure(
+                message.unwrap_or_else(|| format!("{function} failed")),
+            )),
+        }
     }
 
     /// Release a schema handle. Releasing one that is already gone does nothing.
     pub(crate) fn close(&self, handle: i64) -> crate::Result<()> {
-        self.call(move |api| {
-            (api.close)(handle);
-            Ok(())
-        })
+        let api = &self.api;
+        (api.close)(handle);
+        Ok(())
     }
 }
 
 type Document = unsafe extern "C" fn(c_longlong, *const c_char, Out) -> *mut c_char;
 type LoadImported = unsafe extern "C" fn(*const c_char, *const c_char, Out, Out, Out) -> c_longlong;
 
-/// The library, and the functions that do not depend on a generator. Only used on the worker.
+/// The library, and the functions that do not depend on a generator.
 struct Api {
     library: Library,
     build_info: unsafe extern "C" fn(Out) -> *mut c_char,
@@ -303,7 +245,7 @@ struct Api {
 }
 
 impl Api {
-    /// Load the library on this thread, and claim this thread for the calls into it.
+    /// Load the library, and check it speaks the ABI of this crate.
     fn load(path: &Path) -> crate::Result<Api> {
         let library = unsafe { Library::new(path) }.map_err(|error| {
             Error::LinkMl(format!("Could not load {}: {error}", path.display()))
@@ -317,10 +259,6 @@ impl Api {
             library,
         };
 
-        // The library constructor recorded the stack bottom several frames below where the calls
-        // arrive from. Record it again from here.
-        let init_threads: extern "C" fn() -> c_int = api.symbol("linkml_init_threads")?;
-        init_threads();
         let abi_version: extern "C" fn() -> c_int = api.symbol("linkml_abi_version")?;
         let version = abi_version();
         if version != EXPECTED_ABI_VERSION {

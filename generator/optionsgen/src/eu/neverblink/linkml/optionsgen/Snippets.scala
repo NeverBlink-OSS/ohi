@@ -342,7 +342,6 @@ object Snippets {
       val (load, text) = byStep(examples)
       val body =
         s"""/* document is the text of ${input(function)}. */
-           |linkml_init_threads();
            |char *not_imported = NULL, *report = NULL, *error = NULL;
            |${Code.call(
             s"long long schema = ${function.loader.get.symbol}(",
@@ -372,8 +371,7 @@ object Snippets {
     } else {
       val result = resultName(function)
       val body =
-        s"""linkml_init_threads();
-           |char *report = NULL, *error = NULL;
+        s"""char *report = NULL, *error = NULL;
            |long long schema =
            |    linkml_load_file("$generatorInput", NULL, &report, &error);
            |${Code.call(
