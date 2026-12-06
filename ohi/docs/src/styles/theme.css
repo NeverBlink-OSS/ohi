@@ -1,16 +1,13 @@
-/* The ohi.dev look (ui/public/styles.css, from the ohi.dev tokens) on Starlight's variables, with the
-   amber of the ohi.dev hand as the accent. The same tokens as the LinkML docs, which set the
-   accent in blue instead. */
+/* Starlight in the look of ohi.dev: its fonts, colours and type sizes, from tokens.css. The --ohi-*
+   tokens switch with html[data-theme] themselves, so one mapping serves both themes. */
 
 /* The ohi.dev fonts, licensed under the OFL (fonts/OFL.txt), copied from ui/public/fonts by
-   astro.config.mjs. The ascent and descent overrides centre capitals in the line box, so text sits
-   in the middle of buttons and fields. With the font's own 80/20 split it sits about a pixel and a
-   half high. The paths carry the /docs base: public/ is published at the root of the bucket, which
-   is what /docs/ serves. */
-@font-face { font-family: 'LT Superior'; src: url('/docs/fonts/LTSuperior-Regular.woff2') format('woff2'); font-weight: 400; font-display: swap; ascent-override: 85%; descent-override: 15%; }
-@font-face { font-family: 'LT Superior'; src: url('/docs/fonts/LTSuperior-Medium.woff2') format('woff2'); font-weight: 500; font-display: swap; ascent-override: 85%; descent-override: 15%; }
-@font-face { font-family: 'LT Superior'; src: url('/docs/fonts/LTSuperior-SemiBold.woff2') format('woff2'); font-weight: 600; font-display: swap; ascent-override: 85%; descent-override: 15%; }
-@font-face { font-family: 'LT Superior'; src: url('/docs/fonts/LTSuperior-Bold.woff2') format('woff2'); font-weight: 700; font-display: swap; ascent-override: 85%; descent-override: 15%; }
+   astro.config.mjs. The paths carry the /docs base: public/ is published at the root of the
+   bucket, which is what /docs/ serves. */
+@font-face { font-family: 'LT Superior'; src: url('/docs/fonts/LTSuperior-Regular.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'LT Superior'; src: url('/docs/fonts/LTSuperior-Medium.woff2') format('woff2'); font-weight: 500; font-display: swap; }
+@font-face { font-family: 'LT Superior'; src: url('/docs/fonts/LTSuperior-SemiBold.woff2') format('woff2'); font-weight: 600; font-display: swap; }
+@font-face { font-family: 'LT Superior'; src: url('/docs/fonts/LTSuperior-Bold.woff2') format('woff2'); font-weight: 700; font-display: swap; }
 @font-face { font-family: 'Red Hat Mono'; src: url('/docs/fonts/RedHatMono-400.woff2') format('woff2'); font-weight: 400; font-display: swap; }
 @font-face { font-family: 'Red Hat Mono'; src: url('/docs/fonts/RedHatMono-500.woff2') format('woff2'); font-weight: 500; font-display: swap; }
 @font-face { font-family: 'Red Hat Mono'; src: url('/docs/fonts/RedHatMono-600.woff2') format('woff2'); font-weight: 600; font-display: swap; }
@@ -20,63 +17,322 @@
 @view-transition { navigation: auto; }
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 
-/* Dark mode */
+/* The type scale of ohi.dev, in px, and its line heights. */
 :root {
-  --sl-font: 'LT Superior';
-  --sl-font-mono: 'Red Hat Mono';
+  --ohi-fs-12: 12px;
+  --ohi-fs-13: 13px;
+  --ohi-fs-14: 14px;
+  --ohi-fs-15: 15px;
+  --ohi-fs-16: 16px;
+  --ohi-fs-18: 18px;
+  --ohi-fs-20: 20px;
+  --ohi-fs-22: 22px;
+  --ohi-fs-24: 24px;
+  --ohi-fs-36: 36px;
+  --ohi-lh-ui: 1.4;
+  --ohi-lh-text: 1.6;
+  --ohi-lh-heading: 1.2;
 
-  --sl-color-accent-low: #4a3204;
-  --sl-color-accent: #faa700;
-  --sl-color-accent-high: #ffca28;
+  /* The header of ohi.dev: 64 px high with 32 px at the sides, 56 px and 16 px on phones. */
+  --sl-nav-height: 3.5rem;
+  --sl-nav-pad-x: 1rem;
 
-  --sl-color-white: #ffffff;
-  --sl-color-gray-1: #e5e4e4;
-  --sl-color-gray-2: #cdd0d7;
-  --sl-color-gray-3: #a6acb8;
-  --sl-color-gray-4: #6e7585;
-  --sl-color-gray-5: #2c323e;
-  --sl-color-gray-6: #15181e;
-  --sl-color-black: #0a0b0e;
-
-  /* Flat like ohi.dev: the header and sidebar sit on the page color, set apart by a line */
-  --sl-color-bg-nav: var(--sl-color-black);
-  --sl-color-bg-sidebar: var(--sl-color-black);
-  --sl-color-bg-inline-code: #1e222a;
-  --sl-color-hairline: #262b36;
-  --sl-color-hairline-light: #2c323e;
+  /* The width of the "On this page" column, as the filter column of ohi.dev. */
+  --docs-toc-width: 16rem;
 }
 
-/* Light mode */
-:root[data-theme='light'] {
-  --sl-color-accent-low: #ffecbf;
-  --sl-color-accent: #b55e19;
-  --sl-color-accent-high: #7a3e0f;
-
-  --sl-color-white: #13203a;
-  --sl-color-gray-1: #1f2b45;
-  --sl-color-gray-2: #2e3a52;
-  --sl-color-gray-3: #545e73;
-  --sl-color-gray-4: #7a8296;
-  --sl-color-gray-5: #c8cdd8;
-  --sl-color-gray-6: #eceff5;
-  --sl-color-gray-7: #f5f7fb;
-  --sl-color-black: #ffffff;
-
-  --sl-color-bg-nav: var(--sl-color-black);
-  --sl-color-bg-sidebar: var(--sl-color-black);
-  --sl-color-bg-inline-code: #eff2fa;
-  --sl-color-hairline: #e1e5ee;
-  --sl-color-hairline-light: #e1e5ee;
+@media (min-width: 48rem) {
+  :root {
+    --sl-nav-height: 4rem;
+    --sl-nav-pad-x: 2rem;
+  }
 }
 
-/* Headings set like the landing page */
-.sl-markdown-content :is(h1, h2, h3, h4),
-h1#_top {
-  letter-spacing: -0.02em;
+/* Starlight's line height for the text, 1.6 as set below, not the 1.4 of the controls of ohi.dev
+   that tokens.css sets on the body. */
+body {
+  line-height: var(--sl-line-height);
 }
 
-/* No line before the theme toggle, as on the landing page: the GitHub button and the toggle have
-   borders already */
-.header .social-icons::after {
-  display: none;
+/* The scrollbar's room is kept on pages that don't scroll too, as on the rest of ohi.dev, so the
+   header sits in the same place everywhere. */
+html {
+  scrollbar-gutter: stable;
+}
+
+/* The logo and the header's end sit where they do on the rest of ohi.dev: in its container,
+   1264 px wide with 32 px at the sides, and centred. The header is fixed, so 100% is the width of
+   the page without the scrollbar. Phones keep Starlight's room for the menu button at the end. */
+.page > header.header {
+  padding-inline-start: max(var(--sl-nav-pad-x), calc((100% - 1264px) / 2 + 32px));
+}
+
+@media (min-width: 50rem) {
+  .page > header.header {
+    padding-inline-end: max(var(--sl-nav-pad-x), calc((100% - 1264px) / 2 + 32px));
+  }
+}
+
+:root,
+:root[data-theme='light'],
+:root[data-theme='dark'] {
+  --sl-font: var(--ohi-font-ui);
+  --sl-font-mono: var(--ohi-font-mono);
+
+  /* Starlight's grey scale runs from the strongest text (white) to the page (black). */
+  --sl-color-white: var(--ohi-text);
+  --sl-color-gray-1: var(--ohi-text);
+  --sl-color-gray-2: var(--ohi-text);
+  --sl-color-gray-3: var(--ohi-text-2);
+  --sl-color-gray-4: var(--ohi-border-strong);
+  --sl-color-gray-5: var(--ohi-border);
+  --sl-color-gray-6: var(--ohi-subtle);
+  --sl-color-gray-7: var(--ohi-subtle);
+  --sl-color-black: var(--ohi-bg);
+
+  --sl-color-accent-low: var(--ohi-chip-bg);
+  --sl-color-accent: var(--ohi-link);
+  --sl-color-accent-high: var(--ohi-link);
+  --sl-color-text-accent: var(--ohi-link);
+  --sl-color-text-invert: var(--ohi-on-primary);
+  --sl-color-bg-nav: var(--ohi-bg);
+  --sl-color-bg-sidebar: var(--ohi-bg);
+  --sl-color-bg-inline-code: var(--ohi-subtle);
+  --sl-color-hairline-light: var(--ohi-border);
+  --sl-color-hairline: var(--ohi-border);
+  --sl-color-hairline-shade: var(--ohi-border);
+
+  /* The type scale of ohi.dev: 16 px text at 1.6, headings at 1.2. */
+  --sl-text-h1: 2.25rem;
+  --sl-text-h2: 1.5rem;
+  --sl-text-h3: 1.1875rem;
+  --sl-text-h4: 1.0625rem;
+  --sl-text-h5: 1rem;
+  --sl-line-height: 1.6;
+  --sl-line-height-headings: 1.2;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ohi-focus);
+  outline-offset: 2px;
+}
+
+/* From 800 px, the sidebar and the content sit together in the container of ohi.dev, 1264 px wide
+   and centred like the logo above them: the sidebar at its start and the content next to it, not
+   centred in the rest of the page. From 1152 px, "On this page" is a column at the container's
+   end, under the theme switch. Below 1264 px the container is the page. */
+@media (min-width: 50rem) {
+  /* As the search and browse pages of ohi.dev: the sidebar's text starts under the logo, 32 px
+     into the container, and is 256 px wide, then a 48 px gap and the content. */
+  :root {
+    --sl-sidebar-width: 19rem;
+    --sl-sidebar-pad-x: 1.5rem;
+    --sl-content-pad-x: 2rem;
+    --sl-content-width: 56rem;
+  }
+
+  .sidebar-pane {
+    inset-inline-start: max(0px, calc((100% - 1264px) / 2));
+  }
+
+  :root[data-has-sidebar] .main-frame {
+    padding-inline: calc(max(0px, calc((100% - 1264px) / 2)) + var(--sl-sidebar-width))
+      max(0px, calc((100% - 1264px) / 2));
+  }
+
+  .content-panel .sl-container {
+    margin-inline: 0;
+  }
+
+  /* The line under the title ends with the content. */
+  .content-panel {
+    max-width: calc(var(--sl-content-width) + 2 * var(--sl-content-pad-x));
+  }
+}
+
+@media (min-width: 72rem) {
+  .right-sidebar-container {
+    width: var(--docs-toc-width);
+  }
+
+  .right-sidebar {
+    width: var(--docs-toc-width);
+  }
+
+  .right-sidebar-panel .sl-container {
+    width: auto;
+    max-width: none;
+  }
+
+  :root[data-has-sidebar][data-has-toc] .main-pane {
+    width: calc(100% - var(--docs-toc-width));
+  }
+}
+
+/* The phone menu button, as on ohi.dev: an icon, no filled circle. */
+button.sl-menu-button {
+  background-color: transparent;
+  color: var(--ohi-text);
+  box-shadow: none;
+}
+
+/* The sidebars' own scrollbars, thin and in the colour of the borders, not the browser's wide grey
+   one between the sidebar and the content. */
+.sidebar-pane,
+.right-sidebar {
+  scrollbar-width: thin;
+  scrollbar-color: var(--ohi-border-strong) transparent;
+}
+
+/* Sidebar: groups as the section headings of ohi.dev, the current page as a chip. */
+.sidebar-content .large {
+  font-size: var(--ohi-fs-15);
+  font-weight: 600;
+  color: var(--ohi-text);
+}
+
+.sidebar-content a {
+  border-radius: var(--ohi-radius-icon);
+  font-size: var(--ohi-fs-15);
+  color: var(--ohi-text);
+}
+
+.sidebar-content a:hover {
+  color: var(--ohi-link);
+}
+
+.sidebar-content a[aria-current='page'],
+.sidebar-content a[aria-current='page']:hover,
+.sidebar-content a[aria-current='page']:focus {
+  background-color: var(--ohi-chip-bg);
+  color: var(--ohi-chip-text);
+  font-weight: 600;
+}
+
+/* On this page */
+starlight-toc h2,
+mobile-starlight-toc .toggle {
+  font-size: var(--ohi-fs-15);
+  font-weight: 600;
+  color: var(--ohi-text);
+}
+
+starlight-toc a {
+  color: var(--ohi-text-2);
+  font-size: var(--ohi-fs-14);
+}
+
+starlight-toc a:hover,
+starlight-toc a[aria-current='true'] {
+  color: var(--ohi-link);
+}
+
+/* Page title and text */
+.content-panel h1 {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ohi-text);
+}
+
+.sl-markdown-content :is(h2, h3, h4, h5) {
+  font-weight: 600;
+  color: var(--ohi-text);
+}
+
+/* Links as on ohi.dev: the link colour, underlined on hover. */
+.sl-markdown-content a:not(:where(.not-content *)) {
+  color: var(--ohi-link);
+  text-decoration: none;
+}
+
+.sl-markdown-content a:not(:where(.not-content *)):hover {
+  text-decoration: underline;
+}
+
+.sl-markdown-content code:not(:where(.not-content *)) {
+  padding: 0.1em 0.35em;
+  border: 1px solid var(--ohi-border);
+  border-radius: var(--ohi-radius-badge);
+  background: var(--ohi-subtle);
+  color: var(--ohi-text);
+  font-size: 0.875em;
+}
+
+.sl-markdown-content pre code:not(:where(.not-content *)) {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: inherit;
+}
+
+.sl-markdown-content th {
+  color: var(--ohi-text-2);
+  font-size: var(--ohi-fs-14);
+  font-weight: 500;
+}
+
+/* Code blocks as the command box of ohi.dev: rounded, in its colours. */
+.expressive-code {
+  --ec-brdRad: var(--ohi-radius-command);
+}
+
+/* Asides and buttons in the colours of ohi.dev. */
+.sl-link-button.primary {
+  border-color: var(--ohi-primary);
+  border-radius: var(--ohi-radius-pill);
+  background-color: var(--ohi-primary);
+  color: var(--ohi-on-primary);
+  font-weight: 600;
+}
+
+.sl-link-button.secondary {
+  border-radius: var(--ohi-radius-pill);
+}
+
+.sl-link-card {
+  border-color: var(--ohi-border);
+  border-radius: var(--ohi-radius-card);
+  box-shadow: none;
+}
+
+.sl-link-card:hover {
+  border-color: var(--ohi-border-strong);
+  background: var(--ohi-subtle);
+}
+
+/* Search: the field as the one in the header of ohi.dev. */
+@media (min-width: 50rem) {
+  site-search button[data-open-modal] {
+    height: 40px;
+    padding-inline: 14px 10px;
+    border: 1px solid var(--ohi-border-strong);
+    border-radius: var(--ohi-radius-field);
+    background: var(--ohi-raised);
+    color: var(--ohi-text-2);
+    font-size: var(--ohi-fs-16);
+  }
+
+  site-search button[data-open-modal]:hover {
+    border-color: var(--ohi-text-2);
+    color: var(--ohi-text);
+  }
+
+  site-search button[data-open-modal] > kbd {
+    display: inline-flex;
+    align-items: center;
+    height: 24px;
+    padding: 0 7px;
+    border: 1px solid var(--ohi-border);
+    border-radius: var(--ohi-radius-badge);
+    background: transparent;
+    color: var(--ohi-text-2);
+    font-size: var(--ohi-fs-13);
+    font-weight: 500;
+  }
+}
+
+site-search dialog {
+  border-color: var(--ohi-border);
+  border-radius: var(--ohi-radius-card);
+  background-color: var(--ohi-bg);
 }
