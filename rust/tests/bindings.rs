@@ -410,7 +410,7 @@ fn build_info_describes_the_library() {
     assert!(!info["linkml_scala_version"].as_str().unwrap().is_empty());
     assert!(info["scala_version"].as_str().unwrap().starts_with("3."));
     assert_eq!("SCALA_NATIVE", info["platform"]);
-    assert_eq!(6, info["abi_version"]);
+    assert_eq!(7, info["abi_version"]);
 }
 
 // Generators
