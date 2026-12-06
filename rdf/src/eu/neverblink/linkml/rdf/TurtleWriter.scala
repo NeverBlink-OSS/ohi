@@ -1,6 +1,6 @@
 package eu.neverblink.linkml.rdf
 
-import eu.neverblink.linkml.rdf.io.CharSink
+import eu.neverblink.linkml.rdf.io.{CharSink, StringSink}
 
 import scala.compiletime.uninitialized
 
@@ -12,7 +12,8 @@ import scala.compiletime.uninitialized
   *   - `a` for `rdf:type` in the predicate position.
   *   - `;` when the triple repeats the previous subject, `,` when it repeats the subject and the
   *     predicate.
-  *   - `[ ... ]` for [[InlineBlankNode]] objects, nested to any depth.
+  *   - `[ ... ]` for [[InlineBlankNode]] objects, up to `maxDepth` levels deep. A deeper one is
+  *     written as `_:id` instead, and its triples follow the statement as statements of their own.
   *   - `( ... )` for the RDF lists pushed through [[list]].
   *   - Bare `1`, `-2.5`, `1.0e6` and `true` for XSD literals whose lexical form is already a Turtle
   *     number or boolean token, and `"""..."""` for strings containing newlines.
@@ -22,9 +23,16 @@ import scala.compiletime.uninitialized
   *
   * Single-use and not thread-safe. Call [[finish]] exactly once at the end - the last statement has
   * no terminating `.` until you do.
+  *
+  * @param maxDepth
+  *   How many `[ ... ]` and `( ... )` an inline blank node may be nested in, its own included. A
+  *   list may still be one level deeper, with members that are written as `_:id`.
   */
-final class TurtleWriter(out: CharSink) extends RdfSink {
+final class TurtleWriter(out: CharSink, maxDepth: Int = TurtleWriter.DefaultMaxDepth)
+    extends RdfSink {
   import TurtleWriter.*
+
+  require(maxDepth >= 1, s"maxDepth must be at least 1, not $maxDepth")
 
   /** Declared prefixes, in declaration order.
     */
@@ -44,6 +52,13 @@ final class TurtleWriter(out: CharSink) extends RdfSink {
   private var frames = new Array[Frame](8)
   private var depth = 0
 
+  /** Writes the inline blank nodes nested deeper than [[maxDepth]], as statements of their own.
+    * Created when first needed. What it writes is kept in [[deferredOut]] until the statement that
+    * references them ends.
+    */
+  private var deferred: TurtleWriter = uninitialized
+  private var deferredOut: StringSink = uninitialized
+
   private var wroteDirectives = false
   private var hadDirectives = false
   private var wroteStatement = false
@@ -60,12 +75,15 @@ final class TurtleWriter(out: CharSink) extends RdfSink {
     baseIri = iri
   }
 
-  def triple(subj: Resource, pred: Iri, obj: Node): Unit = {
-    position(subj, pred)
-    writeObject(obj)
-  }
+  def triple(subj: Resource, pred: Iri, obj: Node): Unit =
+    if (isDeferred(subj)) deferred.triple(subj, pred, obj)
+    else {
+      position(subj, pred)
+      writeObject(obj)
+    }
 
   override def list(subj: Resource, pred: Iri, values: Seq[Node]): Unit = {
+    if (isDeferred(subj)) return deferred.list(subj, pred, values)
     position(subj, pred)
     if (values.isEmpty) {
       out.append("()")
@@ -89,6 +107,7 @@ final class TurtleWriter(out: CharSink) extends RdfSink {
     * without a subject, so that the triples of an inline member are written inside it.
     */
   override def beginList(subj: Resource, pred: Iri): Unit = {
+    if (isDeferred(subj)) return deferred.beginList(subj, pred)
     position(subj, pred)
     out.appendAscii('(')
     push(null)
@@ -96,6 +115,7 @@ final class TurtleWriter(out: CharSink) extends RdfSink {
   }
 
   override def listMember(value: Node): Unit = {
+    if (deferredHasList) return deferred.listMember(value)
     val list = innermostList("listMember")
     closeAbove(list)
     newlineIndent(list + 1)
@@ -104,6 +124,7 @@ final class TurtleWriter(out: CharSink) extends RdfSink {
   }
 
   override def endList(): Unit = {
+    if (deferredHasList) return deferred.endList()
     val list = innermostList("endList")
     closeAbove(list)
     if (frames(list).members > 0) newlineIndent(list)
@@ -117,12 +138,19 @@ final class TurtleWriter(out: CharSink) extends RdfSink {
     *   The calling method, for the error message if no list is open
     */
   private def innermostList(what: String): Int = {
+    val list = innermostListOrNone
+    if (list < 0) throw new IllegalStateException(s"Cannot call $what without beginList")
+    list
+  }
+
+  /** The index of the innermost open list frame, or -1 if no list is open. */
+  private def innermostListOrNone: Int = {
     var i = depth - 1
     while (i >= 0) {
       if (frames(i).isList) return i
       i -= 1
     }
-    throw new IllegalStateException(s"Cannot call $what without beginList")
+    -1
   }
 
   override def finish(): Unit = {
@@ -159,8 +187,16 @@ final class TurtleWriter(out: CharSink) extends RdfSink {
       val f = frames(frame)
       if (f.pred != null && sameIri(f.pred, pred)) out.append(" ,")
       else {
-        if (f.pred != null) out.append(" ;")
-        newlineIndent(frame + 1)
+        if (f.pred != null) {
+          out.append(" ;")
+          newlineIndent(frame + 1)
+        } else if (frame == 0) {
+          // The first triple of a deferred node: its subject is only written now, so that a node
+          // without triples is left out rather than written as a statement without a predicate.
+          out.appendAscii('\n')
+          writeResource(f.subj)
+          out.appendAscii(' ')
+        } else newlineIndent(frame + 1)
         writePredicate(pred)
         f.pred = pred
       }
@@ -266,13 +302,48 @@ final class TurtleWriter(out: CharSink) extends RdfSink {
       out.appendAscii(']')
     }
 
-  /** Terminate the statement in progress, if any. */
+  /** Terminate the statement in progress, if any, and write the deferred nodes it references. */
   private def closeStatement(): Unit =
     if (depth > 0) {
       closeAbove(0)
       depth = 0
-      out.append(" .\n")
+      // Only a deferred node without triples has no predicate, and nothing was written for it.
+      if (frames(0).pred != null) out.append(" .\n")
+      if (deferred != null) {
+        deferred.closeStatement()
+        out.append(deferredOut.result)
+        deferredOut.clear()
+      }
     }
+
+  // Deferred nodes
+
+  /** Whether `subj` belongs to a node that was nested too deep, so its triples go to [[deferred]].
+    */
+  private def isDeferred(subj: Resource): Boolean =
+    deferred != null && (deferred.openFrame(subj) >= 0 || deferred.isDeferred(subj))
+
+  /** Whether the innermost open list is in [[deferred]]. Lists are ended in the reverse order they
+    * were begun, so a list that a deferred node begins is ended before any of this writer's own.
+    */
+  private def deferredHasList: Boolean =
+    deferred != null && (deferred.innermostListOrNone >= 0 || deferred.deferredHasList)
+
+  /** Write `node`, an object nested deeper than [[maxDepth]], as `_:id`, and start a statement for
+    * its triples in [[deferred]].
+    */
+  private def defer(node: InlineBlankNode): Unit = {
+    writeResource(node)
+    if (deferred == null) {
+      deferredOut = new StringSink
+      deferred = new TurtleWriter(deferredOut, maxDepth)
+      deferred.wroteDirectives = true
+      deferred.shortenNamespaces = shortenNamespaces
+      deferred.shortenPrefixes = shortenPrefixes
+    }
+    deferred.closeStatement()
+    deferred.push(node)
+  }
 
   private def newlineIndent(level: Int): Unit = {
     out.appendAscii('\n')
@@ -291,8 +362,12 @@ final class TurtleWriter(out: CharSink) extends RdfSink {
         throw new IllegalStateException(
           s"Inline blank node _:${inline.id} is referenced twice: it may have only one reference",
         )
-      out.appendAscii('[')
-      push(inline)
+      // `depth` counts the statement's subject, so it is the depth the node would be written at
+      if (depth > maxDepth) defer(inline)
+      else {
+        out.appendAscii('[')
+        push(inline)
+      }
     case res: Resource => writeResource(res)
     case lit: Literal => writeLiteral(lit)
     case lit: LanguageLiteral =>
@@ -386,6 +461,9 @@ final class TurtleWriter(out: CharSink) extends RdfSink {
 }
 
 object TurtleWriter {
+
+  /** The default `maxDepth`. The generators' output is rarely nested more than four levels. */
+  val DefaultMaxDepth = 8
 
   /** One open predicate-object list.
     */
