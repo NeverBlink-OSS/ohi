@@ -63,6 +63,9 @@ private final class JsonLdContextBuilder(options: JsonLdContextGeneratorOptions)
   // Places of each kind of warning
   private val warnings = mutable.LinkedHashMap.empty[String, mutable.LinkedHashSet[String]]
 
+  // Only what a frame can't turn back into JSON
+  private def frameWarn(where: String, kind: String): Unit = if options.frame then warn(where, kind)
+
   private def warn(where: String, kind: String): Unit =
     warnings.getOrElseUpdate(kind, mutable.LinkedHashSet.empty) += where
 
@@ -129,6 +132,16 @@ private final class JsonLdContextBuilder(options: JsonLdContextGeneratorOptions)
     }
 
   private def term(where: String, key: String, av: AttributeView): Base = {
+    val base = termWithoutSet(where, key, av)
+    // @set keeps lists of one value as lists when compacting
+    base.entry match {
+      case t: Entry.Term if av.slotView.slot.multivalued && t.container.isEmpty =>
+        base.copy(entry = t.copy(container = Some("@set")))
+      case _ => base
+    }
+  }
+
+  private def termWithoutSet(where: String, key: String, av: AttributeView): Base = {
     val slot = av.slotView
     if slot.slot.identifier then Base(identifier(where, av))
     else if slot.slot.designatesType then Base(Entry.Simple("@type"))
@@ -149,9 +162,11 @@ private final class JsonLdContextBuilder(options: JsonLdContextGeneratorOptions)
         tav.subjectType match {
           case SubjectType.base =>
             warn(where, "String identifier without its literal value")
+            frameWarn(where, "String identifier or reference, framed as a full IRI")
           case _: SubjectType.implicitPrefix =>
             warn(where, "Identifier with an implicit prefix")
-          case _ =>
+          case SubjectType.curie =>
+          case _ => frameWarn(where, "URI, framed as a CURIE")
         }
         Entry.Simple("@id")
       case _ => Entry.Simple("@id")
@@ -174,6 +189,7 @@ private final class JsonLdContextBuilder(options: JsonLdContextGeneratorOptions)
         val tv = tav.typeView
         if !tv.isUnion && (tv.runtimeType eq LocalizedTextType) then {
           if slot.slot.multivalued then warn(where, "List of language maps")
+          frameWarn(where, "Text without a language, framed as @none")
           Base(Entry.Term(iri, container = Some("@language")))
         } else Base(literalOrIri(where, key, iri, tav.subjectType, tv))
       case EnumAttributeView(_, _, ev) =>
@@ -184,7 +200,13 @@ private final class JsonLdContextBuilder(options: JsonLdContextGeneratorOptions)
       case ClassReferenceAttributeView(_, _, _, id) =>
         val reference = id.subjectType match {
           case implicitPrefix: SubjectType.implicitPrefix => implicitPrefix
-          case _ => SubjectType.uri
+          case SubjectType.base =>
+            frameWarn(where, "String identifier or reference, framed as a full IRI")
+            SubjectType.curie
+          case SubjectType.curie => SubjectType.curie
+          case _ =>
+            frameWarn(where, "URI, framed as a CURIE")
+            SubjectType.curie
         }
         Base(literalOrIri(where, key, iri, reference, id.typeView))
       case ClassInlineAttributeView(_, _, cv, inlineType) =>
@@ -226,12 +248,20 @@ private final class JsonLdContextBuilder(options: JsonLdContextGeneratorOptions)
             Entry.Term(iri)
           }
         }
-      case _ => Entry.Term(iri, `type` = Some("@id"))
+      case other =>
+        if other != SubjectType.curie then frameWarn(where, "URI, framed as a CURIE")
+        Entry.Term(iri, `type` = Some("@id"))
     }
 
   private def datatype(where: String, tv: TypeView): Option[String] = {
     if tv.runtimeType eq DecimalType then warn(where, "Decimal, written as \"1.5E0\"^^xsd:decimal")
-    Option.when(tv.uriStr != XsdString)(tv.uriStr)
+    tv.runtimeType match {
+      case FloatType | DoubleType | DecimalType =>
+        frameWarn(where, "Float, double or decimal, framed under the slot IRI")
+      case _ =>
+    }
+    // JSON-LD gives JSON integers and booleans these datatypes, and compacts them only uncoerced
+    Option.when(tv.uriStr != XsdString && !NativeTypes.contains(Some(tv.uriStr)))(tv.uriStr)
   }
 
   private def enumValues(where: String, ev: EnumView): Context =
@@ -282,6 +312,9 @@ private final class JsonLdContextBuilder(options: JsonLdContextGeneratorOptions)
         }
         if others.nonEmpty && !(native && keepsNative) then
           warn(where, "Slot with conflicting ranges")
+        // A coerced term doesn't match a number or boolean when framing
+        if others.nonEmpty && stringType.nonEmpty then
+          frameWarn(where, "Number or boolean in a slot with coerced strings")
         forStrings.getOrElse(Entry.Term(iri))
     }
     entry match {
@@ -341,8 +374,13 @@ private final class JsonLdContextBuilder(options: JsonLdContextGeneratorOptions)
     */
   private val (sameRdf: Map[Base, Int], contested: Set[String]) = {
     val all = versions.values.flatten.toSeq.distinct
+    // An alias of @type only goes where a class has it, or the alias names every @type
     def contestedBy(ids: Map[Base, Int]): Set[String] =
-      versions.collect { case (k, v) if v.map(ids).distinct.sizeIs > 1 => k }.toSet
+      versions.collect {
+        case (k, v)
+            if v.map(ids).distinct.sizeIs > 1 || v.exists(_.entry == Entry.Simple("@type")) =>
+          k
+      }.toSet
     def numbered[K](keyOf: Base => K): Map[Base, Int] = {
       val numbers = mutable.HashMap.empty[K, Int]
       all.map(b => b -> numbers.getOrElseUpdate(keyOf(b), numbers.size)).toMap
@@ -437,6 +475,10 @@ private final class JsonLdContextBuilder(options: JsonLdContextGeneratorOptions)
   }
 
   // The document
+
+  // Every place, so that type-scoped terms are complete before the class terms are written
+  (rootClasses +: reachable.flatMap(termsOf).map(_._2.ranges).filter(_.nonEmpty)).distinct
+    .foreach(positionTerms)
 
   private val terms: Seq[(String, Entry)] = {
     val root = positionTerms(rootClasses)
@@ -538,6 +580,52 @@ private final class JsonLdContextBuilder(options: JsonLdContextGeneratorOptions)
     })
   }
 
+  // Frame
+
+  private var frameBudget = 10000
+
+  /** Embeds inlined objects down to the first cycle, and never embeds references. Keys are IRIs, as
+    * a term with a map container would read the frame as a map.
+    */
+  private def frameProperties(classes: Seq[String], path: Set[Seq[String]]): Seq[(String, Frame)] =
+    positionTerms(classes).flatMap { (_, base) =>
+      val key = base.entry match {
+        case t: Entry.Term => t.id
+        case Entry.Simple(id) => id
+      }
+      base.entry match {
+        case Entry.Term(_, Some("@id"), _, _, _, _) =>
+          Some(key -> Frame(embed = Some("@never"), omitDefault = true))
+        case _ if base.ranges.nonEmpty =>
+          val nested =
+            if path.contains(base.ranges) || frameBudget <= 0 then Nil
+            else {
+              frameBudget -= 1
+              frameProperties(base.ranges, path + base.ranges)
+            }
+          val frame = Frame(
+            anyType = nested.nonEmpty,
+            embed = Some("@always"),
+            omitDefault = true,
+            properties = nested,
+          )
+          Some(key -> frame)
+        case _ => None
+      }
+    }
+
+  private lazy val frame: Frame = {
+    if treeRoot.isEmpty then warn(sv.root.name, "Frame without a tree root")
+    // The frame matches the root class everywhere, not only at the top
+    val nested = reachable.filterNot(rootClasses.contains).flatMap(termsOf).flatMap(_._2.ranges) ++
+      rootClasses.flatMap(termsOf).flatMap(_._2.ranges)
+    rootClasses.filter(nested.contains).foreach(
+      frameWarn(_, "Tree root class inside other objects"),
+    )
+    val types = rootClasses.map(c => compact(sv.classes(c).uriStr))
+    Frame(types = types, properties = frameProperties(rootClasses, Set(rootClasses)))
+  }
+
   val document: JsonLdContextDocument = {
     val prefixEntries = prefixes.map { (prefix, namespace) =>
       prefix ->
@@ -546,6 +634,12 @@ private final class JsonLdContextBuilder(options: JsonLdContextGeneratorOptions)
     }
     val termEntries = compacted(withoutEnumValues(Context(terms))).entries
     val valueEntries = enumValues.map((value, iri) => value -> Entry.Simple(compact(iri)))
-    JsonLdContextDocument(Context(prefixEntries ++ termEntries ++ valueEntries), warningLines)
+    val context = Context(prefixEntries ++ termEntries ++ valueEntries)
+    if !options.frame then JsonLdContextDocument(context, warningLines)
+    else {
+      val built = frame
+      val list = treeRoot.exists(_.treeRootInlineType(None) == InlineType.list)
+      JsonLdContextDocument(context, warningLines, Some(built), options.contextUrl, !list)
+    }
   }
 }

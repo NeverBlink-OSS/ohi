@@ -1,6 +1,6 @@
 package eu.neverblink.linkml.benchmark
 
-import eu.neverblink.linkml.generator.options.StatsGeneratorOptions
+import eu.neverblink.linkml.generator.options.{JsonLdContextGeneratorOptions, StatsGeneratorOptions}
 import eu.neverblink.linkml.benchmark.BenchUtil.BlackholeOutputStream
 import eu.neverblink.linkml.cli.ValidationReport
 import eu.neverblink.linkml.generator.DocumentGenerator
@@ -8,6 +8,7 @@ import eu.neverblink.linkml.generator.docs.DocsGenerator
 import eu.neverblink.linkml.generator.erdiagram.ErDiagramGenerator
 import eu.neverblink.linkml.generator.frictionless.FrictionlessGenerator
 import eu.neverblink.linkml.generator.graphql.GraphQlGenerator
+import eu.neverblink.linkml.generator.jsonldcontext.JsonLdContextGenerator
 import eu.neverblink.linkml.generator.jsonschema.JsonSchemaGenerator
 import eu.neverblink.linkml.generator.linkml.LinkMlGenerator
 import eu.neverblink.linkml.generator.ossie.OssieGenerator
@@ -65,6 +66,15 @@ class GeneratorBench extends CommonParams {
   @Benchmark
   def jsonSchemaFromSchemaView(bh: Blackhole): Unit =
     writeJsonSchema(bh)(using schemaView)
+
+  @Benchmark
+  def jsonLdContextFromSchemaView(bh: Blackhole): Unit =
+    write(bh, JsonLdContextGenerator(using schemaView))
+
+  @Benchmark
+  def jsonLdFrameFromSchemaView(bh: Blackhole): Unit =
+    JsonLdContextGenerator(using schemaView)
+      .writeTo(new BlackholeOutputStream(bh), JsonLdContextGeneratorOptions(frame = true))
 
   @Benchmark
   def shaclFromYaml(bh: Blackhole): Unit =

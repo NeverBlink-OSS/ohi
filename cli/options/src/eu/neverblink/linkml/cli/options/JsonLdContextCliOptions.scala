@@ -9,6 +9,14 @@ import eu.neverblink.linkml.generator.options.*
 /** The command line options of [[JsonLdContextGeneratorOptions]]. */
 final case class JsonLdContextCliOptions(
     @HelpMessage(
+      "With `frame`, the URL of the context, to put in the frame instead of the context.",
+    )
+    contextUrl: Option[String] = None,
+    @HelpMessage(
+      "Whether to write a JSON-LD frame instead of the context. The frame turns RDF of the schema's data back into JSON of the same shape. Default: false",
+    )
+    frame: Boolean = false,
+    @HelpMessage(
       "Whether to write URIs in full, instead of compacting them to CURIEs with the schema's prefixes. Default: false",
     )
     fullUris: Boolean = false,
@@ -23,6 +31,8 @@ final case class JsonLdContextCliOptions(
   /** The same options, for the generator. */
   def toOptions: JsonLdContextGeneratorOptions =
     JsonLdContextGeneratorOptions(
+      contextUrl = contextUrl,
+      frame = frame,
       fullUris = fullUris,
       indentationStep = indentationStep,
       treeRoot = treeRoot,
