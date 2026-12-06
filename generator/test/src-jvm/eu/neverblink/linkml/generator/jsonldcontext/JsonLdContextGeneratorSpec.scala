@@ -1,6 +1,7 @@
 package eu.neverblink.linkml.generator.jsonldcontext
 
-import eu.neverblink.linkml.generator.options.JsonLdContextGeneratorOptions
+import eu.neverblink.linkml.generator.WarningGenerator
+import eu.neverblink.linkml.generator.options.{GeneratorWarning, JsonLdContextGeneratorOptions}
 import eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}
 import io.circe.Json
 import io.circe.parser.parse
@@ -50,7 +51,7 @@ class JsonLdContextGeneratorSpec extends AnyWordSpec, Matchers {
     )
 
   private def warnings(using SchemaView): Seq[String] =
-    JsonLdContextGenerator().generate().warnings
+    WarningGenerator.lines(JsonLdContextGenerator().generate().warnings)
 
   // `date` differs between Order and Line
   private val orders =
@@ -218,6 +219,11 @@ class JsonLdContextGeneratorSpec extends AnyWordSpec, Matchers {
       )
       val actual = rdfOf("""{"ex:kept": "a", "nope:dropped": "b"}""")
       Models.isomorphic(actual, turtle("""[ ex:kept "a" ; <nope:dropped> "b" ] .""")) shouldBe true
+      val generated = JsonLdContextGenerator().serializeWithWarnings()
+      generated.document shouldBe JsonLdContextGenerator().serialize()
+      generated.warnings shouldBe Seq(
+        GeneratorWarning("Key that isn't a valid term", Seq("Thing.dropped ('nope:dropped')")),
+      )
     }
 
     "write URIs in full with full_uris" in {
@@ -280,7 +286,7 @@ class JsonLdContextGeneratorSpec extends AnyWordSpec, Matchers {
         JsonLdContextGenerator().serialize(options),
       )
       framed.hcursor.downField("home").get[String]("street") shouldBe Right("Main")
-      JsonLdContextGenerator().generate(options).warnings should contain(
+      WarningGenerator.lines(JsonLdContextGenerator().generate(options).warnings) should contain(
         "Slot with both references and inlined objects, framed as embedded (1): home (Person)",
       )
     }

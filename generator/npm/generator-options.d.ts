@@ -89,6 +89,22 @@ export interface FrictionlessGeneratorOptions {
   tree_root?: string;
 }
 
+/** What a generator with the `warns` extension produced: the document, and what it could not express. */
+export interface GeneratedDocument {
+  /** The generated document. */
+  document: string;
+  /** One entry for each kind of thing that could not be expressed. Empty if all was. */
+  warnings: GeneratorWarning[];
+}
+
+/** One kind of thing a generator could not express, and where it is in the schema. */
+export interface GeneratorWarning {
+  /** What could not be expressed, such as "Value of range Any". */
+  kind: string;
+  /** The elements of the schema it is about, such as "Person.age". */
+  places: string[];
+}
+
 /** Options of the GraphQL generator. */
 export interface GraphQlGeneratorOptions {
   /**

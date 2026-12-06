@@ -20,7 +20,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
-from typing import Any, Literal, Mapping, Union
+from typing import Any, Literal, Mapping, NamedTuple, Union
 
 from ._generated import Generators, from_ossie, from_owl, load_ossie, load_owl
 from ._runtime import (
@@ -39,6 +39,8 @@ __all__ = [
     "WARNING",
     "__version__",
     "BuildInfo",
+    "GeneratedDocument",
+    "GeneratorWarning",
     "ImportMap",
     "LinkMlError",
     "NativeLibraryNotFound",
@@ -76,6 +78,19 @@ NotImported = dict[str, Any]
 ``not_imported["warnings"]`` has one line for each kind of thing, and ``not_imported["report"]``
 one entry for each thing, as an ``ImportReport`` of ``model/import-warnings.yaml``.
 """
+
+GeneratorWarning = dict[str, Any]
+"""One kind of thing a generator could not express, following ``GeneratorWarning`` in
+``model/converter``: ``warning["kind"]`` says what, and ``warning["places"]`` lists where.
+"""
+
+
+class GeneratedDocument(NamedTuple):
+    """A document from a ``*_with_warnings`` method, and what the generator could not express."""
+
+    document: str
+    warnings: list[GeneratorWarning]
+
 
 BuildInfo = dict[str, Any]
 """Build metadata, following the `build-info.yaml` LinkML model.
@@ -202,6 +217,12 @@ class Schema(Generators):
     def _document(self, function: str, **options: Any) -> str:
         """Call a generator that returns a document, by its exported name."""
         return self._runtime.document(function, self._live(), options)
+
+    def _document_with_warnings(self, function: str, **options: Any) -> GeneratedDocument:
+        """Call a generator that also returns what it could not express, by its exported name."""
+        return GeneratedDocument(
+            *self._runtime.document_with_warnings(function, self._live(), options)
+        )
 
     def _json(self, function: str, **options: Any) -> Any:
         """Call a generator whose result is JSON, and return it parsed."""

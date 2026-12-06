@@ -17,6 +17,7 @@ import eu.neverblink.linkml.generator.jsonldcontext.JsonLdContextGenerator
 import eu.neverblink.linkml.generator.rdfs.RdfsGenerator
 import eu.neverblink.linkml.generator.translation.TranslationGenerator
 import eu.neverblink.linkml.generator.linkml.LinkMlGenerator
+import eu.neverblink.linkml.generator.options
 import eu.neverblink.linkml.generator.options.*
 import eu.neverblink.linkml.generator.options.Codec.given
 import eu.neverblink.linkml.generator.util.JsonUtil
@@ -68,6 +69,12 @@ final class SchemaViewJs private[js] (private[js] val underlying: SchemaView) {
 
   def jsonldContext(params: Params = js.undefined): String =
     JsonLdContextGenerator().serialize(decode[JsonLdContextGeneratorOptions](params))
+
+  /** Like [[jsonldContext]], and also returns what it could not express. */
+  def jsonldContextWithWarnings(params: Params = js.undefined): GeneratedDocument =
+    withWarnings(
+      JsonLdContextGenerator().serializeWithWarnings(decode[JsonLdContextGeneratorOptions](params)),
+    )
 
   def linkml(params: Params = js.undefined): String =
     LinkMlJsApi.converting(LinkMlGenerator().serialize(decode[LinkMlGeneratorOptions](params)))
@@ -132,6 +139,14 @@ private[js] object SchemaViewJs {
   /** The options of a generator or importer, as a plain JS object. */
   type Params = js.UndefOr[js.Object]
 
+  /** A `GeneratedDocument` of `model/converter`, as a plain JS object. */
+  def withWarnings(generated: options.GeneratedDocument): GeneratedDocument =
+    js.JSON.parse(
+      JsonUtil.yamlToJson(
+        LinkmlYamlCodec.derivedEncoder[options.GeneratedDocument].encode(generated),
+      ),
+    )
+
   /** The options of a generator or importer, from the plain JS object the caller passed. */
   def decode[T](params: Params)(using decoder: LinkmlYamlDecoder[T]): T =
     parseYaml(params.fold("{}")(js.JSON.stringify(_))) match {
@@ -146,6 +161,11 @@ private[js] object SchemaViewJs {
   * the TypeScript declarations. In TS it is the type generated from model/issue-types.yaml.
   */
 type SchemaValidationReport = js.Any
+
+/** A `GeneratedDocument` (model/converter/shared.yaml) as a plain JS object. Only a name for the
+  * TypeScript declarations: there, it is the type generated from the model.
+  */
+type GeneratedDocument = js.Any
 
 /** A `BuildInfo` (model/build-info.yaml) as a plain JS object. Only a name for the TypeScript
   * declarations: there, it is the type generated from model/build-info.yaml.

@@ -187,3 +187,32 @@ classes:
     slots:
       - warnings
       - report
+
+  GeneratorWarning:
+    description: One kind of thing a generator could not express, and where it is in the schema.
+    attributes:
+      kind:
+        range: string
+        required: true
+        description: What could not be expressed, such as "Value of range Any".
+      places:
+        range: string
+        multivalued: true
+        required: true
+        description: The elements of the schema it is about, such as "Person.age".
+
+  GeneratedDocument:
+    description: >-
+      What a generator with the `warns` extension produced: the document, and what it could not
+      express.
+    attributes:
+      document:
+        range: string
+        required: true
+        description: The generated document.
+      warnings:
+        range: GeneratorWarning
+        multivalued: true
+        inlined_as_list: true
+        required: true
+        description: One entry for each kind of thing that could not be expressed. Empty if all was.

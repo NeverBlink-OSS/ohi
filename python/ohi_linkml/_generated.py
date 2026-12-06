@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Any, Literal
 from ._runtime import runtime
 
 if TYPE_CHECKING:
-    from . import Schema
+    from . import GeneratedDocument, Schema
 
 # Every exported function taking (handle, options) and returning a document or NULL.
 DOCUMENT_FUNCTIONS = (
@@ -37,6 +37,11 @@ DOCUMENT_FUNCTIONS = (
     "linkml_stats",
     "linkml_translation",
     "linkml_typescript",
+)
+
+# Every exported function taking (handle, options, warnings) and returning a document or NULL.
+WARNING_FUNCTIONS = (
+    "linkml_jsonld_context_with_warnings",
 )
 
 # Every exported function taking (document, options) and returning a document or NULL.
@@ -603,6 +608,37 @@ class Generators:
             open=open,
             optional_defaults=optional_defaults,
             pruning_mode=pruning_mode,
+            tree_root=tree_root,
+        )
+
+    def jsonld_context_with_warnings(
+        self,
+        *,
+        context_url: str | None = None,
+        frame: bool = False,
+        full_uris: bool = False,
+        indentation_step: int = 2,
+        tree_root: str | None = None,
+    ) -> GeneratedDocument:
+        """Like :meth:`jsonld_context`, and also returns what it could not express.
+
+        :param context_url: With `frame`, the URL of the context, to put in the frame instead of
+            the context.
+        :param frame: Whether to write a JSON-LD frame instead of the context. The frame turns
+            RDF of the schema's data back into JSON of the same shape.
+        :param full_uris: Whether to write URIs in full, instead of compacting them to CURIEs
+            with the schema's prefixes.
+        :param indentation_step: The number of spaces for each level of indentation in the
+            output.
+        :param tree_root: The class at the top of the JSON documents, instead of the class with
+            `tree_root: true`.
+        """
+        return self._document_with_warnings(
+            "linkml_jsonld_context_with_warnings",
+            context_url=context_url,
+            frame=frame,
+            full_uris=full_uris,
+            indentation_step=indentation_step,
             tree_root=tree_root,
         )
 

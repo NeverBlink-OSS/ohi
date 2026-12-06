@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.jsonldcontext
 
+import eu.neverblink.linkml.generator.WarningGenerator
 import eu.neverblink.linkml.schemaview.SchemaView
 import eu.neverblink.linkml.tests.{ModelCatalogue, ModelCatalogueSpec}
 import io.circe.Json
@@ -45,7 +46,7 @@ class JsonLdContextIntegrationSpec extends AnyWordSpec, Matchers, ModelCatalogue
             expectedDifferences.get((entry.name, instance.name)) match {
               case Some(reason) =>
                 withClue("The RDF was expected to differ: ") { problems should not be empty }
-                document.warnings.exists(_.contains(reason)) shouldBe true
+                WarningGenerator.lines(document.warnings).exists(_.contains(reason)) shouldBe true
               case None =>
                 if problems.nonEmpty then
                   fail(problems.mkString("\n") + "\nThe context:\n" + context.spaces2)

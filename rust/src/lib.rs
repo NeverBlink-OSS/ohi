@@ -306,6 +306,26 @@ impl Schema {
         runtime::runtime()?.document(function, self.handle, options_json(options)?)
     }
 
+    /// Call a generator that also returns what it could not express, by its exported name.
+    fn document_with_warnings<O: Serialize + ?Sized>(
+        &self,
+        function: &'static str,
+        options: &O,
+    ) -> Result<GeneratedDocument> {
+        let (document, warnings) = runtime::runtime()?.document_with_warnings(
+            function,
+            self.handle,
+            options_json(options)?,
+        )?;
+        let warnings = match warnings {
+            Some(text) => serde_json::from_str(&text).map_err(|error| {
+                Error::LinkMl(format!("{function} returned invalid warnings: {error}"))
+            })?,
+            None => Vec::new(),
+        };
+        Ok(GeneratedDocument { document, warnings })
+    }
+
     /// Call a function whose result is JSON, and return it parsed.
     fn json<T: DeserializeOwned, O: Serialize + ?Sized>(
         &self,

@@ -20,6 +20,7 @@ import eu.neverblink.linkml.generator.stats.StatsGenerator
 import eu.neverblink.linkml.generator.translation.TranslationGenerator
 import eu.neverblink.linkml.generator.SchemaImporter
 import eu.neverblink.linkml.generator.options.{
+  GeneratorWarning,
   ImportResult,
   JsonOutputFormat,
   NotImported,
@@ -71,8 +72,9 @@ object LinkMlNativeApi {
     *     options of loading, linting and the importers are in snake case too.
     *   - 5: added `linkml_load_ossie`, `linkml_load_owl` and `linkml_serialize`.
     *   - 6: any thread can call the library. `linkml_init_threads` does nothing.
+    *   - 7: added `linkml_jsonld_context_with_warnings`.
     */
-  final val abiVersion: Int = 6
+  final val abiVersion: Int = 7
 
   private val schemas = new ConcurrentHashMap[_root_.java.lang.Long, SchemaView]()
 
@@ -188,6 +190,20 @@ object LinkMlNativeApi {
     given SchemaView = view(handle)
     JsonLdContextGenerator().writeTo(out, Options.jsonldContext(optionsJson))
   }
+
+  /** Writes the context, and returns what it could not express as a JSON array. */
+  def jsonldContextWithWarnings(handle: Long, optionsJson: String, out: OutputStream): String = {
+    given SchemaView = view(handle)
+    warningsJson(
+      JsonLdContextGenerator().writeWithWarnings(out, Options.jsonldContext(optionsJson)),
+    )
+  }
+
+  private def warningsJson(warnings: Seq[GeneratorWarning]): String =
+    warnings.map(w =>
+      JsonUtil.yamlToJson(LinkmlYamlCodec.derivedEncoder[GeneratorWarning].encode(w)),
+    )
+      .mkString("[", ",", "]")
 
   def linkml(handle: Long, optionsJson: String, out: OutputStream): Unit = {
     given SchemaView = view(handle)

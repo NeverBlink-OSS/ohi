@@ -410,7 +410,7 @@ fn build_info_describes_the_library() {
     assert!(!info["linkml_scala_version"].as_str().unwrap().is_empty());
     assert!(info["scala_version"].as_str().unwrap().starts_with("3."));
     assert_eq!("SCALA_NATIVE", info["platform"]);
-    assert_eq!(6, info["abi_version"]);
+    assert_eq!(7, info["abi_version"]);
 }
 
 // Generators
@@ -463,6 +463,34 @@ fn jsonld_context() {
     let loaded = load(&person());
     let context = loaded.jsonld_context(&Default::default()).unwrap();
     assert!(context.contains("\"@version\": 1.1") && context.contains("\"name\""));
+}
+
+#[test]
+fn jsonld_context_with_warnings() {
+    let loaded = load(&schema(
+        "warns",
+        "
+classes:
+  Thing:
+    tree_root: true
+    attributes:
+      dropped:
+        alias: \"nope:dropped\"
+",
+    ));
+    let generated = loaded
+        .jsonld_context_with_warnings(&Default::default())
+        .unwrap();
+    assert_eq!(
+        generated.document,
+        loaded.jsonld_context(&Default::default()).unwrap()
+    );
+    assert_eq!(generated.warnings.len(), 1);
+    assert_eq!(generated.warnings[0].kind, "Key that isn't a valid term");
+    assert_eq!(
+        generated.warnings[0].places,
+        vec!["Thing.dropped ('nope:dropped')"]
+    );
 }
 
 #[test]

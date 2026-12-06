@@ -2,7 +2,7 @@
 // calls.
 import { importerById } from "../catalog/importers.js";
 import { targetById } from "../catalog/targets.js";
-import type { LinkMLApi, LoadResult } from "../linkml";
+import type { GeneratedDocument, LinkMLApi, LoadResult } from "../linkml";
 import { renderMarkdown } from "../lib/markdown.js";
 import type { ConvertRequest, ConvertResponse, ResultKind, WorkerMessage } from "./protocol.js";
 
@@ -105,8 +105,10 @@ self.onmessage = async (e: MessageEvent<ConvertRequest>) => {
     }
 
     const t1 = performance.now();
-    const result = target.call(api, view, options, page);
+    const called = target.call(api, view, options, page);
     const genMs = Math.round(performance.now() - t1);
+    const generated = target.warns ? (called as GeneratedDocument) : undefined;
+    const result = generated ? generated.document : called;
 
     const kind: ResultKind = target.view === "report"
       ? "report"
@@ -117,7 +119,7 @@ self.onmessage = async (e: MessageEvent<ConvertRequest>) => {
       : typeof result === "object"
       ? "files"
       : "text";
-    reply({ id, ok: true, direction, stepId, kind, result, loadMs, genMs });
+    reply({ id, ok: true, direction, stepId, kind, result, loadMs, genMs, warnings: generated?.warnings });
   } catch (err) {
     reply({ id, ok: false, error: err instanceof Error ? err.toString() : String(err) });
   }
