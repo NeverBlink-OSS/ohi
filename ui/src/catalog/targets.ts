@@ -140,7 +140,7 @@ export const TARGETS: Target[] = [
     docs: "generators/jsonld-context/",
     lang: "json",
     options: [
-      TREE_ROOT,
+      { key: "tree_root", type: "text", label: "Tree root", placeholder: "Class name (optional)" },
       { key: "full_uris", type: "checkbox", label: "Full URIs" },
       { key: "frame", type: "checkbox", label: "Frame", title: "A JSON-LD frame with the context in it" },
     ],
