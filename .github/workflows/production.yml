@@ -20,10 +20,15 @@ jobs:
       - name: Relocate the coursier archive cache # see checks.yml
         run: echo "COURSIER_ARCHIVE_CACHE=${{ runner.temp }}/cs-arc" >> "$GITHUB_ENV"
 
+      - name: Retry downloads # see checks.yml
+        shell: bash
+        run: echo "retry = 6" >> ~/.curlrc
+
       - name: Cache dependencies
         uses: coursier/cache-action@v8
         with:
           extraFiles: '["**/package.mill", "mill-build/src/**/*.scala", "!out/**", "!.bsp/**"]'
+          cacheMode: ${{ github.ref != 'refs/heads/main' && 'read' || '' }}
 
       - name: Setup JVM
         uses: actions/setup-java@v5

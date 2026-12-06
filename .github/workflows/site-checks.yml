@@ -3,6 +3,9 @@ name: Site checks
 on:
   pull_request:
     branches: ["main"]
+  # Runs on main too, so main saves the caches that PRs read
+  push:
+    branches: ["main"]
 
 concurrency:
   group: ${{ github.workflow }}-ci-pr-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
@@ -21,10 +24,15 @@ jobs:
         shell: bash
         run: echo "COURSIER_ARCHIVE_CACHE=${{ runner.temp }}/cs-arc" >> "$GITHUB_ENV"
 
+      - name: Retry downloads # see checks.yml
+        shell: bash
+        run: echo "retry = 6" >> ~/.curlrc
+
       - name: Cache dependencies
         uses: coursier/cache-action@v8
         with:
           extraFiles: '["**/package.mill", "mill-build/src/**/*.scala", "!out/**", "!.bsp/**"]'
+          cacheMode: ${{ github.ref != 'refs/heads/main' && 'read' || '' }}
 
       - name: Run yamllint
         run: ./mill --no-server yamllint
@@ -43,12 +51,17 @@ jobs:
         shell: bash
         run: echo "COURSIER_ARCHIVE_CACHE=${{ runner.temp }}/cs-arc" >> "$GITHUB_ENV"
 
+      - name: Retry downloads # see checks.yml
+        shell: bash
+        run: echo "retry = 6" >> ~/.curlrc
+
       - name: Cache dependencies
         uses: coursier/cache-action@v8
         # Also hash the build files that declare dependencies: by default only build.mill and
         # ./mill are hashed, so a new dependency would be downloaded again on every run.
         with:
           extraFiles: '["**/package.mill", "mill-build/src/**/*.scala", "!out/**", "!.bsp/**"]'
+          cacheMode: ${{ github.ref != 'refs/heads/main' && 'read' || '' }}
 
       - name: Setup JVM
         uses: actions/setup-java@v5
@@ -91,12 +104,17 @@ jobs:
         shell: bash
         run: echo "COURSIER_ARCHIVE_CACHE=${{ runner.temp }}/cs-arc" >> "$GITHUB_ENV"
 
+      - name: Retry downloads # see checks.yml
+        shell: bash
+        run: echo "retry = 6" >> ~/.curlrc
+
       - name: Cache dependencies
         uses: coursier/cache-action@v8
         # Also hash the build files that declare dependencies: by default only build.mill and
         # ./mill are hashed, so a new dependency would be downloaded again on every run.
         with:
           extraFiles: '["**/package.mill", "mill-build/src/**/*.scala", "!out/**", "!.bsp/**"]'
+          cacheMode: ${{ github.ref != 'refs/heads/main' && 'read' || '' }}
 
       - name: Setup JVM
         uses: actions/setup-java@v5

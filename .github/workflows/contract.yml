@@ -3,14 +3,18 @@ name: Contract schemas
 on:
   pull_request:
     branches: ["main"]
-    paths:
+    paths: &paths
       - 'model/ohi/v2/**'
       - 'cli/contract/**'
       - 'cli/package.mill' # defines the check
       - '.github/workflows/contract.yml'
+  # Runs on main too, so main saves the caches that PRs read
+  push:
+    branches: ["main"]
+    paths: *paths
 
 concurrency:
-  group: ${{ github.workflow }}-ci-pr-${{ github.event.pull_request.number }}
+  group: ${{ github.workflow }}-ci-pr-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -26,10 +30,15 @@ jobs:
       - name: Relocate the coursier archive cache # see checks.yml
         run: echo "COURSIER_ARCHIVE_CACHE=${{ runner.temp }}/cs-arc" >> "$GITHUB_ENV"
 
+      - name: Retry downloads # see checks.yml
+        shell: bash
+        run: echo "retry = 6" >> ~/.curlrc
+
       - name: Cache dependencies
         uses: coursier/cache-action@v8
         with:
           extraFiles: '["**/package.mill", "mill-build/src/**/*.scala", "!out/**", "!.bsp/**"]'
+          cacheMode: ${{ github.ref != 'refs/heads/main' && 'read' || '' }}
 
       - name: Setup JVM
         uses: actions/setup-java@v5

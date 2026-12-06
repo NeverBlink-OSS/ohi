@@ -4,13 +4,17 @@ on:
   pull_request:
     branches: ["main"]
     # Skip changes to only the sites. Those are checked in site-checks.yml.
-    paths:
+    paths: &paths
       - '**'
       - '!pages/**'
       - '!ui/**'
       - '!website/**'
       - '!ohi/docs/**'
       - '!*.md'
+  # Runs on main too, so main saves the caches that PRs read
+  push:
+    branches: ["main"]
+    paths: *paths
 
 concurrency:
   group: ${{ github.workflow }}-ci-pr-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
@@ -33,12 +37,21 @@ jobs:
         shell: bash
         run: echo "COURSIER_ARCHIVE_CACHE=${{ runner.temp }}/cs-arc" >> "$GITHUB_ENV"
 
+      # Maven Central answers 429 when many jobs download at once, and ./mill downloads
+      # its launcher with curl, without retries. curl's --retry waits on a 429 and tries again.
+      - name: Retry downloads
+        shell: bash
+        run: echo "retry = 6" >> ~/.curlrc
+
       - name: Cache dependencies
         uses: coursier/cache-action@v8
         # Also hash the build files that declare dependencies: by default only build.mill and
         # ./mill are hashed, so a new dependency would be downloaded again on every run.
         with:
           extraFiles: '["**/package.mill", "mill-build/src/**/*.scala", "!out/**", "!.bsp/**"]'
+          # Only main saves caches. PRs and tags read them: their own copies used up the
+          # repo's cache space, so main's were evicted and downloaded again.
+          cacheMode: ${{ github.ref != 'refs/heads/main' && 'read' || '' }}
 
       - name: Run scalafmt
         run: |
@@ -62,12 +75,17 @@ jobs:
         shell: bash
         run: echo "COURSIER_ARCHIVE_CACHE=${{ runner.temp }}/cs-arc" >> "$GITHUB_ENV"
 
+      - name: Retry downloads # see checks.yml
+        shell: bash
+        run: echo "retry = 6" >> ~/.curlrc
+
       - name: Cache dependencies
         uses: coursier/cache-action@v8
         # Also hash the build files that declare dependencies: by default only build.mill and
         # ./mill are hashed, so a new dependency would be downloaded again on every run.
         with:
           extraFiles: '["**/package.mill", "mill-build/src/**/*.scala", "!out/**", "!.bsp/**"]'
+          cacheMode: ${{ github.ref != 'refs/heads/main' && 'read' || '' }}
 
       - name: Run scalafix
         # Shared sources are checked on JVM. JS and Native only for modules with src-js / src-native
