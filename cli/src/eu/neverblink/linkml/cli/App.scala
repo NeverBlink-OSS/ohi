@@ -32,6 +32,7 @@ class App protected[cli] (
     JsonSchema,
     Scala,
     Rdfs,
+    JsonLdContext,
     LinkMl,
     Frictionless,
     GraphQl,

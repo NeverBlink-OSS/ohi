@@ -29,6 +29,11 @@ class GenerateSpec extends AnyWordSpec, Matchers {
     (Shacl, "shacl", Seq("a sh:NodeShape", "<https://neverblink.eu/test/name>")),
     (Scala, "scala", Seq("final case class Root(", "name: Option[String] = None")),
     (Rdfs, "rdfs", Seq("a rdfs:Class", "rdfs:range")),
+    (
+      JsonLdContext,
+      "jsonld-context",
+      Seq("\"@version\": 1.1", "\"name\": \"https://neverblink.eu/test/name\""),
+    ),
     (LinkMl, "linkml", Seq("Root:", "attributes:")),
     (Frictionless, "frictionless", Seq("\"fields\"", "\"name\": \"name\"")),
     (GraphQl, "graphql", Seq("type Root", "name: String")),

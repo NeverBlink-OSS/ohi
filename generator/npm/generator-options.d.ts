@@ -148,6 +148,22 @@ export interface JavaGeneratorOptions {
   tree_root?: string;
 }
 
+/** Options of the JSON-LD context generator. */
+export interface JsonLdContextGeneratorOptions {
+  /**
+   * Whether to write URIs in full, instead of compacting them to CURIEs with the schema's prefixes.
+   * @defaultValue false
+   */
+  full_uris?: boolean;
+  /**
+   * The number of spaces for each level of indentation in the output.
+   * @defaultValue 2
+   */
+  indentation_step?: number;
+  /** The class at the top of the JSON documents, instead of the class with `tree_root: true`. */
+  tree_root?: string;
+}
+
 /** Options of the JSON Schema generator. */
 export interface JsonSchemaGeneratorOptions {
   /**
@@ -590,6 +606,9 @@ export interface GeneratorFunctions {
 
   /** Generate a JSON Schema. */
   jsonSchema(params?: JsonSchemaGeneratorOptions): string;
+
+  /** Generate a JSON-LD 1.1 context for the JSON data of the schema. */
+  jsonldContext(params?: JsonLdContextGeneratorOptions): string;
 
   /** Materialize a derived LinkML schema: imports resolved, slots pushed into attributes, and the elements out of scope pruned. */
   linkml(params?: LinkMlGeneratorOptions): string;

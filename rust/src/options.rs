@@ -1231,6 +1231,49 @@ impl Default for JavaGeneratorOptions {
     }
 }
 
+/// Options of the JSON-LD context generator.
+#[derive(Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize)]
+pub struct JsonLdContextGeneratorOptions {
+    /// Whether to write URIs in full, instead of compacting them to CURIEs with the schema's prefixes.
+    #[serde(default = "JsonLdContextGeneratorOptions::default_full_uris")]
+    pub full_uris: bool,
+    /// The number of spaces for each level of indentation in the output.
+    #[serde(default = "JsonLdContextGeneratorOptions::default_indentation_step")]
+    pub indentation_step: i64,
+    /// The class at the top of the JSON documents, instead of the class with `tree_root: true`.
+    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tree_root: Option<String>
+}
+
+impl JsonLdContextGeneratorOptions {
+    /// A `JsonLdContextGeneratorOptions` with the given required fields, and the optional ones set to `None`.
+    pub fn new(full_uris: bool, indentation_step: i64) -> Self {
+        JsonLdContextGeneratorOptions { full_uris, indentation_step, tree_root: None }
+    }
+}
+
+impl JsonLdContextGeneratorOptions {
+    fn default_full_uris() -> bool {
+        false
+    }
+
+    fn default_indentation_step() -> i64 {
+        2
+    }
+}
+
+impl Default for JsonLdContextGeneratorOptions {
+    fn default() -> Self {
+        JsonLdContextGeneratorOptions {
+            full_uris: false,
+            indentation_step: 2,
+            tree_root: None,
+        }
+    }
+}
+
 /// Options of the JSON Schema generator.
 #[derive(Debug, Clone, PartialEq)]
 #[derive(Serialize, Deserialize)]

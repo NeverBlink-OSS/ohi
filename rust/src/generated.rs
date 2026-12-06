@@ -17,6 +17,7 @@ pub use crate::options::FrictionlessGeneratorOptions;
 pub use crate::options::GraphQlGeneratorOptions;
 pub use crate::options::JavaGeneratorOptions;
 pub use crate::options::JavaStyle;
+pub use crate::options::JsonLdContextGeneratorOptions;
 pub use crate::options::JsonOutputFormat;
 pub use crate::options::JsonSchemaGeneratorOptions;
 pub use crate::options::LinkMlGeneratorOptions;
@@ -83,6 +84,11 @@ impl Schema {
     /// Generate a JSON Schema.
     pub fn json_schema(&self, options: &JsonSchemaGeneratorOptions) -> Result<String> {
         self.document("linkml_json_schema", options)
+    }
+
+    /// Generate a JSON-LD 1.1 context for the JSON data of the schema.
+    pub fn jsonld_context(&self, options: &JsonLdContextGeneratorOptions) -> Result<String> {
+        self.document("linkml_jsonld_context", options)
     }
 
     /// Materialize a derived LinkML schema: imports resolved, slots pushed into attributes, and the

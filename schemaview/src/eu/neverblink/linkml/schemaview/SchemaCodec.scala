@@ -119,11 +119,19 @@ object SchemaCodec {
   ): PrefixMap =
     PrefixMap(
       overrides = prefixes.values.map(p => (p.prefixPrefix, p.prefixReference.original)),
-      defaults =
-        if (defaultCuriMaps.contains("semweb_context")) semwebContextPrefixes
-        else metamodelPrefixes,
+      defaults = defaultPrefixes(defaultCuriMaps),
       defaultNamespace = defaultNamespace,
     )
+
+  /** Get the prefixes a schema has without declaring them: those of its `default_curi_maps` and of
+    * the LinkML metamodel. Its own `prefixes` take precedence over these.
+    */
+  def defaultPrefixes(schema: SchemaDefinition): Iterable[(String, String)] =
+    defaultPrefixes(schema.defaultCuriMaps)
+
+  private def defaultPrefixes(defaultCuriMaps: Seq[String]): Iterable[(String, String)] =
+    if (defaultCuriMaps.contains("semweb_context")) semwebContextPrefixes
+    else metamodelPrefixes
 
   /** Add the given `id`, `name` and default prefix to a schema's mapping where it doesn't declare
     * them. The values are tagged as strings, so a name of digits only stays a string.

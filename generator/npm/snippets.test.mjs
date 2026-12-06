@@ -83,6 +83,15 @@ import { LinkML } from "@neverblink/linkml";
   if (!output) throw new Error("json_schema gave nothing");
 }
 
+// jsonld_context
+{
+  const yaml = readFileSync("prov-o.linkml.yaml", "utf8");
+  const { view, report } = LinkML.loadFromString(yaml, {});
+  if (!view) throw new Error(JSON.stringify(report));
+  const output = view.jsonldContext({ full_uris: true });
+  if (!output) throw new Error("jsonld_context gave nothing");
+}
+
 // linkml
 {
   const yaml = readFileSync("prov-o.linkml.yaml", "utf8");

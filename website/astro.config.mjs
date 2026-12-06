@@ -19,7 +19,7 @@ const sidebar = [
     label: 'Generators',
     items: [
       'generators',
-      { label: 'Schemas', items: ['generators/json-schema', 'generators/graphql', 'generators/frictionless', 'generators/shacl'] },
+      { label: 'Schemas', items: ['generators/json-schema', 'generators/graphql', 'generators/frictionless', 'generators/shacl', 'generators/jsonld-context'] },
       { label: 'Ontologies', items: ['generators/owl', 'generators/rdfs', 'generators/ossie'] },
       { label: 'Code', items: ['generators/pydantic', 'generators/typescript', 'generators/java', 'generators/rust', 'generators/scala'] },
       { label: 'Docs', items: ['generators/docs', 'generators/er-diagram'] },

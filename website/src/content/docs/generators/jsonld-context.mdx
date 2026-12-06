@@ -1,0 +1,55 @@
+---
+title: JSON-LD context
+description: The JSON-LD context generator, which writes a JSON-LD 1.1 context for the JSON data of a LinkML schema.
+head:
+  - tag: title
+    content: 'LinkML to JSON-LD context generator | ohi LinkML'
+---
+
+import { Description, Options, Usage } from '../../../components/converter';
+
+<Description name="jsonld_context" />
+
+## Usage
+
+<Usage name="jsonld_context" />
+
+The context is for documents whose top object is the tree root class, or a list of such objects.
+
+## Options
+
+<Options name="jsonld_context" />
+
+## Mapping
+
+| LinkML | JSON-LD |
+|--------|---------|
+| Slot | Term for its `alias` or name, with the slot URI as `@id` |
+| Identifier | Alias of `@id` |
+| Type designator | Alias of `@type`, plus a term for each class |
+| Reference, `uri`, `curie`, `uriorcurie` | `"@type": "@id"` |
+| Other types | `"@type"` with the type's URI |
+| Enum | `"@type": "@vocab"`, with a term for each value |
+| `implicit_prefix` | `"@type": "@vocab"`, with the prefix as `@vocab` |
+| `langstring` | `"@container": "@language"` |
+| Dict keyed by the identifier | `"@container": "@id"` |
+| Dict keyed by a `key` slot | `"@container": "@index"` |
+
+A key with different meanings in different classes gets a scoped context.
+
+## Limits
+
+The RDF made with the context won't have `rdf:type` for an object, unless the JSON has a type designator. The generator lists everything else a context could not express:
+
+- An identifier of a string range doesn't also become a literal.
+- An identifier or reference that is a number or boolean isn't an IRI.
+- An identifier with an `implicit_prefix` is resolved against the base IRI.
+- A SimpleDict with plain values, and a tree root that is a dict.
+- A value of range `Any`.
+- A list that mixes plain texts and texts in several languages.
+- A `decimal` with a fraction, written as `"1.5E0"^^xsd:decimal`.
+- Ranges that need different terms, such as `string` and `uri`.
+- A key or enum value with `:` or `/` that isn't its own IRI.
+- A prefix with the same name as a key.
+- A key with different meanings in different classes, without a tree root, or in objects nested in each other.
+- Too many such keys: scoped contexts stop at 10,000 terms.

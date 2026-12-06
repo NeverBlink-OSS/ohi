@@ -10,6 +10,7 @@ import eu.neverblink.linkml.generator.typescript.TypeScriptGenerator
 import eu.neverblink.linkml.generator.linkml.LinkMlGenerator
 import eu.neverblink.linkml.generator.ossie.{OssieGenerator, OssieImporter}
 import eu.neverblink.linkml.generator.owl.{OwlGenerator, OwlImporter}
+import eu.neverblink.linkml.generator.jsonldcontext.JsonLdContextGenerator
 import eu.neverblink.linkml.generator.rdfs.RdfsGenerator
 import eu.neverblink.linkml.generator.scala.ScalaGenerator
 import eu.neverblink.linkml.generator.javagen.JavaGenerator
@@ -181,6 +182,11 @@ object LinkMlNativeApi {
   def rdfs(handle: Long, optionsJson: String, out: OutputStream): Unit = {
     given SchemaView = view(handle)
     RdfsGenerator().writeTo(out, Options.rdfs(optionsJson))
+  }
+
+  def jsonldContext(handle: Long, optionsJson: String, out: OutputStream): Unit = {
+    given SchemaView = view(handle)
+    JsonLdContextGenerator().writeTo(out, Options.jsonldContext(optionsJson))
   }
 
   def linkml(handle: Long, optionsJson: String, out: OutputStream): Unit = {

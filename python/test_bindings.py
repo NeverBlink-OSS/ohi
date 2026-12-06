@@ -669,6 +669,11 @@ class GeneratorTest(unittest.TestCase):
     def test_rdfs_ntriples(self):
         self.assertIn("rdf-schema#Class", self.schema.rdfs(format="nt"))
 
+    def test_jsonld_context(self):
+        context = json.loads(self.schema.jsonld_context())["@context"]
+        self.assertEqual(1.1, context["@version"])
+        self.assertIn("name", context)
+
     def test_rdf_format_defaults_to_turtle(self):
         self.assertEqual(self.schema.shacl(), self.schema.shacl(format="ttl"))
         self.assertNotEqual(self.schema.shacl(format="ttl"), self.schema.shacl(format="nt"))

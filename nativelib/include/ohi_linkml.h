@@ -71,6 +71,7 @@ char *linkml_lint(long long handle, const char *options, char **error);
 char *linkml_json_schema(long long handle, const char *options, char **error);
 char *linkml_shacl(long long handle, const char *options, char **error);
 char *linkml_rdfs(long long handle, const char *options, char **error);
+char *linkml_jsonld_context(long long handle, const char *options, char **error);
 char *linkml_linkml(long long handle, const char *options, char **error);
 char *linkml_graphql(long long handle, const char *options, char **error);
 char *linkml_typescript(long long handle, const char *options, char **error);
