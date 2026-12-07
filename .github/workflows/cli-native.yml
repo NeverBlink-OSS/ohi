@@ -48,11 +48,15 @@ jobs:
       - name: Relocate the coursier archive cache
         shell: bash
         run: echo "COURSIER_ARCHIVE_CACHE=${{ runner.temp }}/cs-arc" >> "$GITHUB_ENV"
+      - name: Retry downloads # see checks.yml
+        shell: bash
+        run: echo "retry = 6" >> ~/.curlrc
       - uses: coursier/cache-action@v8
         # Also hash the build files that declare dependencies: by default only build.mill and
         # ./mill are hashed, so a new dependency would be downloaded again on every run.
         with:
           extraFiles: '["**/package.mill", "mill-build/src/**/*.scala", "!out/**", "!.bsp/**"]'
+          cacheMode: ${{ github.ref != 'refs/heads/main' && 'read' || '' }}
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
