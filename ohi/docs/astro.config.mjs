@@ -91,6 +91,7 @@ export default defineConfig({
             'integrations/auto-ontology',
             'integrations/context-ontology-accelerator',
             'integrations/neo4j',
+            'integrations/protege',
           ],
         },
         {
