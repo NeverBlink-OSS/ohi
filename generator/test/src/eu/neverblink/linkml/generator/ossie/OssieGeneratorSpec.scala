@@ -55,10 +55,7 @@ class OssieGeneratorSpec extends AnyWordSpec, Matchers, OssieFixtures {
     }
 
     "refuse to emit an ontology with no concepts at all" in {
-      val thrown = intercept[RuntimeException](ontologyOf("""
-        |slots:
-        |  name: {}
-        """))
+      val thrown = intercept[RuntimeException](ontologyOf(""))
       thrown.getMessage should include("at least one")
     }
   }
@@ -264,6 +261,28 @@ class OssieGeneratorSpec extends AnyWordSpec, Matchers, OssieFixtures {
       names(o, "Sub") shouldBe Seq("name")
       concept(o, "Sub").requires shouldBe Seq("Sub.name")
       concept(o, "Base").requires shouldBe empty
+    }
+  }
+
+  "slots not used by any class" should {
+    "go on a Thing concept that root classes extend" in {
+      val o = ontologyOf(slotsWithoutClass)
+      o.ontology.head.concept shouldBe "Thing"
+      concept(o, "Thing").iri shouldBe Some("http://www.w3.org/2002/07/owl#Thing")
+      names(o, "Thing") shouldBe Seq("label", "parent")
+      role(o, "Thing", "parent").concept shouldBe "Base"
+      concept(o, "Base").extendsConcepts shouldBe Seq("Thing")
+      concept(o, "Sub").extendsConcepts shouldBe Seq("Base")
+    }
+
+    "leave Thing out when all slots are used" in {
+      ontologyOf(inheritance).ontology.map(_.concept) should not contain "Thing"
+    }
+
+    "avoid a clash with an existing Thing" in {
+      val o = ontologyOf(slotWithoutClassAndThing)
+      names(o, "Thing2") shouldBe Seq("label")
+      concept(o, "Thing").extendsConcepts shouldBe Seq("Thing2")
     }
   }
 

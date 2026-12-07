@@ -58,9 +58,10 @@ final case class Relationship(
   /** What this relationship says, ignoring how it is worded.
     *
     * Two relationships with the same shape say the same thing, which is how an inherited
-    * relationship is recognized.
+    * relationship is recognized. Role names are ignored, as they only matter for self-references.
     */
-  private[ossie] def shape: Relationship = copy(description = None, verbalizes = Nil)
+  private[ossie] def shape: Relationship =
+    copy(description = None, verbalizes = Nil, roles = roles.map(_.copy(name = None)))
 }
 
 /** One component of an ontology: a concept plus the relationships that play their first role in it.

@@ -12,9 +12,16 @@ import eu.neverblink.linkml.generator.ossie.expression.{
 import eu.neverblink.linkml.generator.util.JsonUtil
 import eu.neverblink.linkml.generator.util.Pruning.pruning
 import eu.neverblink.linkml.generator.util.metadataLanguage
-import eu.neverblink.linkml.metamodel.{Extensible, Prefixes, SlotDefinition}
+import eu.neverblink.linkml.metamodel.{ClassDefinition, Extensible, Prefixes, SlotDefinition}
 import eu.neverblink.linkml.runtime.FastUtils.*
-import eu.neverblink.linkml.runtime.{PrefixMap, SchemaConversionException, UriOrCurie}
+import eu.neverblink.linkml.runtime.{
+  PlainText,
+  PrefixMap,
+  Reference,
+  SchemaConversionException,
+  Uri,
+  UriOrCurie,
+}
 import eu.neverblink.linkml.schemaview.*
 import org.virtuslab.yaml.{Node, parseYaml}
 
@@ -59,17 +66,24 @@ class OssieGenerator(using sv: SchemaView)
       )
       .sortBy(tv => sv.elementOrder(tv._type))
 
-    val conceptOf = (classes.map(cv => cv.name -> className(cv)) ++
+    val named = (classes.map(cv => cv.name -> className(cv)) ++
       enums.map(ev => ev.name -> enumName(ev)) ++
       types.map(tv => tv.name -> typeName(tv))).toMap
+    val thing = thingClass(query, named.values.toSet ++ BuiltInConcept.all)
+    val conceptOf = named ++ thing.map(cv => cv.name -> cv.name)
 
     // Every class' relationships, before inherited ones are taken back out. Needed up front
     // because subtypes only redeclare relationships that differ from their supertypes.
-    val declared: Map[String, Seq[Rel]] =
-      classes.map(cv => cv.name -> relationships(cv, conceptOf(cv.name), conceptOf)).toMap
+    val declared: Map[String, Seq[Rel]] = (classes ++ thing)
+      .map(cv => cv.name -> relationships(cv, conceptOf(cv.name), conceptOf)).toMap
 
+    val classConcepts = classes.map { cv =>
+      val concept = classConcept(cv, conceptOf, declared)
+      if thing.isEmpty || concept.extendsConcepts.nonEmpty then concept
+      else concept.copy(extendsConcepts = Seq(thing.get.name))
+    }
     val components =
-      classes.map(cv => classConcept(cv, conceptOf, declared)) ++
+      thing.map(cv => classConcept(cv, conceptOf, declared)).toSeq ++ classConcepts ++
         enums.map(ev => enumConcept(ev, conceptOf(ev.name))) ++
         types.map(tv => typeConcept(tv, conceptOf(tv.name), conceptOf))
 
@@ -140,6 +154,31 @@ class OssieGenerator(using sv: SchemaView)
         .map(r => Expression.Member(Ref(name), r.relationship.name).render),
       relationships = own.map(_.relationship),
     )
+  }
+
+  /** Makes a `Thing` class for the slots that no class uses. Ossie requires each relationship to
+    * belong to a concept, so they have nowhere else to go.
+    *
+    * @param taken
+    *   Concept names already in use, to avoid a clash.
+    */
+  private def thingClass(query: SchemaReachabilityQuery, taken: Set[String]): Option[ClassView] = {
+    val used = mutable.HashSet.empty[String]
+    sv.classes.valuesIterator.foreach(cv => used.addAll(cv.derivedAttributes.keysIterator))
+    val free = sv.root.slotDefinitions.valuesIterator.filter { slot =>
+      !used(slot.name) && !slot.`abstract` && !slot.mixin &&
+      query.reachable(sv.slotDefinitions(slot.name))
+    }.toVector
+    Option.when(free.nonEmpty) {
+      val name = ("Thing" +: LazyList.from(2).map(i => s"Thing$i")).find(!taken(_)).get
+      val cls = ClassDefinition(
+        name = name,
+        classUri = Some(Uri(thingIri)),
+        description = Some(PlainText("Anything.")),
+        slots = free.map(slot => Reference(slot.name)),
+      )
+      new ClassView(cls, sv.root)
+    }
   }
 
   /** The relationships `cv` declares: everything it derives, minus what a supertype declared. */
@@ -356,6 +395,8 @@ class OssieGenerator(using sv: SchemaView)
 }
 
 object OssieGenerator {
+
+  private val thingIri = "http://www.w3.org/2002/07/owl#Thing"
 
   /** The prefixes declared in the root schema, for writing IRIs as QNames.
     *

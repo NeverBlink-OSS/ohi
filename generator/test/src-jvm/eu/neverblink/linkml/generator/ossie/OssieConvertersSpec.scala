@@ -226,8 +226,10 @@ class OssieConvertersSpec extends AnyWordSpec, Matchers {
         Seq("REGEXP_LIKE(String, '^[A-Z]+[0-9]+$')")
     }
 
-    "leave out a property without a domain" in {
-      library.ontology.flatMap(_.relationships).map(_.name) should not contain "related"
+    "put a property without a domain on Thing" in {
+      relationships(library, "Thing").keySet shouldBe Set("related")
+      concept(library, "Agent").extendsConcepts shouldBe Seq("Thing")
+      concept(library, "Book").extendsConcepts shouldBe Seq("Thing")
     }
 
     "warn about individuals" in {
@@ -304,7 +306,7 @@ class OssieConvertersSpec extends AnyWordSpec, Matchers {
     lazy val library = fromOwl(libraryRdfs)
 
     "turn classes into entity types" in {
-      library.ontology.map(_.concept).toSet shouldBe Set("Agent", "Person", "Book")
+      library.ontology.map(_.concept).toSet shouldBe Set("Thing", "Agent", "Person", "Book")
       library.ontology.map(_.conceptType).toSet shouldBe Set(ConceptType.EntityType)
       concept(library, "Person").extendsConcepts shouldBe Seq("Agent")
       concept(library, "Agent").description shouldBe Some("Someone who can write a book.")
@@ -327,8 +329,10 @@ class OssieConvertersSpec extends AnyWordSpec, Matchers {
       book.values.map(_.multiplicity).toSet shouldBe Set(None)
     }
 
-    "leave out a property without a domain" in {
-      library.ontology.flatMap(_.relationships).map(_.name) should not contain "related"
+    "put a property without a domain on Thing" in {
+      relationships(library, "Thing").keySet shouldBe Set("related")
+      concept(library, "Agent").extendsConcepts shouldBe Seq("Thing")
+      concept(library, "Book").extendsConcepts shouldBe Seq("Thing")
     }
 
     "warn about individuals" in {
