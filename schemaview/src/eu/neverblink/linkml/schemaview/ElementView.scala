@@ -82,6 +82,16 @@ sealed trait ElementView[E <: Element, R](using val sv: SchemaView) {
   // TODO LNK-63: implement other types in ifabsent
   private[schemaview] def evaluateConstructor(expr: String): Option[R] = None
 
+  // Compares the schema by id, as hashing the whole schema is slow
+  override def equals(that: Any): Boolean = that match {
+    case that: ElementView[?, ?] =>
+      (this eq that) || (getClass == that.getClass && name == that.name &&
+        definingSchema.id == that.definingSchema.id && inner == that.inner)
+    case _ => false
+  }
+
+  override def hashCode: Int = (getClass.getName, name, definingSchema.id).hashCode
+
   /** The prefixes of the defining schema */
   def definingPrefixes: PrefixMap = sv.getPrefixes(definingSchema)
 
@@ -893,6 +903,8 @@ final case class EnumView(_enum: EnumDefinition, definingSchema: SchemaDefinitio
   * methods
   */
 final case class PermissibleValueView(pv: PermissibleValue, enumView: EnumView) {
+
+  override def hashCode: Int = (pv.text, enumView).hashCode
 
   /** @see
     *   [[ElementView.baseName]]
