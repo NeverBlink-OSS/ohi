@@ -226,12 +226,39 @@ class JsonLdContextGeneratorSpec extends AnyWordSpec, Matchers {
       )
     }
 
-    "write URIs in full with full_uris" in {
+    "write URIs in full and no prefixes with full_uris" in {
       given SchemaView = schemaOf(orders)
       val context =
         JsonLdContextGenerator().serialize(JsonLdContextGeneratorOptions(fullUris = true))
       context should include("\"https://example.org/s/date\"")
       context should not include "\"ex:date\""
+      context should not include "\"ex\":"
+      context should not include "\"xsd\":"
+    }
+
+    "keep only the prefixes in emit_prefixes with full_uris" in {
+      given SchemaView = schemaOf(
+        """  Person:
+          |    tree_root: true
+          |    attributes:
+          |      id:
+          |        identifier: true
+          |      name:
+          |        slot_uri: foaf:name
+          |""".stripMargin,
+        extra = "default_curi_maps:\n  - semweb_context\nemit_prefixes:\n  - prov",
+      )
+      val serialized =
+        JsonLdContextGenerator().serialize(JsonLdContextGeneratorOptions(fullUris = true))
+      val context =
+        parse(serialized).fold(throw _, identity).hcursor.downField("@context").focus.get
+      context.asObject.get.keys.toSet shouldBe Set("@version", "prov", "id", "name")
+      context.hcursor.downField("name").as[String] shouldBe Right("http://xmlns.com/foaf/0.1/name")
+      val actual = readJsonLd(context, parse("""{"id": "prov:x", "name": "X"}""").toOption.get)
+      val expected = turtle(
+        """<http://www.w3.org/ns/prov#x> <http://xmlns.com/foaf/0.1/name> "X" .""",
+      )
+      Models.isomorphic(actual, expected) shouldBe true
     }
 
     "write a frame that embeds inlined objects down to the first cycle" in {

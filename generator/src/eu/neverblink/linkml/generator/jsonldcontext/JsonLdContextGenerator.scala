@@ -542,11 +542,15 @@ private final class JsonLdContextBuilder(options: JsonLdContextGeneratorOptions)
     (slotTerms ++ classTerms.distinctBy(_._1)).sortBy(_._1)
   }
 
+  private val emittedPrefixes: Seq[(String, String)] = sv.root.emitPrefixes.flatMap { prefix =>
+    Option(sv.rootPrefixes.namespaceOrNull(prefix)).map(prefix -> _)
+  }
+
   /** Prefixes the schema doesn't declare, but the data may use, as in LinkML-Python: the root's
     * `emit_prefixes`, and prefixes from `default_curi_maps` or the metamodel whose namespaces the
     * terms use.
     */
-  private val undeclaredPrefixes: Seq[(String, String)] = {
+  private lazy val undeclaredPrefixes: Seq[(String, String)] = {
     val iris = mutable.HashSet.empty[String]
     def collect(context: Context): Unit = context.entries.foreach {
       case (_, Entry.Simple(id)) => iris += id
@@ -556,9 +560,6 @@ private final class JsonLdContextBuilder(options: JsonLdContextGeneratorOptions)
         t.context.foreach(collect)
     }
     collect(Context(terms))
-    val emitted = sv.root.emitPrefixes.flatMap { prefix =>
-      Option(sv.rootPrefixes.namespaceOrNull(prefix)).map(prefix -> _)
-    }
     val declaredNamespaces = declaredPrefixes.map(_._2).toSet
     val used = sv.schemas.flatMap(SchemaCodec.defaultPrefixes).distinctBy(_._2).filter {
       (_, namespace) =>
@@ -566,12 +567,14 @@ private final class JsonLdContextBuilder(options: JsonLdContextGeneratorOptions)
         iris.exists(iri => iri.length > namespace.length && iri.startsWith(namespace))
     }
     val declared = declaredPrefixes.map(_._1).toSet
-    (emitted ++ used).filterNot((prefix, _) => declared.contains(prefix)).distinctBy(_._1)
+    (emittedPrefixes ++ used).filterNot((prefix, _) => declared.contains(prefix)).distinctBy(_._1)
   }
 
+  // With full URIs, only the prefixes the schema asks for, for CURIEs in the data
   private val prefixes: Seq[(String, String)] = {
     val keys = terms.map(_._1).toSet ++ versions.keySet
-    (declaredPrefixes ++ undeclaredPrefixes).filter { (prefix, _) =>
+    val all = if options.fullUris then emittedPrefixes else declaredPrefixes ++ undeclaredPrefixes
+    all.filter { (prefix, _) =>
       !keys.contains(prefix) || {
         warn(prefix, "Prefix that is also a key")
         false
