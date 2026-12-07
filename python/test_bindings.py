@@ -639,10 +639,10 @@ class GeneratorTest(unittest.TestCase):
 
     def test_shacl(self):
         generated = self.schema.shacl()
-        # Turtle by default: prefixed, with the property shapes inlined as `[ ... ]`.
+        # Turtle by default, prefixed.
         self.assertIn("PREFIX sh: <http://www.w3.org/ns/shacl#>", generated)
         self.assertIn("a sh:NodeShape", generated)
-        self.assertIn("sh:property [", generated)
+        self.assertIn("sh:property <https://example.org/person/Person-name>", generated)
         self.assertIn("<https://example.org/person/Person>", generated)
 
     def test_shacl_ntriples(self):

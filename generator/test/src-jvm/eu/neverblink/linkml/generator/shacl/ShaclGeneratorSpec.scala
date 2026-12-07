@@ -6,9 +6,10 @@ import eu.neverblink.linkml.rdf.{CollectingRdfSink, RdfUtils}
 import eu.neverblink.linkml.schemaview.SchemaIssues
 import eu.neverblink.linkml.schemaview.SchemaView
 import eu.neverblink.linkml.tests.ModelCatalogue
-import org.eclipse.rdf4j.model.ValueFactory
-import org.eclipse.rdf4j.model.impl.SimpleValueFactory
+import org.eclipse.rdf4j.model.{BNode, IRI, Model, Value, ValueFactory}
+import org.eclipse.rdf4j.model.impl.{LinkedHashModel, SimpleValueFactory}
 import org.eclipse.rdf4j.model.util.Models
+import org.eclipse.rdf4j.model.vocabulary.{RDF, SHACL}
 import org.eclipse.rdf4j.rio.{RDFFormat, Rio}
 import org.eclipse.rdf4j.sail.shacl.ShaclValidator
 import org.scalatest.matchers.should.Matchers
@@ -16,17 +17,31 @@ import org.scalatest.wordspec.AnyWordSpec
 
 import java.io.StringReader
 import scala.jdk.CollectionConverters.*
+import scala.jdk.OptionConverters.*
 
 class ShaclGeneratorSpec extends AnyWordSpec, Matchers {
   import ShaclGeneratorSpec.skipModels
   given vf: ValueFactory = SimpleValueFactory.getInstance()
 
+  /** Checks that `actual` is `expected`, apart from the IRIs of PropertyShapes, which `expected`
+    * can write as blank nodes. The IRIs are checked in their own tests.
+    */
   def ttlIsomorphic(actual: String, expected: String): Unit = {
-    val ac = Rio.parse(StringReader(actual), RDFFormat.TURTLE)
+    val ac = withBlankPropertyShapes(Rio.parse(StringReader(actual), RDFFormat.TURTLE))
     val ex = Rio.parse(StringReader(expected), RDFFormat.TURTLE)
     withClue(s"$actual\n\nis not isomorphic to the expected\n\n$expected") {
       Models.isomorphic(ac, ex) shouldBe true
     }
+  }
+
+  private def withBlankPropertyShapes(model: Model): Model = {
+    val blank = model.filter(null, SHACL.PROPERTY, null).objects().asScala.collect {
+      case iri: IRI => iri -> vf.createBNode()
+    }.toMap[Value, BNode]
+    def swap[A <: Value](v: A): A = blank.getOrElse(v, v).asInstanceOf[A]
+    val out = LinkedHashModel()
+    model.forEach(st => out.add(swap(st.getSubject), st.getPredicate, swap(st.getObject)))
+    out
   }
 
   "ShaclGenerator" should {
@@ -72,19 +87,16 @@ class ShaclGeneratorSpec extends AnyWordSpec, Matchers {
           |      sh:datatype xsd:string;
           |      sh:maxCount 1;
           |      sh:nodeKind sh:Literal;
-          |      sh:order 0;
           |      sh:path <https://neverblink.eu/linkml/shacl/test/some_slot>
           |    ], [
           |      sh:datatype xsd:integer;
           |      sh:maxCount 1;
           |      sh:nodeKind sh:Literal;
-          |      sh:order 1;
           |      sh:path <https://neverblink.eu/linkml/shacl/test/some_other_slot>
           |    ], [
           |      sh:datatype xsd:boolean;
           |      sh:maxCount 1;
           |      sh:nodeKind sh:Literal;
-          |      sh:order 2;
           |      sh:path <https://neverblink.eu/linkml/shacl/test/some_yet_another_slot>
           |    ];
           |  sh:targetClass <https://neverblink.eu/linkml/shacl/test/SomeClass> .
@@ -133,21 +145,18 @@ class ShaclGeneratorSpec extends AnyWordSpec, Matchers {
           |      sh:maxCount 3;
           |      sh:minCount 3;
           |      sh:nodeKind sh:Literal;
-          |      sh:order 0;
           |      sh:path <https://neverblink.eu/linkml/shacl/test/exact_slot>
           |    ], [
           |      sh:datatype xsd:string;
           |      sh:maxCount 5;
           |      sh:minCount 1;
           |      sh:nodeKind sh:Literal;
-          |      sh:order 1;
           |      sh:path <https://neverblink.eu/linkml/shacl/test/bounded_slot>
           |    ], [
           |      sh:datatype xsd:string;
           |      sh:maxCount 4;
           |      sh:minCount 2;
           |      sh:nodeKind sh:Literal;
-          |      sh:order 2;
           |      sh:path <https://neverblink.eu/linkml/shacl/test/overridden_slot>
           |    ];
           |  sh:targetClass <https://neverblink.eu/linkml/shacl/test/SomeClass> .
@@ -190,7 +199,6 @@ class ShaclGeneratorSpec extends AnyWordSpec, Matchers {
           |      sh:maxInclusive 10;
           |      sh:minInclusive -1;
           |      sh:nodeKind sh:Literal;
-          |      sh:order 0;
           |      sh:path <https://neverblink.eu/linkml/shacl/test/int_slot>
           |    ], [
           |      sh:datatype xsd:string;
@@ -198,7 +206,6 @@ class ShaclGeneratorSpec extends AnyWordSpec, Matchers {
           |      sh:maxLength 11;
           |      sh:minLength 8;
           |      sh:nodeKind sh:Literal;
-          |      sh:order 1;
           |      sh:path <https://neverblink.eu/linkml/shacl/test/string_slot>;
           |      sh:pattern "^[0-9]{3}-[0-9]{4}$"
           |    ];
@@ -247,13 +254,11 @@ class ShaclGeneratorSpec extends AnyWordSpec, Matchers {
           |      sh:maxInclusive 10;
           |      sh:minInclusive -1;
           |      sh:nodeKind sh:Literal;
-          |      sh:order 0;
           |      sh:path <https://neverblink.eu/linkml/shacl/test/int_slot>
           |    ], [
           |      sh:datatype <https://neverblink.eu/linkml/shacl/test/patterned_string>;
           |      sh:maxCount 1;
           |      sh:nodeKind sh:Literal;
-          |      sh:order 1;
           |      sh:path <https://neverblink.eu/linkml/shacl/test/string_slot>;
           |      sh:pattern "^[0-9]{3}-[0-9]{4}$"
           |    ];
@@ -416,6 +421,120 @@ class ShaclGeneratorSpec extends AnyWordSpec, Matchers {
       ttlIsomorphic(turtle, expected)
     }
 
+    "order unranked slots by declaration, own slots first, and only in a class with a rank" in {
+      val input =
+        s"""$schemaShared
+           |classes:
+           |  Base:
+           |    attributes:
+           |      z: {}
+           |  Sub:
+           |    is_a: Base
+           |    attributes:
+           |      e: {}
+           |      d: {}
+           |      c:
+           |        rank: 1
+           |      b: {}
+           |      a: {}
+           |""".stripMargin
+      val turtle = RdfUtils.toTurtle(ShaclGenerator(using loadWithImports(input)).generate(_))
+      val model = Rio.parse(StringReader(turtle), RDFFormat.TURTLE)
+      def orders(cls: String): Map[String, Option[Int]] =
+        model.filter(
+          vf.createIRI(s"https://neverblink.eu/linkml/shacl/test/$cls"),
+          SHACL.PROPERTY,
+          null,
+        )
+          .objects().asScala.map { shape =>
+            val s = shape.asInstanceOf[IRI]
+            val path = Models.objectIRI(model.filter(s, SHACL.PATH, null)).get.getLocalName
+            path -> Models.objectLiteral(model.filter(s, SHACL.ORDER, null)).toScala.map(_.intValue)
+          }.toMap
+
+      orders("Sub") shouldBe Map(
+        "c" -> Some(1),
+        "e" -> Some(2),
+        "d" -> Some(3),
+        "b" -> Some(4),
+        "a" -> Some(5),
+        "z" -> Some(6),
+      )
+      orders("Base") shouldBe Map("z" -> None)
+    }
+
+    "leave out a NodeShape that checks nothing" in {
+      val input =
+        s"""$schemaShared
+           |classes:
+           |  Empty: {}
+           |  Abstract:
+           |    abstract: true
+           |  WithSlot:
+           |    attributes:
+           |      a: {}
+           |""".stripMargin
+      def shapes(open: Boolean): Set[String] = {
+        val turtle = RdfUtils.toTurtle(
+          ShaclGenerator(using loadWithImports(input)).generate(
+            _,
+            ShaclGeneratorOptions(open = open),
+          ),
+        )
+        Rio.parse(StringReader(turtle), RDFFormat.TURTLE)
+          .filter(null, RDF.TYPE, SHACL.NODE_SHAPE).subjects().asScala
+          .map(_.asInstanceOf[IRI].getLocalName).toSet
+      }
+      // A closed shape with no properties still rejects every property
+      shapes(open = false) shouldBe Set("Empty", "WithSlot")
+      shapes(open = true) shouldBe Set("WithSlot")
+    }
+
+    "give no sh:class for classes that data does not state as types" in {
+      val input =
+        s"""$schemaShared
+           |prefixes:
+           |  rdf: http://www.w3.org/1999/02/22-rdf-syntax-ns#
+           |  rdfs: http://www.w3.org/2000/01/rdf-schema#
+           |  owl: http://www.w3.org/2002/07/owl#
+           |classes:
+           |  List:
+           |    class_uri: rdf:List
+           |  Resource:
+           |    class_uri: rdfs:Resource
+           |  Thing:
+           |    class_uri: owl:Thing
+           |  Literal:
+           |    class_uri: rdfs:Literal
+           |  Other: {}
+           |  Holder:
+           |    attributes:
+           |      list:
+           |        range: List
+           |      resource:
+           |        range: Resource
+           |      thing:
+           |        range: Thing
+           |      literal:
+           |        range: Literal
+           |      other:
+           |        range: Other
+           |""".stripMargin
+      val turtle = RdfUtils.toTurtle(ShaclGenerator(using loadWithImports(input)).generate(_))
+      val model = Rio.parse(StringReader(turtle), RDFFormat.TURTLE)
+      def checks(slot: String): Set[String] = {
+        val shape = vf.createIRI(s"https://neverblink.eu/linkml/shacl/test/Holder-$slot")
+        Set(SHACL.CLASS, SHACL.NODE_KIND_PROP).filter(model.contains(shape, _, null)).map(
+          _.getLocalName,
+        )
+      }
+      checks("list") shouldBe Set("nodeKind")
+      checks("resource") shouldBe empty
+      checks("thing") shouldBe empty
+      checks("literal") shouldBe empty
+      checks("other") shouldBe Set("class", "nodeKind")
+    }
+
     "declare a shared sh:PropertyGroup only once" in {
       val input =
         s"""$schemaShared
@@ -478,19 +597,63 @@ class ShaclGeneratorSpec extends AnyWordSpec, Matchers {
           ShaclGenerator(using loadWithImports(input)).generate(_, ShaclGeneratorOptions()),
         )
       val model = Rio.parse(StringReader(turtle), RDFFormat.TURTLE)
-      def closed(cls: String): Boolean = Models.objectLiteral(
+      def closed(cls: String): Option[Boolean] = Models.objectLiteral(
         model.filter(
           vf.createIRI(s"https://neverblink.eu/linkml/shacl/test/$cls"),
           vf.createIRI("http://www.w3.org/ns/shacl#closed"),
           null,
         ),
-      ).get.booleanValue
+      ).toScala.map(_.booleanValue)
 
-      closed("Open") shouldBe false
-      closed("Typed") shouldBe false
-      closed("ClosedTyped") shouldBe true
-      closed("OpenChild") shouldBe true
-      closed("Plain") shouldBe true
+      closed("Open") shouldBe None
+      closed("Typed") shouldBe None
+      closed("ClosedTyped") shouldBe Some(true)
+      closed("OpenChild") shouldBe Some(true)
+      closed("Plain") shouldBe Some(true)
+    }
+
+    "name PropertyShapes after the class and the local name of the path" in {
+      val input =
+        s"""$schemaShared
+           |prefixes:
+           |  dcterms: http://purl.org/dc/terms/
+           |classes:
+           |  Base:
+           |    attributes:
+           |      name: {}
+           |  Sub:
+           |    is_a: Base
+           |  Book:
+           |    attributes:
+           |      title: {}
+           |      dc_title:
+           |        slot_uri: dcterms:title
+           |      label: {}
+           |  Other:
+           |    class_uri: https://neverblink.eu/linkml/shacl/test/Book-label
+           |""".stripMargin
+      val turtle = RdfUtils.toTurtle(ShaclGenerator(using loadWithImports(input)).generate(_))
+      val model = Rio.parse(StringReader(turtle), RDFFormat.TURTLE)
+      def shapes(cls: String): Map[String, String] =
+        model.filter(
+          vf.createIRI(s"https://neverblink.eu/linkml/shacl/test/$cls"),
+          SHACL.PROPERTY,
+          null,
+        )
+          .objects().asScala.map { shape =>
+            val path = Models.objectIRI(model.filter(shape.asInstanceOf[IRI], SHACL.PATH, null))
+            path.get.stringValue -> shape.stringValue
+          }.toMap
+      val t = "https://neverblink.eu/linkml/shacl/test/"
+
+      shapes("Base") shouldBe Map(s"${t}name" -> s"${t}Base-name")
+      shapes("Sub") shouldBe Map(s"${t}name" -> s"${t}Sub-name")
+      // Two paths with the same local name are numbered in IRI order, and so is a taken IRI
+      shapes("Book") shouldBe Map(
+        "http://purl.org/dc/terms/title" -> s"${t}Book-title-1",
+        s"${t}title" -> s"${t}Book-title-2",
+        s"${t}label" -> s"${t}Book-label-1",
+      )
     }
 
     "open shapes of classes with subclasses" in {
@@ -516,16 +679,16 @@ class ShaclGeneratorSpec extends AnyWordSpec, Matchers {
       val schemaView = loadWithImports(input)
       val turtle = RdfUtils.toTurtle(ShaclGenerator(using schemaView).generate(_))
       val model = Rio.parse(StringReader(turtle), RDFFormat.TURTLE)
-      def closed(cls: String): Boolean = Models.objectLiteral(
+      def closed(cls: String): Option[Boolean] = Models.objectLiteral(
         model.filter(
           vf.createIRI(s"https://neverblink.eu/linkml/shacl/test/$cls"),
           vf.createIRI("http://www.w3.org/ns/shacl#closed"),
           null,
         ),
-      ).get.booleanValue
+      ).toScala.map(_.booleanValue)
 
-      closed("Vehicle") shouldBe false
-      closed("Car") shouldBe true
+      closed("Vehicle") shouldBe None
+      closed("Car") shouldBe Some(true)
       // With the class hierarchy in the data graph, the Vehicle shape also checks a Car
       val rdfs = RdfUtils.toTurtle(RdfsGenerator(using schemaView).generate(_))
       val validator = ShaclValidator.builder().withShapes(turtle, RDFFormat.TURTLE).build()
@@ -563,12 +726,10 @@ class ShaclGeneratorSpec extends AnyWordSpec, Matchers {
           |@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
           |
           |<https://neverblink.eu/linkml/shacl/test/SomeClass> a sh:NodeShape;
-          |  sh:closed false;
           |  sh:property [
           |      sh:datatype xsd:string;
           |      sh:maxCount 1;
           |      sh:nodeKind sh:Literal;
-          |      sh:order 0;
           |      sh:path <https://neverblink.eu/linkml/shacl/test/some_slot>
           |    ];
           |  sh:targetClass <https://neverblink.eu/linkml/shacl/test/SomeClass> .
@@ -607,7 +768,6 @@ class ShaclGeneratorSpec extends AnyWordSpec, Matchers {
           |      sh:datatype xsd:double;
           |      sh:maxCount 1;
           |      sh:nodeKind sh:Literal;
-          |      sh:order 0;
           |      sh:path <https://neverblink.eu/linkml/shacl/test/some_slot>
           |    ];
           |  sh:targetClass <https://neverblink.eu/linkml/shacl/test/SomeOtherClass> .
@@ -619,13 +779,11 @@ class ShaclGeneratorSpec extends AnyWordSpec, Matchers {
           |      sh:datatype xsd:double;
           |      sh:maxCount 1;
           |      sh:nodeKind sh:Literal;
-          |      sh:order 0;
           |      sh:path <https://neverblink.eu/linkml/shacl/test/some_slot>
           |    ], [
           |      sh:datatype xsd:float;
           |      sh:maxCount 1;
           |      sh:nodeKind sh:Literal;
-          |      sh:order 1;
           |      sh:path <https://neverblink.eu/linkml/shacl/test/some_other_slot>
           |    ];
           |  sh:targetClass <https://neverblink.eu/linkml/shacl/test/SomeClass> .
@@ -663,7 +821,6 @@ class ShaclGeneratorSpec extends AnyWordSpec, Matchers {
           |      sh:maxCount 1;
           |      sh:minCount 1;
           |      sh:nodeKind sh:Literal;
-          |      sh:order 0;
           |      sh:path <https://neverblink.eu/linkml/shacl/test/id>
           |    ];
           |  sh:targetClass <https://neverblink.eu/linkml/shacl/test/SomeOtherClass> .
@@ -675,7 +832,6 @@ class ShaclGeneratorSpec extends AnyWordSpec, Matchers {
           |      sh:class <https://neverblink.eu/linkml/shacl/test/SomeOtherClass>;
           |      sh:maxCount 1;
           |      sh:nodeKind sh:BlankNodeOrIRI;
-          |      sh:order 0;
           |      sh:path <https://neverblink.eu/linkml/shacl/test/some_slot>
           |    ];
           |  sh:targetClass <https://neverblink.eu/linkml/shacl/test/SomeClass> .
@@ -718,7 +874,6 @@ class ShaclGeneratorSpec extends AnyWordSpec, Matchers {
           |      sh:maxCount 1;
           |      sh:minCount 1;
           |      sh:nodeKind sh:Literal;
-          |      sh:order 0;
           |      sh:path <https://neverblink.eu/linkml/shacl/test/id>
           |    ];
           |  sh:targetClass <https://neverblink.eu/linkml/shacl/test/SomeOtherClass> .
@@ -731,14 +886,12 @@ class ShaclGeneratorSpec extends AnyWordSpec, Matchers {
           |      sh:maxCount 1;
           |      sh:minCount 1;
           |      sh:nodeKind sh:BlankNodeOrIRI;
-          |      sh:order 0;
           |      sh:path <https://neverblink.eu/linkml/shacl/test/some_slot>
           |    ], [
           |      sh:datatype xsd:decimal;
           |      sh:maxCount 1;
           |      sh:minCount 1;
           |      sh:nodeKind sh:Literal;
-          |      sh:order 1;
           |      sh:path <https://neverblink.eu/linkml/shacl/test/some_other_slot>
           |    ];
           |  sh:targetClass <https://neverblink.eu/linkml/shacl/test/SomeClass> .
@@ -776,12 +929,10 @@ class ShaclGeneratorSpec extends AnyWordSpec, Matchers {
           |      sh:maxCount 1;
           |      sh:minCount 1;
           |      sh:nodeKind sh:Literal;
-          |      sh:order 0;
           |      sh:path <https://neverblink.eu/linkml/shacl/test/name>
           |    ], [
           |      sh:class <https://neverblink.eu/linkml/shacl/test/Node>;
           |      sh:nodeKind sh:BlankNodeOrIRI;
-          |      sh:order 1;
           |      sh:path <https://neverblink.eu/linkml/shacl/test/children>
           |    ];
           |  sh:targetClass <https://neverblink.eu/linkml/shacl/test/Node> .
@@ -813,19 +964,16 @@ class ShaclGeneratorSpec extends AnyWordSpec, Matchers {
           |@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
           |
           |<https://neverblink.eu/linkml/shacl/test/SomeClass> a sh:NodeShape;
-          |  sh:closed false;
           |  sh:property [
           |      sh:datatype xsd:date;
           |      sh:maxCount 1;
           |      sh:nodeKind sh:Literal;
-          |      sh:order 0;
           |      sh:path <https://neverblink.eu/linkml/shacl/test/some_slot>
           |    ], [
           |      sh:datatype xsd:time;
           |      sh:maxCount 1;
           |      sh:minCount 1;
           |      sh:nodeKind sh:Literal;
-          |      sh:order 1;
           |      sh:path <https://neverblink.eu/linkml/shacl/test/some_other_slot>
           |    ];
           |  sh:targetClass <https://neverblink.eu/linkml/shacl/test/SomeClass> .
@@ -909,21 +1057,18 @@ class ShaclGeneratorSpec extends AnyWordSpec, Matchers {
           |      sh:description "The timestamp of the observation.";
           |      sh:maxCount 1;
           |      sh:nodeKind sh:Literal;
-          |      sh:order 0;
           |      sh:path brick:timestamp
           |    ], [
           |      sh:class brick:Equipment;
           |      sh:description "The machine involved in the incident.";
           |      sh:maxCount 1;
           |      sh:nodeKind sh:BlankNodeOrIRI;
-          |      sh:order 1;
           |      sh:path nb:machine
           |    ], [
           |      sh:description "The type of the incident.";
           |      sh:in (nb:calibrationRequired nb:maintenanceRequired nb:qualityIssue nb:abnormalNoise
           |          nb:oilChangeRequired);
           |      sh:maxCount 1;
-          |      sh:order 2;
           |      sh:path nb:incidentType
           |    ];
           |  sh:targetClass nb:IncidentReport .
@@ -981,7 +1126,6 @@ class ShaclGeneratorSpec extends AnyWordSpec, Matchers {
           |
           |linkml:Annotatable a sh:NodeShape;
           |  rdfs:comment "mixin for classes that support annotations";
-          |  sh:closed false;
           |  sh:property [
           |      sh:class linkml:Annotation;
           |      sh:description "a collection of tag/text tuples with the semantics of OWL Annotation";
@@ -1031,7 +1175,6 @@ class ShaclGeneratorSpec extends AnyWordSpec, Matchers {
           |
           |linkml:Extension a sh:NodeShape;
           |  rdfs:comment "a tag/value pair used to add non-model information to an entry";
-          |  sh:closed false;
           |  sh:property [
           |      sh:description "a tag associated with an extension";
           |      sh:maxCount 1;
@@ -1056,7 +1199,6 @@ class ShaclGeneratorSpec extends AnyWordSpec, Matchers {
           |
           |linkml:Extensible a sh:NodeShape;
           |  rdfs:comment "mixin for classes that support extension";
-          |  sh:closed false;
           |  sh:property [
           |      sh:class linkml:Extension;
           |      sh:description "a tag/text tuple attached to an arbitrary element";
@@ -1195,7 +1337,6 @@ class ShaclGeneratorSpec extends AnyWordSpec, Matchers {
           |        [ sh:class t:Function; sh:nodeKind sh:BlankNodeOrIRI ]
           |        [ sh:class t:FunctionOfInterest; sh:nodeKind sh:BlankNodeOrIRI ]
           |      );
-          |      sh:order 0;
           |      sh:path t:represents
           |    ];
           |  sh:targetClass t:Service .
@@ -1205,7 +1346,6 @@ class ShaclGeneratorSpec extends AnyWordSpec, Matchers {
           |  sh:ignoredProperties (rdf:type);
           |  sh:property [
           |      sh:or ( [ sh:class t:Command; sh:nodeKind sh:BlankNodeOrIRI ] );
-          |      sh:order 0;
           |      sh:path t:represents
           |    ];
           |  sh:targetClass t:Operation .
@@ -1443,7 +1583,6 @@ class ShaclGeneratorSpec extends AnyWordSpec, Matchers {
           |      sh:datatype xsd:integer;
           |      sh:maxCount 1;
           |      sh:nodeKind sh:Literal;
-          |      sh:order 0;
           |      sh:path t:num;
           |      sh:xone (
           |        [ sh:minInclusive 0; sh:maxInclusive 10 ]
@@ -1506,7 +1645,6 @@ class ShaclGeneratorSpec extends AnyWordSpec, Matchers {
           |  sh:closed true;
           |  sh:ignoredProperties (rdf:type);
           |  sh:property [
-          |      sh:order 0;
           |      sh:path t:items
           |    ];
           |  sh:or (
