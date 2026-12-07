@@ -182,11 +182,11 @@ class SchemaValidatorSpec extends AnyWordSpec, Matchers {
       val msg = validationFailure(sv)
 
       Seq(
-        """Non-unique name 'some4' (renamed internally to 'some_4') used for enum from 'test' schema and type from 'test' schema
-          |Non-unique name 'some5' (renamed internally to 'some_5') used for enum from 'test' schema and type from 'test' schema
-          |Non-unique name 'some1' (renamed internally to 'some_1') used for class from 'test' schema and type from 'test' schema
-          |Non-unique name 'some2' (renamed internally to 'some_2') used for class from 'test' schema and enum from 'test' schema
-          |Non-unique name 'some4' (renamed internally to 'some_4') used for class from 'test' schema, enum from 'test' schema, and type from 'test' schema""".stripMargin,
+        """Non-unique name 'some4' (renamed internally to 'some4') used for enum from 'test' schema and type from 'test' schema
+          |Non-unique name 'some5' (renamed internally to 'some5') used for enum from 'test' schema and type from 'test' schema
+          |Non-unique name 'some1' (renamed internally to 'some1') used for class from 'test' schema and type from 'test' schema
+          |Non-unique name 'some2' (renamed internally to 'some2') used for class from 'test' schema and enum from 'test' schema
+          |Non-unique name 'some4' (renamed internally to 'some4') used for class from 'test' schema, enum from 'test' schema, and type from 'test' schema""".stripMargin,
       ) foreach { part =>
         msg should include(part)
       }

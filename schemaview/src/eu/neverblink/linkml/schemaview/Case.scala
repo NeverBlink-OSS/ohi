@@ -27,9 +27,10 @@ object Case {
     *     - `requestHTTPHeader` becomes `request_http_header`,
     *     - `SCREAMING_SNAKE` becomes `screaming_snake`,
     *     - `VoIP_MODE` becomes `vo_ip_mode`;
-    *   - Numbers are always separate words:
-    *     - `test11` becomes `test_11`,
-    *     - `is11am` becomes `is_11_am`.
+    *   - Letters and digits next to each other are one word: `neo4j` stays `neo4j`, `Int32Array`
+    *     becomes `int32_array`, `HTTP2Server` becomes `http2_server`;
+    *   - A word of only digits joins the word before it if that ends in a letter: `line_1` becomes
+    *     `line1`, `CWE_440` becomes `cwe440`, but `x86_64` stays `x86_64`.
     * @note
     *   The conversion from user-provided names to `base` itself is NOT 1-to-1.
     */
@@ -55,25 +56,16 @@ object Case {
         sb.append(c.toLower)
         separated = false
 
-        // lookahead for numbers, split if so
-        if i < input.length - 1 then {
-          val next = input.charAt(i + 1)
-          if isNumeric(next) then {
-            sb.append('_')
-            separated = true
-          }
-        }
-
       } else if isAlphaLower(c) then {
         // a-z
 
         sb.append(c)
         separated = false
 
-        // lookahead for capitals (rising edge split) and numbers
+        // lookahead for capitals (rising edge split)
         if i < input.length - 1 then {
           val next = input.charAt(i + 1)
-          if isNumeric(next) || isAlphaUpper(next) then {
+          if isAlphaUpper(next) then {
             sb.append('_')
             separated = true
           }
@@ -81,15 +73,14 @@ object Case {
 
       } else if isNumeric(c) then {
         // 0-9
+
+        // drop the separator before a number word if the word before ends in a letter
+        if separated && sb.length() >= 2 && isAlphaLower(sb.charAt(sb.length() - 2))
+          && isNumberWord(input, i)
+        then sb.setLength(sb.length() - 1)
+
         sb.append(c)
         separated = false
-        if i < input.length - 1 then {
-          val next = input.charAt(i + 1)
-          if !isNumeric(next) then {
-            sb.append('_')
-            separated = true
-          }
-        }
       } else if !separated then {
         // we haven't separated the word and hit a non-alphanumeric character, emit the separator
         sb.append('_')
@@ -99,6 +90,16 @@ object Case {
     }
     if sb.length() != 0 && separated then sb.substring(0, sb.length() - 1)
     else sb.toString
+  }
+
+  /** Whether the digits from `start` make a whole word in [[base]]. */
+  private def isNumberWord(input: String, start: Int): Boolean = {
+    var end = start
+    while end < input.length && isNumeric(input.charAt(end)) do end += 1
+    end == input.length
+    || !isAlphanumeric(input.charAt(end))
+    || isAlphaUpper(input.charAt(end)) && end < input.length - 1
+    && isAlphaLower(input.charAt(end + 1))
   }
 
   /** Convert a base_name to a SCREAMING_SNAKE name. Can be converted back using [[base]] or
@@ -111,10 +112,9 @@ object Case {
     * round-tripped back to the base form via [[base]].
     *
     * Will output underscores as a fallback when:
-    *   - two consecutive numbers are present: `my_1_1_mapping` -> `My1_1Mapping` instead of
-    *     `My11Mapping`
-    *   - single-letter words would be merged into an uppercase word: `a_b_c` becomes `A_B_C`
-    *     instead of `ABC` (interpreted back as `abc`)
+    *   - a word starts with a digit: `my1_1_mapping` -> `My1_1Mapping` instead of `My11Mapping`
+    *   - single-letter words would be merged into the word before: `a_b_c` becomes `A_B_C` instead
+    *     of `ABC` (interpreted back as `abc`), `x1_y` becomes `X1_Y` instead of `X1Y`
     */
   def baseToPascal(input: String): String =
     baseToCapital(input, true)
@@ -123,10 +123,9 @@ object Case {
     * round-tripped back to the base form via [[base]].
     *
     * Will output underscores as a fallback when:
-    *   - two consecutive numbers are present: `my_1_1_mapping` -> `my1_1Mapping` instead of
-    *     `my11Mapping`
-    *   - single-letter words would be merged into an uppercase word: `a_b_c` becomes `aB_C` instead
-    *     of `aBC` (interpreted back as `a_bc`)
+    *   - a word starts with a digit: `my1_1_mapping` -> `my1_1Mapping` instead of `my11Mapping`
+    *   - single-letter words would be merged into the word before: `a_b_c` becomes `aB_C` instead
+    *     of `aBC` (interpreted back as `a_bc`), `x1_y` becomes `x1_Y` instead of `x1Y`
     */
   def baseToCamel(input: String): String =
     baseToCapital(input, false)
@@ -140,12 +139,12 @@ object Case {
         val numeric = isNumeric(c)
 
         if i < 2 then ()
-        else if numeric && isNumeric(input.charAt(i - 2)) then sb.append('_')
-        else if !numeric
-          && sb.charAt(sb.length() - 1).isUpper
+        else if numeric then sb.append('_')
+        else if !isAlphaLower(sb.charAt(sb.length() - 1))
           && (
             i == input.length - 1
               || input.charAt(i + 1) == '_'
+              || isNumeric(input.charAt(i + 1))
           )
         then sb.append('_')
         sb.append(c.toUpper)

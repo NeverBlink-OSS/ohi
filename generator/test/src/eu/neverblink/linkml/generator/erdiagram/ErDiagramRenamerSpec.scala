@@ -38,7 +38,7 @@ class ErDiagramRenamerSpec extends AnyWordSpec, Matchers {
 
     "preserve distinct leading-digit class names" in {
       for (sourceName, expectedName) <- Seq(
-          "1class" -> "\"1Class\"",
+          "1class" -> "\"1class\"",
           "42" -> "\"42\"",
           "4.2" -> "\"4_2\"",
         )

@@ -9,7 +9,11 @@ import org.scalatestplus.scalacheck.ScalaCheckPropertyChecks
 class RenamesFuzzingSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyChecks {
   val word: Gen[String] = Gen.nonEmptyStringOf(Gen.alphaLowerChar)
   val num: Gen[String] = Gen.nonEmptyStringOf(Gen.numChar)
-  val baseNameGen: Gen[String] = Gen.nonEmptyListOf(Gen.oneOf(word, num)).map(_.mkString("_"))
+  val mixed: Gen[String] = Gen.nonEmptyStringOf(Gen.oneOf(Gen.alphaLowerChar, Gen.numChar))
+  val baseNameGen: Gen[String] = Gen.nonEmptyListOf(Gen.oneOf(word, num, mixed)).map {
+    // a number joins the word before it if that ends in a letter
+    _.reduce((a, b) => if b.forall(_.isDigit) && a.last.isLetter then a + b else s"${a}_$b")
+  }
 
   val nonBaseNameGen: Gen[String] =
     Gen.stringOf(Gen.asciiPrintableChar.filter(_ != '"')).filter(_.nonEmpty)

@@ -32,7 +32,7 @@ A unit of measure, or unit, is a particular quantity value that has been chosen 
 
     Concept in a vocabulary or ontology that denotes the kind of quantity being measured, e.g. length
 
-- **[iec61360code](../../slots/iec_61360_code/)** · [string](../../types/string/)
+- **[iec61360code](../../slots/iec61360code/)** · [string](../../types/string/)
 
     Associates a unit with its IEC 61360 code
 

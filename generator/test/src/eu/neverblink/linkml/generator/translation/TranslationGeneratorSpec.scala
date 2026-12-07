@@ -136,7 +136,7 @@ class TranslationGeneratorSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec
         Map(
           "own value" -> "own_value",
           "shared-slot" -> "shared_slot",
-          "2nd value" -> "_2_nd_value",
+          "2nd value" -> "_2nd_value",
           "baseValue" -> "base_value",
           "mixedIn" -> "mixed_in",
         )
@@ -145,7 +145,7 @@ class TranslationGeneratorSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec
     "name class attributes the way the GraphQL generator names the fields" in {
       val sdl = GraphQlGenerator(using slotSources).serialize()
       // A field name is the text before `:` or `(` on a line of the schema. Compare whole names,
-      // because `2_nd_value` is a substring of `_2_nd_value`.
+      // because `2nd_value` is a substring of `_2nd_value`.
       val sdlFields = sdl.linesIterator
         .map(line => line.takeWhile(c => c != ':' && c != '(').trim)
         .toSet
@@ -157,7 +157,7 @@ class TranslationGeneratorSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec
         withClue(s"$cls.$slot -> $field:\n$sdl") {
           sdlFields should contain(field)
         }
-      translation.classAttributes("Base")("2nd value") shouldBe "_2_nd_value"
+      translation.classAttributes("Base")("2nd value") shouldBe "_2nd_value"
     }
 
     "name class attributes the way the Frictionless generator names the fields" in {

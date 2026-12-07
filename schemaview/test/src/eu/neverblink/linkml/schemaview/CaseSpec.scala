@@ -15,15 +15,15 @@ class CaseSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyChecks {
       Case.base("") shouldBe ""
       Case.base("abc") shouldBe "abc"
       Case.base("abc_def") shouldBe "abc_def"
-      Case.base("abc_def1") shouldBe "abc_def_1"
-      Case.base("abc_def_1") shouldBe "abc_def_1"
+      Case.base("abc_def1") shouldBe "abc_def1"
+      Case.base("abc_def_1") shouldBe "abc_def1"
       Case.base("abc def") shouldBe "abc_def"
       Case.base("AbcDef") shouldBe "abc_def"
       Case.base("abcDef") shouldBe "abc_def"
-      Case.base("abcDef_1") shouldBe "abc_def_1"
+      Case.base("abcDef_1") shouldBe "abc_def1"
       Case.base("abc-def") shouldBe "abc_def"
-      Case.base("abc-def-1") shouldBe "abc_def_1"
-      Case.base("abc-def-v1") shouldBe "abc_def_v_1"
+      Case.base("abc-def-1") shouldBe "abc_def1"
+      Case.base("abc-def-v1") shouldBe "abc_def_v1"
       Case.base("ABC_DEF") shouldBe "abc_def"
       Case.base("ABC-DEF") shouldBe "abc_def"
       Case.base("ABC DEF") shouldBe "abc_def"
@@ -49,6 +49,20 @@ class CaseSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyChecks {
       Case.base("abc->def") shouldBe "abc_def"
       // numbers allowed
       Case.base("123") shouldBe "123"
+      // letters and digits stay together
+      Case.base("neo4j") shouldBe "neo4j"
+      Case.base("Neo4jOntology") shouldBe "neo4j_ontology"
+      Case.base("NEO4J_ONTOLOGY") shouldBe "neo4j_ontology"
+      Case.base("is11am") shouldBe "is11am"
+      Case.base("Int32Array") shouldBe "int32_array"
+      Case.base("HTTP2Server") shouldBe "http2_server"
+      Case.base("Type4bIEC") shouldBe "type4b_iec"
+      // a number joins the word before it only if that ends in a letter
+      Case.base("CWE_440") shouldBe "cwe440"
+      Case.base("line_1Ab") shouldBe "line1_ab"
+      Case.base("line_1a") shouldBe "line_1a"
+      Case.base("x86_64") shouldBe "x86_64"
+      Case.base("1_2") shouldBe "1_2"
       // screaming snake not split
       Case.base("SCREAMING_SNAKE") shouldBe "screaming_snake"
       // non-ASCII replaced
@@ -75,8 +89,8 @@ class CaseSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyChecks {
       f("abc") shouldBe "Abc"
       f("123") shouldBe "123"
       f("123_abc") shouldBe "123Abc"
-      f("def_123") shouldBe "Def123"
-      f("abc_123_def") shouldBe "Abc123Def"
+      f("def123") shouldBe "Def123"
+      f("abc_4b_def") shouldBe "Abc_4bDef"
     }
 
     "convert base to camel" in {
@@ -85,8 +99,8 @@ class CaseSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyChecks {
       f("abc") shouldBe "abc"
       f("123") shouldBe "123"
       f("123_abc") shouldBe "123Abc"
-      f("def_123") shouldBe "def123"
-      f("abc_123_def") shouldBe "abc123Def"
+      f("def123") shouldBe "def123"
+      f("abc_4b_def") shouldBe "abc_4bDef"
     }
 
     "convert base to screaming snake" in {
@@ -95,8 +109,8 @@ class CaseSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyChecks {
       f("abc") shouldBe "ABC"
       f("123") shouldBe "123"
       f("123_abc") shouldBe "123_ABC"
-      f("def_123") shouldBe "DEF_123"
-      f("abc_123_def") shouldBe "ABC_123_DEF"
+      f("def123") shouldBe "DEF123"
+      f("abc_4b_def") shouldBe "ABC_4B_DEF"
     }
 
     "round trip base via pascal" in {
@@ -105,8 +119,8 @@ class CaseSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyChecks {
       checkRoundTrip("abc", f)
       checkRoundTrip("123", f)
       checkRoundTrip("123_abc", f)
-      checkRoundTrip("def_123", f)
-      checkRoundTrip("abc_123_def", f)
+      checkRoundTrip("def123", f)
+      checkRoundTrip("abc_4b_def", f)
     }
 
     "round trip base via camel" in {
@@ -115,8 +129,8 @@ class CaseSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyChecks {
       checkRoundTrip("abc", f)
       checkRoundTrip("123", f)
       checkRoundTrip("123_abc", f)
-      checkRoundTrip("def_123", f)
-      checkRoundTrip("abc_123_def", f)
+      checkRoundTrip("def123", f)
+      checkRoundTrip("abc_4b_def", f)
     }
 
     "round trip base via screaming snake" in {
@@ -125,8 +139,8 @@ class CaseSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyChecks {
       checkRoundTrip("abc", f)
       checkRoundTrip("123", f)
       checkRoundTrip("123_abc", f)
-      checkRoundTrip("def_123", f)
-      checkRoundTrip("abc_123_def", f)
+      checkRoundTrip("def123", f)
+      checkRoundTrip("abc_4b_def", f)
     }
 
     "round trip base via itself" in {
@@ -135,8 +149,8 @@ class CaseSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyChecks {
       checkRoundTrip("abc", f)
       checkRoundTrip("123", f)
       checkRoundTrip("123_abc", f)
-      checkRoundTrip("def_123", f)
-      checkRoundTrip("abc_123_def", f)
+      checkRoundTrip("def123", f)
+      checkRoundTrip("abc_4b_def", f)
     }
   }
 }

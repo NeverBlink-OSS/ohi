@@ -41,7 +41,7 @@ A character string
 | [UnitOfMeasure](../../classes/unit_of_measure/) | [abbreviation](../../slots/abbreviation/) | 0..1 |
 | [UnitOfMeasure](../../classes/unit_of_measure/) | [derivation](../../slots/derivation/) | 0..1 |
 | [UnitOfMeasure](../../classes/unit_of_measure/) | [descriptive_name](../../slots/descriptive_name/) | 0..1 |
-| [UnitOfMeasure](../../classes/unit_of_measure/) | [iec61360code](../../slots/iec_61360_code/) | 0..1 |
+| [UnitOfMeasure](../../classes/unit_of_measure/) | [iec61360code](../../slots/iec61360code/) | 0..1 |
 | [UnitOfMeasure](../../classes/unit_of_measure/) | [symbol](../../slots/symbol/) | 0..1 |
 | [UnitOfMeasure](../../classes/unit_of_measure/) | [ucum_code](../../slots/ucum_code/) | 0..1 |
 | [alt_description](../../classes/alt_description/) | [alt_description_source](../../slots/alt_description_source/) (`source` in data) | 1 |
