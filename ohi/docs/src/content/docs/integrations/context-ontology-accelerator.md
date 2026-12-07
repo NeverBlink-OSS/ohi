@@ -5,7 +5,7 @@ head:
   - tag: title
     content: 'Use ohi with AWS Context Ontology Accelerator (COA) | ohi.dev'
 sidebar:
-  label: Context Ontology Accelerator
+  label: AWS Context Ontology Accelerator
 ---
 
 Use ohi to load standard ontologies into AWS [Context Ontology Accelerator](https://github.com/aws/context-ontology-accelerator) (COA). It builds an ontology from your data, and based on loaded reference ontologies reuses existing terms instead of making up new ones. 

@@ -5,7 +5,7 @@ head:
   - tag: title
     content: 'Use standard ontologies in NVIDIA Auto Ontology with ohi | ohi.dev'
 sidebar:
-  label: Auto Ontology
+  label: NVIDIA Auto Ontology
 ---
 
 Use ohi to give the terms in [NVIDIA Auto Ontology](https://github.com/NVIDIA/auto-ontology) standard names and definitions. Auto Ontology reads your databases and builds an ontology that AI agents use to answer questions with SQL. On its own, it lets a language model name each term, so the names follow your table names and can differ between databases and teams. A standard ontology gives you agreed names and definitions to use instead.
