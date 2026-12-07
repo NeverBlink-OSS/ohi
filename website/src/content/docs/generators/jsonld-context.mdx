@@ -38,6 +38,13 @@ The context is for documents whose top object is the tree root class, or a list 
 
 A key with different meanings in different classes gets a scoped context.
 
+## Prefixes
+
+By default, the context defines the schema's prefixes, and the terms use them as CURIEs.
+Data can then use CURIEs as identifiers and references, like `"id": "ex:alice"`, but also as keys the schema doesn't have, like `"foaf:mbox"`.
+
+With `full_uris`, the terms have full IRIs, and the context defines only the prefixes in the schema's `emit_prefixes`.
+
 ## Limits
 
 The RDF made with the context won't have `rdf:type` for an object, unless the JSON has a type designator. The generator lists everything else a context could not express:
