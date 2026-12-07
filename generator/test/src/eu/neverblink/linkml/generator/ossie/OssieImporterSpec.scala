@@ -367,6 +367,22 @@ class OssieImporterSpec extends AnyWordSpec, Matchers, OssieFixtures {
   }
 
   "relationships" should {
+    "refuse two relationships of a concept that differ only in naming style" in {
+      val thrown = intercept[RuntimeException](importOf(ossie("""
+        |ontology:
+        |  - concept: Order
+        |    type: EntityType
+        |    relationships:
+        |      - name: orderDate
+        |        roles: [{concept: Date}]
+        |        verbalizes: ['{Order} was placed on {Date}']
+        |      - name: order_date
+        |        roles: [{concept: String}]
+        |        verbalizes: ['{Order} has {String}']
+        """)))
+      thrown.getMessage should include("orderDate and order_date would both become 'order_date'")
+    }
+
     "become attributes, with the built-in ranges mapped back" in {
       val attributes = importOf(ossie("""
         |ontology:
