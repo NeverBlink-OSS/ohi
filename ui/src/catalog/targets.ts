@@ -251,7 +251,7 @@ export const TARGETS: Target[] = [
     // N-Triples is a subset of Turtle, so one mode highlights both formats.
     lang: "turtle",
     options: [
-      { key: "open", type: "checkbox", label: "Open", title: "sh:closed false" },
+      { key: "open", type: "checkbox", label: "Open", title: "No sh:closed true" },
       { key: "only_classes_from_root_schema", type: "checkbox", label: "Root schema only" },
       { key: "format", type: "select", label: "Format", choices: ["ttl", "nt"], default: "ttl" },
     ],

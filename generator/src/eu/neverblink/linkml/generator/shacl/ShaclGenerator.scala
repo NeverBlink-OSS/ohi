@@ -81,8 +81,10 @@ class ShaclGenerator(using sv: SchemaView) extends RdfGeneratorBase[ShaclGenerat
           sink.triple(subject, Shacl.nodeKind, Shacl.Literal)
         } else sink.triple(subject, Shacl.nodeKind, Shacl.IRI)
       case classView: ClassView =>
-        if (!classView.isAny) {
-          sink.triple(subject, Shacl.`class`, Iri(classView.uriStr))
+        val iri = Iri(classView.uriStr)
+        if (iri == Rdf.List) sink.triple(subject, Shacl.nodeKind, Shacl.BlankNodeOrIRI)
+        else if (!classView.isAny && !ShaclGenerator.anyValue(iri)) {
+          sink.triple(subject, Shacl.`class`, iri)
           sink.triple(subject, Shacl.nodeKind, Shacl.BlankNodeOrIRI)
         }
       case enumView: EnumView =>
@@ -453,17 +455,51 @@ class ShaclGenerator(using sv: SchemaView) extends RdfGeneratorBase[ShaclGenerat
     case _ => None
   }
 
-  /** Generate sh:property triples for a given slot. Produces triples of form
-    * `propertyDomain sh:property [ ... ] .`
+  /** Whether the slot holds one text, in any number of languages. See [[processSingleText]]. */
+  private def isSingleText(attributeView: AttributeView): Boolean = {
+    val slot = attributeView.slotView.slot
+    !slot.multivalued && (attributeView match {
+      case t: TypeAttributeView =>
+        (t.typeView.runtimeType eq LocalizedTextType) && !t.typeView.isIri &&
+        slot.implicitPrefix.isEmpty
+      case _ => false
+    })
+  }
+
+  private def rangeOf(s: SlotView): Reference[?] =
+    s.slot.range.getOrElseFast(sv.getDefaultRange(s.definingSchema))
+
+  /** Generate the triples of a slot that go on the class's NodeShape: the `sh:property` link, and
+    * the checks that need the whole instance.
+    *
+    * @param nodeShape
+    *   The class's NodeShape
+    * @param property
+    *   The IRI of the slot's PropertyShape
+    */
+  private def processSlotOnClass(
+      sink: RdfSink,
+      attributeView: AttributeView,
+      nodeShape: Resource,
+      property: Iri,
+  ): Unit = {
+    val s = attributeView.slotView
+    val path = new Iri(s.uriStr)
+    sink.triple(nodeShape, Shacl.property, property)
+    processBooleanSlots(sink, path, rangeOf(s), s.slot, nodeShape, Check.PerInstance)
+    if (isSingleText(attributeView)) processSingleText(sink, path, nodeShape)
+  }
+
+  /** Generate the PropertyShape of a slot.
     *
     * @param sink
     *   Receives the triples
     * @param attributeView
     *   Attribute to generate SHACL triples for.
     * @param order
-    *   Fallback sh:order to use for the slot, if it has no `rank`
-    * @param propertyDomain
-    *   The RDF subject to add this sh:property to.
+    *   The slot's sh:order, if it has one
+    * @param property
+    *   The IRI of the PropertyShape.
     * @param groups
     *   Collects the slots referenced via `slot_group`, so that their sh:PropertyGroup declarations
     *   can be emitted once at the end.
@@ -471,16 +507,12 @@ class ShaclGenerator(using sv: SchemaView) extends RdfGeneratorBase[ShaclGenerat
   private def processSlot(
       sink: RdfSink,
       attributeView: AttributeView,
-      order: Int,
-      propertyDomain: Resource,
+      order: Option[Int],
+      property: Iri,
       groups: mutable.Map[String, SlotView],
   ): Unit = {
     val s = attributeView.slotView
     val slot = s.slot
-    // Everything between here and the sh:order below describes the PropertyShape and nothing else,
-    // so Turtle can write the whole thing inline as `[ ... ]`.
-    val property = inlineBlankNode()
-    sink.triple(propertyDomain, Shacl.property, property)
     slot.title.foreachFast { t =>
       langStringProperty(sink, property, Shacl.name, t)
     }
@@ -493,12 +525,6 @@ class ShaclGenerator(using sv: SchemaView) extends RdfGeneratorBase[ShaclGenerat
         sink.triple(property, Shacl.group, new Iri(groupView.uriStr))
       }
     }
-    val singleText = !slot.multivalued && (attributeView match {
-      case t: TypeAttributeView =>
-        (t.typeView.runtimeType eq LocalizedTextType) && !t.typeView.isIri &&
-        slot.implicitPrefix.isEmpty
-      case _ => false
-    })
     // An IRI identifier is the node's IRI, so stating it as a property is optional.
     val iriIdentifier = slot.identifier && (attributeView match {
       case t: TypeAttributeView => t.subjectType.isIri
@@ -507,21 +533,17 @@ class ShaclGenerator(using sv: SchemaView) extends RdfGeneratorBase[ShaclGenerat
     processCardinality(
       sink,
       if (iriIdentifier) slot.copy(required = false) else slot,
-      if (slot.multivalued || singleText) None else ShaclGenerator.one,
+      if (slot.multivalued || isSingleText(attributeView)) None else ShaclGenerator.one,
       property,
     )
     val path = new Iri(s.uriStr)
     sink.triple(property, Shacl.path, path)
     processMainRange(sink, s, slot, property)
-    val range = slot.range.getOrElseFast(sv.getDefaultRange(s.definingSchema))
-    processBooleanSlots(sink, path, range, slot, property, Check.PerValue)
+    processBooleanSlots(sink, path, rangeOf(s), slot, property, Check.PerValue)
     processConstraints(sink, attributeView, property)
-    // Use rank if possible. Other slots are put at the end.
-    val rank = slot.rank.getOrElseFast(order)
-    sink.triple(property, Shacl.order, Literal(rank.toString, XmlSchema.integer))
-    // Per-instance logical constraint components go on the class's NodeShape
-    processBooleanSlots(sink, path, range, slot, propertyDomain, Check.PerInstance)
-    if (singleText) processSingleText(sink, path, propertyDomain)
+    order.foreachFast(o =>
+      sink.triple(property, Shacl.order, Literal(o.toString, XmlSchema.integer)),
+    )
   }
 
   /** Declare the slots used as `slot_group` targets as sh:PropertyGroup instances, so that the
@@ -565,41 +587,101 @@ class ShaclGenerator(using sv: SchemaView) extends RdfGeneratorBase[ShaclGenerat
       }
       else sv.classes
     val groups = mutable.LinkedHashMap.empty[String, SlotView]
+    // IRIs that a PropertyShape must not get
+    val taken = mutable.HashSet.empty[String]
+    sv.classes.values.foreach(c => taken.add(c.uriStr))
+    sv.slotDefinitions.values.foreach(s => taken.add(s.uriStr))
     // Names of the classes that are parents of other classes, including in imported schemas.
     val parentNames = new java.util.HashSet[String]
     sv.classes.values.foreach(_.parents.foreach(p => parentNames.add(p.name)))
     classes.values.foreach { c =>
-      val classNameIri = new Iri(c.uriStr)
-      sink.triple(classNameIri, Rdf.`type`, Shacl.NodeShape)
-      c.cls.description.foreachFast { d =>
-        langStringProperty(sink, classNameIri, Rdfs.comment, d)
-      }
       // `sh:targetClass` also selects instances of subclasses when the data graph has the
       // `rdfs:subClassOf` triples, and these instances can have more slots. So a class with
       // subclasses gets an open shape.
       val closed = !open && c.isConcrete && !c.allowsExtraSlots && !parentNames.contains(c.name)
-      sink.triple(classNameIri, Shacl.closed, Literal(closed.toString, XmlSchema.boolean))
-      if (closed) sink.list(classNameIri, Shacl.ignoredProperties, Seq(Rdf.`type`))
-      // LinkML's `rank` gives slots an explicit order. Slots without one keep their
-      // declaration order, but start after the highest rank in the class.
-      var order = 0
-      c.attributeViews.values.foreach { av =>
-        val slot = av.slotView.slot
-        if (!slot.designatesType)
-          slot.rank.foreachFast(r => if (r >= order) order = r + 1)
-      }
-      // The type designator gets no PropertyShape: in RDF, the class of an instance is its
-      // `rdf:type`, which closed shapes list in sh:ignoredProperties.
-      c.attributeViews.values.foreach { av =>
-        val slot = av.slotView.slot
-        if (!slot.designatesType) {
-          processSlot(sink, av, order, classNameIri, groups)
-          if (slot.rank.isEmpty) order += 1
+      // In declaration order: the class's own slots, then its ancestors'. The type designator gets
+      // no PropertyShape: in RDF, the class of an instance is its `rdf:type`, which closed shapes
+      // list in sh:ignoredProperties.
+      val declared = c.ancestorsWithSelf.iterator
+        .flatMap(a => a.cls.attributes.keysIterator ++ a.cls.slots.iterator.map(_.value))
+        .distinct
+        .zipWithIndex
+        .toMap
+      val views = c.attributeViews.values.toVector
+        .filterNot(_.slotView.slot.designatesType)
+        .sortBy(av => declared.getOrElse(av.slotView.name, Int.MaxValue))
+      // A shape that checks nothing is left out, such as one for `rdf:List`, which an ontology
+      // only uses as a range.
+      if (closed || views.nonEmpty) {
+        val classNameIri = new Iri(c.uriStr)
+        sink.triple(classNameIri, Rdf.`type`, Shacl.NodeShape)
+        c.cls.description.foreachFast { d =>
+          langStringProperty(sink, classNameIri, Rdfs.comment, d)
+        }
+        // `false` is the default. Leaving it out lets another graph close the shape.
+        if (closed) {
+          sink.triple(classNameIri, Shacl.closed, Literal("true", XmlSchema.boolean))
+          sink.list(classNameIri, Shacl.ignoredProperties, Seq(Rdf.`type`))
+        }
+        val orders = slotOrders(views)
+        val shapeIris = propertyShapeIris(c.uriStr, views, taken)
+        // The NodeShape comes first, then its PropertyShapes, so Turtle can write each in one
+        // block.
+        views.foreach(av => processSlotOnClass(sink, av, classNameIri, shapeIris(av.slotView.name)))
+        sink.triple(classNameIri, Shacl.targetClass, classNameIri)
+        views.foreach { av =>
+          processSlot(sink, av, orders.get(av.slotView.name), shapeIris(av.slotView.name), groups)
         }
       }
-      sink.triple(classNameIri, Shacl.targetClass, classNameIri)
     }
     processGroups(sink, groups)
+  }
+
+  /** The sh:order of each slot, by name. Only a class that ranks some of its slots has an order:
+    * the ranked slots by `rank`, then the others in declaration order.
+    */
+  private def slotOrders(views: Seq[AttributeView]): Map[String, Int] = {
+    val ranks = views.flatMap(_.slotView.slot.rank)
+    if (ranks.isEmpty) Map.empty
+    else {
+      var next = math.max(0, ranks.max + 1)
+      views.map { av =>
+        av.slotView.name -> av.slotView.slot.rank.getOrElse { next += 1; next - 1 }
+      }.toMap
+    }
+  }
+
+  /** PropertyShape IRIs by slot name, like `<class IRI>-<local name of the path>`, so other graphs
+    * can refer to a shape, e.g. to deactivate it. Clashes are numbered: `-1`, `-2`, and so on.
+    */
+  private def propertyShapeIris(
+      classIri: String,
+      views: Iterable[AttributeView],
+      taken: mutable.HashSet[String],
+  ): Map[String, Iri] = {
+    val out = Map.newBuilder[String, Iri]
+    views
+      .groupBy(av => s"$classIri-${localName(av.slotView.uriStr, av.slotView.name)}")
+      .toSeq
+      .sortBy(_._1)
+      .foreach { (base, group) =>
+        if (group.sizeIs == 1 && taken.add(base)) out.addOne(group.head.slotView.name -> Iri(base))
+        else {
+          var i = 0
+          group.toSeq.sortBy(av => (av.slotView.uriStr, av.slotView.name)).foreach { av =>
+            var iri = base
+            while ({ i += 1; iri = s"$base-$i"; !taken.add(iri) }) ()
+            out.addOne(av.slotView.name -> Iri(iri))
+          }
+        }
+      }
+    out.result()
+  }
+
+  /** The part of `iri` after the last `#`, `/` or `:`, or `fallback` if that is empty. */
+  private def localName(iri: String, fallback: String): String = {
+    val start = math.max(math.max(iri.lastIndexOf('#'), iri.lastIndexOf('/')), iri.lastIndexOf(':'))
+    if (start == iri.length - 1) fallback else iri.substring(start + 1)
   }
 
   private val defaultPrefixes = Array(
@@ -611,6 +693,9 @@ class ShaclGenerator(using sv: SchemaView) extends RdfGeneratorBase[ShaclGenerat
 }
 
 object ShaclGenerator {
+
+  /** Classes that hold any value. */
+  private val anyValue: Set[Iri] = Set(Rdfs.Resource, Owl.Thing, Rdfs.Literal)
 
   /** The implied cardinality of a `required` / single-valued slot. */
   private val one: Option[Int] = new Some(1)

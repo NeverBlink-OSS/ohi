@@ -174,7 +174,7 @@ export interface JsonLdContextGeneratorOptions {
    */
   frame?: boolean;
   /**
-   * Whether to write URIs in full, instead of compacting them to CURIEs with the schema's prefixes.
+   * Whether to write URIs in full, instead of compacting them to CURIEs with the schema's prefixes. The context then defines only the prefixes in `emit_prefixes`, for CURIEs in the data.
    * @defaultValue false
    */
   full_uris?: boolean;

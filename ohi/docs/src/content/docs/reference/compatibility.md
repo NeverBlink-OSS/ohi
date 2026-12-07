@@ -1,5 +1,5 @@
 ---
-title: API Stability and Compatibility
+title: API stability and compatibility
 description: Long-term API stability and compatibility for ohi SDKs and the CLI.
 ---
 

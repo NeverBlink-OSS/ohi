@@ -14,7 +14,8 @@ import eu.neverblink.linkml.runtime.*
   *   data back into JSON of the same shape.
   * @param fullUris
   *   Whether to write URIs in full, instead of compacting them to CURIEs with the schema's
-  *   prefixes.
+  *   prefixes. The context then defines only the prefixes in `emit_prefixes`, for CURIEs in the
+  *   data.
   * @param indentationStep
   *   The number of spaces for each level of indentation in the output.
   * @param treeRoot

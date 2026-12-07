@@ -273,7 +273,8 @@ class Generators:
         :param frame: Whether to write a JSON-LD frame instead of the context. The frame turns
             RDF of the schema's data back into JSON of the same shape.
         :param full_uris: Whether to write URIs in full, instead of compacting them to CURIEs
-            with the schema's prefixes.
+            with the schema's prefixes. The context then defines only the prefixes in
+            `emit_prefixes`, for CURIEs in the data.
         :param indentation_step: The number of spaces for each level of indentation in the
             output.
         :param tree_root: The class at the top of the JSON documents, instead of the class with
@@ -627,7 +628,8 @@ class Generators:
         :param frame: Whether to write a JSON-LD frame instead of the context. The frame turns
             RDF of the schema's data back into JSON of the same shape.
         :param full_uris: Whether to write URIs in full, instead of compacting them to CURIEs
-            with the schema's prefixes.
+            with the schema's prefixes. The context then defines only the prefixes in
+            `emit_prefixes`, for CURIEs in the data.
         :param indentation_step: The number of spaces for each level of indentation in the
             output.
         :param tree_root: The class at the top of the JSON documents, instead of the class with

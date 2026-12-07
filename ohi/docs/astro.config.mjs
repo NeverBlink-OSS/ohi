@@ -66,13 +66,13 @@ export default defineConfig({
       editLink: { baseUrl: `${repoUrl}/edit/main/ohi/docs/` },
       sidebar: [
         { label: 'Welcome', link: '/' },
-        { label: 'FAQ', slug: 'faq' },
         {
           label: 'Getting started',
           items: [
             'getting-started/install',
             'getting-started/first-ontology',
             'getting-started/adding-ontologies',
+            { label: 'FAQ', slug: 'faq' },
           ],
         },
         {
@@ -85,16 +85,6 @@ export default defineConfig({
           ],
         },
         {
-          label: 'Integrations',
-          items: [
-            'integrations/cognee',
-            'integrations/auto-ontology',
-            'integrations/context-ontology-accelerator',
-            'integrations/neo4j',
-            'integrations/protege',
-          ],
-        },
-        {
           label: 'Reference',
           items: [
             'reference/cli',
@@ -102,6 +92,16 @@ export default defineConfig({
             'reference/project-files',
             'reference/compatibility',
             'reference/quality-seal',
+          ],
+        },
+        {
+          label: 'Integrations',
+          items: [
+            'integrations/cognee',
+            'integrations/auto-ontology',
+            'integrations/context-ontology-accelerator',
+            'integrations/neo4j',
+            'integrations/protege',
           ],
         },
       ],
