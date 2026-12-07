@@ -43,17 +43,19 @@ The generator writes [Apache Ossie](https://github.com/apache/ossie) ontologies 
 | `EntityType` for classes, `ValueType` for enums and types.                           | `type`          |
 | `class_uri`, `enum_uri`, or the type's `uri`. See [IRIs](#iris).                     | `iri`           |
 | Element `description`, in `metadata_language`.                                       | `description`   |
-| Classes: `is_a` + `mixins`. Types: the concept of their `typeof`, else the built-in value type for their base, as for enums. | `extends`       |
+| Classes: `is_a` + `mixins`, or `Thing` for a class with neither (see below). Types: the concept of their `typeof`, else the built-in value type for their base, as for enums. | `extends`       |
 | `identifier`, `key`, or `unique_keys`                                                | `identify_by`   |
 | Required slots: `Concept.relationship`. Enums and named types: see [Expressions](#expressions). | `requires` |
 | The class' derived slots, minus the ones stated identically in a supertype.          | `relationships` |
-| `rank`, then name. Classes come first, then enums, then types.                      | *(concept order)* |
+| `rank`, then name. `Thing` comes first, then classes, then enums, then types.        | *(concept order)* |
 
 `derived_by` is not written.
 
 Abstract classes and mixins become ordinary concepts – Ossie has no abstract elements.
 
 A subtype only declares what it does not inherit unchanged. If it narrows a slot (a tighter range or `required` where the supertype had it optional), the relationship is declared again on the subtype.
+
+Ossie requires each relationship to be attached to a concept. Because of that, LinkML slots that are not used by any class are added to an extra `EntityType` called `Thing`, with the IRI `owl:Thing`, as such a slot can be used on anything. Every class without `is_a` or `mixins` extends it.
 
 ### Relationship
 

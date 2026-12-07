@@ -402,6 +402,32 @@ object OssieCases {
     |        required: true
     """)
 
+  val slotsWithoutClass: Case = of("slots not used by any class")("""
+    |classes:
+    |  Base:
+    |    slots:
+    |      - name
+    |  Sub:
+    |    is_a: Base
+    |slots:
+    |  name: {}
+    |  label: {}
+    |  parent:
+    |    range: Base
+    |  related:
+    |    abstract: true
+    """)
+
+  val slotWithoutClassAndThing: Case =
+    of("an unused slot and a class called Thing")("""
+    |classes:
+    |  Thing:
+    |    attributes:
+    |      a: {}
+    |slots:
+    |  label: {}
+    """)
+
   val identifierSlot: Case = of("an identifier slot")("""
     |classes:
     |  Person:
@@ -563,6 +589,8 @@ object OssieCases {
     inheritedUnchanged,
     narrowedRange,
     narrowedRequired,
+    slotsWithoutClass,
+    slotWithoutClassAndThing,
     identifierSlot,
     keySlot,
     compoundKey,

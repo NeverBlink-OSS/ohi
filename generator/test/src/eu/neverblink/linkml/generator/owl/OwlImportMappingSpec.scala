@@ -133,6 +133,27 @@ class OwlImportMappingSpec extends AnyWordSpec, Matchers {
       s.classes("B").slots shouldBe Seq(Reference("q"))
     }
 
+    "use the domain of their nearest parent when they have none" in {
+      val s = schema(
+        cls("A"),
+        cls("B"),
+        obj("p"),
+        obj("q"),
+        obj("r"),
+        obj("s"),
+        Domain(ns + "p", c("A")),
+        Domain(ns + "s", c("B")),
+        SubPropertyOf(ns + "q", ns + "p"),
+        SubPropertyOf(ns + "r", ns + "q"),
+        SubPropertyOf(ns + "s", ns + "p"),
+      )
+      s.classes("A").slots shouldBe Seq(Reference("p"), Reference("q"), Reference("r"))
+      s.classes("B").slots shouldBe Seq(Reference("s"))
+      // No `domain` on the slot, so the generated OWL stays the same
+      s.slotDefinitions("q").domain shouldBe None
+      s.slotDefinitions("r").domain shouldBe None
+    }
+
     "keep their characteristics, inverses and parents" in {
       val s = schema(
         obj("p"),

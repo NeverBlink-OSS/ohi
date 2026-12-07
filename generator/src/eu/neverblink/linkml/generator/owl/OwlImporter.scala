@@ -1590,11 +1590,18 @@ object OwlImporter {
       if (info ne null) info.order else Int.MaxValue
     }
 
-    /** Slots attached to a class through `rdfs:domain`. */
+    /** Slots attached to a class through `rdfs:domain`. A property without a domain uses the domain
+      * of its nearest superproperty. We don't set the slot's `domain` in that case, so the
+      * generated OWL stays the same.
+      */
     private lazy val slotsByDomain: mutable.HashMap[String, mutable.ArrayBuffer[String]] = {
       val out = mutable.HashMap.empty[String, mutable.ArrayBuffer[String]]
+      val ownDomains = mutable.HashMap.empty[String, mutable.ArrayBuffer[String]]
       def attach(c: String, p: String): Unit =
-        if (classParents.contains(c)) out.getOrElseUpdate(c, mutable.ArrayBuffer.empty).addOne(p)
+        if (classParents.contains(c)) {
+          out.getOrElseUpdate(c, mutable.ArrayBuffer.empty).addOne(p)
+          ownDomains.getOrElseUpdate(p, mutable.ArrayBuffer.empty).addOne(c)
+        }
       properties.foreach { p =>
         val stated = entriesOf(domains, p)
         stated.foreach { e =>
@@ -1616,7 +1623,37 @@ object OwlImporter {
           }
         }
       }
+      properties.foreach { p =>
+        if (!ownDomains.contains(p)) {
+          inheritedDomains(p, ownDomains).foreach { c =>
+            out.getOrElseUpdate(c, mutable.ArrayBuffer.empty).addOne(p)
+          }
+        }
+      }
       out
+    }
+
+    /** Domain classes of the nearest superproperties of `p` that have a domain. */
+    private def inheritedDomains(
+        p: String,
+        ownDomains: collection.Map[String, collection.Seq[String]],
+    ): collection.Seq[String] = {
+      val found = mutable.LinkedHashSet.empty[String]
+      val seen = mutable.HashSet(p)
+      var level = Vector(p)
+      while (found.isEmpty && level.nonEmpty) {
+        val next = Vector.newBuilder[String]
+        level.foreach { q =>
+          entriesOf(superProperties, q).foreach { e =>
+            if (propertyKinds.contains(e.sup) && seen.add(e.sup)) {
+              val domains = ownDomains.getOrElse(e.sup, null)
+              if (domains ne null) found.addAll(domains) else next.addOne(e.sup)
+            }
+          }
+        }
+        level = next.result()
+      }
+      found.toSeq
     }
 
     private lazy val classDefinitions: mutable.ArrayBuffer[ClassDefinition] = {
