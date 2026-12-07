@@ -16,13 +16,14 @@ class CatalogueRdfRoundTripSpec extends AnyWordSpec, Matchers {
     * N-Triples keeps every blank node label, so it must read back exactly what was pushed. Turtle
     * writes `[ ... ]` and `( ... )` without labels, so only the labels may differ there.
     *
-    * Generated RDF is never empty, but an instance file can be, like an empty list of instances.
+    * Generated RDF is never empty, except SHACL for a schema with nothing to check. An instance
+    * file can be empty too, like an empty list of instances.
     */
   private def roundTrip(source: CatalogueRdf.Source): Unit = {
     val write = source.write
     val pushed = new CollectingRdfSink
     write(pushed)
-    if (source.turtle.isEmpty) pushed.triples should not be empty
+    if (source.turtle.isEmpty && !source.canBeEmpty) pushed.triples should not be empty
 
     val nTriples = RdfUtils.toNTriples(write)
     withClue(s"N-Triples:\n$nTriples\n") {

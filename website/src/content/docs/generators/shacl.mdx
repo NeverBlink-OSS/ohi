@@ -18,6 +18,16 @@ import { Description, Options, Usage } from '../../../components/converter';
 
 <Options name="shacl" />
 
+## Property shape IRIs
+
+Each property shape gets an IRI made of the class's node shape and the local name of the slot's path, like `skos:Collection-member`.
+This lets other graphs refer to it, for example to switch it off with `sh:deactivated true` or to add triples to it.
+
+## Property order
+
+A slot's `rank` becomes `sh:order`.
+In a class that has a rank for at least one slot, the other slots get `sh:order` too, after the ranked ones, in the order the class and then its ancestors declare them.
+
 ## Identifiers
 
 An identifier slot gets a property shape like any other slot.
@@ -44,7 +54,7 @@ A slot whose range has a type designator gets `sh:class` with that class, like a
 ### Open shapes for classes with subclasses
 
 With the class hierarchy in the data graph, the shape of a class also checks the instances of its subclasses, which can have more slots.
-So the shape of a class with subclasses is open (`sh:closed false`).
+So the shape of a class with subclasses is open: it has no `sh:closed`, as `false` is the default. Another graph can then close it with `sh:closed true`.
 
 ### Limitations
 

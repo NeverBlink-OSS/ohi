@@ -17,12 +17,23 @@ object CatalogueRdf {
     *
     * @param turtle
     *   the Turtle document it was read from, for an instance file
+    * @param canBeEmpty
+    *   whether it may push nothing, like SHACL for a schema with nothing to check
     */
-  final case class Source(name: String, write: RdfSink => Unit, turtle: Option[String] = None)
+  final case class Source(
+      name: String,
+      write: RdfSink => Unit,
+      turtle: Option[String] = None,
+      canBeEmpty: Boolean = false,
+  )
 
   def sources(entry: ModelCatalogue.Entry): Seq[Source] = {
     val generated = Seq(
-      Source("generated as SHACL", sink => ShaclGenerator(using entry.model).generate(sink)),
+      Source(
+        "generated as SHACL",
+        sink => ShaclGenerator(using entry.model).generate(sink),
+        canBeEmpty = true,
+      ),
       Source("generated as RDFS", sink => RdfsGenerator(using entry.model).generate(sink)),
     )
     val instances =

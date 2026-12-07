@@ -409,14 +409,14 @@ class OssieConvertersSpec extends AnyWordSpec, Matchers {
     "make open shapes when asked" in {
       val open = parse(peopleShapes(ShaclGeneratorOptions(open = true)))
       open.filter(null, RDF.TYPE, SHACL.NODE_SHAPE).subjects().asScala
-        .map(objectOf(open, _, SHACL.CLOSED).map(_.stringValue)).toSet shouldBe Set(Some("false"))
+        .map(objectOf(open, _, SHACL.CLOSED)).toSet shouldBe Set(None)
     }
 
     "make closed shapes, except for a concept with subtypes" in {
       val closed = parse(peopleShapes(ShaclGeneratorOptions()))
       objectOf(closed, person("Employee"), SHACL.CLOSED).map(_.stringValue) shouldBe Some("true")
       // An Employee has properties Person's shape doesn't list
-      objectOf(closed, person("Person"), SHACL.CLOSED).map(_.stringValue) shouldBe Some("false")
+      objectOf(closed, person("Person"), SHACL.CLOSED) shouldBe None
     }
 
     "repeat the properties of the supertype in the shape of a subtype" in {

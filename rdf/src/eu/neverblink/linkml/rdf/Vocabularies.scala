@@ -27,6 +27,7 @@ object XmlSchema extends Vocabulary("http://www.w3.org/2001/XMLSchema#") {
 }
 
 object Rdf extends Vocabulary("http://www.w3.org/1999/02/22-rdf-syntax-ns#") {
+  val List: Iri = get("List")
   val Property: Iri = get("Property")
   val first: Iri = get("first")
   val nil: Iri = get("nil")
