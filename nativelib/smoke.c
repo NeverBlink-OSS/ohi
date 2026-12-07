@@ -55,6 +55,22 @@ static void expect(const char *what, char *document,
     *error = NULL;
 }
 
+/* Check that a document came back without `needle`. Frees it either way. */
+static void expect_absent(const char *what, char *document,
+                          char **error, const char *needle) {
+    if (document == NULL) {
+        fail(what, *error);
+    } else if (strstr(document, needle) != NULL) {
+        printf("FAIL  %s: did not expect '%s' in:\n%.300s\n", what, needle, document);
+        failures++;
+    } else {
+        ok(what);
+    }
+    linkml_free(document);
+    linkml_free(*error);
+    *error = NULL;
+}
+
 /* Check that a call was refused, and said why. */
 static void expect_refused(const char *what, char *document,
                            char **error, const char *needle) {
@@ -111,12 +127,12 @@ int main(void) {
 
         /* Turtle by default, so the vocabularies come out prefixed. */
         out = linkml_shacl(handle, NULL, &error);
-        expect("shacl", out, &error, "a sh:NodeShape");
+        expect("shacl", out, &error, "sh:closed true");
 
-        /* And here is the options channel being used. `open` turns sh:closed off, so this checks
+        /* And here is the options channel being used. `open` leaves out sh:closed, so this checks
          * that the option arrived rather than just that something came back. */
         out = linkml_shacl(handle, "{\"open\":true}", &error);
-        expect("shacl with options", out, &error, "sh:closed false");
+        expect_absent("shacl with options", out, &error, "sh:closed");
 
         /* The format is an option like any other, and picks the other serialization. */
         out = linkml_shacl(handle, "{\"format\":\"nt\"}", &error);
