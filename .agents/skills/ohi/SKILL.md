@@ -1,6 +1,6 @@
 ---
 name: ohi
-description: Find, inspect and download published ontologies from the ohi.dev catalog with the ohi CLI, and record them in a project's ohi.yaml and ohi.lock.json. Use when the user wants an existing ontology or vocabulary (such as PROV-O, DCAT, SKOS, FOAF or schema.org) as OWL, RDFS, SHACL, LinkML or Apache Ossie, wants to reuse a published ontology instead of modelling from scratch, mentions ohi.dev, or runs ohi search, inspect, get, add, sync or lock.
+description: Find, inspect and download published ontologies from the ohi.dev catalog with the ohi CLI, and record them in a project's ohi.yaml and ohi.lock.json. Use when the user wants an existing ontology or vocabulary (such as PROV-O, DCAT, SKOS, FOAF or schema.org) as OWL, RDFS, SHACL, LinkML, Apache Ossie or a Neo4j ontology model, wants to reuse a published ontology instead of modelling from scratch, mentions ohi.dev, or runs ohi search, inspect, get, add, sync or lock.
 license: Apache-2.0
 ---
 
@@ -29,8 +29,8 @@ The CLI's help and JSON use these words:
   `format`, a SHA-256 checksum and an `origin`. `UPSTREAM` is the file its publisher released.
   `GENERATED` files are ohi's conversions of it, which can leave out what the target format
   cannot express.
-- **Format**: `owl-turtle`, `owl-rdfxml`, `rdfs-turtle`, `linkml-yaml`, `ossie-yaml` or
-  `shacl-turtle`.
+- **Format**: `owl-turtle`, `owl-rdfxml`, `rdfs-turtle`, `linkml-yaml`, `ossie-yaml`,
+  `shacl-turtle` or `neo4j-yaml`.
 - **Revision**: a correction to a published version, such as `2013-revision-2026-12-01`. A plain
   version means its latest revision.
 

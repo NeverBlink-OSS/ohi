@@ -350,7 +350,7 @@
           "sdk": "Cli",
           "label": "CLI",
           "lang": "shell",
-          "code": "ohi linkml from neo4j-ontology --schema-id https://example.org/prov \\\n  --to prov.yaml prov-o.neo4j.yaml"
+          "code": "ohi get w3c/prov-o --format neo4j-yaml\nohi linkml from neo4j-ontology --schema-id https://example.org/prov \\\n  --to prov.yaml prov-o.neo4j.yaml"
         },
         {
           "sdk": "Python",

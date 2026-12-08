@@ -43,6 +43,7 @@ specific format:
 | `linkml-yaml` | LinkML | YAML | `.linkml.yaml` |
 | `ossie-yaml` | Apache Ossie | YAML | `.ossie.yaml` |
 | `shacl-turtle` | SHACL | Turtle | `.shacl.ttl` |
+| `neo4j-yaml` | Neo4j ontology | YAML | `.neo4j.yaml` |
 
 The release must provide exactly one file in the requested format. ohi does not search older
 releases when a format is unavailable.

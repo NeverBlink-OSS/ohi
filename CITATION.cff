@@ -24,7 +24,7 @@ abstract: >-
   ohi is an open-source package manager and registry for
   ontologies. It lets people, applications and AI agents
   find ontologies by name, prefix or IRI, download them as
-  OWL, RDFS, SHACL, LinkML or Apache Ossie, and pin exact
+  OWL, RDFS, SHACL, LinkML, Apache Ossie or Neo4j, and pin exact
   versions and dependencies in a project file. It comes with
   a command-line tool and SDKs for Python, TypeScript, Java
   and Scala. It includes ohi LinkML, a fast and portable

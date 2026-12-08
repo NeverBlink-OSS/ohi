@@ -411,7 +411,8 @@ export type Format =
   | "rdfs-turtle"
   | "linkml-yaml"
   | "ossie-yaml"
-  | "shacl-turtle";
+  | "shacl-turtle"
+  | "neo4j-yaml";
 
 export type LockErrorCode =
   | "INVALID_LOCK"

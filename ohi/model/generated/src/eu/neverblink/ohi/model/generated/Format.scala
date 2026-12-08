@@ -55,4 +55,11 @@ object Format {
     *   From schema: https://ohi.neverblink.eu/contracts/publication-fields
     */
   @named("shacl-turtle") case object ShaclTurtle extends Format
+
+  /** Neo4j ontology model in YAML syntax.
+    *
+    * @see
+    *   From schema: https://ohi.neverblink.eu/contracts/publication-fields
+    */
+  @named("neo4j-yaml") case object Neo4jYaml extends Format
 }

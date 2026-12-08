@@ -32,13 +32,11 @@ object Snippets {
 
   val generatorInput = "prov-o.linkml.yaml"
 
-  /** The input file of each importer, and the `--format` of `ohi get w3c/prov-o` for it. The hub
-    * has no Neo4j format.
-    */
-  private val importerInputs: Map[String, (format: Option[String], file: String)] = Map(
-    "from_owl" -> (format = Some("owl-turtle"), file = "prov-o.ttl"),
-    "from_ossie" -> (format = Some("ossie-yaml"), file = "prov-o.ossie.yaml"),
-    "from_neo4j_ontology" -> (format = None, file = "prov-o.neo4j.yaml"),
+  /** The input file of each importer, and the `--format` of `ohi get w3c/prov-o` for it. */
+  private val importerInputs: Map[String, (format: String, file: String)] = Map(
+    "from_owl" -> (format = "owl-turtle", file = "prov-o.ttl"),
+    "from_ossie" -> (format = "ossie-yaml", file = "prov-o.ossie.yaml"),
+    "from_neo4j_ontology" -> (format = "neo4j-yaml", file = "prov-o.neo4j.yaml"),
   )
 
   /** Where the command line example writes. Stdout for the converters not here. */
@@ -95,8 +93,8 @@ object Snippets {
   private def cli(function: ConverterFunction, examples: Examples): Snippet = {
     val get =
       if function.isImporter then
-        importerInputs(function.name).format.map(f => s"ohi get w3c/prov-o --format $f")
-      else Some("ohi get w3c/prov-o")
+        s"ohi get w3c/prov-o --format ${importerInputs(function.name).format}"
+      else "ohi get w3c/prov-o"
     val flags = examples.map { (f, value) =>
       if !f.onCli then sys.error(s"Option ${f.name} of ${function.name} is not on the command line")
       if f.valueType == "Boolean" then if value == "true" then f.cliFlag else s"${f.cliFlag}=false"
@@ -108,7 +106,7 @@ object Snippets {
     val lines =
       if command.length + rest.length + 1 <= Code.maxLine then Seq(s"$command $rest")
       else Seq(s"$command \\", s"  $rest")
-    Snippet(Sdk.Cli, Nil, (get.toSeq ++ lines).mkString("\n"), "")
+    Snippet(Sdk.Cli, Nil, (get +: lines).mkString("\n"), "")
   }
 
   private def python(function: ConverterFunction, examples: Examples): Snippet = {
