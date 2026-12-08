@@ -17,6 +17,7 @@ class HubArtifactPathSpec extends AnyWordSpec, Matchers {
         "rdfs-turtle" -> "w3c/dcat/3/dcat.rdfs.ttl",
         "ossie-yaml" -> "w3c/dcat/3/dcat.ossie.yaml",
         "shacl-turtle" -> "w3c/dcat/3/dcat.shacl.ttl",
+        "neo4j-yaml" -> "w3c/dcat/3/dcat.neo4j.yaml",
       )
     do
       s"use the declared $format suffix and publication name instead of the advertised basename" in {

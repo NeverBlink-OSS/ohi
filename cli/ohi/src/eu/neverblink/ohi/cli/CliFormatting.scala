@@ -19,6 +19,7 @@ private[cli] object CliFormatting {
     Format.LinkmlYaml -> "LinkML (YAML)",
     Format.OssieYaml -> "Apache Ossie (YAML)",
     Format.ShaclTurtle -> "SHACL (Turtle)",
+    Format.Neo4jYaml -> "Neo4j ontology (YAML)",
   )
 
   def formatsHelp(colored: Boolean = false): String =

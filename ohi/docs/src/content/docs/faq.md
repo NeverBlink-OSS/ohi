@@ -51,7 +51,7 @@ repository, where anyone can [request](/docs/guides/requesting-ontologies/) or
 ### How is ohi different from other ontology catalogs?
 
 Most ontology catalogs help you browse ontologies and look up their terms. ohi is also a package
-manager for your project. It has each ontology in several formats: OWL in Turtle or RDF/XML, RDFS and SHACL in Turtle, as well as LinkML and Apache Ossie in YAML. ohi downloads an ontology together with its dependencies, lets you pick
+manager for your project. It has each ontology in several formats: OWL in Turtle or RDF/XML, RDFS and SHACL in Turtle, as well as LinkML, Apache Ossie and Neo4j ontology models in YAML. ohi downloads an ontology together with its dependencies, lets you pick
 the file format, and saves the exact files and their checksums in `ohi.lock.json`, so everyone on
 your team, and your CI, uses the same files.
 

@@ -87,6 +87,7 @@ private[cli] object HubArtifactPath {
     case Format.RdfsTurtle => "rdfs.ttl"
     case Format.OssieYaml => "ossie.yaml"
     case Format.ShaclTurtle => "shacl.ttl"
+    case Format.Neo4jYaml => "neo4j.yaml"
   }
 
   private def invalid(
