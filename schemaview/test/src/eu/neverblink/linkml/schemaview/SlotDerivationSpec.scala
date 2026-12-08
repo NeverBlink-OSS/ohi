@@ -881,5 +881,40 @@ class SlotDerivationSpec extends AnyWordSpec, Matchers {
       sv.classes("child").derivedAttributes("slot1")
         .uri shouldBe Uri("https://neverblink.eu/test/slot1")
     }
+
+    "compare views by their element, not by the object" in {
+      val slot = SlotDefinition(name = "slot1", range = Some(Reference("a")))
+      val base = ClassDefinition(name = "base", slots = Seq(slot.reference))
+      val child = ClassDefinition(
+        name = "child",
+        isA = Some(base.reference),
+        slotUsage = Map(SlotDefinition(name = "slot1", required = true).compact),
+      )
+      val sv = schemaView(Seq(slot), Seq(base, child))
+
+      val plain = sv.slotDefinitions("slot1")
+      val again = SlotView(plain.slot, sv.root)(using sv)
+      again shouldBe plain
+      again.hashCode shouldBe plain.hashCode
+      ClassView(sv.classes("base").cls, sv.root)(using sv) shouldBe sv.classes("base")
+      sv.classes("base") should not be sv.classes("child")
+
+      val inBase = sv.classes("base").derivedAttributes("slot1")
+      val inChild = sv.classes("child").derivedAttributes("slot1")
+      inChild should not be inBase
+      Set(plain, again, inBase, inChild) should have size 3
+    }
+
+    "not hash the rest of the schema into a view" in {
+      val slot = SlotDefinition(name = "slot1")
+      val base = ClassDefinition("base")
+      val small = schemaView(Seq(slot), Seq(base))
+      val large = schemaView(Seq(slot), base +: (1 to 1000).map(i => ClassDefinition(s"class$i")))
+      val inSmall = small.slotDefinitions("slot1")
+      val inLarge = large.slotDefinitions("slot1")
+      inLarge.definingSchema should not be inSmall.definingSchema
+      inLarge shouldBe inSmall
+      inLarge.hashCode shouldBe inSmall.hashCode
+    }
   }
 }
