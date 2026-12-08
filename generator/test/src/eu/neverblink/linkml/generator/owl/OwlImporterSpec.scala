@@ -35,6 +35,16 @@ class OwlImporterSpec extends AnyWordSpec, Matchers, OwlFixtures {
     }
   }
 
+  "round-tripping LinkML annotations" should {
+    "keep relationship classes, roles, keys and inlining" when {
+      for entry <- ModelCatalogue.all do
+        s"model '${entry.name}'" in {
+          skipModels.get(entry.name).foreach(cancel(_))
+          unexpressed(reimport(entry.model)._1) shouldBe unexpressed(entry.model)
+        }
+    }
+  }
+
   "round-tripping a langstring slot" should {
     "keep it single-valued, without warnings" in {
       val (sv, warnings) = reimport(ModelCatalogue.langString.model)
@@ -420,6 +430,21 @@ object OwlImporterSpec {
     )
 
   /** Generates OWL, imports it back and loads the schema. Also returns the import warnings. */
+  /** By class, `represents_relationship`, and the role, `key` and inlining of each slot that has
+    * any of them. The OWL generator writes these as annotations.
+    */
+  def unexpressed(sv: SchemaView): Map[String, (Boolean, Map[String, Any])] =
+    sv.classes.values.flatMap { cv =>
+      val slots = cv.attributeViews.flatMap { (n, av) =>
+        val s = av.slotView.slot
+        val values = (s.relationalRole, s.key && !s.identifier, s.inlined, s.inlinedAsList)
+        Option.when(values != (None, false, false, false))(n -> values)
+      }
+      Option.when(cv.representsRelationship || slots.nonEmpty)(
+        cv.name -> (cv.representsRelationship, slots.toMap),
+      )
+    }.toMap
+
   def reimport(sv: SchemaView, format: RdfFormat = RdfFormat.Ttl): (SchemaView, Seq[String]) = {
     val text = OwlGenerator(using sv).serialize(OwlGeneratorOptions(format = format))
     val result =

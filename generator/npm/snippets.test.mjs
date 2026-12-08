@@ -34,6 +34,17 @@ import { LinkML } from "@neverblink/linkml";
   if (!files) throw new Error("frictionless gave nothing");
 }
 
+// from_neo4j_ontology
+{
+  const { view, report } = LinkML.loadFromNeo4jOntology(
+    readFileSync("prov-o.neo4j.yaml", "utf8"),
+    { schema_id: "https://example.org/prov" },
+  );
+  if (!view) throw new Error(JSON.stringify(report));
+  const output = view.serialize();
+  if (!output) throw new Error("from_neo4j_ontology gave nothing");
+}
+
 // from_ossie
 {
   const { view, report } = LinkML.loadFromOssie(
@@ -99,6 +110,15 @@ import { LinkML } from "@neverblink/linkml";
   if (!view) throw new Error(JSON.stringify(report));
   const output = view.linkml({ full_uris: true });
   if (!output) throw new Error("linkml gave nothing");
+}
+
+// neo4j_ontology
+{
+  const yaml = readFileSync("prov-o.linkml.yaml", "utf8");
+  const { view, report } = LinkML.loadFromString(yaml, {});
+  if (!view) throw new Error(JSON.stringify(report));
+  const output = view.neo4jOntology({ format: "json" });
+  if (!output) throw new Error("neo4j_ontology gave nothing");
 }
 
 // ossie

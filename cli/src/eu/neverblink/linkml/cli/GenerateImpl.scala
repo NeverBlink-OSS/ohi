@@ -12,6 +12,7 @@ import eu.neverblink.linkml.generator.rust.RustGenerator
 import eu.neverblink.linkml.generator.jsonldcontext.{JsonLdContextDocument, JsonLdContextGenerator}
 import eu.neverblink.linkml.generator.jsonschema.JsonSchemaGenerator
 import eu.neverblink.linkml.generator.linkml.LinkMlGenerator
+import eu.neverblink.linkml.generator.neo4j.Neo4jOntologyGenerator
 import eu.neverblink.linkml.generator.ossie.OssieGenerator
 import eu.neverblink.linkml.generator.owl.OwlGenerator
 import eu.neverblink.linkml.generator.options.JsonOutputFormat
@@ -419,6 +420,33 @@ object Ossie extends StreamGenerate[OssieOptions] {
       out,
       options.generator.toOptions,
     )
+}
+
+// Neo4j ontology
+
+@HelpMessage(
+  "Generate a Neo4j ontology model\n" +
+    "The model follows the Neo4j Ontology Graph Specification. Warnings about what it can't " +
+    "express go to stderr.",
+)
+@ArgsName("<input-file>")
+final case class Neo4jOntologyOptions(
+    @Recurse
+    common: GenerateOptions,
+    @Recurse
+    generator: Neo4jOntologyCliOptions = Neo4jOntologyCliOptions(),
+) extends HasGenerateOptions
+
+object Neo4jOntology extends StreamGenerate[Neo4jOntologyOptions] {
+  override protected def generatorName: String = "neo4j-ontology"
+
+  override protected[cli] def generate(options: Neo4jOntologyOptions, out: OutputStream)(using
+      SchemaView,
+  ): Unit = {
+    val warnings = Neo4jOntologyGenerator().writeWithWarnings(out, options.generator.toOptions)
+    WarningGenerator.lines(warnings)
+      .foreach(w => printLine(s"Not expressible in Neo4j: $w", toStderr = true))
+  }
 }
 
 // ER diagram

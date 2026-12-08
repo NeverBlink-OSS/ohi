@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator
 
+import eu.neverblink.linkml.schemaview.Case
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
 
@@ -297,8 +298,8 @@ class BindingCoverageSpec extends AnyWordSpec, Matchers {
       val symbols = exportedSymbols(root)
       val missing = importers(root).map(_.stripSuffix("Importer")).filterNot { name =>
         facade.contains(s"def loadFrom$name(") &&
-        python.contains(s"def load_${name.toLowerCase}(") &&
-        symbols(s"linkml_load_${name.toLowerCase}")
+        python.contains(s"def load_${Case.base(name)}(") &&
+        symbols(s"linkml_load_${Case.base(name)}")
       }
       withClue(
         "add a loadFrom method to LinkMlJsApi in LinkMlJsApi.scala, then run " +

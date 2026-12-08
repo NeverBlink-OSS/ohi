@@ -21,6 +21,7 @@ imports:
   - generator/rust
   - generator/er-diagram
   - generator/docs
+  - generator/neo4j-ontology
   - generator/ossie
   - generator/owl
   - generator/scala

@@ -87,6 +87,27 @@ static void frictionless(void) {
     linkml_close(schema);
 }
 
+static void from_neo4j_ontology(void) {
+    char *document = read_file("prov-o.neo4j.yaml");
+    /* document is the text of prov-o.neo4j.yaml. */
+    char *not_imported = NULL, *report = NULL, *error = NULL;
+    long long schema = linkml_load_neo4j_ontology(
+        document,
+        "{\"schema_id\": \"https://example.org/prov\"}",
+        &not_imported,
+        &report,
+        &error
+    );
+    char *output = linkml_serialize(schema, NULL, &error);
+    check("from_neo4j_ontology", output, error);
+    linkml_free(output);
+    linkml_free(not_imported);
+    linkml_free(report);
+    linkml_free(error);
+    linkml_close(schema);
+    free(document);
+}
+
 static void from_ossie(void) {
     char *document = read_file("prov-o.ossie.yaml");
     /* document is the text of prov-o.ossie.yaml. */
@@ -199,6 +220,22 @@ static void linkml(void) {
         linkml_load_file("prov-o.linkml.yaml", NULL, &report, &error);
     char *output = linkml_linkml(schema, "{\"full_uris\": true}", &error);
     check("linkml", output, error);
+    linkml_free(output);
+    linkml_free(report);
+    linkml_free(error);
+    linkml_close(schema);
+}
+
+static void neo4j_ontology(void) {
+    char *report = NULL, *error = NULL;
+    long long schema =
+        linkml_load_file("prov-o.linkml.yaml", NULL, &report, &error);
+    char *output = linkml_neo4j_ontology(
+        schema,
+        "{\"format\": \"json\"}",
+        &error
+    );
+    check("neo4j_ontology", output, error);
     linkml_free(output);
     linkml_free(report);
     linkml_free(error);
@@ -357,6 +394,7 @@ int main(void) {
     docs();
     er_diagram();
     frictionless();
+    from_neo4j_ontology();
     from_ossie();
     from_owl();
     graphql();
@@ -364,6 +402,7 @@ int main(void) {
     json_schema();
     jsonld_context();
     linkml();
+    neo4j_ontology();
     ossie();
     owl();
     pydantic();

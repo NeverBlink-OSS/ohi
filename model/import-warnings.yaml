@@ -76,6 +76,12 @@ slots:
       The LinkML metaslots that could express it, in Markdown code, such as "`all_of`". The
       importer doesn't write them yet.
 
+  graph_element:
+    range: string
+    required: true
+    title: graph element
+    description: ID of the Neo4j node, relationship or property, such as `person` or `person.name`.
+
   identify_by:
     range: string
     required: true
@@ -735,26 +741,25 @@ classes:
       detail:
         equals_expression: "{concept}: {identify_by}"
 
-  ExtraRole:
+  NaryMultiplicity:
     is_a: ImportWarning
     description: >-
-      A relationship has more than one role. A slot has only one range, so only the first is read.
-      LinkML could express it with a class for the relationship, but the importer doesn't write
-      one yet.
+      Multiplicity of a relationship with several roles. Only a `ManyToOne` with two roles is read,
+      as a dictionary keyed by the first role.
     slots:
       - owner
     attributes:
-      role:
+      multiplicity:
         range: string
         required: true
-        title: role
-        description: The concept that plays the role that is not read.
+        title: multiplicity
+        description: The multiplicity that is not read.
     slot_usage:
       kind:
-        equals_expression: "Role after the first, as relationships with several roles are not supported by the importer yet"
+        equals_expression: "Multiplicity of a relationship with several roles"
 
       detail:
-        equals_expression: "{owner}: {role}"
+        equals_expression: "{owner}: {multiplicity}"
 
   ExtraValueTypeParent:
     is_a: ImportWarning
@@ -853,3 +858,177 @@ classes:
         equals_expression: "Derivation (`derived_by`), which is not read"
       detail:
         equals_expression: "{owner}: {expression}"
+
+  # Neo4j ontology importer
+
+  ExtensionNotRead:
+    is_a: ImportWarning
+    description: An index, display position, data source or other extension that is not read.
+    slots:
+      - graph_element
+    attributes:
+      extension:
+        range: string
+        required: true
+        title: extension
+        description: The name of the extension, such as `indexes`.
+    slot_usage:
+      kind:
+        equals_expression: "Extension, which is not read"
+      detail:
+        equals_expression: "{graph_element}: {extension}"
+
+  OptionalLabel:
+    is_a: ImportWarning
+    description: A label that only some nodes of a kind have.
+    slots:
+      - graph_element
+    attributes:
+      label:
+        range: string
+        required: true
+        title: label
+        description: The optional label.
+    slot_usage:
+      kind:
+        equals_expression: "Optional label inexpressible in LinkML"
+      detail:
+        equals_expression: "{graph_element}: {label}"
+
+  UnlabelledNode:
+    is_a: ImportWarning
+    description: A node without an identifier label. Its class is named after its id.
+    slots:
+      - graph_element
+    attributes:
+      class_label:
+        range: string
+        required: true
+        title: class label
+        description: The class name.
+    slot_usage:
+      kind:
+        equals_expression: "Node without a label, named after its id"
+      detail:
+        equals_expression: "{graph_element}: {class_label}"
+
+  AnyNodeEnd:
+    is_a: ImportWarning
+    description: A relationship with an end that names neither a node nor a label. It is left out.
+    slots:
+      - graph_element
+    slot_usage:
+      kind:
+        equals_expression: "Relationship from or to any node, left out"
+      detail:
+        equals_expression: "{graph_element}"
+
+  NonStringValues:
+    is_a: ImportWarning
+    description: "`one_of` on a property that isn't a string. The values are left out."
+    slots:
+      - graph_element
+      - datatype
+    slot_usage:
+      kind:
+        equals_expression: "Allowed values of a property that isn't a string"
+      detail:
+        equals_expression: "{graph_element}: {datatype}"
+
+  InexactPropertyType:
+    is_a: ImportWarning
+    description: A Neo4j type without an exact LinkML type, such as `INTEGER32` or `POINT`.
+    slots:
+      - graph_element
+      - datatype
+    slot_usage:
+      kind:
+        equals_expression: "Neo4j type without an exact LinkML type, read as the closest one"
+      detail:
+        equals_expression: "{graph_element}: {datatype}"
+
+  CountWithoutSlot:
+    is_a: ImportWarning
+    description: >-
+      A count at the `to` end of a relationship without properties and without an inverse slot, or
+      at either end of a relationship with properties.
+    slots:
+      - graph_element
+    attributes:
+      end:
+        range: string
+        required: true
+        title: end
+        description: The end with the count, `from` or `to`.
+    slot_usage:
+      kind:
+        equals_expression: "Relationship end count inexpressible in LinkML"
+      detail:
+        equals_expression: "{graph_element}: {end}"
+
+  SomeEndPairs:
+    is_a: ImportWarning
+    description: >-
+      A relationship type between only some pairs of its nodes. The `any_of` ranges allow every
+      pair.
+    slots:
+      - graph_element
+    slot_usage:
+      kind:
+        equals_expression: "Relationship type between only some pairs of its nodes"
+      detail:
+        equals_expression: "{graph_element}"
+
+  MergedRelationships:
+    is_a: ImportWarning
+    description: >-
+      Relationships of one type with different descriptions, counts or properties. The importer
+      reads the description and counts of the first, and the properties of all.
+    attributes:
+      relationships:
+        range: string
+        required: true
+        multivalued: true
+        title: relationships
+        description: The ids of the relationships.
+    slot_usage:
+      kind:
+        equals_expression: "Relationships of one type that differ between their pairs of nodes"
+      detail:
+        equals_expression: "{relationships}"
+
+  UnderivableRelationshipType:
+    is_a: ImportWarning
+    description: >-
+      A relationship type that isn't its slot or class name in UPPER_SNAKE case, such as `actedIn`.
+    slots:
+      - graph_element
+    attributes:
+      relationship_type:
+        range: string
+        required: true
+        title: relationship type
+        description: The relationship type.
+    slot_usage:
+      kind:
+        equals_expression: "Relationship type that isn't its name in UPPER_SNAKE case"
+      detail:
+        equals_expression: "{graph_element}: {relationship_type}"
+
+  InexpressibleConstraint:
+    is_a: ImportWarning
+    description: >-
+      A key over several properties, or a second key. It becomes a unique key of required slots.
+    slots:
+      - graph_element
+    attributes:
+      constraint:
+        range: string
+        required: true
+        title: constraint
+        description: The id of the constraint, or the property with the shorthand.
+    slot_usage:
+      kind:
+        equals_expression: "Key read as a unique key"
+      detail:
+        equals_expression: "{graph_element}: {constraint}"

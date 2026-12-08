@@ -138,10 +138,15 @@ if (initialShare !== null) {
     swapInput();
   }
   if (initialOhi) {
-    // A format this pane cannot read falls back to the one it reads by default.
-    const choice = ohiChoices().find((c) => c.format === initialOhi.format) ?? ohiChoices()[0]!;
-    pickOhiFormat(choice.format);
-    void loadOhiOrPrompt(initialOhi.value, choice.format);
+    // A format this pane cannot read falls back to the one it reads by default. A pane that reads
+    // nothing from ohi.dev ignores the link.
+    const choice = ohiChoices().find((c) => c.format === initialOhi.format) ?? ohiChoices()[0];
+    if (choice) {
+      pickOhiFormat(choice.format);
+      void loadOhiOrPrompt(initialOhi.value, choice.format);
+    } else {
+      scheduleGenerate(0);
+    }
   } else {
     void loadOrPrompt(initialLink!);
   }

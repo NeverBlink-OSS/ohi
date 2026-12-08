@@ -45,6 +45,7 @@ class GenerateSpec extends AnyWordSpec, Matchers {
     (Docs, "docs", Seq("Class: Root", "- **name** · [string](")),
     (Translation, "translation", Seq("\"Root\": \"root\"")),
     (Ossie, "ossie", Seq("concept: Root", "type: EntityType", "name: name")),
+    (Neo4jOntology, "neo4j-ontology", Seq("label: Root", "type: STRING")),
     (Owl, "owl", Seq("a owl:Class", "owl:onProperty")),
     (Stats, "stats", Seq("classes:\n    count: 1", "schema_name: test")),
   )
@@ -369,6 +370,24 @@ class GenerateSpec extends AnyWordSpec, Matchers {
           out should include("\"resources\"")
           out should include("\"fields\"")
           out should not include "schemas/"
+        }
+      }
+    }
+
+    "generating a Neo4j model" should {
+      "list what it can't express on stderr" in {
+        val schema = validSchema +
+          """        any_of:
+            |          - range: string
+            |          - range: integer
+            |""".stripMargin
+        withSchemas(1, schema) { paths =>
+          val (out, err, code) =
+            Neo4jOntology.runTestCommandWithExitCode(List("generate", "neo4j-ontology") ++ paths)
+          withClue(s"stderr was: $err\n")(code shouldBe 0)
+          out should include("label: Root")
+          err should include("Not expressible in Neo4j: Range with several types")
+          err should include("Root.name")
         }
       }
     }

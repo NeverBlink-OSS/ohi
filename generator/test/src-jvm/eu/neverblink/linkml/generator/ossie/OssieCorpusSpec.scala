@@ -1,8 +1,8 @@
 package eu.neverblink.linkml.generator.ossie
 
 import eu.neverblink.linkml.generator.importwarnings.{
-  ExtraRole,
   ImportWarning,
+  NaryMultiplicity,
   OntologyWideExpression,
   UnimplementedExpression,
   UnreadableExpression,
@@ -31,7 +31,6 @@ class OssieCorpusSpec extends AnyWordSpec, Matchers {
         val kept = withoutWarned(decode(text(name)), warnings)
         normalized(knownLosses.get(name).fold(kept)(_(kept)))
       }
-      lazy val multiRole = warnings.collect { case w: ExtraRole => w.owner }.toSet
       lazy val schema = load(OssieImporter().serializeFromString(text(name)))
       lazy val viaOwl = {
         val nt = OwlGenerator(using schema).serialize(OwlGeneratorOptions(format = RdfFormat.Nt))
@@ -48,11 +47,7 @@ class OssieCorpusSpec extends AnyWordSpec, Matchers {
       for (conversion, convert) <- conversions do
         conversion should {
           lazy val result = normalized(convert())
-          // LinkML has one range, so a relationship with several roles has another verbalization
-          def keepReadings(c: Concept) =
-            relationships(c)(r =>
-              if multiRole(s"${c.concept}.${r.name}") then Nil else r.verbalizes,
-            )
+          def keepReadings(c: Concept) = relationships(c)(_.verbalizes)
           def keep(part: Concept => Any): Unit = same(original, result, part)
 
           "keep the concepts and their types" in keep(_.conceptType)
@@ -73,9 +68,6 @@ class OssieCorpusSpec extends AnyWordSpec, Matchers {
                 ontology = o.ontology.map(c =>
                   c.copy(
                     iri = c.iri.filterNot(_ => withoutIri(c.concept)),
-                    relationships = c.relationships.map(r =>
-                      if multiRole(s"${c.concept}.${r.name}") then r.copy(verbalizes = Nil) else r,
-                    ),
                   ),
                 ),
               ),
@@ -108,7 +100,7 @@ object OssieCorpusSpec {
   )
 
   /** [[o]] without what the importer warns that it leaves out: expressions it can't read or doesn't
-    * support, and the roles of a relationship after the first.
+    * support, and multiplicities with several roles.
     */
   private def withoutWarned(o: OssieOntology, warnings: Seq[ImportWarning]): OssieOntology = {
     val dropped = warnings.collect {
@@ -116,7 +108,7 @@ object OssieCorpusSpec {
       case w: UnimplementedExpression => w.owner -> w.expression
     }.toSet
     val ontologyWide = warnings.collect { case w: OntologyWideExpression => w.expression }.toSet
-    val multiRole = warnings.collect { case w: ExtraRole => w.owner }.toSet
+    val multiplicity = warnings.collect { case w: NaryMultiplicity => w.owner }.toSet
     o.copy(
       requires = o.requires.filterNot(ontologyWide),
       ontology = o.ontology.map { c =>
@@ -126,7 +118,7 @@ object OssieCorpusSpec {
             val owner = s"${c.concept}.${r.name}"
             r.copy(
               requires = r.requires.filterNot(e => dropped(owner -> e)),
-              roles = if multiRole(owner) then r.roles.take(1) else r.roles,
+              multiplicity = if multiplicity(owner) then None else r.multiplicity,
             )
           },
         )

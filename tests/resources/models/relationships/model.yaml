@@ -1,0 +1,172 @@
+id: https://neverblink.eu/linkml/tests/relationships/
+name: relationships
+description: Classes with `represents_relationship` in each shape a property graph edge can have.
+prefixes:
+  linkml: https://w3id.org/linkml/
+  ex: https://neverblink.eu/linkml/tests/relationships/
+default_prefix: ex
+default_range: string
+
+imports:
+  - linkml:types
+
+classes:
+  Database:
+    tree_root: true
+    attributes:
+      people:
+        range: Person
+        multivalued: true
+        inlined_as_list: true
+      movies:
+        range: Movie
+        multivalued: true
+        inlined_as_list: true
+      awards:
+        range: Award
+        multivalued: true
+        inlined_as_list: true
+      acted_in:
+        range: ActedIn
+        multivalued: true
+        inlined_as_list: true
+      credits:
+        range: Credit
+        multivalued: true
+        inlined_as_list: true
+      friendships:
+        range: Friendship
+        multivalued: true
+        inlined_as_list: true
+      nominations:
+        range: Nomination
+        multivalued: true
+        inlined_as_list: true
+
+  Agent:
+    abstract: true
+    attributes:
+      id:
+        identifier: true
+      name:
+        required: true
+
+  Person:
+    is_a: Agent
+    slots:
+      - directed
+    attributes:
+      born:
+        range: integer
+        minimum_value: 1800
+      # Review has no subject slot: the class that holds it is the subject
+      reviews:
+        range: Review
+        multivalued: true
+        inlined_as_list: true
+
+  Movie:
+    attributes:
+      id:
+        identifier: true
+      title:
+        required: true
+      genre:
+        range: Genre
+    slots:
+      - directors
+
+  Award:
+    attributes:
+      id:
+        identifier: true
+      name:
+
+  # A relationship with properties
+  ActedIn:
+    represents_relationship: true
+    attributes:
+      actor:
+        range: Person
+        relational_role: SUBJECT
+        required: true
+      film:
+        range: Movie
+        relational_role: OBJECT
+        required: true
+      roles:
+        multivalued: true
+
+  Review:
+    represents_relationship: true
+    attributes:
+      movie:
+        range: Movie
+        relational_role: OBJECT
+        required: true
+      rating:
+        range: integer
+        minimum_value: 1
+        maximum_value: 5
+      summary:
+
+  # One relationship type for each value of the predicate
+  Credit:
+    represents_relationship: true
+    attributes:
+      person:
+        range: Person
+        relational_role: SUBJECT
+      credit_type:
+        range: CreditType
+        relational_role: PREDICATE
+      movie:
+        range: Movie
+        relational_role: OBJECT
+
+  # A symmetric relationship
+  Friendship:
+    represents_relationship: true
+    attributes:
+      friends:
+        range: Person
+        multivalued: true
+        exact_cardinality: 2
+        relational_role: NODE
+      since:
+        range: date
+
+  # Three ends, so it stays a node
+  Nomination:
+    represents_relationship: true
+    attributes:
+      nominee:
+        range: Person
+        relational_role: SUBJECT
+      film:
+        range: Movie
+        relational_role: OBJECT
+      award:
+        range: Award
+        relational_role: OTHER_ROLE
+      year:
+        range: integer
+
+slots:
+  directed:
+    range: Movie
+    multivalued: true
+  directors:
+    range: Person
+    multivalued: true
+    required: true
+
+enums:
+  Genre:
+    permissible_values:
+      drama:
+      comedy:
+  CreditType:
+    permissible_values:
+      WROTE:
+      PRODUCED:

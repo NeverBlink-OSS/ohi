@@ -1,9 +1,14 @@
 package eu.neverblink.linkml.cli
 
 import caseapp.*
-import eu.neverblink.linkml.cli.options.{FromOssieCliOptions, FromOwlCliOptions}
+import eu.neverblink.linkml.cli.options.{
+  FromNeo4jOntologyCliOptions,
+  FromOssieCliOptions,
+  FromOwlCliOptions,
+}
 import eu.neverblink.linkml.generator.ImportWarnings
 import eu.neverblink.linkml.generator.importwarnings.{Codec, ImportReport}
+import eu.neverblink.linkml.generator.neo4j.Neo4jOntologyImporter
 import eu.neverblink.linkml.generator.ossie.OssieImporter
 import eu.neverblink.linkml.generator.owl.OwlImporter
 
@@ -101,6 +106,44 @@ object FromOssie extends From[FromOssieOptions] {
       out: OutputStream,
   ): Unit = {
     val importer = OssieImporter()
+    val importerOptions = options.importer.toOptions
+    val result = importer.importWithWarnings(in, importerOptions)
+    notImported(result.report, options.listNotImported, options.importReport)
+    importer.writeSchema(result.schema, out, importerOptions.format, importerOptions.fullUris)
+  }
+}
+
+// Neo4j ontology
+
+@HelpMessage(
+  "Convert a Neo4j ontology model\n" +
+    "The input follows the Neo4j Ontology Graph Specification, as YAML or JSON. The result is a " +
+    "LinkML schema.",
+)
+@ArgsName("<input-file>")
+final case class FromNeo4jOntologyOptions(
+    @Recurse
+    common: FromOptions,
+    @Recurse
+    importer: FromNeo4jOntologyCliOptions = FromNeo4jOntologyCliOptions(),
+    @HelpMessage("List what could not be imported, on stderr. Default: false")
+    listNotImported: Boolean = false,
+    @HelpMessage(
+      "Write what could not be imported to this file, as an ImportReport " +
+        "(model/import-warnings.yaml) in JSON, with one entry for each thing.",
+    )
+    importReport: Option[String] = None,
+) extends HasFromOptions
+
+object FromNeo4jOntology extends From[FromNeo4jOntologyOptions] {
+  override protected def formatName: String = "neo4j-ontology"
+
+  override protected def convert(
+      options: FromNeo4jOntologyOptions,
+      in: InputStream,
+      out: OutputStream,
+  ): Unit = {
+    val importer = Neo4jOntologyImporter()
     val importerOptions = options.importer.toOptions
     val result = importer.importWithWarnings(in, importerOptions)
     notImported(result.report, options.listNotImported, options.importReport)

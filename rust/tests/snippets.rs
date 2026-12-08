@@ -71,6 +71,21 @@ mod examples {
     }
 
     #[test]
+    fn from_neo4j_ontology() -> Result<(), Box<dyn std::error::Error>> {
+        in_examples();
+        use ohi_linkml::{load_neo4j_ontology, Neo4jOntologyImporterOptions};
+
+        let document = std::fs::read_to_string("prov-o.neo4j.yaml")?;
+        let schema = load_neo4j_ontology(&document, &Neo4jOntologyImporterOptions {
+            schema_id: Some("https://example.org/prov".to_owned()),
+            ..Default::default()
+        })?;
+        let output = schema.serialize(&Default::default())?;
+        assert!(!output.is_empty());
+        Ok(())
+    }
+
+    #[test]
     fn from_ossie() -> Result<(), Box<dyn std::error::Error>> {
         in_examples();
         use ohi_linkml::{load_ossie, OssieImporterOptions};
@@ -165,6 +180,21 @@ mod examples {
         let output = schema.linkml(&LinkMlGeneratorOptions {
             full_uris: true,
             ..Default::default()
+        })?;
+        assert!(!output.is_empty());
+        Ok(())
+    }
+
+    #[test]
+    fn neo4j_ontology() -> Result<(), Box<dyn std::error::Error>> {
+        in_examples();
+        use ohi_linkml::{
+            load_file, JsonOutputFormat, Neo4jOntologyGeneratorOptions,
+        };
+
+        let schema = load_file("prov-o.linkml.yaml", &Default::default())?;
+        let output = schema.neo4j_ontology(&Neo4jOntologyGeneratorOptions {
+            format: JsonOutputFormat::Json,
         })?;
         assert!(!output.is_empty());
         Ok(())

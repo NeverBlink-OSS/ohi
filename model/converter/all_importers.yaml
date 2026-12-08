@@ -8,5 +8,6 @@ prefixes:
   converter: https://linkml.ohi.dev/model/converter#
 default_prefix: converter
 imports:
+  - importer/neo4j-ontology
   - importer/ossie
   - importer/owl

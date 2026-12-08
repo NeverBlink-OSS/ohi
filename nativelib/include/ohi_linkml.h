@@ -78,6 +78,7 @@ char *linkml_typescript(long long handle, const char *options, char **error);
 char *linkml_pydantic(long long handle, const char *options, char **error);
 char *linkml_er_diagram(long long handle, const char *options, char **error);
 char *linkml_ossie(long long handle, const char *options, char **error);
+char *linkml_neo4j_ontology(long long handle, const char *options, char **error);
 char *linkml_owl(long long handle, const char *options, char **error);
 char *linkml_translation(long long handle, const char *options, char **error);
 
@@ -96,6 +97,8 @@ char *linkml_docs(long long handle, const char *options, char **error);
  * (model/converter/shared.yaml): {"kind": ..., "places": [...]}. Release it with linkml_free. */
 char *linkml_jsonld_context_with_warnings(long long handle, const char *options, char **warnings,
                                           char **error);
+char *linkml_neo4j_ontology_with_warnings(long long handle, const char *options, char **warnings,
+                                          char **error);
 
 /* Importers, deprecated: use the loaders below and linkml_serialize instead. Each takes a document
  * and returns an ImportResult in JSON: the LinkML schema it describes in "schema", and what could
@@ -105,6 +108,8 @@ LINKML_DEPRECATED("use linkml_load_ossie and linkml_serialize")
 char *linkml_from_ossie(const char *ontology, const char *options, char **error);
 LINKML_DEPRECATED("use linkml_load_owl and linkml_serialize")
 char *linkml_from_owl(const char *ontology, const char *options, char **error);
+LINKML_DEPRECATED("use linkml_load_neo4j_ontology and linkml_serialize")
+char *linkml_from_neo4j_ontology(const char *model, const char *options, char **error);
 
 /* Loaders. Each imports a document like the importer of the same name, but loads the schema instead
  * of writing it. Returns a handle, or 0 with the reason in *report (the schema was refused) or
@@ -115,6 +120,8 @@ long long linkml_load_ossie(const char *ontology, const char *options, char **no
                             char **report, char **error);
 long long linkml_load_owl(const char *ontology, const char *options, char **not_imported,
                           char **report, char **error);
+long long linkml_load_neo4j_ontology(const char *model, const char *options, char **not_imported,
+                                     char **report, char **error);
 
 /* Release anything the library returned. NULL-safe. */
 void linkml_free(char *buffer);

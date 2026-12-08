@@ -1,0 +1,28 @@
+id: https://linkml.ohi.dev/model/converter/importer/neo4j-ontology
+name: neo4j-ontology-importer
+prefixes:
+  converter: https://linkml.ohi.dev/model/converter#
+default_prefix: converter
+imports:
+  - ../shared
+
+classes:
+  Neo4jOntologyImporterOptions:
+    description: Options of the Neo4j ontology importer.
+    mixins: [SchemaOutputOptions]
+    slots:
+      - schema_id
+    slot_usage:
+      schema_id:
+        examples:
+          - value: https://example.org/prov
+        description: >-
+          The `id` of the schema. By default, `https://example.org/` followed by the model's id.
+
+functions:
+  from_neo4j_ontology:
+    description: >-
+      Read a Neo4j Ontology Graph Specification model, as YAML or JSON, and produce the LinkML
+      schema it describes. The opposite of the `neo4j_ontology` generator.
+    parameters: Neo4jOntologyImporterOptions
+    returns: ImportResult

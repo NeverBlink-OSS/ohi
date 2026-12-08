@@ -268,8 +268,9 @@ impl Schema {
         &self.report
     }
 
-    /// What the importer could not import, for a schema from [`load_owl`] or [`load_ossie`], as a
-    /// `NotImported` of `model/converter`. None for a schema loaded from LinkML.
+    /// What the importer could not import, for a schema from [`load_owl`], [`load_ossie`] or
+    /// [`load_neo4j_ontology`], as a `NotImported` of `model/converter`. None for a schema loaded
+    /// from LinkML.
     pub fn not_imported(&self) -> Option<&Value> {
         self.not_imported.as_ref()
     }

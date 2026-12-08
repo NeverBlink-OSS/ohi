@@ -1,0 +1,30 @@
+id: https://linkml.ohi.dev/model/converter/generator/neo4j-ontology
+name: neo4j-ontology-generator
+prefixes:
+  converter: https://linkml.ohi.dev/model/converter#
+default_prefix: converter
+imports:
+  - ../shared
+
+classes:
+  Neo4jOntologyGeneratorOptions:
+    description: Options of the Neo4j ontology generator.
+    attributes:
+      format:
+        examples:
+          - value: json
+        range: JsonOutputFormat
+        required: true
+        ifabsent: JsonOutputFormat(yaml)
+        description: The serialization of the output.
+
+functions:
+  neo4j_ontology:
+    description: >-
+      Generate a Neo4j Ontology Graph Specification model, serialized as YAML or JSON. Classes
+      become nodes, slots become properties and relationships, and classes with
+      `represents_relationship` become relationships with properties.
+    parameters: Neo4jOntologyGeneratorOptions
+    returns: string
+    extensions:
+      warns: true

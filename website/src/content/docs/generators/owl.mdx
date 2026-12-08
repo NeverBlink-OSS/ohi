@@ -10,7 +10,7 @@ import { Options, Usage } from '../../../components/converter';
 
 The `owl` generator writes an [OWL 2](https://www.w3.org/TR/owl2-overview/) ontology for a LinkML schema. The [OWL importer](/docs/importers/owl/) does the reverse, and the two should preserve most axioms of an OWL ontology.
 
-OWL can express things LinkML cannot (property chains, defined classes, individuals), and LinkML can express things OWL cannot (`tree_root`, `inlined`). Those are lost on the way.
+OWL can express things LinkML cannot (property chains, defined classes, individuals), and LinkML can express things OWL cannot (`tree_root`, `ifabsent`). Those are lost on the way. The generator keeps `represents_relationship`, `relational_role`, `key`, `inlined` and `inlined_as_list` as annotations, and the importer reads them back.
 
 The generator aims for OWL 2 DL. SAREF, SOSA, gist, PROV-O and D3FEND, after a trip through LinkML, pass ROBOT's DL profile check (`robot validate-profile --profile DL`, run by hand).
 
@@ -55,6 +55,8 @@ The generator aims for OWL 2 DL. SAREF, SOSA, gist, PROV-O and D3FEND, after a t
 | other documentation (`aliases`, `comments`, `see_also`, mappings, …) | the property the LinkML metamodel gives it, such as `skos:altLabel`, `skos:note`, `rdfs:seeAlso` |
 | `annotations`                                              | annotations with the tag as the property. A value is an IRI if it is a full IRI, with `://` or a scheme such as `urn`, `mailto`, `did`, `info` or `tag`, else text, even if it looks like a CURIE |
 | `deprecated`                                               | `owl:deprecated true`                                                                                  |
+| `represents_relationship`                                  | `linkml:represents_relationship true` on the class. In OWL 2 DL, a class can't be a subclass of `rdf:Statement` |
+| `relational_role`, `key`, `inlined`, `inlined_as_list` of a slot | `linkml:relational_role`, `linkml:key`, `linkml:inlined`, `linkml:inlined_as_list` on the restrictions of the class that sets them |
 
 The LinkML-to-OWL generator declares every annotation property that is used, which OWL 2 DL requires. The same goes for every datatype that is not in OWL 2's datatype map, such as `xsd:date`. RDF's, RDFS's, OWL's and XSD's own terms are never declared.
 

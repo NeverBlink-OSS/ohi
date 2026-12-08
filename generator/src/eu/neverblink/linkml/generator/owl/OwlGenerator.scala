@@ -7,6 +7,7 @@ import eu.neverblink.linkml.generator.options.{
 }
 import eu.neverblink.linkml.generator.owl.Axiom.*
 import eu.neverblink.linkml.generator.RdfGeneratorBase
+import eu.neverblink.linkml.generator.util.RelationshipClass
 import eu.neverblink.linkml.metamodel.{Annotation as _, *}
 import eu.neverblink.linkml.rdf.{Iri, Literal, Owl, RdfSink, Rdf, Rdfs, Shacl, XmlSchema}
 import eu.neverblink.linkml.runtime.*
@@ -96,6 +97,15 @@ object OwlGenerator {
     datatypes.result()
   }
   private[owl] val skosNotation = "http://www.w3.org/2004/02/skos/core#notation"
+
+  /** Annotations, as OWL 2 DL can't subclass `rdf:Statement` or subproperty `rdf:subject`. */
+  private[owl] val representsRelationship = "https://w3id.org/linkml/represents_relationship"
+  private[owl] val relationalRole = "https://w3id.org/linkml/relational_role"
+
+  /** Annotations. `key` can't be `owl:hasKey`, which the importer reads as the identifier. */
+  private[owl] val key = "https://w3id.org/linkml/key"
+  private[owl] val inlined = "https://w3id.org/linkml/inlined"
+  private[owl] val inlinedAsList = "https://w3id.org/linkml/inlined_as_list"
 
   private val noIris: Array[String] = Array.empty
 
@@ -190,6 +200,7 @@ object OwlGenerator {
       header.foreach(a => use(a.property))
       axioms.foreach {
         case a: AnnotationAssertion => use(a.annotation.property)
+        case a: SubClassOf => a.annotations.foreach(x => use(x.property))
         case _ =>
       }
       // The ontology always has prefixes, which are written with these SHACL terms.
@@ -400,6 +411,14 @@ object OwlGenerator {
       if (!isReserved(iri)) add(Declaration(EntityKind.Class, iri))
       val equivalent = equivalentsOf(cv, classIris)
       annotate(iri, cv, equivalent)
+      if (cv.cls.representsRelationship) {
+        add(
+          AnnotationAssertion(
+            iri,
+            Annotation(representsRelationship, Literal("true", XmlSchema.boolean)),
+          ),
+        )
+      }
       equivalent.foreach(e => add(EquivalentClasses(Vector(self, ClassExpr.Named(e)))))
 
       def addParent(r: Reference[ClassDefinition]): Unit =
@@ -441,6 +460,7 @@ object OwlGenerator {
         if (!inherited && !cv.subjectType.foldFast(false)(_.isIri))
           add(HasKey(self, Vector(id.uriStr)))
       }
+
       val children = childrenOf.getOrElse(cv.name, Nil)
       // Every instance of an abstract class is an instance of one of its children. With only one
       // child, that would make the two classes equivalent, so we skip it.
@@ -478,15 +498,34 @@ object OwlGenerator {
       // Annotation properties only get the restrictions the schema states explicitly.
       val annotation = kind == EntityKind.AnnotationProperty
       val p = PropertyRef(s.uriStr)
-      var stated = 0
-      def state(e: ClassExpr): Unit = {
-        add(SubClassOf(self, e))
-        stated += 1
-      }
       // With `slot_usage` on an inherited slot, state the range only if it is narrowed. For a
       // slot from an imported schema, the importer can't tell a repeated range from a new one.
       val declares =
         restatesAll || cv.cls.slots.exists(_.value == name) || cv.cls.attributes.contains(name)
+      // Only on the class that sets them
+      def unexpressedOf(d: SlotDefinition) =
+        (d.relationalRole, d.key && !d.identifier, d.inlined, d.inlinedAsList)
+      val inherited = cv.parents.flatMap(_.derivedAttributes.get(name).map(_.slot))
+      val unexpressed =
+        if (inherited.nonEmpty && inherited.forall(unexpressedOf(_) == unexpressedOf(s.slot))) Nil
+        else {
+          val b = Vector.newBuilder[Annotation]
+          s.slot.relationalRole.foreachFast(r =>
+            b.addOne(Annotation(relationalRole, Literal(RelationshipClass.roleText(r)))),
+          )
+          val yes = Literal("true", XmlSchema.boolean)
+          if (s.slot.key && !s.slot.identifier) b.addOne(Annotation(key, yes))
+          if (s.slot.inlined) b.addOne(Annotation(inlined, yes))
+          if (s.slot.inlinedAsList) {
+            b.addOne(Annotation(inlinedAsList, yes))
+          }
+          b.result()
+        }
+      var stated = 0
+      def state(e: ClassExpr): Unit = {
+        add(SubClassOf(self, e, unexpressed))
+        stated += 1
+      }
       val narrows = (usage ne null) && (usage.range.isDefined || usage.anyOf.nonEmpty)
       val range =
         if (annotation) {
@@ -554,7 +593,7 @@ object OwlGenerator {
       if (usage ne null) usage.allOf.foreach(_.hasMember.foreachFast(addMember))
       // A class that uses a slot without constraining it still records the use, with a
       // restriction that any value meets.
-      if (stated == 0 && !annotation && declares) {
+      if (stated == 0 && !annotation && (declares || unexpressed.nonEmpty)) {
         val anything = kind match {
           case _: EntityKind.DataProperty.type => DataRange.Literal
           case _ => ClassExpr.Thing

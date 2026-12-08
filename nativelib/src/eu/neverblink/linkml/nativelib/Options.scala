@@ -64,6 +64,9 @@ private object Options {
 
   def ossie(json: String): OssieGeneratorOptions = model(json, OssieGeneratorOptions())
 
+  def neo4jOntology(json: String): Neo4jOntologyGeneratorOptions =
+    model(json, Neo4jOntologyGeneratorOptions())
+
   def stats(json: String): StatsGeneratorOptions = model(json, StatsGeneratorOptions())
 
   def owl(json: String): OwlGeneratorOptions = model(json, OwlGeneratorOptions())
@@ -81,9 +84,15 @@ private object Options {
 
   def fromOwl(json: String): OwlImporterOptions = model(json, OwlImporterOptions())
 
+  def fromNeo4jOntology(json: String): Neo4jOntologyImporterOptions =
+    model(json, Neo4jOntologyImporterOptions())
+
   def loadOssie(json: String): OssieImporterOptions = withoutText(json, fromOssie)
 
   def loadOwl(json: String): OwlImporterOptions = withoutText(json, fromOwl)
+
+  def loadNeo4jOntology(json: String): Neo4jOntologyImporterOptions =
+    withoutText(json, fromNeo4jOntology)
 
   def serialize(json: String): SerializeOptions = model(json, SerializeOptions())
 

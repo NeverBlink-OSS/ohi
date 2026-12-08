@@ -7,7 +7,7 @@ import eu.neverblink.linkml.generator.options.{
 }
 import eu.neverblink.linkml.generator.ossie.OssieCases.*
 import eu.neverblink.linkml.generator.ossie.expression.{Expression, Literal}
-import eu.neverblink.linkml.metamodel.{SchemaDefinition, SlotDefinition}
+import eu.neverblink.linkml.metamodel.{RelationalRoleEnum, SchemaDefinition, SlotDefinition}
 import eu.neverblink.linkml.runtime.{PlainText, Reference, Uri}
 import eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}
 import eu.neverblink.linkml.tests.ModelCatalogue
@@ -633,16 +633,49 @@ class OssieImporterSpec extends AnyWordSpec, Matchers, OssieFixtures {
       slot.pattern shouldBe Some("^x")
     }
 
-    "point at the first role of a relationship Ossie allows but LinkML has no shape for" in {
-      attributeOf(
-        """
+    "make a relationship with two roles a class, held in a dictionary keyed by the first" in {
+      val schema = importOf(ossie("""
+        |ontology:
+        |  - concept: Thing
+        |    type: EntityType
+        |    relationships:
         |      - name: between
         |        roles: [{concept: String}, {concept: Integer}]
         |        multiplicity: ManyToOne
         |        verbalizes: ['{Thing} between {String} and {Integer}']
-        """,
-        "between",
-      ).range shouldBe Some(Reference("string"))
+        |"""))
+      val slot = schema.classes("Thing").attributes("between")
+      slot.range shouldBe Some(Reference("ThingBetween"))
+      (slot.multivalued, slot.inlined, slot.inlinedAsList) shouldBe (true, true, false)
+      val cls = schema.classes("ThingBetween")
+      cls.representsRelationship shouldBe true
+      cls.aliases.map(_.plain) shouldBe Seq("Thing between String and Integer")
+      val ends =
+        cls.attributes.values.map(s => (s.name, s.range.map(_.value), s.relationalRole, s.key))
+      ends shouldBe Seq(
+        ("string", Some("string"), Some(RelationalRoleEnum.OtherRole), true),
+        ("integer", Some("integer"), Some(RelationalRoleEnum.Object), false),
+      )
+    }
+
+    "hold a relationship with more roles in a list, and warn about its multiplicity" in {
+      val result = OssieImporter().importWithWarnings(stream(ossie("""
+        |ontology:
+        |  - concept: Thing
+        |    type: EntityType
+        |    relationships:
+        |      - name: sold
+        |        roles: [{concept: Thing, name: buyer}, {concept: Date}, {concept: Decimal}]
+        |        multiplicity: ManyToOne
+        |        verbalizes: ['{Thing} sold to {Thing:buyer} on {Date} for {Decimal}']
+        |""")))
+      val slot = result.schema.classes("Thing").attributes("sold")
+      (slot.multivalued, slot.inlinedAsList) shouldBe (true, true)
+      result.schema.classes("ThingSold").attributes.keys.toSeq shouldBe
+        Seq("buyer", "date", "decimal")
+      result.warnings shouldBe Seq(
+        "Multiplicity of a relationship with several roles (1): Thing.sold: ManyToOne",
+      )
     }
 
     "make a relationship with no roles at all a single yes/no value" in {
@@ -1059,9 +1092,6 @@ class OssieImporterSpec extends AnyWordSpec, Matchers, OssieFixtures {
         "Expression that is not supported by the importer yet (3): Person: Person.nickname; " +
           "Person.age: Integer >= 1; Code: Code IN ('A', 'B')",
         "Derivation (`derived_by`), which is not read (1): Person: SELECT * FROM people",
-        "Role after the first, as relationships with several roles are not supported by the " +
-          "importer yet (1): " +
-          "Person.marriedTo: Date",
         "Parent of a value type after the first, inexpressible in LinkML as a type has only one " +
           "(1): Code: Integer",
       )

@@ -6,6 +6,7 @@ import eu.neverblink.linkml.generator.graphql.GraphQlGenerator
 import eu.neverblink.linkml.generator.jsonschema.JsonSchemaGenerator
 import eu.neverblink.linkml.generator.pydantic.PydanticGenerator
 import eu.neverblink.linkml.generator.typescript.TypeScriptGenerator
+import eu.neverblink.linkml.generator.neo4j.{Neo4jOntologyGenerator, Neo4jOntologyImporter}
 import eu.neverblink.linkml.generator.ossie.{OssieGenerator, OssieImporter}
 import eu.neverblink.linkml.generator.owl.{OwlGenerator, OwlImporter}
 import eu.neverblink.linkml.generator.scala.ScalaGenerator
@@ -104,6 +105,15 @@ final class SchemaViewJs private[js] (private[js] val underlying: SchemaView) {
 
   def ossie(params: Params = js.undefined): String =
     LinkMlJsApi.converting(OssieGenerator().serialize(decode[OssieGeneratorOptions](params)))
+
+  def neo4jOntology(params: Params = js.undefined): String =
+    Neo4jOntologyGenerator().serialize(decode[Neo4jOntologyGeneratorOptions](params))
+
+  /** Like [[neo4jOntology]], and also returns what it could not express. */
+  def neo4jOntologyWithWarnings(params: Params = js.undefined): GeneratedDocument =
+    withWarnings(
+      Neo4jOntologyGenerator().serializeWithWarnings(decode[Neo4jOntologyGeneratorOptions](params)),
+    )
 
   def owl(params: Params = js.undefined): String =
     LinkMlJsApi.converting(OwlGenerator().serialize(decode[OwlGeneratorOptions](params)))
@@ -356,6 +366,9 @@ object LinkMlJsApi {
   def fromOssie(document: String, params: Params = js.undefined): js.Any =
     imported(OssieImporter(), document, params)
 
+  def fromNeo4jOntology(document: String, params: Params = js.undefined): js.Any =
+    imported(Neo4jOntologyImporter(), document, params)
+
   // The loaders: each imports like its importer, but loads the schema instead of writing it
 
   def loadFromOwl(document: String, params: Params = js.undefined): LoadResult =
@@ -363,6 +376,9 @@ object LinkMlJsApi {
 
   def loadFromOssie(document: String, params: Params = js.undefined): LoadResult =
     loadImported(OssieImporter(), document, params)
+
+  def loadFromNeo4jOntology(document: String, params: Params = js.undefined): LoadResult =
+    loadImported(Neo4jOntologyImporter(), document, params)
 
   private def loadImported[O <: SchemaOutputOptions: LinkmlYamlDecoder](
       importer: SchemaImporter[O],

@@ -147,6 +147,46 @@ class FromSpec extends AnyWordSpec, Matchers {
     }
   }
 
+  private val neo4jModel =
+    """schema: https://neo4j.com/docs/ontology-graph-spec/1.1.0/schema.json
+      |version: "1"
+      |id: flights
+      |nodes:
+      |  airport:
+      |    label: Airport
+      |    properties:
+      |      code:
+      |        type: STRING
+      |        key: true
+      |""".stripMargin
+
+  "from neo4j-ontology" should {
+    "write the schema to stdout" in {
+      withOntology(neo4jModel) { path =>
+        val (out, err, code) = FromNeo4jOntology.runTestCommandWithExitCode(
+          List("from", "neo4j-ontology", "--schema-id", "https://example.com/flights", path),
+        )
+        withClue(s"stderr was: $err\nstdout was: $out\n") {
+          code shouldBe 0
+          out should include("id: https://example.com/flights")
+          out should include("Airport:")
+          out should include("code:")
+        }
+      }
+    }
+
+    "say why a model can't be read" in {
+      withOntology("- not\n- a model\n") { path =>
+        val (out, err, code) = FromNeo4jOntology.runTestCommandWithExitCode(
+          List("from", "neo4j-ontology", path),
+        )
+        code shouldBe 1
+        out shouldBe empty
+        err should startWith(s"Cannot import $path: Not a readable Neo4j ontology")
+      }
+    }
+  }
+
   private val owlOntology =
     """<https://example.org/Person> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .
       |<https://example.org/knows> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#ObjectProperty> .

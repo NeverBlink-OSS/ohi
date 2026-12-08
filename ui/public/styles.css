@@ -254,6 +254,10 @@ body { background: var(--bg); }
   padding: 16px 20px;
 }
 .load-section + .load-section { border-top: 1px solid var(--border-subtle); }
+/* Same reason as `.ic[hidden]`. Only the ohi.dev section hides, for an importer ohi.dev has no
+   files for, and the section after it then has nothing above it to divide from. */
+.load-section[hidden] { display: none; }
+.load-section[hidden] + .load-section { border-top: none; }
 .load-section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .ohi-link { display: inline-flex; color: var(--text); border-radius: var(--radius-sm); }
 .ohi-link:hover { opacity: 0.8; }

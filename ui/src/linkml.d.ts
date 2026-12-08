@@ -21,11 +21,11 @@ export * from "../../generator/npm/import-warnings.js";
 
 // The generators and their options, generated from model/converter/all_generators.yaml.
 import type { GeneratedDocument, GeneratorFunctions, StatsGeneratorOptions } from "../../generator/npm/generator-options.js";
-export type { DocsGeneratorOptions, ErDiagramGeneratorOptions, File, Files, FrictionlessGeneratorOptions, GeneratedDocument, GeneratorWarning, GraphQlGeneratorOptions, JavaGeneratorOptions, JsonLdContextGeneratorOptions, JsonSchemaGeneratorOptions, LinkMlGeneratorOptions, MetadataLanguageOptions, OssieGeneratorOptions, OwlGeneratorOptions, PruningOptions, PydanticGeneratorOptions, RdfOptions, RdfsGeneratorOptions, RustGeneratorOptions, ScalaGeneratorOptions, SchemaOutputOptions, SerializeOptions, ShaclGeneratorOptions, StatsGeneratorOptions, TranslationGeneratorOptions, TypeScriptGeneratorOptions, DocsLinkStyle, DocsPageTitle, DocsSlotLayout, JavaStyle, JsonOutputFormat, OwlMetadataProfile, OwlPermissibleValueKind, RdfFormat, RustDateType, RustPython, ScalaErrorHandling, TypeScriptErrorHandling, GeneratorFunctions } from "../../generator/npm/generator-options.js";
+export type { DocsGeneratorOptions, ErDiagramGeneratorOptions, File, Files, FrictionlessGeneratorOptions, GeneratedDocument, GeneratorWarning, GraphQlGeneratorOptions, JavaGeneratorOptions, JsonLdContextGeneratorOptions, JsonSchemaGeneratorOptions, LinkMlGeneratorOptions, MetadataLanguageOptions, Neo4jOntologyGeneratorOptions, OssieGeneratorOptions, OwlGeneratorOptions, PruningOptions, PydanticGeneratorOptions, RdfOptions, RdfsGeneratorOptions, RustGeneratorOptions, ScalaGeneratorOptions, SchemaOutputOptions, SerializeOptions, ShaclGeneratorOptions, StatsGeneratorOptions, TranslationGeneratorOptions, TypeScriptGeneratorOptions, DocsLinkStyle, DocsPageTitle, DocsSlotLayout, JavaStyle, JsonOutputFormat, OwlMetadataProfile, OwlPermissibleValueKind, RdfFormat, RustDateType, RustPython, ScalaErrorHandling, TypeScriptErrorHandling, GeneratorFunctions } from "../../generator/npm/generator-options.js";
 
 // The importers and their options, generated from model/converter/all_importers.yaml.
 import type { ImporterFunctions } from "../../generator/npm/importer-options.js";
-export type { DatatypeMapping, ImportMapping, MetadataSources, NamespacePrefix, Naming, OssieImporterOptions, OwlImportConfig, OwlImporterOptions, TermRename, NameStyle, SomeValuesFrom, ImporterFunctions } from "../../generator/npm/importer-options.js";
+export type { DatatypeMapping, ImportMapping, MetadataSources, NamespacePrefix, Naming, Neo4jOntologyImporterOptions, OssieImporterOptions, OwlImportConfig, OwlImporterOptions, TermRename, NameStyle, SomeValuesFrom, ImporterFunctions } from "../../generator/npm/importer-options.js";
 
 /**
  * A loaded, import-resolved LinkML schema, with the generators as its methods. Create one
@@ -41,6 +41,8 @@ export interface SchemaView extends GeneratorFunctions {
   serialize(params?: SerializeOptions): string;
   /** Like {@link GeneratorFunctions.jsonldContext}, and also returns what it could not express. */
   jsonldContextWithWarnings(...args: Parameters<GeneratorFunctions["jsonldContext"]>): GeneratedDocument;
+  /** Like {@link GeneratorFunctions.neo4jOntology}, and also returns what it could not express. */
+  neo4jOntologyWithWarnings(...args: Parameters<GeneratorFunctions["neo4jOntology"]>): GeneratedDocument;
 }
 
 /**
@@ -126,6 +128,12 @@ export interface LinkMLApi extends Loaders<ImporterFunctions> {
    * @returns A `SchemaValidationReport` as a plain JS object. `issues` is empty if the schema is clean.
    */
   lint(schema: SchemaView, inferMessages?: boolean): SchemaValidationReport;
+
+  /**
+   * {@inheritDoc ImporterFunctions.fromNeo4jOntology}
+   * @deprecated Use {@link LinkMLApi.loadFromNeo4jOntology} and {@link SchemaView.serialize} instead.
+   */
+  fromNeo4jOntology(document: string, ...args: Parameters<ImporterFunctions["fromNeo4jOntology"]>): ImportResult;
 
   /**
    * {@inheritDoc ImporterFunctions.fromOssie}

@@ -10,6 +10,7 @@ import eu.neverblink.linkml.generator.options.{
 import eu.neverblink.linkml.generator.{ImportWarnings, SchemaImporter}
 import eu.neverblink.linkml.generator.SchemaImporter.Result
 import eu.neverblink.linkml.generator.importwarnings.*
+import eu.neverblink.linkml.generator.util.RelationshipClass
 import eu.neverblink.linkml.generator.owl.Axiom.*
 import eu.neverblink.linkml.generator.owl.ClassExpr.Bound
 import eu.neverblink.linkml.generator.owl.OwlAnnotationReader.Documentation
@@ -624,6 +625,22 @@ object OwlImporter {
     /** If the IRI is also a permissible value (as in Schema.org and D3FEND), its `skos:notation`
       * belongs to the value, so it is left out here.
       */
+    /** The property a restriction is on, or `null` for another expression. */
+    private def restricted(e: ClassExpr): PropertyRef = e match {
+      case x: ClassExpr.AllValuesFrom => x.property
+      case x: ClassExpr.SomeValuesFrom => x.property
+      case x: ClassExpr.HasValue => x.property
+      case x: ClassExpr.Cardinality => x.property
+      case _ => null
+    }
+
+    /** The text of a literal, or `null` for an IRI or blank node. */
+    private def literalText(n: Node): String = n match {
+      case l: Literal => l.value
+      case l: LanguageLiteral => l.value
+      case _ => null
+    }
+
     private def termDocumentation(iri: String): Documentation =
       if (!enumIndividuals(iri)) reader.documentation(iri)
       else {
@@ -1841,6 +1858,26 @@ object OwlImporter {
         if (!e.sup.isInstanceOf[ClassExpr.Named]) {
           take(e.axiom)
           superclass(e.sup)
+          // The generator writes these metaslots as annotations on the restrictions
+          val p = restricted(e.sup)
+          if ((p ne null) && !p.inverse && propertyKinds.contains(p.iri)) {
+            e.axiom.annotations.foreach { a =>
+              val text = literalText(a.value)
+              a.property match {
+                case OwlGenerator.relationalRole =>
+                  RelationshipClass.role(text).foreach(r =>
+                    restrict(p.iri, _.copy(relationalRole = Some(r))),
+                  )
+                case OwlGenerator.key if text == "true" =>
+                  restrict(p.iri, _.copy(key = true))
+                case OwlGenerator.inlined if text == "true" =>
+                  restrict(p.iri, _.copy(inlined = true))
+                case OwlGenerator.inlinedAsList if text == "true" =>
+                  restrict(p.iri, _.copy(inlinedAsList = true))
+                case _ =>
+              }
+            }
+          }
         }
       }
       entriesOf(equivalents, c).foreach { e =>
@@ -1973,6 +2010,9 @@ object OwlImporter {
           slots = slotRefs.result(),
           slotUsage = slotUsage.result(),
           `abstract` = isAbstract,
+          representsRelationship = entriesOf(annotationsOf, c).exists(a =>
+            a.property == OwlGenerator.representsRelationship && literalText(a.value) == "true",
+          ),
           childrenAreMutuallyDisjoint = disjointChildren,
           disjointWith = references(disjoint),
           uniqueKeys = uniqueKeys.result(),

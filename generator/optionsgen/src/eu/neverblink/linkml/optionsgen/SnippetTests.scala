@@ -198,7 +198,8 @@ object SnippetTests {
   def scala(schema: OptionsSchema): String = {
     val cli = snippets(schema, Sdk.Cli).toMap
     val tests = snippets(schema, Sdk.Scala).map { (f, s) =>
-      val command = cli(f).body.linesIterator.drop(1).map(_.stripSuffix(" \\").trim)
+      val command = cli(f).body.linesIterator.filterNot(_.startsWith("ohi get "))
+        .map(_.stripSuffix(" \\").trim)
         .mkString(" ").stripPrefix("ohi linkml ")
       val check = f.returns match {
         case Returns.Object | Returns.Any if !f.isImporter => s"${s.result} != null"

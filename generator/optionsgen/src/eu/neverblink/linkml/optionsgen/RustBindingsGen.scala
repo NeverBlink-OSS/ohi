@@ -99,11 +99,23 @@ object RustBindingsGen {
       s"not be imported. The options $ignored only shape the text of a schema, so they are " +
       "ignored here: pass them to [`Schema::serialize`]."
     val options = RustRenamer.className(loader.importer.options.cv)
+    val oneLine = s"pub fn ${loader.name}(document: &str, options: &$options) -> Result<Schema> {"
+    // Wrap like rustfmt: the signature past 100 chars, the call when its arguments pass 60
+    val signature =
+      if oneLine.length <= 100 then oneLine
+      else s"""pub fn ${loader.name}(
+           |    document: &str,
+           |    options: &$options,
+           |) -> Result<Schema> {""".stripMargin
+    val args = Seq(s""""${loader.symbol}"""", "document", "options", "TEXT_OPTIONS")
+    val call =
+      if args.mkString(", ").length <= 60 then s"    crate::load_imported(${args.mkString(", ")})"
+      else args.map(a => s"        $a,").mkString("    crate::load_imported(\n", "\n", "\n    )")
     s"""${doc("", loader.importer.description)}
        |///
        |${doc("", description)}
-       |pub fn ${loader.name}(document: &str, options: &$options) -> Result<Schema> {
-       |    crate::load_imported("${loader.symbol}", document, options, TEXT_OPTIONS)
+       |$signature
+       |$call
        |}
        |""".stripMargin
   }

@@ -558,6 +558,48 @@ object OssieCases {
     |    is_a: Agent
     """)
 
+  val severalRoles: Case = of("relationships with several roles, held by their first")("""
+    |classes:
+    |  Flight:
+    |    attributes:
+    |      registers:
+    |        range: FlightRegisters
+    |        multivalued: true
+    |        inlined: true
+    |      lands:
+    |        range: FlightLands
+    |        multivalued: true
+    |        inlined_as_list: true
+    |  Runway:
+    |    attributes:
+    |      code:
+    |        identifier: true
+    |  FlightRegisters:
+    |    represents_relationship: true
+    |    aliases:
+    |      - Flight at DateTime:at registers Float:longitude
+    |    attributes:
+    |      at:
+    |        range: datetime
+    |        relational_role: OTHER_ROLE
+    |        key: true
+    |      longitude:
+    |        range: float
+    |        relational_role: OBJECT
+    |  FlightLands:
+    |    represents_relationship: true
+    |    attributes:
+    |      runway:
+    |        range: Runway
+    |        relational_role: OTHER_ROLE
+    |      date:
+    |        range: date
+    |        relational_role: OTHER_ROLE
+    |      minutes_late:
+    |        range: integer
+    |        relational_role: OBJECT
+    """)
+
   /** Every case, for the specs that walk all of them. */
   val all: Seq[Case] = Seq(
     classWithDescription,
@@ -602,5 +644,6 @@ object OssieCases {
     treeRoot,
     severalKinds,
     globalIdentifiers,
+    severalRoles,
   )
 }
