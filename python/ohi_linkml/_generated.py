@@ -687,7 +687,7 @@ def from_neo4j_ontology(
     schema_id: str | None = None,
 ) -> dict[str, Any]:
     """Read a Neo4j Ontology Graph Specification model, as YAML or JSON, and produce the LinkML
-    schema it describes. The opposite of `neo4j_ontology`.
+    schema it describes. The opposite of the `neo4j_ontology` generator.
 
     Deprecated: use :func:`load_neo4j_ontology` and :meth:`Schema.serialize` instead.
 

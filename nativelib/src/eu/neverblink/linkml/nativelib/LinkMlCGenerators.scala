@@ -43,9 +43,9 @@ object LinkMlCGenerators {
     LinkMlCApi.document(handle, options, error, LinkMlNativeApi.frictionless)
 
   /** Read a Neo4j Ontology Graph Specification model, as YAML or JSON, and produce the LinkML
-    * schema it describes. The opposite of `neo4j_ontology`. Returns JSON. Options: `format`,
-    * `full_uris`, `schema_id`. Deprecated: use `linkml_load_neo4j_ontology` and `linkml_serialize`
-    * instead.
+    * schema it describes. The opposite of the `neo4j_ontology` generator. Returns JSON. Options:
+    * `format`, `full_uris`, `schema_id`. Deprecated: use `linkml_load_neo4j_ontology` and
+    * `linkml_serialize` instead.
     */
   @exported("linkml_from_neo4j_ontology")
   def fromNeo4jOntology(document: CString, options: CString, error: Ptr[CString]): CString =

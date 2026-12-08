@@ -190,7 +190,7 @@ impl Schema {
 const TEXT_OPTIONS: &[&str] = &["format", "full_uris"];
 
 /// Read a Neo4j Ontology Graph Specification model, as YAML or JSON, and produce the LinkML schema
-/// it describes. The opposite of `neo4j_ontology`.
+/// it describes. The opposite of the `neo4j_ontology` generator.
 ///
 /// Loads the schema it describes. [`Schema::not_imported`] says what could not be imported. The
 /// options `format` and `full_uris` only shape the text of a schema, so they are ignored here: pass
