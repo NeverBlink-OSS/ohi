@@ -268,7 +268,7 @@ class JavaGeneratorSpec extends AnyWordSpec, Matchers {
       code should include("    @JsonProperty(\"my-slot\")\n    private String mySlot;")
       code should include("    @JsonProperty(\"class\")\n    private String class_;")
       code should include("    public String getClass_() {")
-      code should include("    @JsonProperty(\"1st\")\n    private String _1St;")
+      code should include("    @JsonProperty(\"1st\")\n    private String _1st;")
       code should include("    private String extraProperties_;")
       code should include("    @JsonProperty(\"shown_name\")\n    private String shownName;")
       code should include(
@@ -293,7 +293,7 @@ class JavaGeneratorSpec extends AnyWordSpec, Matchers {
       code should include("/** The status. */\npublic enum Status {")
       code should include("    /** In use. */\n    ACTIVE(\"active\"),")
       code should include("    ON_HOLD(\"on hold\"),")
-      code should include("    _1_ST(\"1st\"),")
+      code should include("    _1ST(\"1st\"),")
       code should include("    DARK_BLUE(\"darkBlue\");")
       code should include("    @JsonValue\n    public String getValue() {")
       code should include("    @JsonCreator\n    public static Status fromValue(Object value) {")
@@ -600,7 +600,7 @@ class JavaGeneratorSpec extends AnyWordSpec, Matchers {
           |  LinkMLJson:
           |""".stripMargin,
       )
-      files.keySet should contain allOf ("List_.java", "_1St.java", "LinkMlJson_.java")
+      files.keySet should contain allOf ("List_.java", "_1st.java", "LinkMlJson_.java")
       files("List_.java") should include("public class List_ {")
     }
 

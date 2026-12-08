@@ -782,7 +782,7 @@ class TypeScriptGeneratorSpec extends AnyWordSpec, Matchers {
           |""".stripMargin,
       )
       ts should include("export interface _Record {")
-      ts should include("export interface _3D {")
+      ts should include("export interface _3d {")
     }
 
     "fail on clashing names" in {

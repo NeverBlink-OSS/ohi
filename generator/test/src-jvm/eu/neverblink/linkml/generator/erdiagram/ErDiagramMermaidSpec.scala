@@ -260,7 +260,7 @@ class ErDiagramMermaidSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
       val (_, parsed) = checked("leadingDigitNames")
 
       parsed.entities.map(e => e.name -> e.attributes.map(_.name)).sortBy(_._1) shouldBe Seq(
-        "1Class" -> Seq("_1_st_slot", "_2_nd"),
+        "1class" -> Seq("_1st_slot", "_2nd"),
         "42" -> Seq("x"),
         "4_2" -> Seq("x"),
       )

@@ -22,7 +22,7 @@ import eu.neverblink.linkml.runtime.*
   * @param hasQuantityKind
   *   Concept in a vocabulary or ontology that denotes the kind of quantity being measured, e.g.
   *   length
-  * @param iec61360Code
+  * @param iec61360code
   *   Associates a unit with its IEC 61360 code
   * @param symbol
   *   Name of the unit encoded as a symbol
@@ -40,8 +40,7 @@ final case class UnitOfMeasure(
     descriptiveName: Option[String] = None,
     @named("has_quantity_kind")
     hasQuantityKind: Option[UriOrCurie] = None,
-    @named("iec61360code")
-    iec61360Code: Option[String] = None,
+    iec61360code: Option[String] = None,
     symbol: Option[String] = None,
     @named("ucum_code")
     ucumCode: Option[String] = None,

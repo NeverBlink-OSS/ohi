@@ -373,13 +373,13 @@ class GraphQlGeneratorSpec extends AnyWordSpec, Matchers {
       val result =
         GraphQlGenerator().serialize()
       Seq(
-        "_1T",
-        "_1C",
-        "_1_s",
-        "_2_s",
-        "_1E",
-        "_1_V",
-        "_2_V",
+        "scalar _1t",
+        "type _1c ",
+        "_1s: _1t",
+        "_2s: _1e",
+        "enum _1e",
+        "_1V",
+        "_2V",
       ).foreach { snippet =>
         result should include(snippet)
       }

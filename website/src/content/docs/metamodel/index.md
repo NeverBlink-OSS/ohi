@@ -288,7 +288,7 @@ refer to the official URI for each construct, e.g.
 | [framework_key](slots/framework_key/) | The name of a format that can be used to serialize LinkML data. The string value should be a code from the LinkML frameworks vocabulary, but this is not strictly enforced |
 | [has_quantity_kind](slots/has_quantity_kind/) | Concept in a vocabulary or ontology that denotes the kind of quantity being measured, e.g. length |
 | [identifier_pattern](slots/identifier_pattern/) | A regular expression that is used to obtain a set of identifiers from a source_ontology to construct a set of permissible values |
-| [iec61360code](slots/iec_61360_code/) | Associates a unit with its IEC 61360 code |
+| [iec61360code](slots/iec61360code/) | Associates a unit with its IEC 61360 code |
 | [import_as](slots/import_as/) | Alias to use for this import |
 | [import_from](slots/import_from/) | Source of the import expression |
 | [import_map](slots/import_map/) | Settings to use for this import |

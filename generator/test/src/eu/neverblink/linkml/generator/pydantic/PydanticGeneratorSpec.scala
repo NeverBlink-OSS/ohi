@@ -712,7 +712,7 @@ class PydanticGeneratorSpec extends AnyWordSpec, Matchers {
       py should include("class _Decimal(LinkMLModel):")
       py should include("class _Protocol(LinkMLModel):")
       py should include("class _Exception(LinkMLModel):")
-      py should include("class _3D(LinkMLModel):")
+      py should include("class _3d(LinkMLModel):")
       py should include("class _None(LinkMLModel):")
     }
 

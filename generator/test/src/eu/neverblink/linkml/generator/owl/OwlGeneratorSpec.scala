@@ -416,7 +416,7 @@ class OwlGeneratorSpec extends AnyWordSpec, Matchers, OwlFixtures {
           |        equals_string: GENERAL DELIVERY
           |""",
       ).axioms
-      val line1 = ns + "has_address_line_1"
+      val line1 = ns + "has_address_line1"
       axioms should contain(Declaration(EntityKind.DataProperty, line1))
       axioms should contain(
         SubClassOf(
