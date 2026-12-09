@@ -15,7 +15,7 @@ import eu.neverblink.linkml.generator.owl.config.OwlImportConfigs.classStyle
 import eu.neverblink.linkml.metamodel.{AnonymousSlotExpression, SchemaDefinition}
 import eu.neverblink.linkml.rdf.{Iri, LanguageLiteral, Literal, Owl, Rdfs, XmlSchema}
 import eu.neverblink.linkml.runtime.{MultilingualText, PlainText, Reference, Uri}
-import eu.neverblink.linkml.schemaview.{MapImporter, yamlAs}
+import eu.neverblink.linkml.schemaview.{MapImporter, SchemaView, yamlAs}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
 
@@ -257,6 +257,28 @@ class OwlImportMappingSpec extends AnyWordSpec, Matchers {
       usage(HasValue(PropertyRef(ns + "p"), Iri(ns + "x"))).slotUsage(
         "p",
       ).equalsString shouldBe Some(ns + "x")
+    }
+
+    "drop the range of a mixin's restriction that a subclass inherits next to an unrelated one" in {
+      // As in PATO, where Independent is not a subclass of Continuant
+      val p = PropertyRef(ns + "partOf")
+      val result = importOf(
+        cls("Continuant"),
+        cls("Independent"),
+        cls("Cell"),
+        obj("partOf"),
+        SubClassOf(c("Continuant"), AllValuesFrom(p, c("Continuant"))),
+        SubClassOf(c("Independent"), AllValuesFrom(p, c("Independent"))),
+        SubClassOf(c("Cell"), c("Continuant")),
+        SubClassOf(c("Cell"), c("Independent")),
+      )
+      val s = result.schema
+      s.classes("Continuant").slotUsage("part_of").range shouldBe Some(Reference("Continuant"))
+      s.classes("Independent").slotUsage shouldBe empty
+      s.classes("Independent").notes shouldBe Seq(PlainText("OWL: ex:partOf only ex:Independent"))
+      result.warnings.exists(_.contains("Cell also inherits Continuant")) shouldBe true
+      val imports = SchemaView.loadImports(s).toOption.get
+      SchemaView(s +: imports).validationProblems shouldBe empty
     }
   }
 

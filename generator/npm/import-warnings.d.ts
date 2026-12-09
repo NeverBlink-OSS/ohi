@@ -155,6 +155,7 @@ export type ImportWarning =
   | UnmappedImport
   | UnreadableExpression
   | UnreadableImportedSchema
+  | UnrelatedInheritedRange
   | UnsupportedSuperproperty
   | ValueTypeIdentifier
   | ValueTypeRelationship;
@@ -781,6 +782,26 @@ export interface UnreadableImportedSchema {
   schema_ref: string;
   /** warning type: The type of the warning: name of the concrete warning class (e.g. `UnmappedImport`). */
   warning_type: "UnreadableImportedSchema";
+}
+
+/** A restriction gives a slot a range, and a subclass also inherits an unrelated range for the slot from another parent. OWL applies both ranges, but LinkML only lets a class narrow an inherited range, so the range of the restriction is dropped. The restriction is kept as a note. */
+export interface UnrelatedInheritedRange {
+  /** class name: Name of the class. */
+  class_name: string;
+  /** detail: Which element the warning is about. */
+  detail?: string;
+  /** kind: Short description of the kind of warning. Warnings are grouped by it. */
+  kind?: string;
+  /** other range: The range that the subclass also inherits. */
+  other_range: string;
+  /** property: Name of the property, or the slot it becomes. */
+  property: string;
+  /** range: The dropped range. */
+  range: string;
+  /** subclass: A class that inherits both ranges. */
+  subclass: string;
+  /** warning type: The type of the warning: name of the concrete warning class (e.g. `UnmappedImport`). */
+  warning_type: "UnrelatedInheritedRange";
 }
 
 /** A property is a subproperty of an annotation property or a built-in property. */
