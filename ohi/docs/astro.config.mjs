@@ -99,6 +99,7 @@ export default defineConfig({
           items: [
             'integrations/cognee',
             'integrations/auto-ontology',
+            'integrations/context',
             'integrations/context-ontology-accelerator',
             'integrations/neo4j',
             'integrations/protege',
