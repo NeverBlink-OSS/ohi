@@ -112,8 +112,8 @@ jobs:
         run: |
           for tool in linkml-scala ohi; do
             mv "bin/$tool-assembly/$tool.jar" "$tool.jar"
-            mv "bin/$tool-macos-15/$tool" "$tool-macos-arm64"
-            mv "bin/$tool-macos-15-intel/$tool" "$tool-macos-x86_64"
+            mv "bin/$tool-macos-26/$tool" "$tool-macos-arm64"
+            mv "bin/$tool-macos-26-intel/$tool" "$tool-macos-x86_64"
             mv "bin/$tool-ubuntu-22.04/$tool" "$tool-linux-x86_64"
             mv "bin/$tool-ubuntu-22.04-arm/$tool" "$tool-linux-arm64"
             mv "bin/$tool-windows-latest/$tool.exe" "$tool-windows-x86_64.exe"
@@ -373,7 +373,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, ubuntu-22.04-arm, macos-15, macos-15-intel, windows-latest]
+        os: [ubuntu-22.04, ubuntu-22.04-arm, macos-26, macos-26-intel, windows-latest]
     env:
       LINKML_SCALA_VERSION: ${{ github.ref_name }}
       LINKML_SCALA_TOOL: ohi
