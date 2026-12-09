@@ -1,0 +1,26 @@
+id: https://example.org/social
+name: social
+prefixes:
+  linkml: https://w3id.org/linkml/
+imports:
+  - linkml:types
+default_range: string
+classes:
+  Person:
+    attributes:
+      name:
+      work_at:
+        range: WorkAt
+        multivalued: true
+        inlined_as_list: true
+  Company:
+    attributes:
+      name:
+  WorkAt:
+    represents_relationship: true
+    attributes:
+      company:
+        range: Company
+        relational_role: OBJECT
+      work_from:
+        range: integer

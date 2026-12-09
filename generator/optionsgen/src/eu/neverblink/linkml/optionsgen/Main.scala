@@ -8,8 +8,8 @@ import eu.neverblink.linkml.schemaview.{FileSystemImporter, SchemaIssues, Schema
   *   the root of the repository
   * @param part
   *   `cli` for the command line options, `bindings` for the C, Python and Rust bindings, `docs` for
-  *   the data of the generator and importer pages of the docs, the tests of their examples, and the
-  *   pages about the metamodel
+  *   the data of the generator and importer pages of the docs, the tests of their examples, the
+  *   output of the example schemas, and the pages about the metamodel
   */
 @main def generateOptions(root: String, part: String): Unit = {
   val repo = os.Path(root)
@@ -44,6 +44,10 @@ import eu.neverblink.linkml.schemaview.{FileSystemImporter, SchemaIssues, Schema
         repo / "website" / "src" / "generated" / "converters.json",
         DocsGen(schema),
         createFolders = true,
+      )
+      os.write.over(
+        repo / "website" / "src" / "generated" / "examples.json",
+        ExamplesGen(repo / "website" / "examples"),
       )
       os.write.over(repo / "python" / "test_snippets.py", SnippetTests.python(schema))
       os.write.over(repo / "rust" / "tests" / "snippets.rs", SnippetTests.rust(schema))

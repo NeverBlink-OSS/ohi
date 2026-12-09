@@ -1,0 +1,76 @@
+---
+/** Tabs with an example schema from examples/ and the output of each generator, each with a
+ * playground link. Picking a tab picks it in every example. The link of the LinkML tab opens the
+ * generator picked last. */
+import { deflateRawSync } from 'node:zlib';
+import { Code, LinkButton, TabItem, Tabs } from '@astrojs/starlight/components';
+import examples from '../generated/examples.json';
+
+interface Props {
+  /** The path of the schema under examples/, without `.yaml`. */
+  name: string;
+}
+
+const all: Record<string, (typeof examples)[keyof typeof examples]> = examples;
+const example = all[Astro.props.name];
+if (!example) throw new Error(`No example ${Astro.props.name} in src/generated/examples.json`);
+
+// The header up to the first slots, classes or enums is the same in every example
+const body = example.schema.slice(example.schema.search(/^(slots|classes|enums):/m));
+
+/** A playground share link, in the format of ui/src/input/share.ts. */
+function playground(target: string): string {
+  const state = JSON.stringify({ v: 1, s: example.schema, t: target });
+  return `https://linkml.ohi.dev/playground/#s=${deflateRawSync(state).toString('base64url')}`;
+}
+---
+
+<Tabs syncKey="model-example">
+  <TabItem label="LinkML">
+    <Code code={body} lang="yaml" />
+    <LinkButton
+      href={playground(example.outputs[0]!.target)}
+      data-playground={JSON.stringify(Object.fromEntries(example.outputs.map((o) => [o.label, playground(o.target)])))}
+      variant="minimal"
+      icon="external"
+      target="_blank"
+    >
+      Open in the playground
+    </LinkButton>
+  </TabItem>
+  {
+    example.outputs.map((output) => (
+      <TabItem label={output.label}>
+        <Code code={output.code} lang={output.lang} />
+        <LinkButton href={playground(output.target)} variant="minimal" icon="external" target="_blank">
+          Open in the playground
+        </LinkButton>
+      </TabItem>
+    ))
+  }
+</Tabs>
+
+<script>
+  // Each link on a LinkML tab, with the playground link for each generator tab
+  const links = [...document.querySelectorAll<HTMLAnchorElement>('a[data-playground]')].map((a) => ({
+    a,
+    hrefs: JSON.parse(a.dataset.playground!) as Record<string, string>,
+  }));
+
+  function pick(label: string | null | undefined) {
+    for (const { a, hrefs } of links) if (label && hrefs[label]) a.href = hrefs[label];
+  }
+
+  // Starlight restores the tab picked on an earlier visit from here
+  try {
+    pick(localStorage.getItem('starlight-synced-tabs__model-example'));
+  } catch {}
+
+  // Starlight switches the tab in its own listener, which runs before this one
+  for (const type of ['click', 'keydown']) {
+    document.addEventListener(type, (e) => {
+      const tabs = (e.target as Element).closest('starlight-tabs[data-sync-key="model-example"]');
+      pick(tabs?.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim());
+    });
+  }
+</script>

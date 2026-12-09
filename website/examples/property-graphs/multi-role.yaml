@@ -1,0 +1,27 @@
+id: https://example.org/social
+name: social
+prefixes:
+  linkml: https://w3id.org/linkml/
+imports:
+  - linkml:types
+default_range: string
+classes:
+  Person:
+    attributes:
+      name:
+      studied_at:
+        range: Study
+        multivalued: true
+        inlined_as_list: true
+  University:
+    attributes:
+      name:
+  Study:
+    represents_relationship: true
+    attributes:
+      class_year:
+        range: integer
+        relational_role: OTHER_ROLE
+      university:
+        range: University
+        relational_role: OBJECT

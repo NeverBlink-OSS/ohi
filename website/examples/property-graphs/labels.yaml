@@ -1,0 +1,27 @@
+id: https://example.org/social
+name: social
+prefixes:
+  linkml: https://w3id.org/linkml/
+imports:
+  - linkml:types
+default_range: string
+classes:
+  Message:
+    abstract: true
+    attributes:
+      content:
+      creation_date:
+        range: datetime
+  Taggable:
+    mixin: true
+    attributes:
+      tags:
+        multivalued: true
+  Post:
+    is_a: Message
+    mixins:
+      - Taggable
+    attributes:
+      language:
+  Comment:
+    is_a: Message

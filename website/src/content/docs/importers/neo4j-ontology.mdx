@@ -22,6 +22,8 @@ import { Description, Options, Usage } from '../../../components/converter';
 
 The importer reads [Neo4j Ontology Graph Specification](https://neo4j.com/docs/ontology-graph-spec/) models as YAML or JSON. It can read the `extensions.custom.linkml` data written by the [Neo4j ontology generator](/docs/generators/neo4j-ontology/).
 
+The [property graph modeling guide](/docs/property-graphs/) shows how to model a graph in LinkML for Neo4j and Ossie.
+
 Along with the schema, the importer returns what it couldn't import in two forms: `warnings`, with one line of text for each kind of problem, and `report`, an [`ImportReport`](https://github.com/NeverBlink-OSS/ohi/blob/main/model/import-warnings.yaml) with one entry for each element. On the command line, `--list-not-imported` prints the warnings to stderr, and `--import-report <file>` writes the report as JSON.
 
 ### Model

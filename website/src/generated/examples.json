@@ -1,0 +1,155 @@
+{
+  "property-graphs/basics": {
+    "schema": "id: https://example.org/social\nname: social\nprefixes:\n  linkml: https://w3id.org/linkml/\nimports:\n  - linkml:types\ndefault_range: string\nclasses:\n  Person:\n    attributes:\n      name:\n      birthday:\n        range: date\n      likes:\n        range: Post\n        multivalued: true\n  Post:\n    attributes:\n      content:\n      creation_date:\n        range: datetime\n",
+    "outputs": [
+      {
+        "target": "neo4jOntology",
+        "label": "Neo4j",
+        "lang": "yaml",
+        "code": "schema: https://neo4j.com/docs/ontology-graph-spec/1.1.0/schema.json\nversion: \"1\"\nid: social\nnodes:\n  person:\n    label: Person\n    properties:\n      birthday:\n        type: DATE\n      name:\n        type: STRING\n  post:\n    label: Post\n    properties:\n      content:\n        type: STRING\n      creation_date:\n        type: ZONED DATETIME\nrelationships:\n  likes:\n    type: LIKES\n    from:\n      node: person\n    to:\n      node: post\n    extensions:\n      custom:\n        linkml:\n          slot: likes\nextensions:\n  custom:\n    linkml:\n      id: https://example.org/social\n"
+      },
+      {
+        "target": "ossie",
+        "label": "Ossie",
+        "lang": "yaml",
+        "code": "version: 0.3.0.dev0\nname: social\nontology:\n  - concept: Person\n    type: EntityType\n    iri: https://example.org/social/Person\n    relationships:\n      - name: name\n        iri: https://example.org/social/name\n        roles:\n          - concept: String\n        multiplicity: ManyToOne\n        verbalizes:\n          - \"{Person} name {String}\"\n      - name: birthday\n        iri: https://example.org/social/birthday\n        roles:\n          - concept: Date\n        multiplicity: ManyToOne\n        verbalizes:\n          - \"{Person} birthday {Date}\"\n      - name: likes\n        iri: https://example.org/social/likes\n        roles:\n          - concept: Post\n        verbalizes:\n          - \"{Person} likes {Post}\"\n  - concept: Post\n    type: EntityType\n    iri: https://example.org/social/Post\n    relationships:\n      - name: content\n        iri: https://example.org/social/content\n        roles:\n          - concept: String\n        multiplicity: ManyToOne\n        verbalizes:\n          - \"{Post} content {String}\"\n      - name: creation_date\n        iri: https://example.org/social/creation_date\n        roles:\n          - concept: DateTime\n        multiplicity: ManyToOne\n        verbalizes:\n          - \"{Post} creation date {DateTime}\"\n"
+      }
+    ]
+  },
+  "property-graphs/inlined-relationship": {
+    "schema": "id: https://example.org/social\nname: social\nprefixes:\n  linkml: https://w3id.org/linkml/\nimports:\n  - linkml:types\ndefault_range: string\nclasses:\n  Person:\n    attributes:\n      name:\n      work_at:\n        range: WorkAt\n        multivalued: true\n        inlined_as_list: true\n  Company:\n    attributes:\n      name:\n  WorkAt:\n    represents_relationship: true\n    attributes:\n      company:\n        range: Company\n        relational_role: OBJECT\n      work_from:\n        range: integer\n",
+    "outputs": [
+      {
+        "target": "neo4jOntology",
+        "label": "Neo4j",
+        "lang": "yaml",
+        "code": "schema: https://neo4j.com/docs/ontology-graph-spec/1.1.0/schema.json\nversion: \"1\"\nid: social\nnodes:\n  company:\n    label: Company\n    properties:\n      name:\n        type: STRING\n  person:\n    label: Person\n    properties:\n      name:\n        type: STRING\nrelationships:\n  work-at:\n    type: WORK_AT\n    from:\n      node: person\n    to:\n      node: company\n    properties:\n      work_from:\n        type: INTEGER\n    extensions:\n      custom:\n        linkml:\n          slot: work_at\n          class: WorkAt\n          object: company\n          inlined: true\n          inlined_as_list: true\nextensions:\n  custom:\n    linkml:\n      id: https://example.org/social\n"
+      },
+      {
+        "target": "ossie",
+        "label": "Ossie",
+        "lang": "yaml",
+        "code": "version: 0.3.0.dev0\nname: social\nontology:\n  - concept: Company\n    type: EntityType\n    iri: https://example.org/social/Company\n    relationships:\n      - name: name\n        iri: https://example.org/social/name\n        roles:\n          - concept: String\n        multiplicity: ManyToOne\n        verbalizes:\n          - \"{Company} name {String}\"\n  - concept: Person\n    type: EntityType\n    iri: https://example.org/social/Person\n    relationships:\n      - name: name\n        iri: https://example.org/social/name\n        roles:\n          - concept: String\n        multiplicity: ManyToOne\n        verbalizes:\n          - \"{Person} name {String}\"\n      - name: work_at\n        iri: https://example.org/social/work_at\n        roles:\n          - concept: WorkAt\n        verbalizes:\n          - \"{Person} work at {WorkAt}\"\n  - concept: WorkAt\n    type: EntityType\n    iri: https://example.org/social/WorkAt\n    relationships:\n      - name: company\n        iri: https://example.org/social/company\n        roles:\n          - concept: Company\n        multiplicity: ManyToOne\n        verbalizes:\n          - \"{WorkAt} company {Company}\"\n      - name: work_from\n        iri: https://example.org/social/work_from\n        roles:\n          - concept: Integer\n        multiplicity: ManyToOne\n        verbalizes:\n          - \"{WorkAt} work from {Integer}\"\n"
+      }
+    ]
+  },
+  "property-graphs/labels": {
+    "schema": "id: https://example.org/social\nname: social\nprefixes:\n  linkml: https://w3id.org/linkml/\nimports:\n  - linkml:types\ndefault_range: string\nclasses:\n  Message:\n    abstract: true\n    attributes:\n      content:\n      creation_date:\n        range: datetime\n  Taggable:\n    mixin: true\n    attributes:\n      tags:\n        multivalued: true\n  Post:\n    is_a: Message\n    mixins:\n      - Taggable\n    attributes:\n      language:\n  Comment:\n    is_a: Message\n",
+    "outputs": [
+      {
+        "target": "neo4jOntology",
+        "label": "Neo4j",
+        "lang": "yaml",
+        "code": "schema: https://neo4j.com/docs/ontology-graph-spec/1.1.0/schema.json\nversion: \"1\"\nid: social\nnodes:\n  comment:\n    labels:\n      identifier: Comment\n      implied:\n        - Message\n    properties:\n      content:\n        type: STRING\n      creation_date:\n        type: ZONED DATETIME\n    extensions:\n      custom:\n        linkml:\n          is_a: Message\n  post:\n    labels:\n      identifier: Post\n      implied:\n        - Taggable\n        - Message\n    properties:\n      content:\n        type: STRING\n      creation_date:\n        type: ZONED DATETIME\n      language:\n        type: STRING\n      tags:\n        type: LIST<STRING>\n    extensions:\n      custom:\n        linkml:\n          is_a: Message\n          mixins:\n            - Taggable\nextensions:\n  custom:\n    linkml:\n      id: https://example.org/social\n      classes:\n        Message:\n          abstract: true\n        Taggable:\n          mixin: true\n"
+      },
+      {
+        "target": "ossie",
+        "label": "Ossie",
+        "lang": "yaml",
+        "code": "version: 0.3.0.dev0\nname: social\nontology:\n  - concept: Comment\n    type: EntityType\n    iri: https://example.org/social/Comment\n    extends:\n      - Message\n  - concept: Message\n    type: EntityType\n    iri: https://example.org/social/Message\n    relationships:\n      - name: content\n        iri: https://example.org/social/content\n        roles:\n          - concept: String\n        multiplicity: ManyToOne\n        verbalizes:\n          - \"{Message} content {String}\"\n      - name: creation_date\n        iri: https://example.org/social/creation_date\n        roles:\n          - concept: DateTime\n        multiplicity: ManyToOne\n        verbalizes:\n          - \"{Message} creation date {DateTime}\"\n  - concept: Post\n    type: EntityType\n    iri: https://example.org/social/Post\n    extends:\n      - Taggable\n      - Message\n    relationships:\n      - name: language\n        iri: https://example.org/social/language\n        roles:\n          - concept: String\n        multiplicity: ManyToOne\n        verbalizes:\n          - \"{Post} language {String}\"\n  - concept: Taggable\n    type: EntityType\n    iri: https://example.org/social/Taggable\n    relationships:\n      - name: tags\n        iri: https://example.org/social/tags\n        roles:\n          - concept: String\n        verbalizes:\n          - \"{Taggable} tags {String}\"\n"
+      }
+    ]
+  },
+  "property-graphs/multi-role": {
+    "schema": "id: https://example.org/social\nname: social\nprefixes:\n  linkml: https://w3id.org/linkml/\nimports:\n  - linkml:types\ndefault_range: string\nclasses:\n  Person:\n    attributes:\n      name:\n      studied_at:\n        range: Study\n        multivalued: true\n        inlined_as_list: true\n  University:\n    attributes:\n      name:\n  Study:\n    represents_relationship: true\n    attributes:\n      class_year:\n        range: integer\n        relational_role: OTHER_ROLE\n      university:\n        range: University\n        relational_role: OBJECT\n",
+    "outputs": [
+      {
+        "target": "neo4jOntology",
+        "label": "Neo4j",
+        "lang": "yaml",
+        "code": "schema: https://neo4j.com/docs/ontology-graph-spec/1.1.0/schema.json\nversion: \"1\"\nid: social\nnodes:\n  person:\n    label: Person\n    properties:\n      name:\n        type: STRING\n  study:\n    label: Study\n    properties:\n      class_year:\n        type: INTEGER\n        extensions:\n          custom:\n            linkml:\n              relational_role: OTHER_ROLE\n    extensions:\n      custom:\n        linkml:\n          represents_relationship: true\n  university:\n    label: University\n    properties:\n      name:\n        type: STRING\nrelationships:\n  studied-at:\n    type: STUDIED_AT\n    from:\n      node: person\n    to:\n      node: study\n    extensions:\n      custom:\n        linkml:\n          slot: studied_at\n          inlined: true\n          inlined_as_list: true\n  university:\n    type: UNIVERSITY\n    from:\n      node: study\n      max_count: 1\n    to:\n      node: university\n    extensions:\n      custom:\n        linkml:\n          slot: university\n          relational_role: OBJECT\nextensions:\n  custom:\n    linkml:\n      id: https://example.org/social\n"
+      },
+      {
+        "target": "ossie",
+        "label": "Ossie",
+        "lang": "yaml",
+        "code": "version: 0.3.0.dev0\nname: social\nontology:\n  - concept: Person\n    type: EntityType\n    iri: https://example.org/social/Person\n    relationships:\n      - name: name\n        iri: https://example.org/social/name\n        roles:\n          - concept: String\n        multiplicity: ManyToOne\n        verbalizes:\n          - \"{Person} name {String}\"\n      - name: studied_at\n        iri: https://example.org/social/studied_at\n        roles:\n          - concept: Integer\n            name: class_year\n          - concept: University\n        verbalizes:\n          - \"{Person} studied at {Integer:class_year} and {University}\"\n  - concept: University\n    type: EntityType\n    iri: https://example.org/social/University\n    relationships:\n      - name: name\n        iri: https://example.org/social/name\n        roles:\n          - concept: String\n        multiplicity: ManyToOne\n        verbalizes:\n          - \"{University} name {String}\"\n"
+      }
+    ]
+  },
+  "property-graphs/n-ary": {
+    "schema": "id: https://example.org/social\nname: social\nprefixes:\n  linkml: https://w3id.org/linkml/\nimports:\n  - linkml:types\ndefault_range: string\nclasses:\n  Person:\n    attributes:\n      name:\n  Company:\n    attributes:\n      name:\n  City:\n    attributes:\n      name:\n  Employment:\n    represents_relationship: true\n    attributes:\n      employee:\n        range: Person\n        relational_role: SUBJECT\n      company:\n        range: Company\n        relational_role: OBJECT\n      city:\n        range: City\n        relational_role: OTHER_ROLE\n      work_from:\n        range: integer\n",
+    "outputs": [
+      {
+        "target": "neo4jOntology",
+        "label": "Neo4j",
+        "lang": "yaml",
+        "code": "schema: https://neo4j.com/docs/ontology-graph-spec/1.1.0/schema.json\nversion: \"1\"\nid: social\nnodes:\n  city:\n    label: City\n    properties:\n      name:\n        type: STRING\n  company:\n    label: Company\n    properties:\n      name:\n        type: STRING\n  employment:\n    label: Employment\n    properties:\n      work_from:\n        type: INTEGER\n    extensions:\n      custom:\n        linkml:\n          represents_relationship: true\n  person:\n    label: Person\n    properties:\n      name:\n        type: STRING\nrelationships:\n  city:\n    type: CITY\n    from:\n      node: employment\n      max_count: 1\n    to:\n      node: city\n    extensions:\n      custom:\n        linkml:\n          slot: city\n          relational_role: OTHER_ROLE\n  company:\n    type: COMPANY\n    from:\n      node: employment\n      max_count: 1\n    to:\n      node: company\n    extensions:\n      custom:\n        linkml:\n          slot: company\n          relational_role: OBJECT\n  employee:\n    type: EMPLOYEE\n    from:\n      node: person\n    to:\n      node: employment\n      max_count: 1\n    extensions:\n      custom:\n        linkml:\n          slot: employee\n          relational_role: SUBJECT\n          reversed: true\nextensions:\n  custom:\n    linkml:\n      id: https://example.org/social\n"
+      },
+      {
+        "target": "ossie",
+        "label": "Ossie",
+        "lang": "yaml",
+        "code": "version: 0.3.0.dev0\nname: social\nontology:\n  - concept: City\n    type: EntityType\n    iri: https://example.org/social/City\n    relationships:\n      - name: name\n        iri: https://example.org/social/name\n        roles:\n          - concept: String\n        multiplicity: ManyToOne\n        verbalizes:\n          - \"{City} name {String}\"\n  - concept: Company\n    type: EntityType\n    iri: https://example.org/social/Company\n    relationships:\n      - name: name\n        iri: https://example.org/social/name\n        roles:\n          - concept: String\n        multiplicity: ManyToOne\n        verbalizes:\n          - \"{Company} name {String}\"\n  - concept: Employment\n    type: EntityType\n    iri: https://example.org/social/Employment\n    relationships:\n      - name: employee\n        iri: https://example.org/social/employee\n        roles:\n          - concept: Person\n        multiplicity: ManyToOne\n        verbalizes:\n          - \"{Employment} employee {Person}\"\n      - name: company\n        iri: https://example.org/social/company\n        roles:\n          - concept: Company\n        multiplicity: ManyToOne\n        verbalizes:\n          - \"{Employment} company {Company}\"\n      - name: city\n        iri: https://example.org/social/city\n        roles:\n          - concept: City\n        multiplicity: ManyToOne\n        verbalizes:\n          - \"{Employment} city {City}\"\n      - name: work_from\n        iri: https://example.org/social/work_from\n        roles:\n          - concept: Integer\n        multiplicity: ManyToOne\n        verbalizes:\n          - \"{Employment} work from {Integer}\"\n  - concept: Person\n    type: EntityType\n    iri: https://example.org/social/Person\n    relationships:\n      - name: name\n        iri: https://example.org/social/name\n        roles:\n          - concept: String\n        multiplicity: ManyToOne\n        verbalizes:\n          - \"{Person} name {String}\"\n"
+      }
+    ]
+  },
+  "property-graphs/predicate": {
+    "schema": "id: https://example.org/social\nname: social\nprefixes:\n  linkml: https://w3id.org/linkml/\nimports:\n  - linkml:types\ndefault_range: string\nclasses:\n  Person:\n    attributes:\n      name:\n  Post:\n    attributes:\n      content:\n  Reaction:\n    represents_relationship: true\n    attributes:\n      person:\n        range: Person\n        relational_role: SUBJECT\n      kind:\n        range: ReactionKind\n        relational_role: PREDICATE\n      post:\n        range: Post\n        relational_role: OBJECT\n      creation_date:\n        range: datetime\nenums:\n  ReactionKind:\n    permissible_values:\n      LIKES:\n      SHARES:\n",
+    "outputs": [
+      {
+        "target": "neo4jOntology",
+        "label": "Neo4j",
+        "lang": "yaml",
+        "code": "schema: https://neo4j.com/docs/ontology-graph-spec/1.1.0/schema.json\nversion: \"1\"\nid: social\nnodes:\n  person:\n    label: Person\n    properties:\n      name:\n        type: STRING\n  post:\n    label: Post\n    properties:\n      content:\n        type: STRING\nrelationships:\n  reaction:\n    type: LIKES\n    from:\n      node: person\n    to:\n      node: post\n    properties:\n      creation_date:\n        type: ZONED DATETIME\n    extensions:\n      custom:\n        linkml:\n          class: Reaction\n          subject: person\n          object: post\n          predicate: kind\n          predicate_range: ReactionKind\n          value: LIKES\n  reaction-2:\n    type: SHARES\n    from:\n      node: person\n    to:\n      node: post\n    properties:\n      creation_date:\n        type: ZONED DATETIME\n    extensions:\n      custom:\n        linkml:\n          class: Reaction\n          subject: person\n          object: post\n          predicate: kind\n          predicate_range: ReactionKind\n          value: SHARES\nextensions:\n  custom:\n    linkml:\n      id: https://example.org/social\n"
+      },
+      {
+        "target": "ossie",
+        "label": "Ossie",
+        "lang": "yaml",
+        "code": "version: 0.3.0.dev0\nname: social\nontology:\n  - concept: Person\n    type: EntityType\n    iri: https://example.org/social/Person\n    relationships:\n      - name: name\n        iri: https://example.org/social/name\n        roles:\n          - concept: String\n        multiplicity: ManyToOne\n        verbalizes:\n          - \"{Person} name {String}\"\n  - concept: Post\n    type: EntityType\n    iri: https://example.org/social/Post\n    relationships:\n      - name: content\n        iri: https://example.org/social/content\n        roles:\n          - concept: String\n        multiplicity: ManyToOne\n        verbalizes:\n          - \"{Post} content {String}\"\n  - concept: Reaction\n    type: EntityType\n    iri: https://example.org/social/Reaction\n    relationships:\n      - name: person\n        iri: https://example.org/social/person\n        roles:\n          - concept: Person\n        multiplicity: ManyToOne\n        verbalizes:\n          - \"{Reaction} person {Person}\"\n      - name: kind\n        iri: https://example.org/social/kind\n        roles:\n          - concept: ReactionKind\n        multiplicity: ManyToOne\n        verbalizes:\n          - \"{Reaction} kind {ReactionKind}\"\n      - name: post\n        iri: https://example.org/social/post\n        roles:\n          - concept: Post\n        multiplicity: ManyToOne\n        verbalizes:\n          - \"{Reaction} post {Post}\"\n      - name: creation_date\n        iri: https://example.org/social/creation_date\n        roles:\n          - concept: DateTime\n        multiplicity: ManyToOne\n        verbalizes:\n          - \"{Reaction} creation date {DateTime}\"\n  - concept: ReactionKind\n    type: ValueType\n    iri: https://example.org/social/ReactionKind\n    extends:\n      - String\n    requires:\n      - ReactionKind IN ('LIKES', 'SHARES')\n"
+      }
+    ]
+  },
+  "property-graphs/properties": {
+    "schema": "id: https://example.org/social\nname: social\nprefixes:\n  linkml: https://w3id.org/linkml/\nimports:\n  - linkml:types\ndefault_range: string\nclasses:\n  Person:\n    attributes:\n      id:\n        identifier: true\n      first_name:\n        required: true\n      last_name:\n        required: true\n      birthday:\n        range: date\n      browser_used:\n        range: Browser\n      speaks:\n        multivalued: true\n    unique_keys:\n      name_and_birthday:\n        unique_key_slots:\n          - first_name\n          - last_name\n          - birthday\nenums:\n  Browser:\n    permissible_values:\n      Chrome:\n      Firefox:\n      Safari:\n",
+    "outputs": [
+      {
+        "target": "neo4jOntology",
+        "label": "Neo4j",
+        "lang": "yaml",
+        "code": "schema: https://neo4j.com/docs/ontology-graph-spec/1.1.0/schema.json\nversion: \"1\"\nid: social\nnodes:\n  person:\n    label: Person\n    properties:\n      birthday:\n        type: DATE\n      browser_used:\n        type: STRING\n        extensions:\n          custom:\n            linkml:\n              range: Browser\n        one_of:\n          - Chrome\n          - Firefox\n          - Safari\n      first_name:\n        type: STRING\n        must_exist: true\n      id:\n        type: STRING\n        key: true\n      last_name:\n        type: STRING\n        must_exist: true\n      speaks:\n        type: LIST<STRING>\n    constraints:\n      name_and_birthday:\n        type: UNIQUE\n        properties:\n          - first_name\n          - last_name\n          - birthday\nextensions:\n  custom:\n    linkml:\n      id: https://example.org/social\n"
+      },
+      {
+        "target": "ossie",
+        "label": "Ossie",
+        "lang": "yaml",
+        "code": "version: 0.3.0.dev0\nname: social\nontology:\n  - concept: Person\n    type: EntityType\n    iri: https://example.org/social/Person\n    identify_by:\n      - id\n    requires:\n      - Person.first_name\n      - Person.last_name\n    relationships:\n      - name: id\n        iri: https://example.org/social/id\n        roles:\n          - concept: String\n        multiplicity: OneToOne\n        verbalizes:\n          - \"{Person} id {String}\"\n      - name: first_name\n        iri: https://example.org/social/first_name\n        roles:\n          - concept: String\n        multiplicity: ManyToOne\n        verbalizes:\n          - \"{Person} first name {String}\"\n      - name: last_name\n        iri: https://example.org/social/last_name\n        roles:\n          - concept: String\n        multiplicity: ManyToOne\n        verbalizes:\n          - \"{Person} last name {String}\"\n      - name: birthday\n        iri: https://example.org/social/birthday\n        roles:\n          - concept: Date\n        multiplicity: ManyToOne\n        verbalizes:\n          - \"{Person} birthday {Date}\"\n      - name: browser_used\n        iri: https://example.org/social/browser_used\n        roles:\n          - concept: Browser\n        multiplicity: ManyToOne\n        verbalizes:\n          - \"{Person} browser used {Browser}\"\n      - name: speaks\n        iri: https://example.org/social/speaks\n        roles:\n          - concept: String\n        verbalizes:\n          - \"{Person} speaks {String}\"\n  - concept: Browser\n    type: ValueType\n    iri: https://example.org/social/Browser\n    extends:\n      - String\n    requires:\n      - Browser IN ('Chrome', 'Firefox', 'Safari')\n"
+      }
+    ]
+  },
+  "property-graphs/relationship-properties": {
+    "schema": "id: https://example.org/social\nname: social\nprefixes:\n  linkml: https://w3id.org/linkml/\nimports:\n  - linkml:types\ndefault_range: string\nclasses:\n  Person:\n    attributes:\n      name:\n  Company:\n    attributes:\n      name:\n  WorkAt:\n    represents_relationship: true\n    attributes:\n      employee:\n        range: Person\n        relational_role: SUBJECT\n      company:\n        range: Company\n        relational_role: OBJECT\n      work_from:\n        range: integer\n",
+    "outputs": [
+      {
+        "target": "neo4jOntology",
+        "label": "Neo4j",
+        "lang": "yaml",
+        "code": "schema: https://neo4j.com/docs/ontology-graph-spec/1.1.0/schema.json\nversion: \"1\"\nid: social\nnodes:\n  company:\n    label: Company\n    properties:\n      name:\n        type: STRING\n  person:\n    label: Person\n    properties:\n      name:\n        type: STRING\nrelationships:\n  work-at:\n    type: WORK_AT\n    from:\n      node: person\n    to:\n      node: company\n    properties:\n      work_from:\n        type: INTEGER\n    extensions:\n      custom:\n        linkml:\n          class: WorkAt\n          subject: employee\n          object: company\nextensions:\n  custom:\n    linkml:\n      id: https://example.org/social\n"
+      },
+      {
+        "target": "ossie",
+        "label": "Ossie",
+        "lang": "yaml",
+        "code": "version: 0.3.0.dev0\nname: social\nontology:\n  - concept: Company\n    type: EntityType\n    iri: https://example.org/social/Company\n    relationships:\n      - name: name\n        iri: https://example.org/social/name\n        roles:\n          - concept: String\n        multiplicity: ManyToOne\n        verbalizes:\n          - \"{Company} name {String}\"\n  - concept: Person\n    type: EntityType\n    iri: https://example.org/social/Person\n    relationships:\n      - name: name\n        iri: https://example.org/social/name\n        roles:\n          - concept: String\n        multiplicity: ManyToOne\n        verbalizes:\n          - \"{Person} name {String}\"\n  - concept: WorkAt\n    type: EntityType\n    iri: https://example.org/social/WorkAt\n    relationships:\n      - name: employee\n        iri: https://example.org/social/employee\n        roles:\n          - concept: Person\n        multiplicity: ManyToOne\n        verbalizes:\n          - \"{WorkAt} employee {Person}\"\n      - name: company\n        iri: https://example.org/social/company\n        roles:\n          - concept: Company\n        multiplicity: ManyToOne\n        verbalizes:\n          - \"{WorkAt} company {Company}\"\n      - name: work_from\n        iri: https://example.org/social/work_from\n        roles:\n          - concept: Integer\n        multiplicity: ManyToOne\n        verbalizes:\n          - \"{WorkAt} work from {Integer}\"\n"
+      }
+    ]
+  },
+  "property-graphs/relationships": {
+    "schema": "id: https://example.org/social\nname: social\nprefixes:\n  linkml: https://w3id.org/linkml/\nimports:\n  - linkml:types\ndefault_range: string\nclasses:\n  Person:\n    attributes:\n      name:\n      knows:\n        range: Person\n        multivalued: true\n      is_located_in:\n        range: City\n  City:\n    attributes:\n      name:\n  Post:\n    attributes:\n      content:\n      has_creator:\n        range: Person\n        required: true\n",
+    "outputs": [
+      {
+        "target": "neo4jOntology",
+        "label": "Neo4j",
+        "lang": "yaml",
+        "code": "schema: https://neo4j.com/docs/ontology-graph-spec/1.1.0/schema.json\nversion: \"1\"\nid: social\nnodes:\n  city:\n    label: City\n    properties:\n      name:\n        type: STRING\n  person:\n    label: Person\n    properties:\n      name:\n        type: STRING\n  post:\n    label: Post\n    properties:\n      content:\n        type: STRING\nrelationships:\n  is-located-in:\n    type: IS_LOCATED_IN\n    from:\n      node: person\n      max_count: 1\n    to:\n      node: city\n    extensions:\n      custom:\n        linkml:\n          slot: is_located_in\n  knows:\n    type: KNOWS\n    from:\n      node: person\n    to:\n      node: person\n    extensions:\n      custom:\n        linkml:\n          slot: knows\n  has-creator:\n    type: HAS_CREATOR\n    from:\n      node: post\n      count: 1\n    to:\n      node: person\n    extensions:\n      custom:\n        linkml:\n          slot: has_creator\nextensions:\n  custom:\n    linkml:\n      id: https://example.org/social\n"
+      },
+      {
+        "target": "ossie",
+        "label": "Ossie",
+        "lang": "yaml",
+        "code": "version: 0.3.0.dev0\nname: social\nontology:\n  - concept: City\n    type: EntityType\n    iri: https://example.org/social/City\n    relationships:\n      - name: name\n        iri: https://example.org/social/name\n        roles:\n          - concept: String\n        multiplicity: ManyToOne\n        verbalizes:\n          - \"{City} name {String}\"\n  - concept: Person\n    type: EntityType\n    iri: https://example.org/social/Person\n    relationships:\n      - name: name\n        iri: https://example.org/social/name\n        roles:\n          - concept: String\n        multiplicity: ManyToOne\n        verbalizes:\n          - \"{Person} name {String}\"\n      - name: knows\n        iri: https://example.org/social/knows\n        roles:\n          - concept: Person\n            name: knows\n        verbalizes:\n          - \"{Person} knows {Person:knows}\"\n      - name: is_located_in\n        iri: https://example.org/social/is_located_in\n        roles:\n          - concept: City\n        multiplicity: ManyToOne\n        verbalizes:\n          - \"{Person} is located in {City}\"\n  - concept: Post\n    type: EntityType\n    iri: https://example.org/social/Post\n    requires:\n      - Post.has_creator\n    relationships:\n      - name: content\n        iri: https://example.org/social/content\n        roles:\n          - concept: String\n        multiplicity: ManyToOne\n        verbalizes:\n          - \"{Post} content {String}\"\n      - name: has_creator\n        iri: https://example.org/social/has_creator\n        roles:\n          - concept: Person\n        multiplicity: ManyToOne\n        verbalizes:\n          - \"{Post} has creator {Person}\"\n"
+      }
+    ]
+  }
+}
