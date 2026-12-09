@@ -89,6 +89,7 @@ Set `language` and `syntax` for the source file:
 | --- | --- | --- |
 | LinkML | `linkml` | `yaml` |
 | Apache Ossie | `ossie` | `yaml` |
+| Neo4j ontology | `neo4j` | `yaml` |
 | OWL | `owl` | `turtle` or `rdfxml` |
 | RDF Schema | `rdfs` | `turtle` |
 

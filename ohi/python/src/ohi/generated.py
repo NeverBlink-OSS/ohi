@@ -98,6 +98,8 @@ class Format(str, Enum):
     """Apache Ossie in YAML syntax."""
     shacl_turtle = "shacl-turtle"
     """SHACL shapes in Turtle syntax."""
+    neo4j_yaml = "neo4j-yaml"
+    """Neo4j ontology model in YAML syntax."""
 
 
 class LockErrorCode(str, Enum):

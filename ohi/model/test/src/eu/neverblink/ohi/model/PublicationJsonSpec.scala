@@ -207,6 +207,7 @@ class PublicationJsonSpec extends AnyWordSpec, Matchers {
         "rdfs-turtle" -> Format.RdfsTurtle,
         "ossie-yaml" -> Format.OssieYaml,
         "shacl-turtle" -> Format.ShaclTurtle,
+        "neo4j-yaml" -> Format.Neo4jYaml,
       )
     ) {
       s"map format $label" in {

@@ -23,7 +23,10 @@ public enum Format {
     OSSIE_YAML("ossie-yaml"),
 
     /** SHACL shapes in Turtle syntax. */
-    SHACL_TURTLE("shacl-turtle");
+    SHACL_TURTLE("shacl-turtle"),
+
+    /** Neo4j ontology model in YAML syntax. */
+    NEO4J_YAML("neo4j-yaml");
 
     private final String value;
 

@@ -483,6 +483,9 @@ pub enum Format {
     /// SHACL shapes in Turtle syntax.
     #[serde(rename = "shacl-turtle")]
     ShaclTurtle,
+    /// Neo4j ontology model in YAML syntax.
+    #[serde(rename = "neo4j-yaml")]
+    Neo4jYaml,
 }
 
 impl core::fmt::Display for Format {
@@ -494,6 +497,7 @@ impl core::fmt::Display for Format {
             Format::LinkmlYaml => f.write_str("linkml-yaml"),
             Format::OssieYaml => f.write_str("ossie-yaml"),
             Format::ShaclTurtle => f.write_str("shacl-turtle"),
+            Format::Neo4jYaml => f.write_str("neo4j-yaml"),
         }
     }
 }
