@@ -6,9 +6,22 @@ import eu.neverblink.linkml.schemaview.Case
 
 import scala.collection.immutable.VectorMap
 
-/** Builds `represents_relationship` classes for importers. */
+/** Helpers for classes with `represents_relationship`: importers build such classes with them, and
+  * generators and importers convert `relational_role` values to and from text.
+  */
 object RelationshipClass {
 
+  /** A slot for one end of a relationship class.
+    *
+    * @param name
+    *   The slot name, such as `employee`.
+    * @param range
+    *   The class of the node at this end.
+    * @param role
+    *   The `relational_role`, such as `SUBJECT` for the start of the relationship.
+    * @param required
+    *   Whether each relationship must have this end.
+    */
   def end(
       name: String,
       range: String,
@@ -22,7 +35,14 @@ object RelationshipClass {
       required = required,
     )
 
-  /** @param ranked
+  /** A class with `represents_relationship`, with the slots of `ends` and then of `properties` as
+    * attributes.
+    *
+    * @param ends
+    *   The slots with a `relational_role`, usually made with [[end]].
+    * @param properties
+    *   The other slots: the properties of the relationship.
+    * @param ranked
     *   Whether to rank the slots, for sources where their order matters.
     */
   def apply(
@@ -41,7 +61,15 @@ object RelationshipClass {
       }),
     )
 
-  /** An inlined slot on the subject class that holds its `cls` relationships. */
+  /** A slot that holds the relationships of the class `cls` inlined. It goes on the class of the
+    * start node, so `cls` needs no `SUBJECT` slot.
+    *
+    * @param multivalued
+    *   Whether a node can have several of these relationships.
+    * @param asList
+    *   For a multivalued slot: whether to inline the relationships as a list, rather than as a
+    *   dictionary by key.
+    */
   def held(
       name: String,
       cls: String,
@@ -56,7 +84,7 @@ object RelationshipClass {
       inlinedAsList = multivalued && asList,
     )
 
-  /** Such as `OTHER_ROLE`. */
+  /** The text of `role` in a schema, such as `OTHER_ROLE`. */
   def roleText(role: RelationalRoleEnum): String =
     summon[Stringify[RelationalRoleEnum]].stringify(role)
 
@@ -68,6 +96,7 @@ object RelationshipClass {
     RelationalRoleEnum.OtherRole,
   ).map(r => roleText(r) -> r).toMap
 
+  /** The role that `text` names, such as `OTHER_ROLE`. None if it names no role. */
   def role(text: String): Option[RelationalRoleEnum] = roles.get(text)
 
   /** A class name made of `parts`, such as `FlightRegistersLongitudeSeries` for `Flight` and

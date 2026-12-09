@@ -27,3 +27,7 @@ functions:
       The opposite of `ossie`.
     parameters: OssieImporterOptions
     returns: ImportResult
+    # Gives the bindings a deprecated function that returns the schema as text. Importers added
+    # since the loaders have only the loader.
+    extensions:
+      writes_text: true

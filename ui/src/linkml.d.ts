@@ -130,12 +130,6 @@ export interface LinkMLApi extends Loaders<ImporterFunctions> {
   lint(schema: SchemaView, inferMessages?: boolean): SchemaValidationReport;
 
   /**
-   * {@inheritDoc ImporterFunctions.fromNeo4jOntology}
-   * @deprecated Use {@link LinkMLApi.loadFromNeo4jOntology} and {@link SchemaView.serialize} instead.
-   */
-  fromNeo4jOntology(document: string, ...args: Parameters<ImporterFunctions["fromNeo4jOntology"]>): ImportResult;
-
-  /**
    * {@inheritDoc ImporterFunctions.fromOssie}
    * @deprecated Use {@link LinkMLApi.loadFromOssie} and {@link SchemaView.serialize} instead.
    */

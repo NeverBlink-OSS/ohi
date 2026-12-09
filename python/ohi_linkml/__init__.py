@@ -24,7 +24,6 @@ from typing import Any, Literal, Mapping, NamedTuple, Union
 
 from ._generated import (
     Generators,
-    from_neo4j_ontology,
     from_ossie,
     from_owl,
     load_neo4j_ontology,
@@ -58,7 +57,6 @@ __all__ = [
     "SchemaConversionError",
     "SchemaLoadError",
     "build_info",
-    "from_neo4j_ontology",
     "from_ossie",
     "from_owl",
     "library_path",

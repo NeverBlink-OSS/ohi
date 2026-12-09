@@ -366,9 +366,6 @@ object LinkMlJsApi {
   def fromOssie(document: String, params: Params = js.undefined): js.Any =
     imported(OssieImporter(), document, params)
 
-  def fromNeo4jOntology(document: String, params: Params = js.undefined): js.Any =
-    imported(Neo4jOntologyImporter(), document, params)
-
   // The loaders: each imports like its importer, but loads the schema instead of writing it
 
   def loadFromOwl(document: String, params: Params = js.undefined): LoadResult =

@@ -74,8 +74,7 @@ object LinkMlNativeApi {
     *   - 5: added `linkml_load_ossie`, `linkml_load_owl` and `linkml_serialize`.
     *   - 6: any thread can call the library. `linkml_init_threads` does nothing.
     *   - 7: added `linkml_jsonld_context_with_warnings`, `linkml_neo4j_ontology`,
-    *     `linkml_neo4j_ontology_with_warnings`, `linkml_from_neo4j_ontology` and
-    *     `linkml_load_neo4j_ontology`.
+    *     `linkml_neo4j_ontology_with_warnings` and `linkml_load_neo4j_ontology`.
     */
   final val abiVersion: Int = 7
 
@@ -270,10 +269,6 @@ object LinkMlNativeApi {
       Neo4jOntologyGenerator().writeWithWarnings(out, Options.neo4jOntology(optionsJson)),
     )
   }
-
-  /** The LinkML schema a Neo4j Ontology Graph Specification model describes. */
-  def fromNeo4jOntology(model: String, optionsJson: String, out: OutputStream): Unit =
-    imported(Neo4jOntologyImporter(), model, Options.fromNeo4jOntology(optionsJson), out)
 
   /** An OWL ontology, as Turtle or N-Triples depending on the `format` option. */
   def owl(handle: Long, optionsJson: String, out: OutputStream): Unit = {

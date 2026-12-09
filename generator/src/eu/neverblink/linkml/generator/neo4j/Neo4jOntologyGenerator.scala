@@ -234,7 +234,7 @@ private final class Neo4jOntologyBuilder(using sv: SchemaView) {
       case _ => ("ANY", "Any", Nil)
     }
     if av.rangeAlternatives.sizeIs > 1 then
-      warn("Range with several types, written as the first", place(av))
+      warn("Several types or enums as range, only the first is used", place(av))
     val readBack = Neo4jTypes.linkmlTypes.get(single)
     val identifies = slot.identifier || slot.key
     Property(
@@ -275,7 +275,7 @@ private final class Neo4jOntologyBuilder(using sv: SchemaView) {
   private def ranges(av: AttributeView): Seq[ClassView] = {
     val all = if av.rangeAlternatives.isEmpty then Seq(av) else av.rangeAlternatives
     if all.exists(!isScalar(_)) && all.exists(isScalar) then
-      warn("Range of both classes and values, written as a relationship to the classes", place(av))
+      warn("Both classes and types or enums as range, only the classes are used", place(av))
     all.collect {
       case c: ClassAttributeView => c.classView
       case _: AnyView => sv.classes.values.find(_.isAny).orNull
@@ -314,7 +314,11 @@ private final class Neo4jOntologyBuilder(using sv: SchemaView) {
         val heldEdges = targets.filter(t => edgeNames(t.name))
         // The holder is the subject, so the edge class can't have one of its own
         if heldEdges.exists(_.relationshipShape.exists(s => s.subject.isDefined || s.isSymmetric))
-        then warn("Slot holding relationships with ends of their own, left out", place(av))
+        then
+          warn(
+            "Range is a relationship class with a subject or node slots, the slot is left out",
+            place(av),
+          )
         if inherited(cv, av) || inverses.contains((cv.name, slot.name)) || heldEdges.nonEmpty then
           Nil
         else {
@@ -396,7 +400,7 @@ private final class Neo4jOntologyBuilder(using sv: SchemaView) {
               !h.definingClassView.representsRelationship && !inherited(h.definingClassView, h),
             )
             if holders.isEmpty then
-              warn("Relationship class without a subject, held by no class", cv.name)
+              warn("Relationship class with no subject that no slot holds, left out", cv.name)
             for h <- holders.toSeq; b <- objects yield (h.definingClassView, b, Some(h))
         }
     }

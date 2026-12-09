@@ -6,7 +6,7 @@ package eu.neverblink.linkml.optionsgen
 object CApiGen {
 
   def apply(schema: OptionsSchema): String = {
-    val methods = schema.functions.map(render) ++
+    val methods = schema.functions.filter(f => !f.isImporter || f.writesText).map(render) ++
       schema.functions.flatMap(_.withWarnings).map(renderWithWarnings) ++
       schema.functions.flatMap(_.loader).map(renderLoader)
 
@@ -16,8 +16,8 @@ object CApiGen {
        |
        |import scala.scalanative.unsafe.*
        |
-       |/** The generator and importer entry points of the C ABI, one per generator and two per
-       |  * importer.
+       |/** The generator and importer entry points of the C ABI: one per generator, a loader per
+       |  * importer, and for older importers a deprecated function that returns the schema as text.
        |  *
        |  * A generator takes a schema handle, an importer the document to import. Both then take an
        |  * options JSON that may be NULL for defaults, and an error out-param. The options follow

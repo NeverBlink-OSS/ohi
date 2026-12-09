@@ -386,7 +386,7 @@ class GenerateSpec extends AnyWordSpec, Matchers {
             Neo4jOntology.runTestCommandWithExitCode(List("generate", "neo4j-ontology") ++ paths)
           withClue(s"stderr was: $err\n")(code shouldBe 0)
           out should include("label: Root")
-          err should include("Not expressible in Neo4j: Range with several types")
+          err should include("Not expressible in Neo4j: Several types or enums as range")
           err should include("Root.name")
         }
       }

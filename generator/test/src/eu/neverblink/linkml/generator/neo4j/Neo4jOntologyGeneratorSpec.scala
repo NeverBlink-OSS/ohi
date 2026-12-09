@@ -275,7 +275,7 @@ class Neo4jOntologyGeneratorSpec extends AnyWordSpec, Matchers {
         |        inlined_as_list: true
         |""").warnings
       warnings.map(w => (w.kind, w.places)) shouldBe Seq(
-        "Slot holding relationships with ends of their own, left out" ->
+        "Range is a relationship class with a subject or node slots, the slot is left out" ->
           Seq("Database.acted_in"),
       )
     }

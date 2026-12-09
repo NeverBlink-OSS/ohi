@@ -47,3 +47,7 @@ functions:
       schema it describes. The opposite of `owl`.
     parameters: OwlImporterOptions
     returns: ImportResult
+    # Gives the bindings a deprecated function that returns the schema as text. Importers added
+    # since the loaders have only the loader.
+    extensions:
+      writes_text: true

@@ -108,14 +108,12 @@ LINKML_DEPRECATED("use linkml_load_ossie and linkml_serialize")
 char *linkml_from_ossie(const char *ontology, const char *options, char **error);
 LINKML_DEPRECATED("use linkml_load_owl and linkml_serialize")
 char *linkml_from_owl(const char *ontology, const char *options, char **error);
-LINKML_DEPRECATED("use linkml_load_neo4j_ontology and linkml_serialize")
-char *linkml_from_neo4j_ontology(const char *model, const char *options, char **error);
 
-/* Loaders. Each imports a document like the importer of the same name, but loads the schema instead
- * of writing it. Returns a handle, or 0 with the reason in *report (the schema was refused) or
- * *error (the document could not be imported). *not_imported gets what could not be imported, as
- * the "warnings" and "report" of an ImportResult. The options are the importer's, except "format"
- * and "full_uris": the text of a loaded schema comes from linkml_serialize. */
+/* Loaders. Each imports a document and loads the LinkML schema it describes. Returns a handle, or 0
+ * with the reason in *report (the schema was refused) or *error (the document could not be
+ * imported). *not_imported gets what could not be imported, as the "warnings" and "report" of an
+ * ImportResult. The options are the importer's, except "format" and "full_uris": the text of a
+ * loaded schema comes from linkml_serialize. */
 long long linkml_load_ossie(const char *ontology, const char *options, char **not_imported,
                             char **report, char **error);
 long long linkml_load_owl(const char *ontology, const char *options, char **not_imported,

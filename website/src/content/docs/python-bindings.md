@@ -142,8 +142,8 @@ one entry for each thing, and its `"warning_type"`. It is None for a schema load
 schemas the config maps `owl:imports` to, from file name to YAML text. By default those are read
 from the file system. See [the OWL importer](/docs/importers/owl/).
 
-`from_ossie()`, `from_owl()` and `from_neo4j_ontology()`, which return the schema as text in a
-dict, are deprecated and raise a `DeprecationWarning`. Use the loaders and `schema.serialize()` instead.
+`from_ossie()` and `from_owl()`, which return the schema as text in a dict, are deprecated and raise
+a `DeprecationWarning`. Use the loaders and `schema.serialize()` instead.
 
 ### Validating
 

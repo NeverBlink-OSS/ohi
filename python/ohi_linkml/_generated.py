@@ -48,7 +48,6 @@ WARNING_FUNCTIONS = (
 
 # Every exported function taking (document, options) and returning a document or NULL.
 IMPORT_FUNCTIONS = (
-    "linkml_from_neo4j_ontology",
     "linkml_from_ossie",
     "linkml_from_owl",
 )
@@ -679,38 +678,6 @@ class Generators:
         )
 
 
-def from_neo4j_ontology(
-    document: str,
-    *,
-    format: Literal["yaml", "json"] = "yaml",
-    full_uris: bool = False,
-    schema_id: str | None = None,
-) -> dict[str, Any]:
-    """Read a Neo4j Ontology Graph Specification model, as YAML or JSON, and produce the LinkML
-    schema it describes. The opposite of the `neo4j_ontology` generator.
-
-    Deprecated: use :func:`load_neo4j_ontology` and :meth:`Schema.serialize` instead.
-
-    :param document: The document to import.
-    :param format: The serialization of the schema.
-    :param full_uris: Whether to write URIs in full, instead of compacting them to CURIEs with
-        the schema's prefixes.
-    :param schema_id: The `id` of the schema. By default, `https://example.org/` followed by the
-        model's id.
-    """
-    warnings.warn(
-        "from_neo4j_ontology() is deprecated: use load_neo4j_ontology() and Schema.serialize()",
-        DeprecationWarning,
-        stacklevel=2,
-    )
-    options = {
-        "format": format,
-        "full_uris": full_uris,
-        "schema_id": schema_id,
-    }
-    return json.loads(runtime().import_document("linkml_from_neo4j_ontology", document, options))
-
-
 def from_ossie(
     document: str,
     *,
@@ -791,7 +758,8 @@ def load_neo4j_ontology(
     *,
     schema_id: str | None = None,
 ) -> Schema:
-    """Like :func:`from_neo4j_ontology`, but loads the schema instead of writing it.
+    """Read a Neo4j Ontology Graph Specification model, as YAML or JSON, and produce the LinkML
+    schema it describes. The opposite of the `neo4j_ontology` generator.
     :attr:`Schema.not_imported` says what could not be imported.
 
     :param document: The document to import.

@@ -126,7 +126,6 @@ The functions of `LinkML`:
 | `loadFromNeo4jOntology(document, options?)`                                  | `LoadResult`             | load the LinkML schema of a Neo4j Ontology Graph Specification model, YAML or JSON |
 | `fromOssie(document, options?)`                                              | `ImportResult`           | deprecated: use `loadFromOssie` and `serialize`                                |
 | `fromOwl(document, options?)`                                                | `ImportResult`           | deprecated: use `loadFromOwl` and `serialize`                                  |
-| `fromNeo4jOntology(document, options?)`                                      | `ImportResult`           | deprecated: use `loadFromNeo4jOntology` and `serialize`                        |
 
 The loaders, `loadFromOssie`, `loadFromOwl` and `loadFromNeo4jOntology`, take the document to
 import, then an options object like the generators, such as `{ schema_id: "https://example.org/x" }`.
@@ -136,8 +135,8 @@ text of the schema: pass those to `view.serialize()`. Each returns a `LoadResult
 `warnings`, and as an `ImportReport` with one entry for each thing in `report`. Each warning's
 `warning_type` names its kind, so a `switch` on it narrows the warning to that kind.
 
-`fromOssie`, `fromOwl` and `fromNeo4jOntology`, which return `{ schema, warnings, report }` with the
-schema as text, are deprecated. Use the loaders and `view.serialize()` instead.
+`fromOssie` and `fromOwl`, which return `{ schema, warnings, report }` with the schema as text, are
+deprecated. Use the loaders and `view.serialize()` instead.
 
 See [`index.d.ts`](./index.d.ts) for full type signatures. The validation report that `lint` and
 `loadFromString`/`loadFromPath` return is fully typed: each issue's `issue_type` names its kind
