@@ -1,0 +1,25 @@
+id: https://example.org/social
+name: social
+prefixes:
+  linkml: https://w3id.org/linkml/
+imports:
+  - linkml:types
+default_range: string
+classes:
+  Person:
+    attributes:
+      name:
+      knows:
+        range: Person
+        multivalued: true
+      is_located_in:
+        range: City
+  City:
+    attributes:
+      name:
+  Post:
+    attributes:
+      content:
+      has_creator:
+        range: Person
+        required: true

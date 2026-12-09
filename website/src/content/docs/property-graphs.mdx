@@ -1,0 +1,174 @@
+---
+title: Property graph modeling (LPG)
+description: Model a labeled property graph in LinkML, and generate Apache Ossie and Neo4j ontologies from it.
+head:
+  - tag: title
+    content: 'Model property graphs in LinkML | ohi LinkML'
+---
+
+import GraphDiagram from '../../components/GraphDiagram.astro';
+import ModelExample from '../../components/ModelExample.astro';
+
+Property graphs are great for modeling connections: who knows whom, who works where, who liked which post. A property graph keeps this data as **nodes** and the **relationships** between them. This page shows how to describe such a graph in LinkML, and how to turn the schema into an Apache Ossie or Neo4j ontology.
+
+Here is a small graph of two people and a company:
+
+<GraphDiagram
+  title="Ada knows Bo since 2015, and Ada works at Acme since 2019"
+  nodes={[
+    { id: 'ada', labels: ['Person'], props: ['name: "Ada"'], x: 0, y: 0 },
+    { id: 'bo', labels: ['Person'], props: ['name: "Bo"'], x: 0, y: 150 },
+    { id: 'acme', labels: ['Company'], props: ['name: "Acme"'], x: 340, y: 0 },
+  ]}
+  edges={[
+    { from: 'ada', to: 'bo', type: 'KNOWS', props: ['since: 2015'] },
+    { from: 'ada', to: 'acme', type: 'WORK_AT', props: ['work_from: 2019'] },
+  ]}
+/>
+
+Ada, Bo and Acme are **nodes**. Each node has one or more **labels**, here `Person` or `Company`, which say what kind of thing it is. The arrows are **relationships**. Each one has a type, such as `KNOWS`, and a direction. Nodes and relationships both have **properties**, such as `name` and `since`. This is a labeled property graph (LPG). Graph databases such as Memgraph, Neo4j and Amazon Neptune store data this way. GQL (ISO/IEC 39075) is the standard query language for it.
+
+A LinkML model describes which nodes and relationships the graph can have. You can then convert the LinkML with generators to a [Neo4j Ontology Graph Specification model](/docs/generators/neo4j-ontology/) and to an [Apache Ossie ontology](/docs/generators/ossie/).
+
+The examples on this page are for a small social network, based on the [LDBC Social Network Benchmark](https://ldbcouncil.org/benchmarks/snb/). The LinkML examples omit the schema header: `id`, `name`, `prefixes`, the import of `linkml:types`, and `default_range: string`.
+
+## Nodes, properties and relationships
+
+| Property graph | LinkML |
+|----------------|--------|
+| Node label     | Class  |
+| Property       | Slot with a type or an enum as range |
+| Relationship   | Slot with a class as range, or a class with `represents_relationship` |
+
+<ModelExample name="property-graphs/basics" />
+
+In this example, each class is a node, and `likes` is a `LIKES` relationship from `Person` to `Post`. The Neo4j model lists properties and relationships separately. In Ossie, every slot is a relationship. Its range is a built-in value type, such as `String`, or another concept.
+
+## Labels
+
+A node gets the labels of all its ancestors listed under `is_a` and `mixins`.
+
+<GraphDiagram
+  title="A Post node with the Message and Taggable labels, and a Comment node with the Message label"
+  nodes={[
+    { id: 'post', labels: ['Post', 'Message', 'Taggable'], props: ['content', 'creation_date', 'tags', 'language'], x: 0, y: 0 },
+    { id: 'comment', labels: ['Comment', 'Message'], props: ['content', 'creation_date'], x: 280, y: 0 },
+  ]}
+/>
+
+<ModelExample name="property-graphs/labels" />
+
+Abstract classes and mixins are not represented as nodes in the Neo4j model. They are only labels on the nodes of their descendants. Ossie has no abstract concepts, so `Message` and `Taggable` are ordinary concepts. `Post` and `Comment` extend them.
+
+## Properties
+
+A property is a slot with a value type or an enum as range. Using LinkML metaslots such as `identifier`, `required` and `multivalued` we can say which values a property can have. The generators turn them into keys and constraints. In this example, a person has an identifier, a first and last name that are required, a birthday, the browser they use, and the languages they speak.
+
+<ModelExample name="property-graphs/properties" />
+
+| LinkML              | Neo4j                       | Ossie                        |
+|---------------------|-----------------------------|------------------------------|
+| `identifier`, `key` | `key: true`                 | `identify_by`, and `OneToOne` |
+| `required`          | `must_exist: true`          | `requires`                   |
+| `multivalued`       | A `LIST<…>` type            | No `multiplicity`            |
+| An enum range       | `one_of`                    | A value type with an `IN` expression |
+| `unique_keys`       | A `UNIQUE` constraint       | `identify_by`, without an identifier |
+
+## Simple relationships
+
+A slot with a class as range is a relationship in the graph. It goes from the slot's class to the range class. Its type is the slot name in upper snake case, such as `HAS_CREATOR`.
+
+<GraphDiagram
+  title="A Post has one creator Person, a Person knows other Persons, and a Person is located in at most one City"
+  nodes={[
+    { id: 'post', labels: ['Post'], props: ['content'], x: 0, y: 0 },
+    { id: 'person', labels: ['Person'], props: ['name'], x: 290, y: 0 },
+    { id: 'city', labels: ['City'], props: ['name'], x: 600, y: 0 },
+  ]}
+  edges={[
+    { from: 'post', to: 'person', type: 'HAS_CREATOR' },
+    { from: 'person', to: 'person', type: 'KNOWS' },
+    { from: 'person', to: 'city', type: 'IS_LOCATED_IN' },
+  ]}
+/>
+
+<ModelExample name="property-graphs/relationships" />
+
+`required` and single-valued slots limit the number of relationships of a node. In the Neo4j model, `has_creator` gives `count: 1`, as a post has exactly one creator, and `is_located_in` gives `max_count: 1`. In Ossie, single-valued slots are `ManyToOne`, and `requires` lists the required slots.
+
+In the Neo4j model, a slot and its `inverse` make one relationship with the counts of both slots.
+
+## Relationships with properties
+
+A relationship with properties is in LinkML a class with `represents_relationship: true`. Optionally we can mark slots as `SUBJECT` (the start of the relationship), and `OBJECT` (the end), using the `relational_role` metaslot. Slots without a role are properties of the relationship.
+
+<GraphDiagram
+  title="A Person works at a Company, with the year they started on the relationship"
+  nodes={[
+    { id: 'person', labels: ['Person'], props: ['name'], x: 0, y: 0 },
+    { id: 'company', labels: ['Company'], props: ['name'], x: 300, y: 0 },
+  ]}
+  edges={[{ from: 'person', to: 'company', type: 'WORK_AT', props: ['work_from'] }]}
+/>
+
+<ModelExample name="property-graphs/relationship-properties" />
+
+The Neo4j model has a `WORK_AT` relationship with a `work_from` property. Ossie has no properties on relationships, so `WorkAt` is a concept with relationships to the employee and the company.
+
+A slot of `Person` can also hold the relationship, inlined. Then `WorkAt` has no `SUBJECT` slot. In the data, each person lists the companies they work at.
+
+<ModelExample name="property-graphs/inlined-relationship" />
+
+The Neo4j output is the same `WORK_AT` relationship from `Person` to `Company`.
+
+## N-ary relationships
+
+A relationship joins exactly two nodes. A relationship with more ends becomes a node, with a new relationship on each end. The Neo4j generator does this for a relationship class with a `relational_role: OTHER_ROLE` slot.
+
+<GraphDiagram
+  title="A Person is the employee of an Employment, which has a Company and a City"
+  nodes={[
+    { id: 'person', labels: ['Person'], props: ['name'], x: 0, y: 0 },
+    { id: 'employment', labels: ['Employment'], props: ['work_from'], x: 260, y: 0 },
+    { id: 'company', labels: ['Company'], props: ['name'], x: 520, y: -60 },
+    { id: 'city', labels: ['City'], props: ['name'], x: 520, y: 60 },
+  ]}
+  edges={[
+    { from: 'person', to: 'employment', type: 'EMPLOYEE' },
+    { from: 'employment', to: 'company', type: 'COMPANY' },
+    { from: 'employment', to: 'city', type: 'CITY' },
+  ]}
+/>
+
+<ModelExample name="property-graphs/n-ary" />
+
+Ossie supports relationships with several roles, such as `{Person} studied at {Integer:class_year} and {University}`. The generator writes one for a slot with a relationship class as range, if that class has only `OBJECT` and `OTHER_ROLE` slots:
+
+<ModelExample name="property-graphs/multi-role" />
+
+A `relational_role: PREDICATE` slot with an enum range (see example below) will yield one relationship for each enum value. In the Neo4j model, `LIKES` and `SHARES` both have the `creation_date` property. The Ossie generator doesn't split `Reaction` by the enum values. `Reaction` stays a concept, and `kind` is a plain relationship to the `ReactionKind` value type.
+
+<GraphDiagram
+  title="A Person likes or shares a Post, with a creation date on each relationship"
+  nodes={[
+    { id: 'person', labels: ['Person'], props: ['name'], x: 0, y: 0 },
+    { id: 'post', labels: ['Post'], props: ['content'], x: 320, y: 0 },
+  ]}
+  edges={[
+    { from: 'person', to: 'post', type: 'LIKES', props: ['creation_date'], bend: -40 },
+    { from: 'person', to: 'post', type: 'SHARES', props: ['creation_date'], bend: 40 },
+  ]}
+/>
+
+<ModelExample name="property-graphs/predicate" />
+
+## Starting from an existing model
+
+You can take an existing Apache Ossie or Neo4j ontology and turn it into a LinkML schema with importers:
+
+```shell
+ohi linkml from neo4j-ontology --to social.yaml social.neo4j.yaml
+ohi linkml from ossie --to social.yaml social.ossie.yaml
+```
+
+See the [Neo4j ontology importer](/docs/importers/neo4j-ontology/) and [Ossie importer](/docs/importers/ossie/) pages for further information.

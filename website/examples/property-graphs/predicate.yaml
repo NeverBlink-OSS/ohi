@@ -1,0 +1,33 @@
+id: https://example.org/social
+name: social
+prefixes:
+  linkml: https://w3id.org/linkml/
+imports:
+  - linkml:types
+default_range: string
+classes:
+  Person:
+    attributes:
+      name:
+  Post:
+    attributes:
+      content:
+  Reaction:
+    represents_relationship: true
+    attributes:
+      person:
+        range: Person
+        relational_role: SUBJECT
+      kind:
+        range: ReactionKind
+        relational_role: PREDICATE
+      post:
+        range: Post
+        relational_role: OBJECT
+      creation_date:
+        range: datetime
+enums:
+  ReactionKind:
+    permissible_values:
+      LIKES:
+      SHARES:

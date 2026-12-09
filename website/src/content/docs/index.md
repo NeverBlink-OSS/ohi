@@ -10,6 +10,14 @@ It runs as a native command-line tool, on the JVM, in Node.js and the browser, a
 To try it without installing anything, open the [playground](https://linkml.ohi.dev/playground/).
 To install the CLI, see the [install guide](https://ohi.dev/docs/getting-started/install/). For the libraries, see the [README](https://github.com/NeverBlink-OSS/ohi/blob/main/README.md#libraries).
 
+## Schemas
+
+- [Validating schemas](/docs/validation/): severity levels, exit codes and the JSON report.
+- [URIs and CURIEs](/docs/curies/): how prefixes and CURIEs are resolved.
+- [Import maps](/docs/import-maps/): loading imported schemas from somewhere else.
+- [Inherited slots and `slot_usage`](/docs/slot-usage-inheritance/): how metaslots from several places are combined.
+- [Property graph modeling (LPG)](/docs/property-graphs/): modeling a property graph, and generating Neo4j and Ossie models from it.
+
 ## Generators and importers
 
 - [All generators](/docs/generators/) and [all importers](/docs/importers/).
@@ -20,13 +28,6 @@ To install the CLI, see the [install guide](https://ohi.dev/docs/getting-started
 - [Rust](/docs/generators/rust/): a Rust crate for your data, with optional Python bindings.
 - [Ossie generator](/docs/generators/ossie/) and [Ossie importer](/docs/importers/ossie/): how LinkML and Apache Ossie map to each other.
 - [Neo4j ontology generator](/docs/generators/neo4j-ontology/) and [Neo4j ontology importer](/docs/importers/neo4j-ontology/): how LinkML and Neo4j's Ontology Graph Specification map to each other.
-
-## Schemas
-
-- [Validating schemas](/docs/validation/): severity levels, exit codes and the JSON report.
-- [URIs and CURIEs](/docs/curies/): how prefixes and CURIEs are resolved.
-- [Import maps](/docs/import-maps/): loading imported schemas from somewhere else.
-- [Inherited slots and `slot_usage`](/docs/slot-usage-inheritance/): how metaslots from several places are combined.
 
 ## Using ohi LinkML
 

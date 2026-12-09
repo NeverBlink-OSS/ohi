@@ -1,0 +1,177 @@
+---
+/** An SVG drawing of a property graph. Each node is placed by hand, at its centre. */
+
+interface Node {
+  id: string;
+  labels: string[];
+  props?: string[];
+  x: number;
+  y: number;
+}
+
+interface Edge {
+  from: string;
+  to: string;
+  type: string;
+  props?: string[];
+  /** Distance of the middle of the line from straight. Edges between the same two nodes need
+   * different bends. */
+  bend?: number;
+}
+
+interface Props {
+  /** What the diagram shows, for screen readers. */
+  title: string;
+  nodes: Node[];
+  edges?: Edge[];
+}
+
+const { title, nodes, edges = [] } = Astro.props;
+
+// Monospace, so the width of a text is its length times a constant
+const FONT = 13;
+const CHAR = FONT * 0.6;
+const LINE = 17;
+const PAD_X = 14;
+const PAD_Y = 9;
+const LOOP = 48;
+
+interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  lines: string[];
+}
+
+const box = (x: number, y: number, lines: string[]): Box => ({
+  x,
+  y,
+  w: Math.max(...lines.map((l) => l.length)) * CHAR + 2 * PAD_X,
+  h: lines.length * LINE + 2 * PAD_Y,
+  lines,
+});
+
+const boxes = new Map(nodes.map((n) => [n.id, box(n.x, n.y, [n.labels.map((l) => `:${l}`).join(''), ...(n.props ?? [])])]));
+
+/** The point where the line from the centre of `b` to (`tx`, `ty`) crosses the border of `b`. */
+function exit(b: Box, tx: number, ty: number): [number, number] {
+  const dx = tx - b.x;
+  const dy = ty - b.y;
+  const t = Math.min(dx ? b.w / 2 / Math.abs(dx) : Infinity, dy ? b.h / 2 / Math.abs(dy) : Infinity);
+  return [b.x + dx * t, b.y + dy * t];
+}
+
+const lines = edges.map((e) => {
+  const a = boxes.get(e.from)!;
+  const b = boxes.get(e.to)!;
+  const text = [`:${e.type}`, ...(e.props ?? [])];
+  if (a === b) {
+    const top = a.y - a.h / 2;
+    const [x1, x2] = [a.x - a.w / 4, a.x + a.w / 4];
+    // The top of a cubic loop is at three quarters of the height of its control points
+    const label = box(a.x, 0, text);
+    label.y = top - LOOP * 0.75 - label.h / 2;
+    return { d: `M ${x1} ${top} C ${x1 - 30} ${top - LOOP}, ${x2 + 30} ${top - LOOP}, ${x2} ${top}`, label };
+  }
+  // The control point of a quadratic curve is twice as far out as the curve's middle
+  const [mx, my] = [(a.x + b.x) / 2, (a.y + b.y) / 2];
+  const len = Math.hypot(b.x - a.x, b.y - a.y);
+  const bend = e.bend ?? 0;
+  const [cx, cy] = [mx - ((b.y - a.y) / len) * bend * 2, my + ((b.x - a.x) / len) * bend * 2];
+  const [x1, y1] = exit(a, cx, cy);
+  const [x2, y2] = exit(b, cx, cy);
+  return {
+    d: `M ${x1} ${y1} Q ${cx} ${cy} ${x2} ${y2}`,
+    label: box((x1 + 2 * cx + x2) / 4, (y1 + 2 * cy + y2) / 4, text),
+  };
+});
+
+const all = [...boxes.values(), ...lines.map((l) => l.label)];
+const MARGIN = 4;
+const left = Math.min(...all.map((b) => b.x - b.w / 2)) - MARGIN;
+const top = Math.min(...all.map((b) => b.y - b.h / 2)) - MARGIN;
+const width = Math.max(...all.map((b) => b.x + b.w / 2)) - left + MARGIN;
+const height = Math.max(...all.map((b) => b.y + b.h / 2)) - top + MARGIN;
+
+// A page can have several diagrams, so each needs its own marker id
+const arrow = `arrow-${title.replace(/\W+/g, '-').toLowerCase()}`;
+const textY = (b: Box, i: number) => b.y - b.h / 2 + PAD_Y + LINE * i + LINE / 2;
+---
+
+<figure class="graph-diagram">
+  <svg viewBox={`${left} ${top} ${width} ${height}`} width={width} role="img" aria-label={title}>
+    <defs>
+      <marker id={arrow} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+        <path d="M 0 0 L 10 5 L 0 10 z" class="arrow" />
+      </marker>
+    </defs>
+    {lines.map((l) => <path d={l.d} class="edge" marker-end={`url(#${arrow})`} />)}
+    {
+      lines.map(({ label }) => (
+        <g>
+          <rect x={label.x - label.w / 2} y={label.y - label.h / 2} width={label.w} height={label.h} class="edge-label" />
+          {label.lines.map((line, i) => (
+            <text x={label.x} y={textY(label, i)} class={i === 0 ? 'type' : 'prop'}>
+              {line}
+            </text>
+          ))}
+        </g>
+      ))
+    }
+    {
+      [...boxes.values()].map((b) => (
+        <g>
+          <rect x={b.x - b.w / 2} y={b.y - b.h / 2} width={b.w} height={b.h} rx="8" class="node" />
+          {b.lines.map((line, i) => (
+            <text x={b.x} y={textY(b, i)} class={i === 0 ? 'labels' : 'prop'}>
+              {line}
+            </text>
+          ))}
+        </g>
+      ))
+    }
+  </svg>
+</figure>
+
+<style>
+  .graph-diagram svg {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin-inline: auto;
+    font-family: var(--sl-font-mono);
+    font-size: 13px;
+  }
+  text {
+    text-anchor: middle;
+    dominant-baseline: central;
+  }
+  .node {
+    fill: var(--sl-color-accent-low);
+    stroke: var(--sl-color-accent);
+    stroke-width: 1.5;
+  }
+  .labels {
+    fill: var(--sl-color-white);
+    font-weight: 600;
+  }
+  .prop {
+    fill: var(--sl-color-gray-2);
+  }
+  .edge {
+    fill: none;
+    stroke: var(--sl-color-gray-3);
+    stroke-width: 1.5;
+  }
+  .arrow {
+    fill: var(--sl-color-gray-3);
+  }
+  .edge-label {
+    fill: var(--sl-color-bg);
+  }
+  .type {
+    fill: var(--sl-color-gray-1);
+    font-weight: 600;
+  }
+</style>
