@@ -509,6 +509,35 @@ classes:
       detail:
         equals_expression: "{class_name}: {expression}"
 
+  UnrelatedInheritedRange:
+    is_a: ImportWarning
+    description: >-
+      A restriction gives a slot a range, and a subclass also inherits an unrelated range for the slot from another parent. OWL applies both ranges, but LinkML only lets a class narrow an inherited range, so the range of the restriction is dropped. The restriction is kept as a note.
+    slots:
+      - class_name
+      - property
+    attributes:
+      range:
+        range: string
+        required: true
+        title: range
+        description: The dropped range.
+      subclass:
+        range: string
+        required: true
+        title: subclass
+        description: A class that inherits both ranges.
+      other_range:
+        range: string
+        required: true
+        title: other range
+        description: The range that the subclass also inherits.
+    slot_usage:
+      kind:
+        equals_expression: "Range dropped, as a subclass also inherits an unrelated range"
+      detail:
+        equals_expression: "{class_name}: {property} {range}, but {subclass} also inherits {other_range}"
+
   UnimplementedQualifiedCardinality:
     is_a: ImportWarning
     description: >-
