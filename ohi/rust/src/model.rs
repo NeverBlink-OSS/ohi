@@ -362,6 +362,8 @@ pub mod slots {
     pub type reason = String;
     pub type remote = Vec<RemoteFile>;
     pub type response_json = JsonValue;
+    pub type retrieval_time = String;
+    pub type retrieval_url = uri;
     pub type revises = uri;
     pub type revision = RevisionInfo;
     pub type revision_id = String;
@@ -1159,6 +1161,14 @@ pub struct RemoteFile {
     /// The URI that was queried for the file
     #[serde(rename = "from")]
     pub from_: uri,
+    /// Time the file was fetched from the remote source. Backend emits UTC date-time text with Z. Consumers accept timezone-bearing RFC 3339 text.
+    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub retrieval_time: Option<String>,
+    /// The URL the file was actually served from, after following any redirects from the queried URI. Equal to from when there were no redirects.
+    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub retrieval_url: Option<uri>,
     /// Permanent absolute download URL of an immutable ontology file.
     pub url: uri
 }
@@ -1166,7 +1176,7 @@ pub struct RemoteFile {
 impl RemoteFile {
     /// A `RemoteFile` with the given required fields, and the optional ones set to `None`.
     pub fn new(from_: uri, url: uri) -> Self {
-        RemoteFile { from_, url }
+        RemoteFile { from_, retrieval_time: None, retrieval_url: None, url }
     }
 }
 
