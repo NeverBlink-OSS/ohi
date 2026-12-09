@@ -257,8 +257,14 @@ private[owl] final class OwlImportNames(
     b.result()
   }
 
-  /** Element names by IRI. Names are unique across classes, enums, slots and types. */
+  /** Names of classes, enums and types, and of slots, by IRI. An IRI that is both a class and a
+    * property gets a name in each. Names are unique across classes, enums, slots and types.
+    */
   private val byIri = mutable.HashMap.empty[String, String]
+  private val slotByIri = mutable.HashMap.empty[String, String]
+
+  private def namesOf(group: NameGroup): mutable.HashMap[String, String] =
+    if (group == NameGroup.Slot) slotByIri else byIri
   private val taken = mutable.HashSet.empty[String] ++= reservedNames
 
   /** Base names taken by slots, and by classes, enums and types. */
@@ -278,11 +284,13 @@ private[owl] final class OwlImportNames(
 
   def names: collection.Map[String, String] = byIri
 
+  def slotNames: collection.Map[String, String] = slotByIri
+
   lazy val iriOf: Map[String, String] = byIri.iterator.map(_.swap).toMap
 
   /** Gives a term its name from an imported schema. Call this before names are handed out. */
   def reserve(iri: String, name: String, group: NameGroup): Unit = {
-    byIri.update(iri, name)
+    namesOf(group).update(iri, name)
     taken.addOne(name)
     takenBases(group).addOne(Case.base(name))
   }
@@ -301,7 +309,7 @@ private[owl] final class OwlImportNames(
   }
 
   private def nameFor(iri: String, group: NameGroup, style: NameStyle): String = {
-    val existing = byIri.getOrElse(iri, null)
+    val existing = namesOf(group).getOrElse(iri, null)
     if (existing ne null) existing
     else {
       val renamed = renames.getOrElse(iri, null)
@@ -319,7 +327,9 @@ private[owl] final class OwlImportNames(
       // Classes, enums and types share one namespace in generated code, so their base names
       // must differ too.
       val bases = takenBases(group)
-      def free(n: String) = !taken.contains(n) && !bases.contains(Case.base(n))
+      // A class and a slot with the same IRI can share a name
+      val other = (if (group == NameGroup.Slot) byIri else slotByIri).getOrElse(iri, null)
+      def free(n: String) = (!taken.contains(n) || n == other) && !bases.contains(Case.base(n))
       var name = own
       if (!free(name)) {
         name = qualified
@@ -332,7 +342,7 @@ private[owl] final class OwlImportNames(
       if (name != own) warn(RenamedTerm(iri = iri, name = name))
       taken.addOne(name)
       bases.addOne(Case.base(name))
-      byIri.update(iri, name)
+      namesOf(group).update(iri, name)
       name
     }
   }
@@ -345,7 +355,7 @@ private[owl] final class OwlImportNames(
 
   /** The IRI to write as `class_uri`, `slot_uri` and so on, or None if LinkML derives it. */
   def explicitIri(iri: String, group: NameGroup): Option[UriOrCurie] =
-    if (iri == defaultIri(byIri(iri), group)) None
+    if (iri == defaultIri(namesOf(group)(iri), group)) None
     else {
       ensurePrefix(iri)
       Some(uri(iri))

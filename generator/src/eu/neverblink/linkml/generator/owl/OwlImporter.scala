@@ -748,7 +748,7 @@ object OwlImporter {
       ontology.annotations.foreach(a => allTerms.addOne(a.property))
       OwlImportNames(ontology, config, ownTerms, allTerms, warn)
     }
-    import naming.{curie, defaultNamespace, ensurePrefix, explicitIri, names, uri}
+    import naming.{curie, defaultNamespace, ensurePrefix, explicitIri, names, slotNames, uri}
 
     /** The LinkML schemas that `owl:imports` map to, for the schema's `imports`, sorted. */
     private val importRefs: Array[String] = {
@@ -1179,17 +1179,19 @@ object OwlImporter {
               if (feature ne null) {
                 warn(
                   UnimplementedRange(
-                    property = names(p),
+                    property = slotNames(p),
                     rangeExpression = render(e.range),
                     feature = feature,
                   ),
                 )
               } else
-                warn(InexpressibleRange(property = names(p), rangeExpression = render(e.range)))
+                warn(InexpressibleRange(property = slotNames(p), rangeExpression = render(e.range)))
             }
           }
         } else if (stated.length > 1) {
-          warn(SeveralRanges(property = names(p), ranges = stated.map(e => render(e.range)).toSeq))
+          warn(
+            SeveralRanges(property = slotNames(p), ranges = stated.map(e => render(e.range)).toSeq),
+          )
           // The warning lists them all, so none is reported again as an unused axiom.
           stated.foreach(e => take(e.axiom))
           range = slotRange(stated.head.range)
@@ -1298,7 +1300,7 @@ object OwlImporter {
 
     private def slotOf(p: String): SlotDefinition = {
       val kind = propertyKinds(p).kind
-      val name = names(p)
+      val name = slotNames(p)
       val doc = documentation(p)
       var characteristics = 0
       entriesOf(characteristicsOf, p)
@@ -1312,7 +1314,7 @@ object OwlImporter {
         if (known) parents.addOne(e.sup)
         else warn(UnsupportedSuperproperty(property = name, superproperty = short(e.sup)))
       }
-      val chosen = chooseParents(p, parents)
+      val chosen = chooseParents(p, parents, slotNames)
       // LinkML slots inherit `multivalued`, and `false` cannot override it.
       val inheritsMultivalued = config.multivalued && parents.exists(sup => !isFunctional(sup))
       if (inheritsMultivalued && has(PropertyCharacteristic.Functional)) {
@@ -1417,7 +1419,8 @@ object OwlImporter {
           domain = domain,
           domainOf = domainOf,
           inverse =
-            if ((inverse ne null) && names.contains(inverse)) Some(Reference(names(inverse)))
+            if ((inverse ne null) && slotNames.contains(inverse))
+              Some(Reference(slotNames(inverse)))
             else None,
           isA = if (chosen.isA ne null) Some(Reference(chosen.isA)) else None,
           mixins = references(chosen.mixins),
@@ -1451,22 +1454,28 @@ object OwlImporter {
     }
 
     /** Splits named parents into `is_a` and `mixins`. `is_a` prefers a parent in the child's
-      * namespace. The parents are sorted, those in the child's namespace first.
+      * namespace. The parents are sorted, those in the child's namespace first. `kindNames` are the
+      * names of the child's kind.
       */
-    private def chooseParents(child: String, parents: collection.Seq[String]): Parents = {
+    private def chooseParents(
+        child: String,
+        parents: collection.Seq[String],
+        kindNames: collection.Map[String, String] = names,
+    ): Parents = {
       val childNamespace = namespaceOf(child)
       val seen = mutable.HashSet.empty[String]
       val same = mutable.ArrayBuffer.empty[String]
       val other = mutable.ArrayBuffer.empty[String]
       parents.foreach { p =>
-        if (seen.add(p) && names.contains(p)) {
+        if (seen.add(p) && kindNames.contains(p)) {
           (if (namespaceOf(p) == childNamespace) same else other).addOne(p)
         }
       }
       var isA: String = null
       val mixins = mutable.ArrayBuffer.empty[String]
 
-      def add(p: String): Unit = if (isA eq null) isA = names(p) else mixins.addOne(names(p))
+      def add(p: String): Unit =
+        if (isA eq null) isA = kindNames(p) else mixins.addOne(kindNames(p))
 
       same.sortInPlace().foreach(add)
       other.sortInPlace().foreach(add)
@@ -1628,7 +1637,9 @@ object OwlImporter {
               take(e.axiom)
               if (!wellKnownClasses(n.iri)) {
                 if (stated.length > 1) {
-                  warn(SeveralDomains(property = names(p), domain = names.getOrElse(n.iri, n.iri)))
+                  warn(
+                    SeveralDomains(property = slotNames(p), domain = names.getOrElse(n.iri, n.iri)),
+                  )
                 }
                 attach(n.iri, p)
               }
@@ -1637,7 +1648,7 @@ object OwlImporter {
               u.operands.foreach(o => attach(o.asInstanceOf[ClassExpr.Named].iri, p))
             case other =>
               take(e.axiom)
-              warn(InexpressibleDomain(property = names(p), domainExpression = render(other)))
+              warn(InexpressibleDomain(property = slotNames(p), domainExpression = render(other)))
           }
         }
       }
@@ -1715,7 +1726,7 @@ object OwlImporter {
 
       def restrict(p: String, f: SlotDefinition => SlotDefinition): Unit = {
         attach(p)
-        val n = names(p)
+        val n = slotNames(p)
         val before = usage.getOrElse(n, null)
         val after = f(if (before ne null) before else SlotDefinition(name = n))
         if (after != SlotDefinition(name = n)) {
@@ -1767,7 +1778,7 @@ object OwlImporter {
           else {
             val r = slotRange(e.filler)
             if (r ne null) {
-              rangeRestrictions.update((name, names(p)), render(expr))
+              rangeRestrictions.update((name, slotNames(p)), render(expr))
               val anyOf = Vector.newBuilder[AnonymousSlotExpression]
               r.anyOf.foreach(x =>
                 anyOf.addOne(AnonymousSlotExpression(range = Some(Reference(x)))),
@@ -1802,7 +1813,7 @@ object OwlImporter {
             val r = slotRange(e.filler)
             val style = config.someValuesFromStyle
             if ((r ne null) && style == SomeValuesFrom.Range) {
-              rangeRestrictions.update((name, names(p)), render(expr))
+              rangeRestrictions.update((name, slotNames(p)), render(expr))
               restrict(p, _.copy(required = true, range = r.range.map(Reference(_))))
             } else if ((r ne null) && style == SomeValuesFrom.Required && r.range.isDefined) {
               restrict(p, withMember(_, r.range))
@@ -1823,7 +1834,7 @@ object OwlImporter {
           if (filler.isDefined && !coversRange(p, filler.get)) {
             val r = slotRange(filler.get)
             if ((r ne null) && config.someValuesFromStyle == SomeValuesFrom.Range) {
-              rangeRestrictions.update((name, names(p)), render(expr))
+              rangeRestrictions.update((name, slotNames(p)), render(expr))
               cardinality(p, e.bound, e.n, singleValuedSlot(p), restrict)
               restrict(p, _.copy(range = r.range.map(Reference(_))))
             } else if ((r ne null) && e.bound == Bound.Min && e.n == 1 && r.range.isDefined) {
@@ -1952,7 +1963,7 @@ object OwlImporter {
       }
       val keys = mutable.ArrayBuffer.empty[collection.Seq[String]]
       entriesOf(keysByClass, c).foreach { a =>
-        if (a.properties.forall(names.contains)) {
+        if (a.properties.forall(slotNames.contains)) {
           take(a)
           keys.addOne(a.properties)
         }
@@ -1981,14 +1992,14 @@ object OwlImporter {
       // A stable sort, so slots that are not properties keep their order.
       java.util.Arrays.sort(ordered, byPropertyOrder)
       val slotRefs = Vector.newBuilder[Reference[SlotDefinition]]
-      ordered.foreach(p => slotRefs.addOne(Reference(names(p))))
+      ordered.foreach(p => slotRefs.addOne(Reference(slotNames(p))))
       // A key of one required, single-valued data property is the identifier, unless the class
       // could get another one from an ancestor with a key.
       val identifierKey = keys.indexWhere { key =>
         key.size == 1 && {
           val p = key.head
           kindOf(p) == EntityKind.DataProperty && singleValuedSlot(p) && !isInherited(p) &&
-          usage.get(names(p)).exists(_.required)
+          usage.get(slotNames(p)).exists(_.required)
         }
       }
       if (identifierKey >= 0 && !ancestors.exists(a => entriesOf(keysByClass, a).nonEmpty))
@@ -1997,7 +2008,7 @@ object OwlImporter {
       usageOrder.foreach(n => slotUsage.addOne(n -> usage(n)))
       val uniqueKeys = VectorMap.newBuilder[String, UniqueKey]
       var i = 0
-      keys.map(_.map(names)).foreach { slots =>
+      keys.map(_.map(slotNames)).foreach { slots =>
         val keyName = if (i == 0) s"${name}_key" else s"${name}_key_${i + 1}"
         uniqueKeys.addOne(
           keyName -> UniqueKey(uniqueKeyName = keyName, uniqueKeySlots = references(slots)),

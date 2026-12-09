@@ -623,6 +623,21 @@ class OwlImportMappingSpec extends AnyWordSpec, Matchers {
       s.classes("OtherAgent").classUri shouldBe Some(Uri("https://other.example.com/Agent"))
     }
 
+    "give a property with the IRI of a class a slot name of its own" in {
+      // As in PEP, where pep:ProcessExecutionContainer is a class and a property
+      val s = schema(cls("Container"), obj("Container"), obj("container"))
+      s.classes.keySet shouldBe Set("Container")
+      s.slotDefinitions.keySet shouldBe Set("container", "container_2")
+      s.slotDefinitions("container").slotUri shouldBe Some(Uri(ns + "Container"))
+      s.slotDefinitions("container_2").slotUri shouldBe Some(Uri(ns + "container"))
+      val imports = SchemaView.loadImports(s).toOption.get
+      SchemaView(s +: imports).validationProblems shouldBe empty
+      // The class and the slot can share the name
+      val kept = OwlImportConfigs.parse("naming:\n  slots: keep\n")
+      schema(kept, cls("Container"), obj("Container")).slotDefinitions.keySet shouldBe
+        Set("Container")
+    }
+
     "not take the names of LinkML's types" in {
       schema(data("date")).slotDefinitions.keySet should contain("date_2")
     }
