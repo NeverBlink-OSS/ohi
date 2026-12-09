@@ -27,6 +27,7 @@ DOCUMENT_FUNCTIONS = (
     "linkml_json_schema",
     "linkml_jsonld_context",
     "linkml_linkml",
+    "linkml_neo4j_ontology",
     "linkml_ossie",
     "linkml_owl",
     "linkml_pydantic",
@@ -42,6 +43,7 @@ DOCUMENT_FUNCTIONS = (
 # Every exported function taking (handle, options, warnings) and returning a document or NULL.
 WARNING_FUNCTIONS = (
     "linkml_jsonld_context_with_warnings",
+    "linkml_neo4j_ontology_with_warnings",
 )
 
 # Every exported function taking (document, options) and returning a document or NULL.
@@ -52,6 +54,7 @@ IMPORT_FUNCTIONS = (
 
 # Every exported function taking (document, options) and returning a schema handle or 0.
 LOAD_FUNCTIONS = (
+    "linkml_load_neo4j_ontology",
     "linkml_load_ossie",
     "linkml_load_owl",
 )
@@ -317,6 +320,22 @@ class Generators:
             pruning_mode=pruning_mode,
             skip_class_derivation=skip_class_derivation,
             tree_root=tree_root,
+        )
+
+    def neo4j_ontology(
+        self,
+        *,
+        format: Literal["yaml", "json"] = "yaml",
+    ) -> str:
+        """Generate a Neo4j Ontology Graph Specification model, serialized as YAML or JSON.
+        Classes become nodes, slots become properties and relationships, and classes with
+        `represents_relationship` become relationships with properties.
+
+        :param format: The serialization of the output.
+        """
+        return self._document(
+            "linkml_neo4j_ontology",
+            format=format,
         )
 
     def ossie(
@@ -644,6 +663,20 @@ class Generators:
             tree_root=tree_root,
         )
 
+    def neo4j_ontology_with_warnings(
+        self,
+        *,
+        format: Literal["yaml", "json"] = "yaml",
+    ) -> GeneratedDocument:
+        """Like :meth:`neo4j_ontology`, and also returns what it could not express.
+
+        :param format: The serialization of the output.
+        """
+        return self._document_with_warnings(
+            "linkml_neo4j_ontology_with_warnings",
+            format=format,
+        )
+
 
 def from_ossie(
     document: str,
@@ -718,6 +751,27 @@ def from_owl(
         "schemas": schemas,
     }
     return json.loads(runtime().import_document("linkml_from_owl", document, options))
+
+
+def load_neo4j_ontology(
+    document: str,
+    *,
+    schema_id: str | None = None,
+) -> Schema:
+    """Read a Neo4j Ontology Graph Specification model, as YAML or JSON, and produce the LinkML
+    schema it describes. The opposite of the `neo4j_ontology` generator.
+    :attr:`Schema.not_imported` says what could not be imported.
+
+    :param document: The document to import.
+    :param schema_id: The `id` of the schema. By default, `https://example.org/` followed by the
+        model's id.
+    :raises SchemaConversionError: if the document can't be imported as a schema.
+    :raises SchemaLoadError: if fatal problems stopped the schema from loading.
+    """
+    options = {
+        "schema_id": schema_id,
+    }
+    return _load("linkml_load_neo4j_ontology", document, options)
 
 
 def load_ossie(

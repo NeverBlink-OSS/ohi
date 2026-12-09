@@ -340,6 +340,93 @@
       "classes": []
     },
     {
+      "name": "from_neo4j_ontology",
+      "kind": "importer",
+      "page": "importers/neo4j-ontology",
+      "playground": "https://linkml.ohi.dev/playground/?ohi=w3c/prov-o@2013&input=neo4j_ontology",
+      "description": "Read a Neo4j Ontology Graph Specification model, as YAML or JSON, and produce the LinkML schema it describes. The opposite of the `neo4j_ontology` generator.",
+      "snippets": [
+        {
+          "sdk": "Cli",
+          "label": "CLI",
+          "lang": "shell",
+          "code": "ohi linkml from neo4j-ontology --schema-id https://example.org/prov \\\n  --to prov.yaml prov-o.neo4j.yaml"
+        },
+        {
+          "sdk": "Python",
+          "label": "Python",
+          "lang": "python",
+          "code": "from pathlib import Path\n\nimport ohi_linkml\n\nwith ohi_linkml.load_neo4j_ontology(\n    Path(\"prov-o.neo4j.yaml\").read_text(),\n    schema_id=\"https://example.org/prov\",\n) as schema:\n    output = schema.serialize()"
+        },
+        {
+          "sdk": "JavaScript",
+          "label": "JavaScript",
+          "lang": "js",
+          "code": "import { readFileSync } from \"node:fs\";\nimport { LinkML } from \"@neverblink/linkml\";\n\nconst { view, report } = LinkML.loadFromNeo4jOntology(\n  readFileSync(\"prov-o.neo4j.yaml\", \"utf8\"),\n  { schema_id: \"https://example.org/prov\" },\n);\nif (!view) throw new Error(JSON.stringify(report));\nconst output = view.serialize();"
+        },
+        {
+          "sdk": "Rust",
+          "label": "Rust",
+          "lang": "rust",
+          "code": "use ohi_linkml::{load_neo4j_ontology, Neo4jOntologyImporterOptions};\n\nlet document = std::fs::read_to_string(\"prov-o.neo4j.yaml\")?;\nlet schema = load_neo4j_ontology(&document, &Neo4jOntologyImporterOptions {\n    schema_id: Some(\"https://example.org/prov\".to_owned()),\n    ..Default::default()\n})?;\nlet output = schema.serialize(&Default::default())?;"
+        },
+        {
+          "sdk": "C",
+          "label": "C",
+          "lang": "c",
+          "code": "#include <stddef.h>\n#include \"ohi_linkml.h\"\n\n/* document is the text of prov-o.neo4j.yaml. */\nchar *not_imported = NULL, *report = NULL, *error = NULL;\nlong long schema = linkml_load_neo4j_ontology(\n    document,\n    \"{\\\"schema_id\\\": \\\"https://example.org/prov\\\"}\",\n    &not_imported,\n    &report,\n    &error\n);\nchar *output = linkml_serialize(schema, NULL, &error);\nlinkml_free(output);\nlinkml_free(not_imported);\nlinkml_free(report);\nlinkml_free(error);\nlinkml_close(schema);"
+        },
+        {
+          "sdk": "Scala",
+          "label": "Scala",
+          "lang": "scala",
+          "code": "import eu.neverblink.linkml.generator.options.*\nimport eu.neverblink.linkml.generator.neo4j.Neo4jOntologyImporter\n\nimport java.nio.file.{Files, Path}\n\nval schema = Neo4jOntologyImporter().serializeFromString(\n  Files.readString(Path.of(\"prov-o.neo4j.yaml\")),\n  Neo4jOntologyImporterOptions(schemaId = Some(\"https://example.org/prov\")),\n)"
+        }
+      ],
+      "options": [
+        {
+          "name": "format",
+          "type": {
+            "kind": "enum",
+            "name": "JsonOutputFormat",
+            "collection": null
+          },
+          "required": false,
+          "default": "yaml",
+          "description": "The serialization of the schema.",
+          "cli": "--format",
+          "scala": "format"
+        },
+        {
+          "name": "full_uris",
+          "type": {
+            "kind": "type",
+            "name": "boolean",
+            "collection": null
+          },
+          "required": false,
+          "default": "false",
+          "description": "Whether to write URIs in full, instead of compacting them to CURIEs with the schema's prefixes.",
+          "cli": "--full-uris",
+          "scala": "fullUris"
+        },
+        {
+          "name": "schema_id",
+          "type": {
+            "kind": "type",
+            "name": "string",
+            "collection": null
+          },
+          "required": false,
+          "default": null,
+          "description": "The `id` of the schema. By default, `https://example.org/` followed by the model's id.",
+          "cli": "--schema-id",
+          "scala": "schemaId"
+        }
+      ],
+      "classes": []
+    },
+    {
       "name": "from_ossie",
       "kind": "importer",
       "page": "importers/ossie",
@@ -1135,6 +1222,67 @@
           "description": "The class to use as the tree root, instead of the class with `tree_root: true` in the schema. Only for the `tree_root` pruning mode.",
           "cli": "--tree-root",
           "scala": "treeRoot"
+        }
+      ],
+      "classes": []
+    },
+    {
+      "name": "neo4j_ontology",
+      "kind": "generator",
+      "page": "generators/neo4j-ontology",
+      "playground": "https://linkml.ohi.dev/playground/?ohi=w3c/prov-o@2013&target=neo4jOntology",
+      "description": "Generate a Neo4j Ontology Graph Specification model, serialized as YAML or JSON. Classes become nodes, slots become properties and relationships, and classes with `represents_relationship` become relationships with properties.",
+      "snippets": [
+        {
+          "sdk": "Cli",
+          "label": "CLI",
+          "lang": "shell",
+          "code": "ohi get w3c/prov-o\nohi linkml to neo4j-ontology --format json \\\n  --to prov-o.neo4j.json prov-o.linkml.yaml"
+        },
+        {
+          "sdk": "Python",
+          "label": "Python",
+          "lang": "python",
+          "code": "import ohi_linkml\n\nwith ohi_linkml.load_file(\"prov-o.linkml.yaml\") as schema:\n    output = schema.neo4j_ontology(format=\"json\")"
+        },
+        {
+          "sdk": "JavaScript",
+          "label": "JavaScript",
+          "lang": "js",
+          "code": "import { readFileSync } from \"node:fs\";\nimport { LinkML } from \"@neverblink/linkml\";\n\nconst yaml = readFileSync(\"prov-o.linkml.yaml\", \"utf8\");\nconst { view, report } = LinkML.loadFromString(yaml, {});\nif (!view) throw new Error(JSON.stringify(report));\nconst output = view.neo4jOntology({ format: \"json\" });"
+        },
+        {
+          "sdk": "Rust",
+          "label": "Rust",
+          "lang": "rust",
+          "code": "use ohi_linkml::{\n    load_file, JsonOutputFormat, Neo4jOntologyGeneratorOptions,\n};\n\nlet schema = load_file(\"prov-o.linkml.yaml\", &Default::default())?;\nlet output = schema.neo4j_ontology(&Neo4jOntologyGeneratorOptions {\n    format: JsonOutputFormat::Json,\n})?;"
+        },
+        {
+          "sdk": "C",
+          "label": "C",
+          "lang": "c",
+          "code": "#include <stddef.h>\n#include \"ohi_linkml.h\"\n\nchar *report = NULL, *error = NULL;\nlong long schema =\n    linkml_load_file(\"prov-o.linkml.yaml\", NULL, &report, &error);\nchar *output = linkml_neo4j_ontology(\n    schema,\n    \"{\\\"format\\\": \\\"json\\\"}\",\n    &error\n);\nlinkml_free(output);\nlinkml_free(report);\nlinkml_free(error);\nlinkml_close(schema);"
+        },
+        {
+          "sdk": "Scala",
+          "label": "Scala",
+          "lang": "scala",
+          "code": "import eu.neverblink.linkml.generator.options.*\nimport eu.neverblink.linkml.generator.neo4j.Neo4jOntologyGenerator\nimport eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}\n\nval loaded = SchemaView.loadSchemaViewFromUri(\"prov-o.linkml.yaml\")\ngiven SchemaView = SchemaIssues.orThrow(loaded)\nval output = Neo4jOntologyGenerator().serialize(\n  Neo4jOntologyGeneratorOptions(format = JsonOutputFormat.Json),\n)"
+        }
+      ],
+      "options": [
+        {
+          "name": "format",
+          "type": {
+            "kind": "enum",
+            "name": "JsonOutputFormat",
+            "collection": null
+          },
+          "required": false,
+          "default": "yaml",
+          "description": "The serialization of the output.",
+          "cli": "--format",
+          "scala": "format"
         }
       ],
       "classes": []

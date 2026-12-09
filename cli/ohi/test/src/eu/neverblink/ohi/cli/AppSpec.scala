@@ -29,11 +29,13 @@ class AppSpec extends AnyWordSpec, Matchers {
     ("linkml to java", Java, "Generate Java classes"),
     ("linkml to rust", Rust, "Generate a Rust crate"),
     ("linkml to ossie", Ossie, "Generate an Apache Ossie ontology"),
+    ("linkml to neo4j-ontology", Neo4jOntology, "Generate a Neo4j ontology model"),
     ("linkml to er-diagram", ErDiagram, "Generate a Mermaid entity relationship diagram"),
     ("linkml to docs", Docs, "Generate Markdown documentation"),
     ("linkml to translation", Translation, "Generate translation dictionaries"),
     ("linkml to stats", Stats, "Generate statistics about the schema"),
     ("linkml from ossie", FromOssie, "Convert an Apache Ossie ontology"),
+    ("linkml from neo4j-ontology", FromNeo4jOntology, "Convert a Neo4j ontology model"),
     ("linkml from owl", FromOwl, "Convert an OWL ontology or RDFS vocabulary"),
   )
   private val generateAliases = engineCommands.collect {

@@ -46,6 +46,8 @@ class App protected[cli] (
     Stats,
     Ossie,
     FromOssie,
+    Neo4jOntology,
+    FromNeo4jOntology,
     Owl,
     FromOwl,
     Version,

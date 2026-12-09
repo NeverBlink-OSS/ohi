@@ -58,6 +58,18 @@ final case class ConverterFunction(fv: FunctionView) {
   /** What loads the schema an importer makes, such as `load_owl`. None for a generator. */
   def loader: Option[Loader] = Option.when(isImporter)(Loader(this))
 
+  /** Whether the bindings have this importer, deprecated, as a function that returns the schema as
+    * text. Only importers with the `writes_text` extension do: those added since the loaders have
+    * only the loader.
+    */
+  val writesText: Boolean = {
+    val marked =
+      fv.function.extensions.get("writes_text").exists(_.extensionValue.value.strip == "true")
+    if marked && !isImporter then
+      sys.error(s"Function $name: only an importer can have `writes_text`")
+    marked
+  }
+
   /** The variant that also returns the warnings, for a generator with the `warns` extension. */
   def withWarnings: Option[WithWarnings] =
     Option.when(fv.function.extensions.get("warns").exists(_.extensionValue.value.strip == "true")) {
@@ -93,8 +105,11 @@ final case class Loader(importer: ConverterFunction) {
   /** The exported C function. */
   val symbol: String = s"linkml_$name"
 
+  /** The description in the C API. */
   val description: String =
-    s"Like `${importer.name}`, but loads the schema instead of writing it, and returns its handle."
+    if importer.writesText then
+      s"Like `${importer.name}`, but loads the schema instead of writing it, and returns its handle."
+    else s"${importer.description} Returns the schema's handle."
 
   /** The importer's options, without those that only shape the schema's text. */
   val fields: Seq[OptionField] =

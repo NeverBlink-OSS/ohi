@@ -114,7 +114,7 @@ ohi linkml to json-schema --to out/schema.json schema.yaml
 ```
 
 Generators: `json-schema`, `shacl`, `rdfs`, `jsonld-context`, `owl`, `frictionless`, `scala`, `linkml`, `graphql`,
-`typescript`, `pydantic`, `java`, `rust`, `er-diagram`, `docs`, `translation`, `ossie`, `stats`. Omit `--to` for stdout; `--format ttl` gives prefixed Turtle from the RDF ones
+`typescript`, `pydantic`, `java`, `rust`, `er-diagram`, `docs`, `translation`, `ossie`, `neo4j-ontology`, `stats`. Omit `--to` for stdout; `--format ttl` gives prefixed Turtle from the RDF ones
 instead of N-Triples; `--open` on `json-schema`/`shacl` allows undeclared properties. `scala`, `java` and
 `frictionless` write several files, so point their `--to` at a directory. `rust` writes a Cargo crate
 when `--to` is a directory, or one file when it is a `.rs` file or stdout. `docs` writes Markdown
@@ -151,12 +151,14 @@ The reverse of `to`: read a document in another format and write a LinkML schema
 ohi linkml from owl --list-not-imported --to schema.yaml ontology.ttl
 ```
 
-Importers: `owl`, `ossie`.
+Importers: `owl`, `ossie`, `neo4j-ontology`.
 
 `from owl` reads OWL ontologies and plain RDFS vocabularies (DC terms, Schema.org and the like) in
 Turtle or N-Triples. `from ossie` reads an [Apache Ossie](https://github.com/apache/ossie)
-ontology. Both keep the source IRIs, and the result usually needs only small manual fixes. How to
-import, check and finish the result is in [300-bootstrap.md](300-bootstrap.md).
+ontology. Both keep the source IRIs, and the result usually needs only small manual fixes.
+`from neo4j-ontology` reads a [Neo4j Ontology Graph Specification](https://neo4j.com/docs/ontology-graph-spec/)
+model, in YAML or JSON. How to import, check and finish the result is in
+[300-bootstrap.md](300-bootstrap.md).
 
 Many published ontologies are already on [ohi.dev](https://ohi.dev) as `linkml-yaml`, ready to
 import or reuse. Use the `ohi` skill to find and download them before converting one yourself.

@@ -11,6 +11,7 @@ import eu.neverblink.linkml.generator.graphql.GraphQlGenerator
 import eu.neverblink.linkml.generator.jsonldcontext.JsonLdContextGenerator
 import eu.neverblink.linkml.generator.jsonschema.JsonSchemaGenerator
 import eu.neverblink.linkml.generator.linkml.LinkMlGenerator
+import eu.neverblink.linkml.generator.neo4j.Neo4jOntologyGenerator
 import eu.neverblink.linkml.generator.ossie.OssieGenerator
 import eu.neverblink.linkml.generator.owl.OwlGenerator
 import eu.neverblink.linkml.generator.pydantic.PydanticGenerator
@@ -214,6 +215,10 @@ class GeneratorBench extends CommonParams {
   @Benchmark
   def ossieFromSchemaView(bh: Blackhole): Unit =
     write(bh, OssieGenerator(using schemaView))
+
+  @Benchmark
+  def neo4jOntologyFromSchemaView(bh: Blackhole): Unit =
+    write(bh, Neo4jOntologyGenerator(using schemaView))
 
   @Benchmark
   def erDiagramFromYaml(bh: Blackhole): Unit =

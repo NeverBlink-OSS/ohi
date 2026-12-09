@@ -11,6 +11,7 @@ object PyBindingsGen {
   def apply(schema: OptionsSchema): String = {
     val (importers, generators) = schema.functions.partition(_.isImporter)
     val loaders = importers.flatMap(_.loader)
+    val textImporters = importers.filter(_.writesText)
     def symbols(names: Seq[String]) = names.map(n => s"""    "$n",""").mkString("\n")
     val literal = schema.enums.nonEmpty
 
@@ -45,7 +46,7 @@ object PyBindingsGen {
        |
        |# Every exported function taking (document, options) and returning a document or NULL.
        |IMPORT_FUNCTIONS = (
-       |${symbols(importers.map(_.symbol))}
+       |${symbols(textImporters.map(_.symbol))}
        |)
        |
        |# Every exported function taking (document, options) and returning a schema handle or 0.
@@ -59,7 +60,7 @@ object PyBindingsGen {
        |
        |${(generators.map(renderGenerator) ++ generators.flatMap(_.withWarnings).map(renderWithWarnings))
         .mkString("\n")}
-       |${importers.map(renderImporter).mkString("\n\n")}
+       |${textImporters.map(renderImporter).mkString("\n\n")}
        |
        |${loaders.map(renderLoader).mkString("\n\n")}
        |
@@ -117,8 +118,11 @@ object PyBindingsGen {
   private def renderLoader(loader: Loader): String = {
     val fields = loader.fields
     val first = Seq("document: str") ++ Option.when(fields.nonEmpty)("*")
-    val description = s"Like :func:`${loader.importer.name}`, but loads the schema instead of " +
-      "writing it. :attr:`Schema.not_imported` says what could not be imported."
+    val like =
+      if loader.importer.writesText then
+        s"Like :func:`${loader.importer.name}`, but loads the schema instead of writing it."
+      else loader.importer.description
+    val description = s"$like :attr:`Schema.not_imported` says what could not be imported."
     val lines = Seq(":param document: The document to import.") ++ params(fields) ++ Seq(
       ":raises SchemaConversionError: if the document can't be imported as a schema.",
       ":raises SchemaLoadError: if fatal problems stopped the schema from loading.",

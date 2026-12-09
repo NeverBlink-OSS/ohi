@@ -34,6 +34,10 @@ class OssieConvertersSpec extends AnyWordSpec, Matchers {
   private lazy val flightsEntityTypes =
     decode(flights).ontology.filter(_.conceptType == ConceptType.EntityType).map(_.concept).toSet
 
+  /** The classes the importer makes for relationships with several roles. */
+  private val flightsRelationships =
+    Set("FlightRegistersLongitudeSeries", "FlightRegistersLatitudeSeries")
+
   "Ossie to LinkML" should {
     "warn about ontology mappings and derived_by rules" in {
       val warnings = OssieImporter().importWithWarnings(stream(withMappingAndRule)).warnings
@@ -118,7 +122,7 @@ class OssieConvertersSpec extends AnyWordSpec, Matchers {
       owl.contains(iri("https://example.org/flights"), RDF.TYPE, OWL.ONTOLOGY) shouldBe true
       // Named classes only: the class of the enumeration's `owl:oneOf` has no IRI
       owl.filter(null, RDF.TYPE, OWL.CLASS).subjects().asScala.collect { case i: IRI => i }
-        .toSet shouldBe (flightsEntityTypes + "CancelationCode").map(flight)
+        .toSet shouldBe (flightsEntityTypes ++ flightsRelationships + "CancelationCode").map(flight)
     }
 
     "make a relationship to an entity type an object property, at most one for ManyToOne" in {
@@ -279,7 +283,7 @@ class OssieConvertersSpec extends AnyWordSpec, Matchers {
 
     "make a class for each entity type, and one with the values of a list as its instances" in {
       rdfs.filter(null, RDF.TYPE, RDFS.CLASS).subjects().asScala.toSet shouldBe
-        (flightsEntityTypes + "CancelationCode").map(flight)
+        (flightsEntityTypes ++ flightsRelationships + "CancelationCode").map(flight)
       rdfs.filter(null, RDF.TYPE, flight("CancelationCode")).subjects().size shouldBe 4
     }
 
@@ -384,7 +388,7 @@ class OssieConvertersSpec extends AnyWordSpec, Matchers {
 
     "make a node shape for each entity type, which targets its class" in {
       val nodeShapes = shapes.filter(null, RDF.TYPE, SHACL.NODE_SHAPE).subjects().asScala.toSet
-      nodeShapes shouldBe flightsEntityTypes.map(flight)
+      nodeShapes shouldBe (flightsEntityTypes ++ flightsRelationships).map(flight)
       nodeShapes.foreach(s => objectOf(shapes, s, SHACL.TARGET_CLASS) shouldBe Some(s))
     }
 

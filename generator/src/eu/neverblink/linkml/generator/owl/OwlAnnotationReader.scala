@@ -144,11 +144,15 @@ private[owl] final class OwlAnnotationReader(
     documentation(annotationsOf.getOrElse(iri, Nil))
 
   /** Skips `rdfs:isDefinedBy` that point to this ontology, since the term's schema says the same.
+    * Also skips `represents_relationship`.
     */
   def documentation(annotations: collection.Seq[Annotation]): Documentation = {
     val own = mutable.ArrayBuffer.empty[Annotation]
     annotations.foreach { a =>
-      if (a.property != Rdfs.isDefinedBy.value || !isOntology(textOrIri(a.value))) own.addOne(a)
+      if (
+        (a.property != Rdfs.isDefinedBy.value || !isOntology(textOrIri(a.value))) &&
+        a.property != OwlGenerator.representsRelationship
+      ) own.addOne(a)
     }
     documentationFrom(own, sources)
   }

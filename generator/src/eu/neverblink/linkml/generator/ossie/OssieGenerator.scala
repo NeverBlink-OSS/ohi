@@ -53,7 +53,13 @@ class OssieGenerator(using sv: SchemaView)
     // Ancestors are included: `extends` has to resolve to a concept that is actually declared.
     val query = options.pruning.derivedQuery(inlinedOnly = false, includeClassAncestors = true)
 
-    val classes = sv.sortedClasses.filter(cv => query.reachable(cv) && !cv.isAny)
+    // These become relationships of the concepts that hold them
+    val held = sv.sortedClasses.iterator
+      .flatMap(_.sortedAttributeViews)
+      .flatMap(av => heldRelationship(av).map(_.cls.name))
+      .toSet
+    val classes =
+      sv.sortedClasses.filter(cv => query.reachable(cv) && !cv.isAny && !held(cv.name))
     val enums = sv.enums.values.toVector
       .filter(ev => query.reachable(ev._enum))
       .sortBy(ev => sv.elementOrder(ev._enum))
@@ -241,50 +247,101 @@ class OssieGenerator(using sv: SchemaView)
         if slot.alias.isDefined then slotName(av.slotView)
         else memberName.getOrElse(slotName(av.slotView))
 
-      val range = rangeOf(av, conceptOf)
-      // The one case where the role player is ambiguous: a slot pointing back at its own class.
-      // Ossie then requires a role name to tell the two roles apart.
-      val selfReference = range == conceptName
-      val role = Role(range, if selfReference then Some(name) else None)
+      heldRelationship(av) match {
+        case Some(shape) =>
+          naryRelationship(av, shape, name, member, conceptName, conceptOf)
+        case None =>
+          val range = rangeOf(av, conceptOf)
+          // Ossie needs a role name when both roles have the same concept
+          val selfReference = range == conceptName
+          val role = Role(range, if selfReference then Some(name) else None)
 
-      val singleValued = !slot.multivalued || slot.maximumCardinality.contains(1)
-      val multiplicity =
-        if !singleValued then None
-        else if singleIdentifier.contains(slot.name) then Some(Multiplicity.OneToOne)
-        else Some(Multiplicity.ManyToOne)
+          val singleValued = !slot.multivalued || slot.maximumCardinality.contains(1)
+          val multiplicity =
+            if !singleValued then None
+            else if singleIdentifier.contains(slot.name) then Some(Multiplicity.OneToOne)
+            else Some(Multiplicity.ManyToOne)
 
-      Rel(
-        relationship = Relationship(
-          name = name,
-          iri = Option.unless(member.exists(_._1.defaultPrefixUri == importedNamespace))(iri),
-          // Ossie requires at least one verbalization.
-          verbalizes = {
-            val first = Verbalization(
-              Ref(conceptName),
-              // Title or space-cased slot name
-              slot.title.localized
-                .getOrElse(Case.base(name).replace('_', ' ')),
-              Ref(range),
-              Option.when(selfReference)(name),
-            )
-            // The other readings, which the Ossie importer keeps in `aliases`
-            val target = first.role.fold(range)(r => s"$range:$r")
-            val readings = slot.aliases.localized
-              .flatMap(Verbalization.fromPlain(_, Seq(conceptName, target)))
-            // A reading that goes on after the range, as in `{Aircraft} has {Integer} seats`, is
-            // the first one in full
-            val text = first.render
-            (readings.find(_.startsWith(text + " ")).getOrElse(text) +: readings).distinct
-          },
-          description = slot.description.localized,
-          roles = Seq(role),
-          multiplicity = multiplicity,
-          requires = slotConstraints(av, role.ref),
-        ),
-        required = slot.required,
-        slotName = slot.name,
-      )
+          Rel(
+            relationship = Relationship(
+              name = name,
+              iri = Option.unless(member.exists(_._1.defaultPrefixUri == importedNamespace))(iri),
+              verbalizes = {
+                val first = Verbalization(
+                  Ref(conceptName),
+                  slot.title.localized
+                    .getOrElse(Case.base(name).replace('_', ' ')),
+                  Ref(range),
+                  Option.when(selfReference)(name),
+                )
+                // The importer keeps the other verbalizations in `aliases`
+                val target = first.role.fold(range)(r => s"$range:$r")
+                val readings = slot.aliases.localized
+                  .flatMap(Verbalization.fromPlain(_, Seq(conceptName, target)))
+                // Replaces the first if it extends it, as in `{Aircraft} has {Integer} seats`
+                val text = first.render
+                (readings.find(_.startsWith(text + " ")).getOrElse(text) +: readings).distinct
+              },
+              description = slot.description.localized,
+              roles = Seq(role),
+              multiplicity = multiplicity,
+              requires = slotConstraints(av, role.ref),
+            ),
+            required = slot.required,
+            slotName = slot.name,
+          )
+      }
     }
+  }
+
+  /** The shape of the class that `av` inlines, if it has an object and other roles only. */
+  private def heldRelationship(av: AttributeView): Option[RelationshipShape] = av match {
+    case held: ClassInlineAttributeView =>
+      held.classView.relationshipShape.filter(s =>
+        s.subject.isEmpty && s.obj.isDefined && s.others.nonEmpty && s.nodes.isEmpty &&
+          s.predicate.isEmpty && s.properties.isEmpty,
+      )
+    case _ => None
+  }
+
+  /** Roles: the concept with `av`, then the other roles, then the object. */
+  private def naryRelationship(
+      av: AttributeView,
+      shape: RelationshipShape,
+      name: String,
+      member: Option[(ClassView, String)],
+      conceptName: String,
+      conceptOf: Map[String, String],
+  )(using options: OssieGeneratorOptions): Rel = {
+    val slot = av.slotView.slot
+    val ends = shape.others :+ shape.obj.get
+    val roles = ends.map { end =>
+      val concept = rangeOf(end, conceptOf)
+      val roleName = end.slotView.slot.alias.getOrElse(end.slotView.name)
+      Role(concept, Option.when(roleName != Case.base(concept))(roleName))
+    }
+    val refs = conceptName +: roles.map(r => r.name.fold(r.concept)(n => s"${r.concept}:$n"))
+    val default =
+      s"{$conceptName} ${slot.title.localized.getOrElse(Case.base(name).replace('_', ' '))} " +
+        refs.tail.map(r => s"{$r}").mkString(" and ")
+    val read = shape.cls.cls.aliases.localized.flatMap(Verbalization.fromPlainRoles(_, refs))
+    // The OWL importer turns a key into the identifier
+    val first = ends.head.slotView.slot
+    val keyed = roles.sizeIs == 2 && !slot.inlinedAsList && (first.key || first.identifier)
+    Rel(
+      relationship = Relationship(
+        name = name,
+        iri = Option.unless(member.exists(_._1.defaultPrefixUri == importedNamespace))(
+          av.slotView.uriStr,
+        ),
+        verbalizes = if read.isEmpty then Seq(default) else read,
+        description = slot.description.localized,
+        roles = roles,
+        multiplicity = Option.when(keyed)(Multiplicity.ManyToOne),
+      ),
+      required = slot.required,
+      slotName = slot.name,
+    )
   }
 
   /** Whether the schema makes a slot of `cv` required itself. */

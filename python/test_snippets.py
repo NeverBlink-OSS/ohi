@@ -58,6 +58,18 @@ class DocSnippetsTest(unittest.TestCase):
             files = schema.frictionless(pruning_mode="schema")
         self.assertTrue(files)
 
+    def test_from_neo4j_ontology(self) -> None:
+        from pathlib import Path
+
+        import ohi_linkml
+
+        with ohi_linkml.load_neo4j_ontology(
+            Path("prov-o.neo4j.yaml").read_text(),
+            schema_id="https://example.org/prov",
+        ) as schema:
+            output = schema.serialize()
+        self.assertTrue(output)
+
     def test_from_ossie(self) -> None:
         from pathlib import Path
 
@@ -115,6 +127,13 @@ class DocSnippetsTest(unittest.TestCase):
 
         with ohi_linkml.load_file("prov-o.linkml.yaml") as schema:
             output = schema.linkml(full_uris=True)
+        self.assertTrue(output)
+
+    def test_neo4j_ontology(self) -> None:
+        import ohi_linkml
+
+        with ohi_linkml.load_file("prov-o.linkml.yaml") as schema:
+            output = schema.neo4j_ontology(format="json")
         self.assertTrue(output)
 
     def test_ossie(self) -> None:

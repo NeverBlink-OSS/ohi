@@ -22,7 +22,14 @@ import os
 from pathlib import Path
 from typing import Any, Literal, Mapping, NamedTuple, Union
 
-from ._generated import Generators, from_ossie, from_owl, load_ossie, load_owl
+from ._generated import (
+    Generators,
+    from_ossie,
+    from_owl,
+    load_neo4j_ontology,
+    load_ossie,
+    load_owl,
+)
 from ._runtime import (
     LinkMlError,
     NativeLibraryNotFound,
@@ -54,6 +61,7 @@ __all__ = [
     "from_owl",
     "library_path",
     "load_file",
+    "load_neo4j_ontology",
     "load_ossie",
     "load_owl",
     "load_path",
@@ -123,7 +131,8 @@ class Schema(Generators):
 
     Parsing a schema is the expensive part, so this holds on to the parsed form inside the library
     and every generator call reuses it. Create one with :func:`load_file`, :func:`load_string` or
-    :func:`load_path`, or import one with :func:`load_owl` or :func:`load_ossie`.
+    :func:`load_path`, or import one with :func:`load_owl`, :func:`load_ossie` or
+    :func:`load_neo4j_ontology`.
 
     Release it with :meth:`close`, or use it as a context manager. Dropping the last reference also
     releases it, but only whenever the garbage collector gets round to it.
@@ -152,8 +161,8 @@ class Schema(Generators):
 
     @property
     def not_imported(self) -> NotImported | None:
-        """What the importer could not import, for a schema from :func:`load_owl` or
-        :func:`load_ossie`. None for a schema loaded from LinkML.
+        """What the importer could not import, for a schema from :func:`load_owl`,
+        :func:`load_ossie` or :func:`load_neo4j_ontology`. None for a schema loaded from LinkML.
         """
         return self._not_imported
 

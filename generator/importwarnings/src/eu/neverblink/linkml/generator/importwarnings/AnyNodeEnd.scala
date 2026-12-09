@@ -5,31 +5,27 @@ package eu.neverblink.linkml.generator.importwarnings
 
 import eu.neverblink.linkml.runtime.*
 
-/** A relationship has more than one role. A slot has only one range, so only the first is read.
-  * LinkML could express it with a class for the relationship, but the importer doesn't write one
-  * yet.
+/** A relationship with an end that names neither a node nor a label. It is left out.
   *
   * @param detail
   *   Which element the warning is about.
+  * @param graphElement
+  *   ID of the Neo4j node, relationship or property, such as `person` or `person.name`.
   * @param kind
   *   Short description of the kind of warning. Warnings are grouped by it.
-  * @param owner
-  *   The concept or relationship that the expression belongs to.
-  * @param role
-  *   The concept that plays the role that is not read.
   * @param warningType
   *   The type of the warning: name of the concrete warning class (e.g. `UnmappedImport`).
   * @see
   *   From schema: https://linkml.ohi.dev/model/import-warnings
   */
-final case class ExtraRole(
+final case class AnyNodeEnd(
     detail: Option[String] = None,
+    @named("graph_element")
+    graphElement: String,
     kind: Option[String] = None,
-    owner: String,
-    role: String,
     @named("warning_type")
     @serializeDefault
-    warningType: String = "ExtraRole",
+    warningType: String = "AnyNodeEnd",
 ) extends ImportWarning {
 
   /** Fill in the slots that have an `equals_expression` with their computed values, and check that
@@ -39,14 +35,10 @@ final case class ExtraRole(
     *   if a slot's value contradicts the value inferred for it, or if an expression references a
     *   slot that has no value
     */
-  override def infer(): ExtraRole =
+  override def infer(): AnyNodeEnd =
     copy(
-      detail = inferOptional("detail", detail, owner + ": " + role),
-      kind = inferOptional(
-        "kind",
-        kind,
-        "Role after the first, as relationships with several roles are not supported by the importer yet",
-      ),
+      detail = inferOptional("detail", detail, graphElement),
+      kind = inferOptional("kind", kind, "Relationship from or to any node, left out"),
     )
 
   override def hashCode: Int = _root_.scala.util.hashing.MurmurHash3.caseClassHash(this)

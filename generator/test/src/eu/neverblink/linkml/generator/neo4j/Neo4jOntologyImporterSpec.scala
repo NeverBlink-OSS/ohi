@@ -1,0 +1,283 @@
+package eu.neverblink.linkml.generator.neo4j
+
+import eu.neverblink.linkml.generator.options.Neo4jOntologyGeneratorOptions
+import eu.neverblink.linkml.metamodel.{RelationalRoleEnum, SchemaDefinition}
+import eu.neverblink.linkml.runtime.{Reference, SchemaConversionException}
+import eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}
+import eu.neverblink.linkml.tests.ModelCatalogue
+import org.scalatest.matchers.should.Matchers
+import org.scalatest.wordspec.AnyWordSpec
+
+import java.io.ByteArrayInputStream
+import java.nio.charset.StandardCharsets.UTF_8
+
+class Neo4jOntologyImporterSpec extends AnyWordSpec, Matchers {
+  import Neo4jOntologyImporterSpec.*
+
+  "the movies example of the specification" should {
+    lazy val schema = importOf(movies)
+
+    "give a class for each node, and the model's name and description" in {
+      schema.name shouldBe "movies"
+      schema.title.map(_.plain) shouldBe Some("Movies")
+      schema.description.map(_.plain) shouldBe Some("People and the movies they act in.")
+      schema.classes.keySet shouldBe Set("Person", "Movie", "ActedIn")
+      schema.classes("Movie").aliases.map(_.plain) shouldBe Seq("Film")
+    }
+
+    "read must_exist as required and unique as a unique key" in {
+      schema.classes("Person").attributes("name").required shouldBe true
+      schema.classes("Movie").uniqueKeys("unique_movie_title").uniqueKeySlots shouldBe
+        Seq(Reference("title"))
+    }
+
+    "read a relationship with properties as a class between its two ends" in {
+      val actedIn = schema.classes("ActedIn")
+      actedIn.representsRelationship shouldBe true
+      actedIn.attributes.values.map(s => (s.name, s.range.map(_.value), s.relationalRole)) shouldBe
+        Seq(
+          ("person", Some("Person"), Some(RelationalRoleEnum.Subject)),
+          ("movie", Some("Movie"), Some(RelationalRoleEnum.Object)),
+          ("role", Some("string"), None),
+        )
+    }
+
+    "give a schema that loads without problems" in {
+      load(schema).validationProblems shouldBe empty
+    }
+  }
+
+  "nodes" should {
+    "get the most specific implied label as is_a and the rest as mixins" in {
+      val schema = importOf(model("""
+        |nodes:
+        |  person:
+        |    labels: {identifier: Person, implied: [Agent]}
+        |  actor:
+        |    labels: {identifier: Actor, implied: [Person, Agent, Named]}
+        |"""))
+      schema.classes("Actor").isA shouldBe Some(Reference("Person"))
+      schema.classes("Actor").mixins shouldBe Seq(Reference("Named"))
+      schema.classes("Agent").`abstract` shouldBe true
+      schema.classes("Named").`abstract` shouldBe true
+    }
+
+    "read shorthand constraints the same as full ones" in {
+      val shorthand = importOf(model("""
+        |nodes:
+        |  person:
+        |    label: Person
+        |    properties:
+        |      id: {type: STRING, key: true}
+        |      name: {type: STRING, must_exist: true}
+        |"""))
+      val longhand = importOf(model("""
+        |nodes:
+        |  person:
+        |    label: Person
+        |    properties:
+        |      id: {type: STRING}
+        |      name: {type: STRING}
+        |    constraints:
+        |      key_person_id: {type: KEY, properties: [id]}
+        |      exists_person_name: {type: EXISTS, properties: [name]}
+        |"""))
+      shorthand shouldBe longhand
+      shorthand.classes("Person").attributes("id").identifier shouldBe true
+    }
+
+    "read a list type as multivalued, and the values of a string as an enum" in {
+      val person = importOf(model("""
+        |nodes:
+        |  person:
+        |    label: Person
+        |    properties:
+        |      nicknames: {type: LIST<STRING>}
+        |      status: {type: STRING, one_of: [ACTIVE, RETIRED]}
+        |"""))
+      person.classes("Person").attributes("nicknames").multivalued shouldBe true
+      person.classes("Person").attributes("status").range shouldBe Some(Reference("PersonStatus"))
+      person.enums("PersonStatus").permissibleValues.keySet shouldBe Set("ACTIVE", "RETIRED")
+    }
+  }
+
+  "relationships without properties" should {
+    "be a slot of the class they start at, with the counts of that end" in {
+      val slot = importOf(model("""
+        |nodes:
+        |  person: {label: Person}
+        |  movie: {label: Movie}
+        |relationships:
+        |  directed:
+        |    type: DIRECTED
+        |    from: {node: person, min_count: 1, max_count: 3}
+        |    to: {node: movie}
+        |""")).classes("Person").attributes("directed")
+      slot.range shouldBe Some(Reference("Movie"))
+      (slot.multivalued, slot.required, slot.maximumCardinality) shouldBe (true, true, Some(3))
+    }
+
+    "be one slot with any_of for a type that goes to several classes" in {
+      val slot = importOf(model("""
+        |nodes:
+        |  person: {label: Person}
+        |  company: {label: Company}
+        |  studio: {label: Studio}
+        |relationships:
+        |  works-for-company: {type: WORKS_FOR, from: {node: person}, to: {node: company}}
+        |  works-for-studio: {type: WORKS_FOR, from: {node: person}, to: {node: studio}}
+        |""")).classes("Person").attributes("works_for")
+      slot.anyOf.flatMap(_.range).map(_.value) shouldBe Seq("Company", "Studio")
+    }
+  }
+
+  "a model the generator wrote" should {
+    "give back a slot and its inverse" in {
+      val schema = Neo4jOntologyGeneratorSpec.schemaOf(
+        """
+        |  Person:
+        |    slots: [directed]
+        |  Movie:
+        |    attributes:
+        |      id:
+        |        identifier: true
+        |    slots: [directors]
+        |""",
+        slots = """
+        |  directed:
+        |    range: Movie
+        |    multivalued: true
+        |    inverse: directors
+        |  directors:
+        |    range: Person
+        |    multivalued: true
+        |    required: true
+        |    inverse: directed
+        |""",
+      )
+      val text = Neo4jOntologyGenerator(using schema).serialize(Neo4jOntologyGeneratorOptions())
+      val back = importOf(text)
+      val directors = back.slotDefinitions("directors")
+      (directors.range, directors.required, directors.inverse) shouldBe
+        (Some(Reference("Person")), true, Some(Reference("directed")))
+      back.slotDefinitions("directed").inverse shouldBe Some(Reference("directors"))
+      back.classes("Person").slots shouldBe Seq(Reference("directed"))
+      load(back).validationProblems shouldBe empty
+    }
+  }
+
+  "warnings" should {
+    "say what the importer leaves out" in {
+      val warnings = warningsOf(model("""
+        |nodes:
+        |  person:
+        |    labels: {identifier: Person, optional: [Retired]}
+        |    properties:
+        |      first: {type: STRING}
+        |      last: {type: STRING}
+        |      age: {type: INTEGER32, one_of: ["1", "2"]}
+        |    constraints:
+        |      full_name: {type: KEY, properties: [first, last]}
+        |    extensions:
+        |      indexes:
+        |        by_name: {type: RANGE, labels: [Person], properties: [first]}
+        |  archived:
+        |    labels: {optional: [Archived]}
+        |relationships:
+        |  knows:
+        |    type: knows
+        |    from: {node: person}
+        |    to: {node: person, max_count: 1}
+        |  anything:
+        |    type: RELATED_TO
+        |    from: {}
+        |    to: {}
+        |"""))
+      warnings shouldBe Seq(
+        "Optional label inexpressible in LinkML (2): person: Retired; archived: Archived",
+        "Extension, which is not read (1): person: indexes",
+        "Neo4j type without an exact LinkML type, read as the closest one (1): person.age: INTEGER32",
+        "Allowed values of a property that isn't a string (1): person.age: INTEGER32",
+        "Key read as a unique key (1): person: full_name",
+        "Node without a label, named after its id (1): archived: Archived",
+        "Relationship from or to any node, left out (1): anything",
+        "Relationship type that isn't its name in UPPER_SNAKE case (1): knows: knows",
+        "Relationship end count inexpressible in LinkML (1): knows: to",
+      )
+    }
+
+    "be nothing for a model the generator wrote" in {
+      for entry <- Seq(ModelCatalogue.relationships, ModelCatalogue.kitchenSink) do
+        withClue(entry.name) {
+          val text =
+            Neo4jOntologyGenerator(using entry.model).serialize(Neo4jOntologyGeneratorOptions())
+          warningsOf(text) shouldBe empty
+        }
+    }
+  }
+
+  "a document that isn't a model" should {
+    "be refused" in {
+      val thrown = intercept[SchemaConversionException](importOf("nodes: [1, 2]"))
+      thrown.getMessage should include("Not a readable Neo4j ontology")
+    }
+  }
+}
+
+object Neo4jOntologyImporterSpec {
+
+  /** The example from the specification's Getting started page. */
+  val movies: String =
+    """schema: "https://neo4j.com/docs/ontology-graph-spec/1.0.0/schema.json"
+      |version: "1.0.0"
+      |id: movies
+      |name: Movies
+      |description: People and the movies they act in.
+      |nodes:
+      |  person:
+      |    label: Person
+      |    description: A person who acts in movies.
+      |    aliases: [Actor, Performer]
+      |    properties:
+      |      name:
+      |        type: STRING
+      |        description: The person's full name.
+      |        must_exist: true
+      |  movie:
+      |    label: Movie
+      |    description: A film released to the public.
+      |    aliases: [Film]
+      |    properties:
+      |      title:
+      |        type: STRING
+      |        description: The title the movie was released under.
+      |        unique: true
+      |relationships:
+      |  acted-in:
+      |    type: ACTED_IN
+      |    description: The person appeared in the movie as a cast member.
+      |    from:
+      |      node: person
+      |    to:
+      |      node: movie
+      |    properties:
+      |      role:
+      |        type: STRING
+      |        description: The character the person played.
+      |""".stripMargin
+
+  def model(body: String): String =
+    s"""schema: ${Neo4jOntology.specUrl}
+       |version: "1"
+       |id: test
+       |${body.stripMargin.stripPrefix("\n")}""".stripMargin
+
+  def importOf(text: String): SchemaDefinition =
+    Neo4jOntologyImporter().importSchemaFromString(text)
+
+  def warningsOf(text: String): Seq[String] =
+    Neo4jOntologyImporter().importWithWarnings(ByteArrayInputStream(text.getBytes(UTF_8))).warnings
+
+  def load(schema: SchemaDefinition): SchemaView =
+    SchemaIssues.orThrow(Neo4jOntologyImporter().load(schema))
+}

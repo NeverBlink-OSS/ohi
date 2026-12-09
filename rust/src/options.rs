@@ -1720,6 +1720,79 @@ impl Default for Naming {
     }
 }
 
+/// Options of the Neo4j ontology generator.
+#[derive(Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize)]
+pub struct Neo4jOntologyGeneratorOptions {
+    /// The serialization of the output.
+    #[serde(default = "Neo4jOntologyGeneratorOptions::default_format")]
+    pub format: JsonOutputFormat
+}
+
+impl Neo4jOntologyGeneratorOptions {
+    /// A `Neo4jOntologyGeneratorOptions` with the given required fields, and the optional ones set to `None`.
+    pub fn new(format: JsonOutputFormat) -> Self {
+        Neo4jOntologyGeneratorOptions { format }
+    }
+}
+
+impl Neo4jOntologyGeneratorOptions {
+    fn default_format() -> JsonOutputFormat {
+        JsonOutputFormat::Yaml
+    }
+}
+
+impl Default for Neo4jOntologyGeneratorOptions {
+    fn default() -> Self {
+        Neo4jOntologyGeneratorOptions {
+            format: JsonOutputFormat::Yaml,
+        }
+    }
+}
+
+/// Options of the Neo4j ontology importer.
+#[derive(Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize)]
+pub struct Neo4jOntologyImporterOptions {
+    /// The serialization of the schema.
+    #[serde(default = "Neo4jOntologyImporterOptions::default_format")]
+    pub format: JsonOutputFormat,
+    /// Whether to write URIs in full, instead of compacting them to CURIEs with the schema's prefixes.
+    #[serde(default = "Neo4jOntologyImporterOptions::default_full_uris")]
+    pub full_uris: bool,
+    /// The `id` of the schema. By default, `https://example.org/` followed by the model's id.
+    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub schema_id: Option<String>
+}
+
+impl Neo4jOntologyImporterOptions {
+    /// A `Neo4jOntologyImporterOptions` with the given required fields, and the optional ones set to `None`.
+    pub fn new(format: JsonOutputFormat, full_uris: bool) -> Self {
+        Neo4jOntologyImporterOptions { format, full_uris, schema_id: None }
+    }
+}
+
+impl Neo4jOntologyImporterOptions {
+    fn default_format() -> JsonOutputFormat {
+        JsonOutputFormat::Yaml
+    }
+
+    fn default_full_uris() -> bool {
+        false
+    }
+}
+
+impl Default for Neo4jOntologyImporterOptions {
+    fn default() -> Self {
+        Neo4jOntologyImporterOptions {
+            format: JsonOutputFormat::Yaml,
+            full_uris: false,
+            schema_id: None,
+        }
+    }
+}
+
 /// What an importer could not import, for a schema that was imported and loaded in one go.
 #[derive(Debug, Clone, PartialEq)]
 #[derive(Serialize, Deserialize)]
@@ -2491,11 +2564,17 @@ impl Default for SchemaOutputOptions {
 #[derive(Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum SchemaOutputOptionsOrSubtype {
+    Neo4jOntologyImporterOptions(Neo4jOntologyImporterOptions),
     OssieImporterOptions(OssieImporterOptions),
     OwlImporterOptions(OwlImporterOptions),
     SerializeOptions(SerializeOptions),
 }
 
+impl From<Neo4jOntologyImporterOptions> for SchemaOutputOptionsOrSubtype {
+    fn from(x: Neo4jOntologyImporterOptions) -> Self {
+        Self::Neo4jOntologyImporterOptions(x)
+    }
+}
 impl From<OssieImporterOptions> for SchemaOutputOptionsOrSubtype {
     fn from(x: OssieImporterOptions) -> Self {
         Self::OssieImporterOptions(x)

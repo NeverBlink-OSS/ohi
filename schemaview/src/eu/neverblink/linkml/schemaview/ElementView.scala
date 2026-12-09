@@ -349,6 +349,16 @@ final case class ClassView(cls: ClassDefinition, definingSchema: SchemaDefinitio
   /** The classes that name this class in their `is_a` or `mixins`, in the common order. */
   def children: collection.Seq[ClassView] = sv.childrenByName.getOrElse(name, Vector.empty)
 
+  /** Whether this class or an ancestor has `represents_relationship`. */
+  lazy val representsRelationship: Boolean = ancestorsWithSelf.exists(_.cls.representsRelationship)
+
+  lazy val relationshipShape: Option[RelationshipShape] =
+    Option.when(representsRelationship)(RelationshipShape.of(this))
+
+  /** Whether the class joins two nodes and nothing refers to it. */
+  lazy val isEdge: Boolean =
+    relationshipShape.exists(_.isBinary) && !sv.referencedRelationships.contains(name)
+
   /** Whether instances of this class may have data beyond its slots, as set by its `extra_slots`.
     *
     * An explicit `allowed` wins, even over a `range_expression`. Without it, a `range_expression`

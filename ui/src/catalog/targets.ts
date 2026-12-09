@@ -175,6 +175,17 @@ export const TARGETS: Target[] = [
     call: (api, v, o) => api.lint(v, !!o.inferMessages),
   },
   {
+    id: "neo4jOntology",
+    label: "Neo4j ontology",
+    docs: "generators/neo4j-ontology/",
+    lang: (o) => (o.format === "json" ? "json" : "yaml"),
+    options: [
+      { key: "format", type: "select", label: "Format", choices: ["yaml", "json"], default: "yaml" },
+    ],
+    warns: true,
+    call: (_, v, o) => v.neo4jOntologyWithWarnings(converterOptions(o)),
+  },
+  {
     id: "owl",
     label: "OWL 2",
     docs: "generators/owl/",

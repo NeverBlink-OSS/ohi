@@ -72,6 +72,31 @@ private[ossie] object Verbalization {
     }
   }
 
+  /** Reverses [[plain]] for several roles. None if a name is missing from `alias`. */
+  def fromPlainRoles(alias: String, names: Seq[String]): Option[String] = {
+    val longestFirst = names.distinct.sortBy(-_.length)
+    val left = collection.mutable.ArrayBuffer.from(names)
+    val out = StringBuilder()
+    var i = 0
+    while i < alias.length do {
+      val atWord = i == 0 || alias(i - 1) == ' '
+      val hit = longestFirst.find { n =>
+        atWord && left.contains(n) && alias.startsWith(n, i) &&
+        (i + n.length == alias.length || alias(i + n.length) == ' ')
+      }
+      hit match {
+        case Some(n) =>
+          out ++= s"{$n}"
+          left -= n
+          i += n.length
+        case None =>
+          out += alias(i)
+          i += 1
+      }
+    }
+    Option.when(left.isEmpty)(out.result())
+  }
+
   private def unary[$: P]: P[String] = P(ws ~ "{" ~ name ~ "}" ~ phrase ~ End).map(_._2)
 
   private def verbalization[$: P]: P[(Verbalization, String)] =

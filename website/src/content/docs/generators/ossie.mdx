@@ -67,7 +67,7 @@ One per derived slot of the class. Identified as `Concept.name`, so names only n
 | `slot_uri`. See [IRIs](#iris).                                                    | `iri`                  |
 | `{Concept} <title or space-case name> {Range}`, then each of the slot's `aliases` | `verbalizes`           |
 | Slot `description`, in `metadata_language`.                                       | `description`          |
-| Always exactly one, played by the slot's range concept. A union (`any_of`) uses the slot's own range, otherwise `Any`. | `roles` |
+| One, played by the slot's range concept. A union (`any_of`) uses the slot's own range, otherwise `Any`. A slot that points to a relationship class with only `OBJECT` and `OTHER_ROLE` slots gets a role for each (see [Relationships with several roles](/docs/importers/ossie/#relationships-with-several-roles)). | `roles` |
 | Single-valued identifier/key slot or `maximum_cardinality: 1` → `OneToOne`. Others → `ManyToOne`. | `multiplicity` |
 | Slot `minimum_value` / `maximum_value` / `minimum_length` / `maximum_length` / `pattern`, as expressions over the role. | `requires`             |
 | `rank` of the slot, then the order the class lists its slots in                   | *(relationship order)* |

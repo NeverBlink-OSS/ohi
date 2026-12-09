@@ -1,0 +1,127 @@
+---
+title: Neo4j ontology
+description: The Neo4j ontology generator, which writes a Neo4j Ontology Graph Specification model for a LinkML schema.
+head:
+  - tag: title
+    content: 'LinkML to Neo4j ontology generator | ohi LinkML'
+---
+
+import { Description, Options, Usage } from '../../../components/converter';
+
+<Description name="neo4j_ontology" />
+
+## Usage
+
+<Usage name="neo4j_ontology" />
+
+## Options
+
+<Options name="neo4j_ontology" />
+
+## Mapping LinkML to Neo4j
+
+The generator writes [Neo4j Ontology Graph Specification](https://neo4j.com/docs/ontology-graph-spec/) 1.1.0 models. Schema fields without a Neo4j field go into `extensions.custom.linkml`, which the [Neo4j ontology importer](/docs/importers/neo4j-ontology/) reads back.
+
+### Model
+
+| LinkML                         | Neo4j field     |
+|--------------------------------|-----------------|
+| Always version 1.1.0           | `schema`        |
+| `version`, or `1`              | `version`       |
+| `name`                         | `id`            |
+| `title`                        | `name`          |
+| `description`                  | `description`   |
+| Each concrete class            | `nodes`         |
+| Slots with a class as range, and classes with `represents_relationship` | `relationships` |
+
+Node and relationship ids are names in kebab-case, such as `acted-in`, with a number added on a clash.
+
+### Nodes
+
+| LinkML                                   | Neo4j field          |
+|------------------------------------------|----------------------|
+| Class name                               | `label`, or `labels.identifier` when the class has ancestors |
+| Ancestors, `is_a` and `mixins`, flattened | `labels.implied`    |
+| Slots with a type or an enum as range, including inherited ones | `properties` |
+| `unique_keys` of more than one slot      | `constraints` (`UNIQUE`) |
+| `description`, `aliases`                 | `description`, `aliases` |
+| `class_uri`                              | `reference`          |
+
+Abstract classes and mixins get no node, only a label on their descendants' nodes.
+
+### Properties
+
+| LinkML                                 | Neo4j field       |
+|----------------------------------------|-------------------|
+| Slot name                              | The property's id |
+| `alias`                                | `name`            |
+| Range, see [Types](#types); a list of it for a multivalued slot | `type` |
+| `identifier` or `key`                  | `key: true`       |
+| `required`                             | `must_exist: true` |
+| A `unique_keys` entry of just this slot | `unique: true`   |
+| Enum values                            | `one_of`          |
+| `pattern`                              | `pattern`, or custom data for an enum slot |
+| `description`, `aliases`               | `description`, `aliases` |
+| `slot_uri`                             | `reference`       |
+
+`minimum_value`, `maximum_value`, list cardinalities and ranges such as `uri` go into custom data.
+
+### Types
+
+| LinkML                                              | Neo4j            |
+|-----------------------------------------------------|------------------|
+| `string`, `uri`, `uriorcurie`, `curie`, `ncname`, enums | `STRING`     |
+| `integer`                                           | `INTEGER`        |
+| `float`, `double`, `decimal`                        | `FLOAT`          |
+| `boolean`                                           | `BOOLEAN`        |
+| `date`                                              | `DATE`           |
+| `datetime`                                          | `ZONED DATETIME` |
+| `time`                                              | `LOCAL TIME`     |
+| `linkml:Any`                                        | `ANY`            |
+
+A named type gets the Neo4j type of its base, and its definition goes into custom data.
+
+### Relationships
+
+A slot with a class range becomes a relationship. Its type is the slot name in UPPER_SNAKE case, such as `DIRECTED` for `directed`. Each class in `any_of` gets its own relationship. Unchanged inherited slots get none.
+
+| LinkML                                  | Neo4j field |
+|-----------------------------------------|-------------|
+| The class with the slot, as a node or label | `from` |
+| The range, as a node or label           | `to`        |
+| `required`, the cardinalities, and a maximum of 1 for a single-valued slot | `from.min_count`, `from.max_count`, or `from.count` |
+| The same for the `inverse` slot         | The counts of `to` |
+| `description`, `aliases`, `slot_uri`    | `description`, `aliases`, `reference` |
+
+A slot and its `inverse` make one relationship.
+
+### Classes that represent relationships
+
+A class with `represents_relationship` marks its ends with `relational_role`. Without one, a slot with `slot_uri` `rdf:subject` or name `subject` is the `SUBJECT`, and the same for `OBJECT` and `PREDICATE`. The class becomes a relationship when it joins two nodes and no slot refers to it:
+
+| Shape | Neo4j |
+|-------|-------|
+| A `SUBJECT` and an `OBJECT` slot | From the subject to the object. The type is the class name in UPPER_SNAKE case, such as `ACTED_IN` for `ActedIn`. |
+| An `OBJECT` slot, with the class inlined in another class | From the holding class to the object, with the counts of the holding slot. |
+| A `PREDICATE` slot with an enum range | One for each enum value, with the value as its type. |
+| A `NODE` slot with two values | One between the two classes, to query without a direction. |
+
+The other slots become properties, and the `identifier` becomes a key.
+
+Otherwise, such as with an `OTHER_ROLE` slot or more than two ends, the class stays a node. Its `SUBJECT` slot becomes a relationship from the subject to the node, and its other ends relationships from the node.
+
+### Warnings
+
+The command line prints warnings to stderr, and `neo4j_ontology_with_warnings` (`neo4jOntologyWithWarnings` in JavaScript) returns them with the model. The generator warns about:
+
+- Slots that point to a relationship class with its own subject, such as a list of all `ActedIn` in a container class. They are skipped.
+- Slots of a relationship class with a class range. They are skipped.
+- Relationship classes without a subject, not used by any class.
+- Slots with several types in `any_of`. They only get the first.
+- Slots with both classes and types in `any_of`. They become relationships to the classes.
+
+### Not mapped
+
+- `rules`, `any_of` and the other boolean expressions of classes
+- `deprecated`, `annotations`, `extensions`, `subsets`, `see_also` and the `*_mappings` metaslots
+- `ifabsent`, `equals_*`, `unit`, `minimum_length`, `maximum_length`

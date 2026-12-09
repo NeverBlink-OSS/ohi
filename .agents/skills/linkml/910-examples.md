@@ -97,6 +97,7 @@ of what it does and does not accept, and the fastest way to sanity-check a data 
 | `realistic/library` | 6 | 0 | A library, in the shape a real model tends to have: identif… |
 | `reference` | 9 | 6 |  |
 | `referenceInteger` | 6 | 3 |  |
+| `relationships` | 2 | 2 | Classes with `represents_relationship` in each shape a prop… |
 | `slotUsage/importedOverride` | 8 | 9 | A class changes the slots of an imported parent class with… |
 | `slotUsage/mixinFacets` | 8 | 14 | Each mixin changes a different part of the same slot with `… |
 | `slotUsage/rangeOverride` | 3 | 6 | A child class narrows the ranges of inherited slots with `s… |

@@ -1,5 +1,5 @@
-// Starting points for the load dialog's example - one per input format. The Ossie one is what the
-// Ossie generator makes of the LinkML one, so the two examples round-trip into each other.
+// Starting points for the load dialog's example - one per input format. The Ossie and Neo4j ones
+// are the generator output for the LinkML one, so they round-trip.
 
 export const EXAMPLE_SCHEMA = `id: https://example.org/library
 name: library
@@ -135,6 +135,83 @@ ontology:
       - String
     requires:
       - LoanStatus IN ('AVAILABLE', 'ON_LOAN', 'LOST')
+`;
+
+export const EXAMPLE_NEO4J = `schema: https://neo4j.com/docs/ontology-graph-spec/1.1.0/schema.json
+version: "1"
+id: library
+description: A tiny example schema, showing classes, slots, enums and a tree root.
+nodes:
+  book:
+    label: Book
+    properties:
+      isbn:
+        type: STRING
+        description: International Standard Book Number
+      published_year:
+        type: INTEGER
+      status:
+        type: STRING
+        extensions:
+          custom:
+            linkml:
+              range: LoanStatus
+        one_of:
+          - AVAILABLE
+          - ON_LOAN
+          - LOST
+      title:
+        type: STRING
+        must_exist: true
+    description: A book that can be borrowed from the library.
+  library:
+    label: Library
+    properties:
+      name:
+        type: STRING
+        must_exist: true
+    extensions:
+      custom:
+        linkml:
+          tree_root: true
+  person:
+    label: Person
+    properties:
+      email:
+        type: STRING
+      name:
+        type: STRING
+        must_exist: true
+    description: An author or a library member.
+relationships:
+  author:
+    type: AUTHOR
+    from:
+      node: book
+      max_count: 1
+    to:
+      node: person
+    extensions:
+      custom:
+        linkml:
+          slot: author
+          inlined: true
+  books:
+    type: BOOKS
+    from:
+      node: library
+    to:
+      node: book
+    extensions:
+      custom:
+        linkml:
+          slot: books
+          inlined: true
+          inlined_as_list: true
+extensions:
+  custom:
+    linkml:
+      id: https://example.org/library
 `;
 
 /** A small ontology in Turtle. */

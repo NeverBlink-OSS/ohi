@@ -9,6 +9,7 @@ import { loadFromUrl, startDownload, type DownloadResult } from "./download.js";
 // opens, for the same reason as Mermaid.
 const OHI_URL = "./ohi.js";
 
+const $ohiSection = $("ohiSection");
 const $ohiSearch = $<HTMLInputElement>("ohiSearch");
 const $ohiFormats = $("ohiFormats");
 const $ohiStatus = $("ohiStatus");
@@ -50,6 +51,9 @@ let ohiTimer: ReturnType<typeof setTimeout> | undefined;
 let ohiLoading = false;
 
 export function openOhi(): void {
+  // No search for importers whose format ohi.dev lacks, such as Neo4j.
+  $ohiSection.hidden = ohiChoices().length === 0;
+  if ($ohiSection.hidden) return;
   renderOhiFormats();
   // The first time round it lists what is there before anything is typed.
   if (ohiResult) renderOhiResults();
@@ -131,7 +135,7 @@ export function showOhiError(message: string): void {
 }
 
 function renderOhiResults(): void {
-  if (!ohiResult) return;
+  if (!ohiResult || ohiChoices().length === 0) return;
   const { query, hits, total } = ohiResult;
   const groups = groupHits(hits);
   const count = groups.length;

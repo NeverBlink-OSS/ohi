@@ -121,7 +121,9 @@ object TsDefsGen {
       }
       .mkString
 
-    val deprecatedImporters = importerNames.toSeq.sorted.map { name =>
+    // Only older importers are in the facade: those added since the loaders have only the loader
+    val facadeNames = collectDefs(obj).map(_.name.value).toSet
+    val deprecatedImporters = importerNames.toSeq.sorted.filter(facadeNames).map { name =>
       val loader = "load" + name.capitalize
       s"""  /**
          |   * {@inheritDoc ImporterFunctions.$name}

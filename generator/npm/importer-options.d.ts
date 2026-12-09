@@ -94,6 +94,22 @@ export interface Naming {
   slots?: NameStyle;
 }
 
+/** Options of the Neo4j ontology importer. */
+export interface Neo4jOntologyImporterOptions {
+  /**
+   * The serialization of the schema.
+   * @defaultValue "yaml"
+   */
+  format?: JsonOutputFormat;
+  /**
+   * Whether to write URIs in full, instead of compacting them to CURIEs with the schema's prefixes.
+   * @defaultValue false
+   */
+  full_uris?: boolean;
+  /** The `id` of the schema. By default, `https://example.org/` followed by the model's id. */
+  schema_id?: string;
+}
+
 /** What an importer could not import, for a schema that was imported and loaded in one go. */
 export interface NotImported {
   /** What could not be imported, one entry for each thing, as an `ImportReport` of `model/import-warnings.yaml`. Each warning's `warning_type` says what kind it is. */
@@ -267,6 +283,9 @@ export type SomeValuesFrom =
 
 /** The functions of the `importer` schema. */
 export interface ImporterFunctions {
+  /** Read a Neo4j Ontology Graph Specification model, as YAML or JSON, and produce the LinkML schema it describes. The opposite of the `neo4j_ontology` generator. */
+  fromNeo4jOntology(params?: Neo4jOntologyImporterOptions): ImportResult;
+
   /** Read an Apache Ossie ontology, as YAML or JSON, and produce the LinkML schema it describes. The opposite of `ossie`. */
   fromOssie(params?: OssieImporterOptions): ImportResult;
 

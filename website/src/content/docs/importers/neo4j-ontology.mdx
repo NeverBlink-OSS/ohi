@@ -1,0 +1,115 @@
+---
+title: Neo4j ontology
+description: The Neo4j ontology importer, which reads a Neo4j Ontology Graph Specification model into a LinkML schema.
+head:
+  - tag: title
+    content: 'Convert a Neo4j ontology to LinkML | ohi LinkML'
+---
+
+import { Description, Options, Usage } from '../../../components/converter';
+
+<Description name="from_neo4j_ontology" />
+
+## Usage
+
+<Usage name="from_neo4j_ontology" />
+
+## Options
+
+<Options name="from_neo4j_ontology" />
+
+## Mapping Neo4j to LinkML
+
+The importer reads [Neo4j Ontology Graph Specification](https://neo4j.com/docs/ontology-graph-spec/) models as YAML or JSON. It can read the `extensions.custom.linkml` data written by the [Neo4j ontology generator](/docs/generators/neo4j-ontology/).
+
+Along with the schema, the importer returns what it couldn't import in two forms: `warnings`, with one line of text for each kind of problem, and `report`, an [`ImportReport`](https://github.com/NeverBlink-OSS/ohi/blob/main/model/import-warnings.yaml) with one entry for each element. On the command line, `--list-not-imported` prints the warnings to stderr, and `--import-report <file>` writes the report as JSON.
+
+### Model
+
+| Neo4j field     | LinkML        |
+|-----------------|---------------|
+| `id`            | `name`        |
+| `name`          | `title`       |
+| `description`   | `description` |
+| `version`       | `version`     |
+| `nodes`         | A class each  |
+| `relationships` | Slots, or classes with `represents_relationship` |
+
+The data source tables and mappings are not read.
+
+### Nodes
+
+| Neo4j field         | LinkML |
+|---------------------|--------|
+| `labels.identifier`, or `label` | Class name. A node without one is named after its id. |
+| `labels.implied`    | `is_a`: the implied label that implies most of the others. The rest are `mixins`. A label without a node becomes an abstract class. |
+| `properties`        | An attribute each, except those the same as in the `is_a` parent |
+| `description`, `aliases`, `reference` | `description`, `aliases`, `class_uri` |
+
+`labels.optional`, indexes and display positions are not read.
+
+### Properties and constraints
+
+| Neo4j field              | LinkML |
+|--------------------------|--------|
+| The property's id        | Slot name |
+| `name`                   | `alias` |
+| `type`                   | `range`, see [Types](#types). `LIST<T>` is `multivalued`. |
+| `one_of` on a `STRING`   | An enum named after the class and the property, such as `PersonStatus` |
+| `pattern`                | `pattern` |
+| `description`, `aliases`, `reference` | `description`, `aliases`, `slot_uri` |
+| `must_exist`, `EXISTS`   | `required` |
+| `key`, `KEY` of one property | `identifier`. A second key becomes a unique key of required slots. |
+| `KEY` of several properties | `unique_keys`, with each slot required |
+| `unique`, `UNIQUE`       | `unique_keys` |
+
+Shorthand and full constraints give the same schema. `PROPERTY_TYPE` constraints are ignored.
+
+### Types
+
+| Neo4j                                  | LinkML      |
+|----------------------------------------|-------------|
+| `STRING`                               | `string`    |
+| `INTEGER`                              | `integer`   |
+| `FLOAT`                                | `float`     |
+| `BOOLEAN`                              | `boolean`   |
+| `DATE`                                 | `date`      |
+| `ZONED DATETIME`                       | `datetime`  |
+| `LOCAL TIME`                           | `time`      |
+| `ANY`                                  | A class with `class_uri: linkml:Any` |
+
+Other types get the closest LinkML type, with a warning:
+
+- `INTEGER8`, `INTEGER16`, `INTEGER32`: `integer`
+- `FLOAT32`: `float`
+- `LOCAL DATETIME`: `datetime`
+- `ZONED TIME`: `time`
+- vectors: lists of `integer` or `float`
+- `DURATION`, `POINT`, `UUID`: `string`
+
+### Relationships
+
+A relationship without properties becomes a slot of its `from` class:
+
+| Neo4j field | LinkML |
+|-------------|--------|
+| `type`      | Slot name in snake_case, such as `acted_in` for `ACTED_IN` |
+| `to`        | `range`, or `any_of` for several classes |
+| The counts of `from` | `required`, `multivalued`, `minimum_cardinality`, `maximum_cardinality` |
+| `description`, `aliases`, `reference` | `description`, `aliases`, `slot_uri` |
+
+A relationship type with properties becomes a class with `represents_relationship`, named in PascalCase, such as `ActedIn`. Its `SUBJECT` and `OBJECT` slots, named after their classes, hold the two ends. The properties become its other slots, and a key becomes its `identifier`. Several pairs of nodes give the end slots `any_of` ranges.
+
+### Warnings
+
+The importer warns about:
+
+- Indexes, display positions, data sources, and custom data of other tools
+- Optional labels, and nodes without a label
+- Neo4j types without an exact LinkML type, and `one_of` on a type other than `STRING`
+- Keys that become unique keys
+- Counts at the `to` end of a relationship without properties, or at either end of one with properties
+- Relationships of one type with different descriptions or counts. The importer reads the first.
+- Relationship types between only some pairs of their nodes, as `any_of` allows every pair
+- Relationship types that aren't their slot or class name in UPPER_SNAKE case
+- Relationships from or to any node

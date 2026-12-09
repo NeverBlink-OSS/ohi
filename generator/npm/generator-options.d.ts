@@ -250,6 +250,15 @@ export interface MetadataLanguageOptions {
   metadata_language?: string;
 }
 
+/** Options of the Neo4j ontology generator. */
+export interface Neo4jOntologyGeneratorOptions {
+  /**
+   * The serialization of the output.
+   * @defaultValue "yaml"
+   */
+  format?: JsonOutputFormat;
+}
+
 /** What an importer could not import, for a schema that was imported and loaded in one go. */
 export interface NotImported {
   /** What could not be imported, one entry for each thing, as an `ImportReport` of `model/import-warnings.yaml`. Each warning's `warning_type` says what kind it is. */
@@ -635,6 +644,9 @@ export interface GeneratorFunctions {
 
   /** Materialize a derived LinkML schema: imports resolved, slots pushed into attributes, and the elements out of scope pruned. */
   linkml(params?: LinkMlGeneratorOptions): string;
+
+  /** Generate a Neo4j Ontology Graph Specification model, serialized as YAML or JSON. Classes become nodes, slots become properties and relationships, and classes with `represents_relationship` become relationships with properties. */
+  neo4jOntology(params?: Neo4jOntologyGeneratorOptions): string;
 
   /** Generate an Apache Ossie ontology, serialized as YAML or JSON. Classes become entity types, enums and named types become value types, and slots become relationships. */
   ossie(params?: OssieGeneratorOptions): string;

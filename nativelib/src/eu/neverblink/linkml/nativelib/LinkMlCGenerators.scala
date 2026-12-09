@@ -4,7 +4,8 @@ package eu.neverblink.linkml.nativelib
 
 import scala.scalanative.unsafe.*
 
-/** The generator and importer entry points of the C ABI, one per generator and two per importer.
+/** The generator and importer entry points of the C ABI: one per generator, a loader per importer,
+  * and for older importers a deprecated function that returns the schema as text.
   *
   * A generator takes a schema handle, an importer the document to import. Both then take an options
   * JSON that may be NULL for defaults, and an error out-param. The options follow
@@ -96,6 +97,14 @@ object LinkMlCGenerators {
   @exported("linkml_linkml")
   def linkml(handle: CLongLong, options: CString, error: Ptr[CString]): CString =
     LinkMlCApi.document(handle, options, error, LinkMlNativeApi.linkml)
+
+  /** Generate a Neo4j Ontology Graph Specification model, serialized as YAML or JSON. Classes
+    * become nodes, slots become properties and relationships, and classes with
+    * `represents_relationship` become relationships with properties. Options: `format`.
+    */
+  @exported("linkml_neo4j_ontology")
+  def neo4jOntology(handle: CLongLong, options: CString, error: Ptr[CString]): CString =
+    LinkMlCApi.document(handle, options, error, LinkMlNativeApi.neo4jOntology)
 
   /** Generate an Apache Ossie ontology, serialized as YAML or JSON. Classes become entity types,
     * enums and named types become value types, and slots become relationships. Options: `format`,
@@ -194,6 +203,45 @@ object LinkMlCGenerators {
       warnings,
       error,
       LinkMlNativeApi.jsonldContextWithWarnings,
+    )
+
+  /** Like `linkml_neo4j_ontology`, and sets `*warnings` to what it could not express, as a JSON
+    * array of `GeneratorWarning`.
+    */
+  @exported("linkml_neo4j_ontology_with_warnings")
+  def neo4jOntologyWithWarnings(
+      handle: CLongLong,
+      options: CString,
+      warnings: Ptr[CString],
+      error: Ptr[CString],
+  ): CString =
+    LinkMlCApi.documentWithWarnings(
+      handle,
+      options,
+      warnings,
+      error,
+      LinkMlNativeApi.neo4jOntologyWithWarnings,
+    )
+
+  /** Read a Neo4j Ontology Graph Specification model, as YAML or JSON, and produce the LinkML
+    * schema it describes. The opposite of the `neo4j_ontology` generator. Returns the schema's
+    * handle. Options: `schema_id`.
+    */
+  @exported("linkml_load_neo4j_ontology")
+  def loadNeo4jOntology(
+      document: CString,
+      options: CString,
+      notImported: Ptr[CString],
+      report: Ptr[CString],
+      error: Ptr[CString],
+  ): CLongLong =
+    LinkMlCApi.loadImported(
+      document,
+      options,
+      notImported,
+      report,
+      error,
+      LinkMlNativeApi.loadNeo4jOntology,
     )
 
   /** Like `from_ossie`, but loads the schema instead of writing it, and returns its handle.

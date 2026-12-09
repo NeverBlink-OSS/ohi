@@ -88,6 +88,26 @@ class DocSnippetsSpec extends AnyWordSpec {
     }
   }
 
+  "the from_neo4j_ontology examples" should {
+    "run on the command line" in {
+      ohiLinkml(
+        "from neo4j-ontology --schema-id https://example.org/prov --to prov.yaml prov-o.neo4j.yaml",
+      )
+    }
+    "run in Scala" in {
+      import eu.neverblink.linkml.generator.options.*
+      import eu.neverblink.linkml.generator.neo4j.Neo4jOntologyImporter
+
+      import java.nio.file.{Files, Path}
+
+      val schema = Neo4jOntologyImporter().serializeFromString(
+        Files.readString(Path.of("prov-o.neo4j.yaml")),
+        Neo4jOntologyImporterOptions(schemaId = Some("https://example.org/prov")),
+      )
+      assert(schema.nonEmpty)
+    }
+  }
+
   "the from_ossie examples" should {
     "run on the command line" in {
       ohiLinkml("from ossie --schema-id https://example.org/prov --to prov.yaml prov-o.ossie.yaml")
@@ -209,6 +229,24 @@ class DocSnippetsSpec extends AnyWordSpec {
       given SchemaView = SchemaIssues.orThrow(loaded)
       val output = LinkMlGenerator().serialize(
         LinkMlGeneratorOptions(fullUris = true),
+      )
+      assert(output.nonEmpty)
+    }
+  }
+
+  "the neo4j_ontology examples" should {
+    "run on the command line" in {
+      ohiLinkml("to neo4j-ontology --format json --to prov-o.neo4j.json prov-o.linkml.yaml")
+    }
+    "run in Scala" in {
+      import eu.neverblink.linkml.generator.options.*
+      import eu.neverblink.linkml.generator.neo4j.Neo4jOntologyGenerator
+      import eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}
+
+      val loaded = SchemaView.loadSchemaViewFromUri("prov-o.linkml.yaml")
+      given SchemaView = SchemaIssues.orThrow(loaded)
+      val output = Neo4jOntologyGenerator().serialize(
+        Neo4jOntologyGeneratorOptions(format = JsonOutputFormat.Json),
       )
       assert(output.nonEmpty)
     }

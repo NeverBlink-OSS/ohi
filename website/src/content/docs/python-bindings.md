@@ -46,7 +46,7 @@ A schema is parsed once and reused across generators, the same way the [JavaScri
 | `load_file(path, imports=None)` | The schema and its imports are on disk. Behaves like the CLI. `imports` maps a location to YAML text, for schemas to read from memory instead of from disk. |
 | `load_string(schema, imports=None, base_dir=None)` | You have the schema as text. `imports` maps filename to YAML text. With `base_dir`, the schema's relative imports are joined to it, and the schemas that are not in `imports` are read from disk. |
 | `load_path(path, imports)` | Same, but the root is read *through* the map by its own path, so imports that reference the root back resolve to it instead of loading a second copy. |
-| `load_ossie(document)`, `load_owl(document)` | You have an existing ontology. See [Converting to LinkML](#converting-to-linkml). |
+| `load_ossie(document)`, `load_owl(document)`, `load_neo4j_ontology(document)` | You have an existing ontology. See [Converting to LinkML](#converting-to-linkml). |
 
 Keys of the `imports` map are import paths as seen from the root schema. With `load_file` and with
 `base_dir`, they are locations instead, as in an import map: a relative one is relative to the
@@ -90,6 +90,8 @@ schema.rust(crate_name=None, serde=False, pyo3=False, stubgen=True, handwritten_
 schema.er_diagram(pruning_mode="schema", tree_root=None, optional_marker=True)
 schema.docs(pruning_mode="schema", tree_root=None, metadata_language="en", single_file=False)
 schema.ossie(pruning_mode="skip", tree_root=None, format="yaml")
+schema.neo4j_ontology(format="yaml")
+schema.neo4j_ontology_with_warnings(format="yaml")
 schema.owl(only_root_schema=False, metadata_profile="rdfs", permissible_values="individual", format="ttl")
 schema.scala(package="eu.neverblink.linkml.metamodel", generate_emit_prefixes=True)
 schema.stats(only_classes_from_root_schema=True, pruning_mode="schema", tree_root=None)
@@ -105,17 +107,18 @@ schema statistics as a dict.
 its imports merged in, unlike `linkml()`.
 
 `shacl()`, `rdfs()` and `owl()` take a `format`: `"ttl"` for Turtle, the default, which is prefixed and
-pretty-printed, or `"nt"` for N-Triples. For `linkml()` and `ossie()`, `format` is `"yaml"` or
-`"json"`.
+pretty-printed, or `"nt"` for N-Triples. For `linkml()`, `ossie()` and `neo4j_ontology()`, `format` is
+`"yaml"` or `"json"`.
 
 ### Converting to LinkML
 
-We currently support importers for Apache Ossie (incubating) ontologies and for OWL ontologies.
-Each loads the schema that the ontology describes:
+There are importers for Apache Ossie (incubating) ontologies, OWL ontologies and Neo4j ontology
+models. Each loads the schema that the ontology describes:
 
 ```python
 ohi_linkml.load_ossie(document, schema_id=None)
 ohi_linkml.load_owl(document, config=None, input_format="ttl", schema_id=None, schemas=None)
+ohi_linkml.load_neo4j_ontology(document, schema_id=None)
 ```
 
 ```python
@@ -139,8 +142,8 @@ one entry for each thing, and its `"warning_type"`. It is None for a schema load
 schemas the config maps `owl:imports` to, from file name to YAML text. By default those are read
 from the file system. See [the OWL importer](/docs/importers/owl/).
 
-`from_ossie()` and `from_owl()`, which return the schema as text in a dict, are deprecated and
-raise a `DeprecationWarning`. Use the loaders and `schema.serialize()` instead.
+`from_ossie()` and `from_owl()`, which return the schema as text in a dict, are deprecated and raise
+a `DeprecationWarning`. Use the loaders and `schema.serialize()` instead.
 
 ### Validating
 
@@ -185,12 +188,13 @@ The library is compiled with [Scala Native](https://scala-native.org/), and expo
 ```c
 char* linkml_shacl      (long long handle, const char* opts, char** err);
 char* linkml_json_schema(long long handle, const char* opts, char** err);
-/* rdfs, jsonld_context, owl, linkml, frictionless, graphql, typescript, pydantic, java, rust, er_diagram, docs, scala, stats, lint - same shape */
+/* rdfs, jsonld_context, owl, linkml, frictionless, graphql, typescript, pydantic, java, rust, er_diagram, docs, ossie, neo4j_ontology, scala, stats, lint - same shape */
 char* linkml_jsonld_context_with_warnings(long long handle, const char* opts, char** warnings, char** err);
+/* neo4j_ontology_with_warnings - same shape */
 
 long long linkml_load_file(const char* path, const char* opts, char** report, char** err);
 long long linkml_load_owl (const char* doc, const char* opts, char** not_imported, char** report, char** err);
-/* load_ossie - same shape */
+/* load_ossie, load_neo4j_ontology - same shape */
 char*     linkml_serialize(long long handle, const char* opts, char** err);
 void      linkml_close    (long long handle);
 void      linkml_free     (char*);

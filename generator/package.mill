@@ -48,11 +48,13 @@ object `package` extends Module, NativeOptional {
         mvn"org.sangria-graphql::sangria:4.2.20",
         mvn"org.scala-lang::scala3-compiler:${v.scala}",
         mvn"io.github.edadma::markdown:${v.markdown}",
+        mvn"org.neo4j.spec.graph:ontology-graph-spec-java:0.14.2",
       )
 
       /** Fetch the linkml-benchmark-schemas datasets: the LinkML schemas in `benchmark_data` that
         * `BenchmarkSchemaSpec` loads, the ontologies in `owl` and `rdfs` that `OwlCorpusSpec`
-        * and `RdfsCorpusSpec` import, and the ones in `ossie` that `OssieCorpusSpec` imports.
+        * and `RdfsCorpusSpec` import, and the ones in `ossie` and `neo4j` for `OssieCorpusSpec` and
+        * `Neo4jOntologyCorpusSpec`.
         */
       def benchmarkSchemas = Task(persistent = true) {
         if Task.offline then Task.fail("Can't fetch linkml-benchmark-schemas offline")
@@ -67,7 +69,7 @@ object `package` extends Module, NativeOptional {
           cwd = cloneDir,
         )
         os.list(Task.dest).foreach(os.remove.all)
-        Seq("benchmark_data", "owl", "rdfs", "ossie")
+        Seq("benchmark_data", "owl", "rdfs", "ossie", "neo4j")
           .map(d => d -> cloneDir / "linkml-benchmark-schemas" / d)
           .filter((_, source) => os.exists(source))
           .foreach((d, source) => os.copy.over(source, Task.dest / d))
@@ -147,7 +149,25 @@ object `package` extends Module, NativeOptional {
         * runs, and only fetched again when [[ossieCommit]] changes.
         */
       def ossieRepo = Task(persistent = true) {
-        val dir = Task.dest
+        checkout(Task.dest, "https://github.com/apache/ossie", ossieCommit, Task.offline)
+        PathRef(Task.dest)
+      }
+
+      /** Tag `release/v0.14.2`, same as the library in [[mvnDeps]]. */
+      def neo4jSpecCommit = "e024e2d015b9c1e014f44f9b82dd8d89853bf0a5"
+
+      /** neo4j/ontology-graph-spec, for `Neo4jOntologyIntegrationSpec`. */
+      def neo4jSpecRepo = Task(persistent = true) {
+        checkout(
+          Task.dest,
+          "https://github.com/neo4j/ontology-graph-spec",
+          neo4jSpecCommit,
+          Task.offline,
+        )
+        PathRef(Task.dest)
+      }
+
+      private def checkout(dir: os.Path, url: String, commit: String, offline: Boolean): Unit = {
         def git(args: String*) =
           os.call("git" +: args, cwd = dir, stdout = os.Inherit, stderr = os.Inherit)
         // Only ask git in a checkout of its own: in an empty folder, git would answer for the
@@ -155,22 +175,17 @@ object `package` extends Module, NativeOptional {
         val head = Option.when(os.exists(dir / ".git"))(
           os.call(("git", "rev-parse", "HEAD"), cwd = dir, check = false).out.trim(),
         )
-        if !head.contains(ossieCommit) then
-          if Task.offline then Task.fail("Can't fetch apache/ossie offline")
+        if !head.contains(commit) then
+          if offline then throw Exception(s"Can't fetch $url offline")
           if head.isEmpty then
             os.list(dir).foreach(os.remove.all)
             git("init", "--quiet")
-            git("remote", "add", "origin", "https://github.com/apache/ossie")
-          git("fetch", "--depth=1", "origin", ossieCommit)
+            git("remote", "add", "origin", url)
+          git("fetch", "--depth=1", "origin", commit)
           git("checkout", "--quiet", "--detach", "FETCH_HEAD")
-        PathRef(dir)
       }
 
-      // Point BenchmarkSchemaSpec, OwlCorpusSpec, RdfsCorpusSpec and OssieCorpusSpec at the
-      // fetched datasets, so they are cloned before the tests run, ErDiagramMermaidSpec at the
-      // Mermaid install, TypeScriptCompileSpec at the TypeScript compiler, OssieIntegrationSpec at
-      // the apache/ossie checkout, ConformanceSpec at the LinkML conformance suite, and the specs
-      // that run Python at the interpreter of `python`.
+      // Paths to the datasets, tools and upstream checkouts that the tests use
       override def forkEnv = super.forkEnv() ++ Map(
         "LINKML_CONFORMANCE_SUITE" -> build.metamodel.conformanceSuite().path.toString,
         "LINKML_BENCHMARK_SCHEMAS" -> (benchmarkSchemas().path / "benchmark_data").toString,
@@ -180,6 +195,8 @@ object `package` extends Module, NativeOptional {
         "LINKML_MERMAID_VALIDATOR" -> mermaidValidator().path.toString,
         "LINKML_TYPESCRIPT_COMPILER" -> typescriptCompiler().path.toString,
         "LINKML_OSSIE_REPO" -> ossieRepo().path.toString,
+        "LINKML_NEO4J_SPEC_REPO" -> neo4jSpecRepo().path.toString,
+        "LINKML_NEO4J_CORPUS" -> (benchmarkSchemas().path / "neo4j").toString,
         "LINKML_TEST_PYTHON" -> python.pythonExe().path.toString,
       ) ++
         // From the shell that runs `./mill`, not from the Mill daemon, which may have been started

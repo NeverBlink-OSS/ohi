@@ -8,6 +8,7 @@ import eu.neverblink.linkml.generator.jsonschema.JsonSchemaGenerator
 import eu.neverblink.linkml.generator.pydantic.PydanticGenerator
 import eu.neverblink.linkml.generator.typescript.TypeScriptGenerator
 import eu.neverblink.linkml.generator.linkml.LinkMlGenerator
+import eu.neverblink.linkml.generator.neo4j.{Neo4jOntologyGenerator, Neo4jOntologyImporter}
 import eu.neverblink.linkml.generator.ossie.{OssieGenerator, OssieImporter}
 import eu.neverblink.linkml.generator.owl.{OwlGenerator, OwlImporter}
 import eu.neverblink.linkml.generator.jsonldcontext.JsonLdContextGenerator
@@ -72,7 +73,8 @@ object LinkMlNativeApi {
     *     options of loading, linting and the importers are in snake case too.
     *   - 5: added `linkml_load_ossie`, `linkml_load_owl` and `linkml_serialize`.
     *   - 6: any thread can call the library. `linkml_init_threads` does nothing.
-    *   - 7: added `linkml_jsonld_context_with_warnings`.
+    *   - 7: added `linkml_jsonld_context_with_warnings`, `linkml_neo4j_ontology`,
+    *     `linkml_neo4j_ontology_with_warnings` and `linkml_load_neo4j_ontology`.
     */
   final val abiVersion: Int = 7
 
@@ -148,6 +150,10 @@ object LinkMlNativeApi {
   /** Import an OWL ontology, in Turtle or N-Triples, and load the LinkML schema it describes. */
   def loadOwl(ontology: String, optionsJson: String): Loaded =
     loadImported(OwlImporter(), ontology, Options.loadOwl(optionsJson))
+
+  /** Import a Neo4j Ontology Graph Specification model and load the LinkML schema it describes. */
+  def loadNeo4jOntology(model: String, optionsJson: String): Loaded =
+    loadImported(Neo4jOntologyImporter(), model, Options.loadNeo4jOntology(optionsJson))
 
   /** The schema as it was loaded, without its imports merged in, as YAML or JSON depending on the
     * `format` option.
@@ -249,6 +255,20 @@ object LinkMlNativeApi {
   /** The LinkML schema an Apache Ossie ontology describes. */
   def fromOssie(ontology: String, optionsJson: String, out: OutputStream): Unit =
     imported(OssieImporter(), ontology, Options.fromOssie(optionsJson), out)
+
+  /** A Neo4j ontology model, as YAML or JSON depending on the `format` option. */
+  def neo4jOntology(handle: Long, optionsJson: String, out: OutputStream): Unit = {
+    given SchemaView = view(handle)
+    Neo4jOntologyGenerator().writeTo(out, Options.neo4jOntology(optionsJson))
+  }
+
+  /** Writes the model, and returns what it could not express as a JSON array. */
+  def neo4jOntologyWithWarnings(handle: Long, optionsJson: String, out: OutputStream): String = {
+    given SchemaView = view(handle)
+    warningsJson(
+      Neo4jOntologyGenerator().writeWithWarnings(out, Options.neo4jOntology(optionsJson)),
+    )
+  }
 
   /** An OWL ontology, as Turtle or N-Triples depending on the `format` option. */
   def owl(handle: Long, optionsJson: String, out: OutputStream): Unit = {

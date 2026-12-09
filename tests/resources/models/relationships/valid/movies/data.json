@@ -1,0 +1,17 @@
+{
+  "people": [
+    {
+      "id": "keanu",
+      "name": "Keanu Reeves",
+      "born": 1964,
+      "reviews": [{"movie": "matrix", "rating": 5, "summary": "Still holds up"}]
+    },
+    {"id": "lana", "name": "Lana Wachowski", "directed": ["matrix"]}
+  ],
+  "movies": [{"id": "matrix", "title": "The Matrix", "genre": "drama", "directors": ["lana"]}],
+  "awards": [{"id": "saturn", "name": "Saturn Award"}],
+  "acted_in": [{"actor": "keanu", "film": "matrix", "roles": ["Neo"]}],
+  "credits": [{"person": "lana", "credit_type": "WROTE", "movie": "matrix"}],
+  "friendships": [{"friends": ["keanu", "lana"], "since": "1998-01-01"}],
+  "nominations": [{"nominee": "keanu", "film": "matrix", "award": "saturn", "year": 2000}]
+}

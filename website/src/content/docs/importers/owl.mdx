@@ -58,6 +58,7 @@ The importer also reads vocabularies written in plain RDFS, such as DC terms or 
 | `owl:disjointWith`, `owl:AllDisjointClasses`                | `disjoint_with`, `children_are_mutually_disjoint`                                                                  |
 | `owl:disjointUnionOf`                                       | `abstract: true` and `children_are_mutually_disjoint: true`, with the members as `is_a` children                    |
 | `owl:hasKey`                                                | `unique_keys`. A key of one required, single-valued data property is the class's `identifier` instead, unless an ancestor has a key |
+| `linkml:represents_relationship` on a class, and `linkml:relational_role`, `linkml:key`, `linkml:inlined`, `linkml:inlined_as_list` on a restriction | the same metaslots on the class and its slot. The [OWL generator](/docs/generators/owl/) writes these annotations |
 | object or data property                                     | slot, snake_cased, with `slot_uri`                                                                                  |
 | annotation property of the ontology's own that it describes | slot with `implements: [owl:AnnotationProperty]`                                                                    |
 | `rdfs:range`                                                | `range`, `any_of` for a union, `Any` (from `linkml:extended_types`) when there is none or when it mixes classes and datatypes |

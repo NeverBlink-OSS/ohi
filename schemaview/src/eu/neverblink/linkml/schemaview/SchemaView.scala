@@ -109,6 +109,39 @@ final case class SchemaView(schemas: Seq[SchemaDefinition]) extends ReferenceRes
     children
   }
 
+  /** Slots by the classes in their range, including `any_of` and `exactly_one_of`. An inherited
+    * slot is listed for each class that has it.
+    */
+  lazy val slotsWithRange
+      : collection.Map[String, collection.Seq[AttributeView & ClassAttributeView]] = {
+    val result =
+      mutable.LinkedHashMap.empty[String, mutable.ArrayBuffer[AttributeView & ClassAttributeView]]
+    sortedClasses.foreach { cv =>
+      cv.sortedAttributeViews.foreach { av =>
+        val ranges = if av.rangeAlternatives.isEmpty then Seq(av) else av.rangeAlternatives
+        ranges.foreach {
+          case c: (AttributeView & ClassAttributeView) =>
+            result.getOrElseUpdate(c.classView.name, mutable.ArrayBuffer.empty).addOne(c)
+          case _ =>
+        }
+      }
+    }
+    result
+  }
+
+  /** Relationship classes that a slot refers to, or that a role of another relationship holds. */
+  lazy val referencedRelationships: Set[String] =
+    slotsWithRange.iterator.collect {
+      case (name, slots) if classes.get(name).exists(_.representsRelationship) && slots.exists {
+            case _: ClassReferenceAttributeView => true
+            case av: ClassInlineAttributeView =>
+              av.definingClassView.relationshipShape.exists(s =>
+                !s.properties.exists(_.slotView.name == av.slotView.name),
+              )
+          } =>
+        name
+    }.toSet
+
   /** Whether the element named `name` is the element named `ancestor`, or is derived from it: a
     * class with it among its ancestors, or a type with it among its `typeof` ancestors.
     *

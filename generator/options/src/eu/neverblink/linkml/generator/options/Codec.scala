@@ -22,6 +22,7 @@ object Codec {
   given LinkmlYamlDecoder[ErDiagramGeneratorOptions] = LinkmlYamlCodec.derivedDecoder
   given LinkmlYamlDecoder[DocsGeneratorOptions] = LinkmlYamlCodec.derivedDecoder
   given LinkmlYamlDecoder[OssieGeneratorOptions] = LinkmlYamlCodec.derivedDecoder
+  given LinkmlYamlDecoder[Neo4jOntologyGeneratorOptions] = LinkmlYamlCodec.derivedDecoder
   given LinkmlYamlDecoder[StatsGeneratorOptions] = LinkmlYamlCodec.derivedDecoder
   given LinkmlYamlDecoder[OwlGeneratorOptions] = LinkmlYamlCodec.derivedDecoder
   given LinkmlYamlDecoder[ScalaGeneratorOptions] = LinkmlYamlCodec.derivedDecoder
@@ -30,5 +31,6 @@ object Codec {
   given LinkmlYamlDecoder[TranslationGeneratorOptions] = LinkmlYamlCodec.derivedDecoder
   given LinkmlYamlDecoder[OssieImporterOptions] = LinkmlYamlCodec.derivedDecoder
   given LinkmlYamlDecoder[OwlImporterOptions] = LinkmlYamlCodec.derivedDecoder
+  given LinkmlYamlDecoder[Neo4jOntologyImporterOptions] = LinkmlYamlCodec.derivedDecoder
   given LinkmlYamlDecoder[SerializeOptions] = LinkmlYamlCodec.derivedDecoder
 }

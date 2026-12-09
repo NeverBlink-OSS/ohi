@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator
 
+import eu.neverblink.linkml.schemaview.Case
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
 
@@ -100,6 +101,13 @@ class BindingCoverageSpec extends AnyWordSpec, Matchers {
     os.list(root / "model" / "converter" / "generator")
       .count(p => "(?m)^    extensions:\\n      warns: true$".r.findFirstIn(os.read(p)).nonEmpty)
 
+  /** The importers with the `writes_text` extension, which the bindings also have as a deprecated
+    * function that returns the schema as text.
+    */
+  private def textImporters(root: os.Path): Int =
+    os.list(root / "model" / "converter" / "importer")
+      .count(p => "(?m)^      writes_text: true$".r.findFirstIn(os.read(p)).nonEmpty)
+
   /** The functions without a page on the docs site that shows their examples and options, which
     * `website/src/content/docs/<kind>s/<name>.mdx` does with `<Usage name="<function>" />`.
     */
@@ -197,10 +205,11 @@ class BindingCoverageSpec extends AnyWordSpec, Matchers {
           "LinkMlCGenerators.scala",
       )
       // Generated from the options schema, so this catches a stale checked-in copy. An importer
-      // has two: itself and its loader. A generator with `warns` has two too.
+      // has its loader, and one with `writes_text` itself too. A generator with `warns` has two.
       val exported = "@exported\\(\"(\\w+)\"\\)".r.findAllMatchIn(generated).size
       withClue("run ./mill-native nativelib.bindings and commit the result: ")(
-        exported shouldBe generators(root).size + warningGenerators(root) + 2 * importers(root).size,
+        exported shouldBe generators(root).size + warningGenerators(root) +
+          importers(root).size + textImporters(root),
       )
     }
 
@@ -276,18 +285,6 @@ class BindingCoverageSpec extends AnyWordSpec, Matchers {
       )(missing shouldBe empty)
     }
 
-    "be exposed by the JavaScript facade" in {
-      val root = repoRoot.getOrElse(cancel("MILL_WORKSPACE_ROOT is not set"))
-      val facade = os.read(
-        root / "generator" / "src-js" / "eu" / "neverblink" / "linkml" / "js" / "LinkMlJsApi.scala",
-      )
-      val missing =
-        importers(root).filterNot(n => facade.contains(s"def from${n.stripSuffix("Importer")}("))
-      withClue("add a method to LinkMlJsApi in LinkMlJsApi.scala, then run ./mill ui.types: ")(
-        missing shouldBe empty,
-      )
-    }
-
     "have a loader in every binding" in {
       val root = repoRoot.getOrElse(cancel("MILL_WORKSPACE_ROOT is not set"))
       val facade = os.read(
@@ -297,8 +294,8 @@ class BindingCoverageSpec extends AnyWordSpec, Matchers {
       val symbols = exportedSymbols(root)
       val missing = importers(root).map(_.stripSuffix("Importer")).filterNot { name =>
         facade.contains(s"def loadFrom$name(") &&
-        python.contains(s"def load_${name.toLowerCase}(") &&
-        symbols(s"linkml_load_${name.toLowerCase}")
+        python.contains(s"def load_${Case.base(name)}(") &&
+        symbols(s"linkml_load_${Case.base(name)}")
       }
       withClue(
         "add a loadFrom method to LinkMlJsApi in LinkMlJsApi.scala, then run " +

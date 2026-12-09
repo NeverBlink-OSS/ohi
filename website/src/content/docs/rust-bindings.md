@@ -43,7 +43,7 @@ for issue in schema.issues(Some(Severity::Warning)) {
 The API follows the [Python bindings](/docs/python-bindings/#the-api):
 
 - `load_file`, `load_string` and `load_path` load a schema.
-- `load_owl` and `load_ossie` import an ontology.
+- `load_owl`, `load_ossie` and `load_neo4j_ontology` import an ontology.
 - Each generator is a method of `Schema` that takes its own options struct, such as `JsonSchemaGeneratorOptions`.
 - The option structs are made by the [Rust generator](/docs/generators/rust/) from [`model/converter`](https://github.com/NeverBlink-OSS/ohi/tree/main/model/converter), in the module `ohi_linkml::options`. Their `Default` has the defaults of the options, and they load and dump with serde, such as an `OwlImportConfig` from its YAML.
 - Generators that write several files return a `BTreeMap` of file name to content.

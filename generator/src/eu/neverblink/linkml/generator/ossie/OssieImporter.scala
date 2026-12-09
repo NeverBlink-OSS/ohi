@@ -2,6 +2,7 @@ package eu.neverblink.linkml.generator.ossie
 
 import eu.neverblink.linkml.generator.options.OssieImporterOptions
 import eu.neverblink.linkml.generator.{ImportWarnings, SchemaImporter}
+import eu.neverblink.linkml.generator.util.RelationshipClass
 import eu.neverblink.linkml.generator.SchemaImporter.Result
 import eu.neverblink.linkml.generator.importwarnings.*
 import eu.neverblink.linkml.generator.ossie.expression.*
@@ -23,6 +24,7 @@ import org.virtuslab.yaml.{Node, NodeOps, parseYaml}
 import java.io.InputStream
 
 import scala.collection.immutable.VectorMap
+import scala.collection.mutable
 
 /** Reads an Apache Ossie (incubating) ontology and produces a LinkML schema.
   *
@@ -192,7 +194,10 @@ object OssieImporter {
         warn(OntologyMapping(mappingName = name.getOrElse("(no name)")))
       }
       // Ranks keep the order of the concepts, which would otherwise be by name.
-      val classes = entityTypes.zipWithIndex.map((c, i) => classOf(c, i + 1))
+      val entityClasses = entityTypes.zipWithIndex.map((c, i) => classOf(c, i + 1))
+      val classes = entityClasses ++ relationshipClasses.zipWithIndex.map((c, i) =>
+        c.copy(rank = Some(entityClasses.size + i + 1)),
+      )
       // Only a range can refer to Any, and the class is declared only when one does.
       val any = Option.when(
         classes.exists(_.attributes.values.exists(_.range.contains(Reference(anyClass)))) &&
@@ -331,13 +336,10 @@ object OssieImporter {
     ): (String, SlotDefinition) = {
       val name = Case.base(relationship.name)
       val owner = s"$conceptName.${relationship.name}"
-      // We don't support multi-role relationships yet, so we only look at the first one.
-      // TODO: consider synthesizing a LinkML class for the relationship and using it as the range.
-      val role = relationship.roles.headOption
-      relationship.roles.drop(1).foreach { r =>
-        warn(ExtraRole(owner = owner, role = r.ref))
-      }
       notRead(owner, relationship.derivedBy)
+      if relationship.roles.sizeIs > 1 then
+        return name -> heldRelationship(owner, className, relationship, required, rank)
+      val role = relationship.roles.headOption
       val constraints = constraintsOf(
         owner,
         role.fold(Ref(""))(r => Ref(r.ref)),
@@ -378,6 +380,52 @@ object OssieImporter {
         minimumLength = constraints.minimumLength,
         maximumLength = constraints.maximumLength,
         pattern = constraints.pattern,
+      )
+    }
+
+    private val relationshipClasses = mutable.ArrayBuffer.empty[ClassDefinition]
+
+    /** Adds a class with a slot for each role, and returns the slot that holds it. The last role is
+      * the object. A `ManyToOne` with two roles is a dictionary keyed by the first.
+      */
+    private def heldRelationship(
+        owner: String,
+        className: String,
+        relationship: Relationship,
+        required: Boolean,
+        rank: Int,
+    ): SlotDefinition = {
+      val name = Case.base(relationship.name)
+      relationship.requires.foreach(cannotExpress(owner, _))
+      val keyed =
+        relationship.multiplicity.contains(Multiplicity.ManyToOne) && relationship.roles.sizeIs == 2
+      if !keyed then
+        relationship.multiplicity.foreach(m =>
+          warn(NaryMultiplicity(owner = owner, multiplicity = m.toString)),
+        )
+      val taken = mutable.Set.empty[String]
+      val ends = relationship.roles.zipWithIndex.map { (r, i) =>
+        val base = Case.base(r.name.getOrElse(r.concept))
+        val slot =
+          Iterator.from(1).map(n => if n == 1 then base else s"${base}_$n").find(taken.add).get
+        val role = if i == relationship.roles.size - 1 then RelationalRoleEnum.Object
+        else RelationalRoleEnum.OtherRole
+        RelationshipClass.end(slot, rangeOf(r.concept), role)
+          .copy(alias = r.name.filter(_ != slot), key = keyed && i == 0)
+      }
+      val names = elementNames.values.toSet ++ relationshipClasses.map(_.name)
+      val base = RelationshipClass.nameOf(className, name)
+      val cls = Iterator.from(1).map(n => if n == 1 then base else s"$base$n").find(!names(_)).get
+      relationshipClasses += RelationshipClass(cls, ends, ranked = true).copy(
+        aliases = relationship.verbalizes.map(v => PlainText(Verbalization.plain(v))),
+      )
+      RelationshipClass.held(name, cls, multivalued = true, asList = !keyed).copy(
+        rank = Some(rank),
+        alias = Option.when(name != relationship.name)(relationship.name),
+        slotUri = Some(relationship.iri.map(uriOf).getOrElse(Uri(s"$namespace$className.$name"))),
+        domain = Some(Reference(className)),
+        description = relationship.description.map(PlainText.apply),
+        required = required,
       )
     }
 

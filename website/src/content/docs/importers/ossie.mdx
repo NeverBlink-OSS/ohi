@@ -66,12 +66,18 @@ By default, the importer invents an identifier for the LinkML schema as `https:/
 | `iri`                  | `slot_uri`. Without one, the schema's namespace followed by `Class.slot`, such as `ex:Person.name`. See [IRIs](#iris). |
 | `verbalizes`           | The phrase of the first becomes the slot `title`, unless it is just the space-cased name. The others go into `aliases`, and so does the first when it goes on after the second concept, such as `{Aircraft} has {Integer} seats`. |
 | `description`          | `description`                                                                                        |
-| `roles`                | The first role's concept is the range. Any others are dropped. A relationship without roles is a single `boolean` slot. |
+| `roles`                | The role's concept is the range. A relationship without roles is a single `boolean` slot. For one with several roles, see [Relationships with several roles](#relationships-with-several-roles). |
 | `multiplicity`         | Absent → `multivalued: true`.                                                                        |
 | `requires`             | `minimum_value`, `maximum_value`, `minimum_length`, `maximum_length` and `pattern`, from expressions over the role. |
 | *(relationship order)* | `rank`                                                                                               |
 
 `derived_by` is not read.
+
+### Relationships with several roles
+
+A relationship with several roles, such as `{Flight} at {DateTime} registers {DegreesLongitude}`, becomes a class with `represents_relationship`, named after the concept and the relationship, such as `FlightRegistersLongitudeSeries`. The concept is the subject and holds the instances in a slot named after the relationship. The class has a slot for each role, named after the role or its concept. The last role is the `OBJECT`, and the others are `OTHER_ROLE`. The verbalizations, without braces, become its `aliases`.
+
+A `ManyToOne` relationship with two roles is a dictionary keyed by the first role. Other multiplicities are not read.
 
 ### Ranges
 

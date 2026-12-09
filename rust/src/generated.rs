@@ -23,6 +23,8 @@ pub use crate::options::JsonLdContextGeneratorOptions;
 pub use crate::options::JsonOutputFormat;
 pub use crate::options::JsonSchemaGeneratorOptions;
 pub use crate::options::LinkMlGeneratorOptions;
+pub use crate::options::Neo4jOntologyGeneratorOptions;
+pub use crate::options::Neo4jOntologyImporterOptions;
 pub use crate::options::OssieGeneratorOptions;
 pub use crate::options::OssieImporterOptions;
 pub use crate::options::OwlGeneratorOptions;
@@ -99,6 +101,13 @@ impl Schema {
         self.document("linkml_linkml", options)
     }
 
+    /// Generate a Neo4j Ontology Graph Specification model, serialized as YAML or JSON. Classes
+    /// become nodes, slots become properties and relationships, and classes with
+    /// `represents_relationship` become relationships with properties.
+    pub fn neo4j_ontology(&self, options: &Neo4jOntologyGeneratorOptions) -> Result<String> {
+        self.document("linkml_neo4j_ontology", options)
+    }
+
     /// Generate an Apache Ossie ontology, serialized as YAML or JSON. Classes become entity types,
     /// enums and named types become value types, and slots become relationships.
     pub fn ossie(&self, options: &OssieGeneratorOptions) -> Result<String> {
@@ -167,10 +176,36 @@ impl Schema {
     ) -> Result<GeneratedDocument> {
         self.document_with_warnings("linkml_jsonld_context_with_warnings", options)
     }
+
+    /// Like [`Schema::neo4j_ontology`], and also returns what it could not express.
+    pub fn neo4j_ontology_with_warnings(
+        &self,
+        options: &Neo4jOntologyGeneratorOptions,
+    ) -> Result<GeneratedDocument> {
+        self.document_with_warnings("linkml_neo4j_ontology_with_warnings", options)
+    }
 }
 
 /// The options of an importer that only shape the text of a schema, which a loader ignores.
 const TEXT_OPTIONS: &[&str] = &["format", "full_uris"];
+
+/// Read a Neo4j Ontology Graph Specification model, as YAML or JSON, and produce the LinkML schema
+/// it describes. The opposite of the `neo4j_ontology` generator.
+///
+/// Loads the schema it describes. [`Schema::not_imported`] says what could not be imported. The
+/// options `format` and `full_uris` only shape the text of a schema, so they are ignored here: pass
+/// them to [`Schema::serialize`].
+pub fn load_neo4j_ontology(
+    document: &str,
+    options: &Neo4jOntologyImporterOptions,
+) -> Result<Schema> {
+    crate::load_imported(
+        "linkml_load_neo4j_ontology",
+        document,
+        options,
+        TEXT_OPTIONS,
+    )
+}
 
 /// Read an Apache Ossie ontology, as YAML or JSON, and produce the LinkML schema it describes. The
 /// opposite of `ossie`.

@@ -32,11 +32,13 @@ object Snippets {
 
   val generatorInput = "prov-o.linkml.yaml"
 
-  /** The file that `ohi get w3c/prov-o` saves for each importer, and the `--format` that picks it.
+  /** The input file of each importer, and the `--format` of `ohi get w3c/prov-o` for it. The hub
+    * has no Neo4j format.
     */
-  private val importerInputs = Map(
-    "from_owl" -> (format = "owl-turtle", file = "prov-o.ttl"),
-    "from_ossie" -> (format = "ossie-yaml", file = "prov-o.ossie.yaml"),
+  private val importerInputs: Map[String, (format: Option[String], file: String)] = Map(
+    "from_owl" -> (format = Some("owl-turtle"), file = "prov-o.ttl"),
+    "from_ossie" -> (format = Some("ossie-yaml"), file = "prov-o.ossie.yaml"),
+    "from_neo4j_ontology" -> (format = None, file = "prov-o.neo4j.yaml"),
   )
 
   /** Where the command line example writes. Stdout for the converters not here. */
@@ -53,12 +55,17 @@ object Snippets {
     "er_diagram" -> "prov-o.mmd",
     "docs" -> "prov-o.md",
     "ossie" -> "prov-o.ossie.json",
+    "neo4j_ontology" -> "prov-o.neo4j.json",
     "owl" -> "prov-o.owl.ttl",
     "scala" -> "src/org/example/prov/",
     "translation" -> "prov-o.translation.json",
     "from_owl" -> "prov.yaml",
     "from_ossie" -> "prov.yaml",
+    "from_neo4j_ontology" -> "prov.yaml",
   )
+
+  /** Packages that differ from the options name. */
+  private val scalaPackages = Map("neo4j_ontology" -> "neo4j", "from_neo4j_ontology" -> "neo4j")
 
   /** The input file of a converter. */
   def input(function: ConverterFunction): String =
@@ -86,9 +93,10 @@ object Snippets {
   private type Examples = Seq[(OptionField, String)]
 
   private def cli(function: ConverterFunction, examples: Examples): Snippet = {
-    val get = if function.isImporter then
-      s"ohi get w3c/prov-o --format ${importerInputs(function.name).format}"
-    else "ohi get w3c/prov-o"
+    val get =
+      if function.isImporter then
+        importerInputs(function.name).format.map(f => s"ohi get w3c/prov-o --format $f")
+      else Some("ohi get w3c/prov-o")
     val flags = examples.map { (f, value) =>
       if !f.onCli then sys.error(s"Option ${f.name} of ${function.name} is not on the command line")
       if f.valueType == "Boolean" then if value == "true" then f.cliFlag else s"${f.cliFlag}=false"
@@ -100,7 +108,7 @@ object Snippets {
     val lines =
       if command.length + rest.length + 1 <= Code.maxLine then Seq(s"$command $rest")
       else Seq(s"$command \\", s"  $rest")
-    Snippet(Sdk.Cli, Nil, (get +: lines).mkString("\n"), "")
+    Snippet(Sdk.Cli, Nil, (get.toSeq ++ lines).mkString("\n"), "")
   }
 
   private def python(function: ConverterFunction, examples: Examples): Snippet = {
@@ -205,7 +213,8 @@ object Snippets {
     val c = function.options
     val pkg = c.scalaName.stripSuffix("GeneratorOptions").stripSuffix("ImporterOptions").toLowerCase
     // A package named `java` would hide the JDK's `java` package from the code around it
-    val scalaPackage = if pkg == "java" then "javagen" else pkg
+    val scalaPackage =
+      scalaPackages.getOrElse(function.name, if pkg == "java" then "javagen" else pkg)
     val className = c.scalaName.stripSuffix("Options")
     val args = examples.map((f, value) => s"${f.scalaName} = ${scalaValue(f, value, schema)}")
     val enums = examples.collect { case (f, _) if f.isEnum => f.valueType }
@@ -264,13 +273,18 @@ object Snippets {
   private def rust(function: ConverterFunction, examples: Examples): Snippet = {
 
     /** `&Default::default()`, or a struct literal with the examples. */
-    def options(name: String, examples: Examples) =
+    def options(name: String, examples: Examples, fields: Int) =
       if examples.isEmpty then "&Default::default()"
       else
         examples.map((f, value) =>
           s"    ${RustRenamer.slotName(f.attribute.slotView)}: " +
             s"${rustValue(f, value)},\n",
-        ).mkString(s"&$name {\n", "", "    ..Default::default()\n}")
+        ).mkString(
+          s"&$name {\n",
+          "",
+          (if examples.sizeIs < fields then "    ..Default::default()\n" else "") + "}",
+        )
+    val fields = function.options.fields.size
     def call(start: String, args: Seq[String], options: String) =
       s"$start(${(args :+ options).mkString(", ")})?;"
     val enums = examples.flatMap((f, _) => rustEnum(f))
@@ -278,10 +292,11 @@ object Snippets {
       val (load, text) = byStep(examples)
       val loader = function.loader.get
       val struct = RustRenamer.className(function.options.cv)
+      val serializeOptions = options("SerializeOptions", text, SchemaImporter.textOptions.size)
       val body =
         s"""let document = std::fs::read_to_string("${input(function)}")?;
-           |${call(s"let schema = ${loader.name}", Seq("&document"), options(struct, load))}
-           |${call("let output = schema.serialize", Nil, options("SerializeOptions", text))}"""
+           |${call(s"let schema = ${loader.name}", Seq("&document"), options(struct, load, fields))}
+           |${call("let output = schema.serialize", Nil, serializeOptions)}"""
           .stripMargin
       val types = Option.when(load.nonEmpty)(struct).toSeq ++
         Option.when(text.nonEmpty)("SerializeOptions") ++ enums
@@ -291,7 +306,11 @@ object Snippets {
       val result = resultName(function)
       val body =
         s"""let schema = load_file("$generatorInput", &Default::default())?;
-           |${call(s"let $result = schema.${function.name}", Nil, options(struct, examples))}"""
+           |${call(
+            s"let $result = schema.${function.name}",
+            Nil,
+            options(struct, examples, fields),
+          )}"""
           .stripMargin
       val types = Option.when(examples.nonEmpty)(struct).toSeq ++ enums
       Snippet(Sdk.Rust, Seq(rustUse("load_file" +: types)), body, result)

@@ -20,7 +20,7 @@ const sidebar = [
     items: [
       'generators',
       { label: 'Schemas', items: ['generators/json-schema', 'generators/graphql', 'generators/frictionless', 'generators/shacl', 'generators/jsonld-context'] },
-      { label: 'Ontologies', items: ['generators/owl', 'generators/rdfs', 'generators/ossie'] },
+      { label: 'Ontologies', items: ['generators/owl', 'generators/rdfs', 'generators/ossie', 'generators/neo4j-ontology'] },
       { label: 'Code', items: ['generators/pydantic', 'generators/typescript', 'generators/java', 'generators/rust', 'generators/scala'] },
       { label: 'Docs', items: ['generators/docs', 'generators/er-diagram'] },
       { label: 'Schema tools', items: ['generators/linkml', 'generators/stats', 'generators/translation'] },
@@ -28,7 +28,7 @@ const sidebar = [
       'tree-root-as',
     ],
   },
-  { label: 'Importers', items: ['importers', 'importers/owl', 'importers/ossie'] },
+  { label: 'Importers', items: ['importers', 'importers/owl', 'importers/ossie', 'importers/neo4j-ontology'] },
   { label: 'Schemas', items: ['validation', 'curies', 'import-maps', 'slot-usage-inheritance'] },
   { label: 'Using ohi LinkML', items: ['python-bindings', 'rust-bindings', 'verifying-downloads'] },
   {
