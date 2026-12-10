@@ -25,7 +25,18 @@ The release carries several binaries, so `matching` picks the `ohi` asset and `e
 installed command. This installs the newest release and writes the exact version it resolved
 into `mise.toml`. Everyone who runs `mise install` in that repo then gets byte-identical tooling.
 
-## Option 2 — the install script
+## Option 2 — Homebrew
+
+For a user-level install on macOS or Linux, if the user already has [Homebrew](https://brew.sh/):
+
+```shell
+brew install neverblink-oss/tap/ohi
+```
+
+`brew upgrade ohi` updates it. The formula is in
+[NeverBlink-OSS/homebrew-tap](https://github.com/NeverBlink-OSS/homebrew-tap).
+
+## Option 3 — the install script
 
 For a user-level install on Linux, macOS or Windows. Download and read it first:
 
@@ -55,7 +66,7 @@ variables:
 Sourcing it instead (`. <(curl -sSfL https://ohi.dev/install.sh)`) also puts the directory on the current shell's PATH,
 at the cost of not being able to read the script first. `install.sh` works with Git Bash, MSYS2, Cygwin and WSL. For PowerShell use `install.ps1`.
 
-## Option 3 — manual download, verified
+## Option 4 — manual download, verified
 
 Assets are at
 <https://github.com/NeverBlink-OSS/ohi/releases/latest>: `ohi-linux-x86_64`,
@@ -72,7 +83,7 @@ For v0.17.2 and older, use `--repo NeverBlink-OSS/linkml-scala` instead.
 Full verification procedure, including checksums and the Maven and npm channels:
 [Verifying downloads](https://linkml.ohi.dev/docs/verifying-downloads/).
 
-## Option 4 — no install at all
+## Option 5 — no install at all
 
 - **[Web playground](https://linkml.ohi.dev/playground)** — same engine, in the browser.
   Good for a one-off question or when the user cannot install software.

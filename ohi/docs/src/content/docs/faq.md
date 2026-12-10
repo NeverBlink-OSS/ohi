@@ -68,16 +68,16 @@ schemas. ohi LinkML was formerly called LinkML-Scala and has its own docs at
 
 On macOS, Linux, or Windows with Git Bash or WSL, run
 `. <(curl -sSfL https://ohi.dev/install.sh)`. In PowerShell, run
-`irm https://ohi.dev/install.ps1 | iex`. Then run `ohi version` to check that it worked.
-[Install ohi](/docs/getting-started/install/) covers other ways to install, such as mise, a
-manual download or the Java JAR.
+`irm https://ohi.dev/install.ps1 | iex`. With Homebrew, run `brew install neverblink-oss/tap/ohi`.
+Then run `ohi version` to check that it worked. [Install ohi](/docs/getting-started/install/)
+covers other ways to install, such as mise, a manual download or the Java JAR.
 
 ### How do I update ohi?
 
 If you installed ohi with the install command, run it again. It downloads the latest release,
-checks its checksum and replaces your current `ohi`. If your scripts or code depend on ohi's
-commands, read the [release notes](https://github.com/NeverBlink-OSS/ohi/releases) before you
-update.
+checks its checksum and replaces your current `ohi`. If you installed it with Homebrew, run
+`brew upgrade ohi`. If your scripts or code depend on ohi's commands, read the
+[release notes](https://github.com/NeverBlink-OSS/ohi/releases) before you update.
 
 ### How do I download an ontology?
 
