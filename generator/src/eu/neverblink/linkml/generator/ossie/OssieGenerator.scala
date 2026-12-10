@@ -124,13 +124,17 @@ class OssieGenerator(using sv: SchemaView)
       .flatMap(ext => parseYaml(ext.extensionValue.toString).toOption)
 
   override def serialize(options: OssieGeneratorOptions = OssieGeneratorOptions()): String =
-    JsonUtil.write(OssieOntology.codec.encode(generate(options)), options.format)
+    JsonUtil.write(OssieOntology.encode(generate(options), options.ossieVersion), options.format)
 
   override def writeTo(
       out: OutputStream,
       options: OssieGeneratorOptions = OssieGeneratorOptions(),
   ): Unit =
-    JsonUtil.write(OssieOntology.codec.encode(generate(options)), options.format, out)
+    JsonUtil.write(
+      OssieOntology.encode(generate(options), options.ossieVersion),
+      options.format,
+      out,
+    )
 
   /** A class, plus the relationships it declares rather than inherits. */
   private def classConcept(

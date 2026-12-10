@@ -108,7 +108,7 @@ object LinkMlCGenerators {
 
   /** Generate an Apache Ossie ontology, serialized as YAML or JSON. Classes become entity types,
     * enums and named types become value types, and slots become relationships. Options: `format`,
-    * `metadata_language`, `pruning_mode`, `tree_root`.
+    * `metadata_language`, `ossie_version`, `pruning_mode`, `tree_root`.
     */
   @exported("linkml_ossie")
   def ossie(handle: CLongLong, options: CString, error: Ptr[CString]): CString =
