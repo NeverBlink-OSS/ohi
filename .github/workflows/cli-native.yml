@@ -36,10 +36,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # macOS only for releases
         os: >-
-          ${{ fromJSON(github.event_name == 'pull_request'
-          && '["blacksmith-6vcpu-macos-latest", "ubuntu-22.04", "windows-latest"]'
-          || '["blacksmith-6vcpu-macos-latest", "macos-26-intel", "ubuntu-22.04", "ubuntu-22.04-arm", "windows-latest"]') }}
+          ${{ fromJSON(startsWith(github.ref, 'refs/tags/')
+          && '["blacksmith-6vcpu-macos-latest", "macos-26-intel", "ubuntu-22.04", "ubuntu-22.04-arm", "windows-latest"]'
+          || github.event_name == 'pull_request'
+          && '["ubuntu-22.04", "windows-latest"]'
+          || '["ubuntu-22.04", "ubuntu-22.04-arm", "windows-latest"]') }}
     env:
       # The launcher for this OS. ./mill only supports Linux and macOS.
       MILL: ${{ startsWith(matrix.os, 'windows') && './mill.bat' || './mill' }}
