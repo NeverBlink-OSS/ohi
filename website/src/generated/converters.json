@@ -2782,11 +2782,11 @@
       "values": [
         {
           "name": "v0_3_0_dev0",
-          "description": "The concepts are under `ontology`, and each concept gives its name in `concept`."
+          "description": "The concepts are under `ontology`, and each concept has its name in `concept`."
         },
         {
           "name": "v0_3_0_dev0_2",
-          "description": "The concepts are under `concepts`, and each concept gives its name in `name`, as in apache/ossie#850."
+          "description": "The concepts are under `concepts`, and each concept has its name in `name`. See: apache/ossie#850."
         }
       ]
     },

@@ -505,10 +505,10 @@ impl core::fmt::Display for NameStyle {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[derive(Serialize, Deserialize)]
 pub enum OssieVersion {
-    /// The concepts are under `ontology`, and each concept gives its name in `concept`.
+    /// The concepts are under `ontology`, and each concept has its name in `concept`.
     #[serde(rename = "v0_3_0_dev0")]
     V0_3_0Dev0,
-    /// The concepts are under `concepts`, and each concept gives its name in `name`, as in apache/ossie#850.
+    /// The concepts are under `concepts`, and each concept has its name in `name`. See: apache/ossie#850.
     #[serde(rename = "v0_3_0_dev0_2")]
     V0_3_0Dev0_2,
 }

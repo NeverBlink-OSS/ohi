@@ -16,7 +16,7 @@ final case class OssieCliOptions(
     )
     metadataLanguage: String = "en",
     @HelpMessage(
-      "The version of the Ossie ontology spec to write. `v0_3_0_dev0`: The concepts are under `ontology`, and each concept gives its name in `concept`. `v0_3_0_dev0_2`: The concepts are under `concepts`, and each concept gives its name in `name`, as in apache/ossie#850. Default: v0_3_0_dev0",
+      "The version of the Ossie ontology spec to write. `v0_3_0_dev0`: The concepts are under `ontology`, and each concept has its name in `concept`. `v0_3_0_dev0_2`: The concepts are under `concepts`, and each concept has its name in `name`. See: apache/ossie#850. Default: v0_3_0_dev0",
     )
     ossieVersion: OssieVersion = OssieVersion.V0_3_0Dev0,
     @HelpMessage(

@@ -15,14 +15,14 @@ sealed abstract class OssieVersion derives Stringify
 
 object OssieVersion {
 
-  /** The concepts are under `ontology`, and each concept gives its name in `concept`.
+  /** The concepts are under `ontology`, and each concept has its name in `concept`.
     *
     * @see
     *   From schema: https://linkml.ohi.dev/model/converter/generator/ossie
     */
   @named("v0_3_0_dev0") case object V0_3_0Dev0 extends OssieVersion
 
-  /** The concepts are under `concepts`, and each concept gives its name in `name`, as in
+  /** The concepts are under `concepts`, and each concept has its name in `name`. See:
     * apache/ossie#850.
     *
     * @see
