@@ -91,6 +91,7 @@ export default defineConfig({
             'reference/sdks',
             'reference/project-files',
             'reference/compatibility',
+            'reference/revisions',
             'reference/quality-seal',
           ],
         },

@@ -4,6 +4,7 @@ import type { OhiChoice } from "../catalog/types.js";
 import { $ } from "../lib/dom.js";
 import { inputKey, ohiChoices, type OhiRef } from "./documents.js";
 import { loadFromUrl, startDownload, type DownloadResult } from "./download.js";
+import { groupHits, revisedVersion, type OhiGroup } from "./ohi-versions.js";
 
 // The ohi.dev SDK, bundled into dist/ohi.js by build.mjs. Imported the first time the load dialog
 // opens, for the same reason as Mermaid.
@@ -148,28 +149,6 @@ function renderOhiResults(): void {
   $ohiResults.replaceChildren(...groups.map((group) => ohiGroupItem(group, choice)));
 }
 
-/** The releases of one ontology among the hits, latest first. */
-interface OhiGroup {
-  key: string;
-  versions: SearchHit[];
-}
-
-/** One group per `namespace/name`, in the order the search ranked them. "Latest" is the highest
- * version label rather than the last one published: older releases can be indexed later. */
-function groupHits(hits: SearchHit[]): OhiGroup[] {
-  const groups = new Map<string, SearchHit[]>();
-  for (const hit of hits) {
-    const key = `${hit.namespace}/${hit.name}`;
-    const versions = groups.get(key);
-    if (versions) versions.push(hit);
-    else groups.set(key, [hit]);
-  }
-  return [...groups].map(([key, versions]) => ({
-    key,
-    versions: versions.sort((a, b) => b.version.localeCompare(a.version, "en", { numeric: true })),
-  }));
-}
-
 /** The version picked on each ontology's dropdown, by `namespace/name`. Absent means the latest. */
 const ohiVersionPicked: Record<string, string> = {};
 
@@ -193,7 +172,8 @@ function ohiGroupItem(group: OhiGroup, choice: OhiChoice): HTMLLIElement {
     btn.append(el);
   };
   line("ohi-hit-title", latest.title);
-  line("ohi-hit-meta", group.versions.length > 1 ? group.key : `${group.key} · ${latest.version}`);
+  // A version by the version it is or revises: the newest revision of it is the one loaded.
+  line("ohi-hit-meta", group.versions.length > 1 ? group.key : `${group.key} · ${revisedVersion(latest)}`);
   if (latest.description) line("ohi-hit-desc", latest.description);
   if (has) {
     btn.addEventListener("click", () => void pickOhi(hit, choice, btn));
@@ -202,7 +182,7 @@ function ohiGroupItem(group: OhiGroup, choice: OhiChoice): HTMLLIElement {
     // is greyed out can still be reached and read out.
     btn.setAttribute("aria-disabled", "true");
     btn.classList.add("ohi-hit--missing");
-    line("ohi-hit-note", `No ${choice.name} file on ohi.dev for ${hit.version}.`);
+    line("ohi-hit-note", `No ${choice.name} file on ohi.dev for ${revisedVersion(hit)}.`);
   }
   const li = document.createElement("li");
   li.className = "ohi-item";
@@ -214,7 +194,10 @@ function ohiGroupItem(group: OhiGroup, choice: OhiChoice): HTMLLIElement {
     select.className = "ohi-version";
     select.setAttribute("aria-label", `Version of ${latest.title}`);
     select.append(
-      ...group.versions.map((v, i) => new Option(i === 0 ? `${v.version} (latest)` : v.version, v.version)),
+      ...group.versions.map((v, i) => {
+        const label = revisedVersion(v);
+        return new Option(i === 0 ? `${label} (latest)` : label, v.version);
+      }),
     );
     select.value = hit.version;
     select.addEventListener("change", () => {
