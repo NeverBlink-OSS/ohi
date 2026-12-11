@@ -174,14 +174,6 @@ classes:
         description: Time the file was fetched from the remote source. Backend emits UTC date-time text
           with Z. Consumers accept timezone-bearing RFC 3339 text.
         range: datetime
-        notes:
-          - Missing on publications released before this field was added
-      retrieval_url:
-        description: The URL the file was actually served from, after following any redirects from the
-          queried URI. Equal to from when there were no redirects.
-        range: uri
-        notes:
-          - Missing on publications released before this field was added
 
   IndexFile:
     description: File that was fetched from the ohi-index repository directly

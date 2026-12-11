@@ -279,8 +279,6 @@ export interface RemoteFile {
   from: string;
   /** Time the file was fetched from the remote source. Backend emits UTC date-time text with Z. Consumers accept timezone-bearing RFC 3339 text. */
   retrieval_time?: string;
-  /** The URL the file was actually served from, after following any redirects from the queried URI. Equal to from when there were no redirects. */
-  retrieval_url?: string;
   /** Permanent absolute download URL of an immutable ontology file. */
   url: string;
   [key: string]: unknown;

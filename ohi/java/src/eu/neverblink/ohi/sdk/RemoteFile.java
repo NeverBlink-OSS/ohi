@@ -22,15 +22,12 @@ import java.util.Objects;
     isGetterVisibility = JsonAutoDetect.Visibility.NONE,
     setterVisibility = JsonAutoDetect.Visibility.NONE)
 @JsonInclude(JsonInclude.Include.NON_NULL)
-@JsonPropertyOrder({"from", "retrieval_time", "retrieval_url", "url"})
+@JsonPropertyOrder({"from", "retrieval_time", "url"})
 public class RemoteFile extends File {
     @JsonProperty("from")
     private String from;
 
     private OffsetDateTime retrievalTime;
-
-    @JsonProperty("retrieval_url")
-    private String retrievalUrl;
 
     private final Map<String, Object> extraProperties = new LinkedHashMap<>();
 
@@ -54,17 +51,6 @@ public class RemoteFile extends File {
         this.retrievalTime = retrievalTime;
     }
 
-    /**
-     * The URL the file was actually served from, after following any redirects from the queried URI. Equal to from when there were no redirects.
-     */
-    public String getRetrievalUrl() {
-        return retrievalUrl;
-    }
-
-    public void setRetrievalUrl(String retrievalUrl) {
-        this.retrievalUrl = retrievalUrl;
-    }
-
     /** The properties beyond the ones in the schema, by key. */
     public Map<String, Object> getExtraProperties() {
         return extraProperties;
@@ -81,13 +67,12 @@ public class RemoteFile extends File {
         RemoteFile other = (RemoteFile) o;
         return Objects.equals(from, other.from)
             && Objects.equals(retrievalTime, other.retrievalTime)
-            && Objects.equals(retrievalUrl, other.retrievalUrl)
             && Objects.equals(extraProperties, other.extraProperties);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(super.hashCode(), from, retrievalTime, retrievalUrl, extraProperties);
+        return Objects.hash(super.hashCode(), from, retrievalTime, extraProperties);
     }
 
     @Override
@@ -95,7 +80,6 @@ public class RemoteFile extends File {
         return "RemoteFile{"
             + "from=" + getFrom()
             + ", retrievalTime=" + getRetrievalTime()
-            + ", retrievalUrl=" + getRetrievalUrl()
             + ", url=" + getUrl()
             + ", extraProperties=" + getExtraProperties()
             + "}";
@@ -107,12 +91,10 @@ public class RemoteFile extends File {
     private static RemoteFile json$create(
             @JsonProperty(value = "from", required = true) String from,
             @JsonProperty("retrieval_time") Object retrievalTime,
-            @JsonProperty("retrieval_url") String retrievalUrl,
             @JsonProperty(value = "url", required = true) String url) {
         RemoteFile json$item = new RemoteFile();
         json$item.setFrom(from);
         json$item.setRetrievalTime(LinkMLJson.dateTime(retrievalTime));
-        json$item.setRetrievalUrl(retrievalUrl);
         json$item.setUrl(url);
         return json$item;
     }
