@@ -146,8 +146,7 @@ publication is a fixed release of that version on ohi.dev, with its files, metad
 dependencies. If the publisher changes a file without changing the version, or ohi updates a
 generated file, the same version gets a new publication, called a revision, such as
 `w3c/prov-o@2013-revision-2026-12-01`. ohi picks the newest revision unless you ask for an exact
-one, or add `-no-revision` to skip revisions. The [welcome page](/docs/#publication) shows an
-example.
+one, or add `-no-revision` to skip revisions. See [Revisions](/docs/reference/revisions/).
 
 ### Will a new ohi release break my scripts or code?
 
