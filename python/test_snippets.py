@@ -140,7 +140,7 @@ class DocSnippetsTest(unittest.TestCase):
         import ohi_linkml
 
         with ohi_linkml.load_file("prov-o.linkml.yaml") as schema:
-            output = schema.ossie(format="json")
+            output = schema.ossie(format="json", ossie_version="v0_3_0_dev0_2")
         self.assertTrue(output)
 
     def test_owl(self) -> None:

@@ -49,7 +49,8 @@ class OssieImporter extends SchemaImporter[OssieImporterOptions] {
   ): Either[Seq[SchemaFatal], SchemaView] =
     SchemaView.loadSchemaView(schema)
 
-  /** Parse and decode an ontology document. Accepts JSON too, since JSON is YAML.
+  /** Parse and decode an ontology document of any `OssieVersion`. Accepts JSON too, since JSON is
+    * YAML.
     *
     * @throws SchemaConversionException
     *   if the document isn't YAML, or doesn't have the shape of an ontology
@@ -57,7 +58,7 @@ class OssieImporter extends SchemaImporter[OssieImporterOptions] {
   private def decode(input: String): OssieOntology =
     parseYaml(input) match {
       case Right(node) =>
-        try OssieOntology.codec.decode(node)
+        try OssieOntology.decode(node)
         catch { case e: DecodeError => throw notReadable(e.getMessage) }
       case Left(error) => throw notReadable(error.msg)
     }

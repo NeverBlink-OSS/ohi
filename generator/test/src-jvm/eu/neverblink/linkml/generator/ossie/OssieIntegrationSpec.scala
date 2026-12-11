@@ -2,7 +2,11 @@ package eu.neverblink.linkml.generator.ossie
 
 import com.networknt.schema.InputFormat
 import eu.neverblink.linkml.generator.PythonServer
-import eu.neverblink.linkml.generator.options.{JsonOutputFormat, OssieGeneratorOptions}
+import eu.neverblink.linkml.generator.options.{
+  JsonOutputFormat,
+  OssieGeneratorOptions,
+  OssieVersion,
+}
 import eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}
 import eu.neverblink.linkml.tests.{ModelCatalogue, ModelCatalogueSpec, TestEnvironment}
 import org.scalatest.BeforeAndAfterAll
@@ -50,6 +54,14 @@ class OssieIntegrationSpec extends AnyWordSpec, Matchers, BeforeAndAfterAll, Mod
         "the YAML output validates against the Ossie ontology schema" in {
           processSkip(entry.name, "yaml")
           OssieSchema.validate(asYaml, InputFormat.YAML) shouldBe empty
+        }
+
+        "the v0_3_0_dev0_2 output validates against the Ossie ontology schema of that version" in {
+          processSkip(entry.name, "v0_3_0_dev0_2")
+          val output = generator.serialize(
+            OssieGeneratorOptions(ossieVersion = OssieVersion.V0_3_0Dev0_2),
+          )
+          OssieSchema.validate(output, InputFormat.YAML, OssieVersion.V0_3_0Dev0_2) shouldBe empty
         }
 
         "the output does not include ontology mappings" in {

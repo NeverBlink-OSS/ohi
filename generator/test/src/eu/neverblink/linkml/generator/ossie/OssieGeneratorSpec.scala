@@ -1,6 +1,6 @@
 package eu.neverblink.linkml.generator.ossie
 
-import eu.neverblink.linkml.generator.options.{OssieGeneratorOptions, PruningMode}
+import eu.neverblink.linkml.generator.options.{OssieGeneratorOptions, OssieVersion, PruningMode}
 import eu.neverblink.linkml.generator.ossie.OssieCases.*
 import eu.neverblink.linkml.schemaview.{MapImporter, SchemaIssues, SchemaView}
 import org.scalatest.matchers.should.Matchers
@@ -463,10 +463,22 @@ class OssieGeneratorSpec extends AnyWordSpec, Matchers, OssieFixtures {
       concepts(PruningMode.TreeRoot) should not contain "Orphan"
     }
 
-    "read back into the model it was written from" in {
+    "read back into the model it was written from, in either version" in {
       val generator = OssieGenerator(using schemaOf(severalKinds))
-      val written = generator.serialize()
-      OssieOntology.codec.decode(parseYaml(written).toOption.get) shouldBe generator.generate()
+      for version <- Seq(OssieVersion.V0_3_0Dev0, OssieVersion.V0_3_0Dev0_2) do
+        val written = generator.serialize(OssieGeneratorOptions(ossieVersion = version))
+        OssieOntology.decode(parseYaml(written).toOption.get) shouldBe generator.generate()
+    }
+
+    "list the concepts under `concepts` and name them with `name` in v0_3_0_dev0_2" in {
+      val written = OssieGenerator(using schemaOf(severalKinds))
+        .serialize(OssieGeneratorOptions(ossieVersion = OssieVersion.V0_3_0Dev0_2))
+      written should include(s"version: ${OssieOntology.specVersion}\n")
+      written should include("\nconcepts:\n")
+      written should include("- name: Person\n")
+      written should not include "\nontology:"
+      // A role still refers to its concept with `concept`
+      written should include("- concept: Person\n")
     }
   }
 }

@@ -337,6 +337,7 @@ pub mod slots {
     pub type ontology = String;
     pub type optional_defaults = bool;
     pub type optional_marker = bool;
+    pub type ossie_version = OssieVersion;
     pub type package = String;
     pub type page_title = DocsPageTitle;
     pub type path = String;
@@ -496,6 +497,27 @@ impl core::fmt::Display for NameStyle {
             NameStyle::Snake => f.write_str("snake"),
             NameStyle::Pascal => f.write_str("pascal"),
             NameStyle::UpperSnake => f.write_str("upper_snake"),
+        }
+    }
+}
+
+/// A version of the Ossie ontology spec. Both versions write `version: 0.3.0.dev0`, as the spec changed without a new version number.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize)]
+pub enum OssieVersion {
+    /// The concepts are under `ontology`, and each concept has its name in `concept`.
+    #[serde(rename = "v0_3_0_dev0")]
+    V0_3_0Dev0,
+    /// The concepts are under `concepts`, and each concept has its name in `name`. See: apache/ossie#850.
+    #[serde(rename = "v0_3_0_dev0_2")]
+    V0_3_0Dev0_2,
+}
+
+impl core::fmt::Display for OssieVersion {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            OssieVersion::V0_3_0Dev0 => f.write_str("v0_3_0_dev0"),
+            OssieVersion::V0_3_0Dev0_2 => f.write_str("v0_3_0_dev0_2"),
         }
     }
 }
@@ -1821,6 +1843,9 @@ pub struct OssieGeneratorOptions {
     /// The language of the titles and descriptions in the output, for schemas with text in more than one language.
     #[serde(default = "OssieGeneratorOptions::default_metadata_language")]
     pub metadata_language: String,
+    /// The version of the Ossie ontology spec to write.
+    #[serde(default = "OssieGeneratorOptions::default_ossie_version")]
+    pub ossie_version: OssieVersion,
     /// Which elements become concepts.
     #[serde(default = "OssieGeneratorOptions::default_pruning_mode")]
     pub pruning_mode: PruningMode,
@@ -1832,8 +1857,8 @@ pub struct OssieGeneratorOptions {
 
 impl OssieGeneratorOptions {
     /// A `OssieGeneratorOptions` with the given required fields, and the optional ones set to `None`.
-    pub fn new(format: JsonOutputFormat, metadata_language: String, pruning_mode: PruningMode) -> Self {
-        OssieGeneratorOptions { format, metadata_language, pruning_mode, tree_root: None }
+    pub fn new(format: JsonOutputFormat, metadata_language: String, ossie_version: OssieVersion, pruning_mode: PruningMode) -> Self {
+        OssieGeneratorOptions { format, metadata_language, ossie_version, pruning_mode, tree_root: None }
     }
 }
 
@@ -1846,6 +1871,10 @@ impl OssieGeneratorOptions {
         "en".to_owned()
     }
 
+    fn default_ossie_version() -> OssieVersion {
+        OssieVersion::V0_3_0Dev0
+    }
+
     fn default_pruning_mode() -> PruningMode {
         PruningMode::Skip
     }
@@ -1856,6 +1885,7 @@ impl Default for OssieGeneratorOptions {
         OssieGeneratorOptions {
             format: JsonOutputFormat::Yaml,
             metadata_language: "en".to_owned(),
+            ossie_version: OssieVersion::V0_3_0Dev0,
             pruning_mode: PruningMode::Skip,
             tree_root: None,
         }

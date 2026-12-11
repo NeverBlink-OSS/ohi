@@ -246,7 +246,11 @@ static void ossie(void) {
     char *report = NULL, *error = NULL;
     long long schema =
         linkml_load_file("prov-o.linkml.yaml", NULL, &report, &error);
-    char *output = linkml_ossie(schema, "{\"format\": \"json\"}", &error);
+    char *output = linkml_ossie(
+        schema,
+        "{\"format\": \"json\", \"ossie_version\": \"v0_3_0_dev0_2\"}",
+        &error
+    );
     check("ossie", output, error);
     linkml_free(output);
     linkml_free(report);

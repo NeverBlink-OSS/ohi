@@ -203,11 +203,14 @@ mod examples {
     #[test]
     fn ossie() -> Result<(), Box<dyn std::error::Error>> {
         in_examples();
-        use ohi_linkml::{load_file, JsonOutputFormat, OssieGeneratorOptions};
+        use ohi_linkml::{
+            load_file, JsonOutputFormat, OssieGeneratorOptions, OssieVersion,
+        };
 
         let schema = load_file("prov-o.linkml.yaml", &Default::default())?;
         let output = schema.ossie(&OssieGeneratorOptions {
             format: JsonOutputFormat::Json,
+            ossie_version: OssieVersion::V0_3_0Dev0_2,
             ..Default::default()
         })?;
         assert!(!output.is_empty());

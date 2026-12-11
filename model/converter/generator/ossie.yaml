@@ -6,6 +6,20 @@ default_prefix: converter
 imports:
   - ../shared
 
+enums:
+  OssieVersion:
+    description: >-
+      A version of the Ossie ontology spec. Both versions write `version: 0.3.0.dev0`, as the spec
+      changed without a new version number.
+    permissible_values:
+      v0_3_0_dev0:
+        description: >-
+          The concepts are under `ontology`, and each concept has its name in `concept`.
+      v0_3_0_dev0_2:
+        description: >-
+          The concepts are under `concepts`, and each concept has its name in `name`.
+          See: apache/ossie#850.
+
 classes:
   OssieGeneratorOptions:
     description: Options of the Apache Ossie generator.
@@ -22,6 +36,13 @@ classes:
         required: true
         ifabsent: JsonOutputFormat(yaml)
         description: The serialization of the output.
+      ossie_version:
+        examples:
+          - value: v0_3_0_dev0_2
+        range: OssieVersion
+        required: true
+        ifabsent: OssieVersion(v0_3_0_dev0)
+        description: The version of the Ossie ontology spec to write.
 
 functions:
   ossie:

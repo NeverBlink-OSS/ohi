@@ -343,6 +343,7 @@ class Generators:
         *,
         format: Literal["yaml", "json"] = "yaml",
         metadata_language: str = "en",
+        ossie_version: Literal["v0_3_0_dev0", "v0_3_0_dev0_2"] = "v0_3_0_dev0",
         pruning_mode: Literal["tree_root", "schema", "skip"] = "skip",
         tree_root: str | None = None,
     ) -> str:
@@ -352,6 +353,7 @@ class Generators:
         :param format: The serialization of the output.
         :param metadata_language: The language of the titles and descriptions in the output, for
             schemas with text in more than one language.
+        :param ossie_version: The version of the Ossie ontology spec to write.
         :param pruning_mode: Which elements become concepts.
         :param tree_root: The class to use as the tree root, instead of the class with
             `tree_root: true` in the schema. Only for the `tree_root` pruning mode.
@@ -360,6 +362,7 @@ class Generators:
             "linkml_ossie",
             format=format,
             metadata_language=metadata_language,
+            ossie_version=ossie_version,
             pruning_mode=pruning_mode,
             tree_root=tree_root,
         )
