@@ -21,7 +21,7 @@ object `package` extends NpmModule {
   }
 
   /** Production preview: Build the docs site and serve the result at http://localhost:4321/docs/.
-   *  This is required for some funcationality, like search.
+   *  This is required for some functionality, like search.
    */
   def preview(args: String*) = Task.Command() {
     runNpm("build", "preview")()
