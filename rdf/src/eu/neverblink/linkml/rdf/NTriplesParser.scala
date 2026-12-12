@@ -150,7 +150,7 @@ final class NTriplesParser private (in: InputStream, sink: RdfSink, bufferSize: 
       val value = new String(b, start, i - start, ISO_8859_1)
       if (!hasScheme(value)) fail("Relative IRIs are not allowed", start)
       cur = i + 1
-      new Iri(value)
+      iri(value)
     } else readIriSlow(start)
   }
 
@@ -179,7 +179,7 @@ final class NTriplesParser private (in: InputStream, sink: RdfSink, bufferSize: 
     val value = new String(chars, 0, nChars)
     if (!hasScheme(value)) fail("Relative IRIs are not allowed", start)
     cur = i
-    new Iri(value)
+    iri(value)
   }
 
   /** A string literal with its datatype or language tag, starting at its opening quote. */
@@ -277,7 +277,7 @@ final class NTriplesParser private (in: InputStream, sink: RdfSink, bufferSize: 
     while (i > start && b(i - 1) == '.') i -= 1
     if (i == start) fail("Invalid blank node label", start)
     cur = i
-    new BlankNode(new String(b, start, i - start, if (ascii) ISO_8859_1 else UTF_8))
+    labelledBlankNode(new String(b, start, i - start, if (ascii) ISO_8859_1 else UTF_8))
   }
 
   private def fail(reason: String, at: Int = cur): Nothing = failAt(reason, at)

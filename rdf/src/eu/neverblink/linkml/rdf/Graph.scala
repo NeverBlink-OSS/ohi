@@ -2,7 +2,8 @@ package eu.neverblink.linkml.rdf
 
 import scala.collection.mutable
 
-/** An in-memory RDF graph for importers that read a model from triples.
+/** An in-memory RDF graph for importers that read a model from triples. Build one by pushing
+  * triples into a [[Graph.Builder]], or from a sequence with [[Graph.apply]].
   *
   * Triples are indexed by subject and referred to by their index in [[triples]]. The graph tracks
   * which triples the reader has used, so the rest can be reported as not imported.
@@ -11,63 +12,14 @@ import scala.collection.mutable
   *   The triples, in input order. A graph is a set, so a repeated triple counts once: only its
   *   first one is in the index of its subject, and the others are marked as used from the start.
   */
-final class Graph(val triples: IndexedSeq[Triple]) {
+final class Graph private (
+    val triples: IndexedSeq[Triple],
+    bySubject: mutable.HashMap[Resource, Graph.Indices],
+    subjects: mutable.ArrayBuffer[Graph.Indices],
+    objects: mutable.HashSet[AnyBlankNode],
+    used: java.util.BitSet,
+) {
   import Graph.*
-
-  private val bySubject = mutable.HashMap.empty[Resource, Indices]
-
-  /** The subjects, in order of first appearance. */
-  private val subjects = mutable.ArrayBuffer.empty[Indices]
-
-  /** Blank nodes used as an object, so they belong to something else. */
-  private val objects = mutable.HashSet.empty[AnyBlankNode]
-
-  private val used = new java.util.BitSet(triples.size)
-
-  {
-    // Count the triples of each subject, then put their indices in one array, grouped by subject.
-    // A repeated triple is marked as used and left out.
-    val n = triples.size
-    // The `Indices` of the subject of each triple, or null for a repeat
-    val subjectOf = new Array[Indices](n)
-    val seen = new mutable.HashSet[Triple](n, mutable.HashSet.defaultLoadFactor)
-    var i = 0
-    while (i < n) {
-      val t = triples(i)
-      if (seen.add(t)) {
-        var indices = bySubject.getOrElse(t.subj, null)
-        if (indices eq null) {
-          indices = new Indices(t.subj)
-          bySubject.update(t.subj, indices)
-          subjects.addOne(indices)
-        }
-        indices.count += 1
-        subjectOf(i) = indices
-        t.obj match {
-          case b: AnyBlankNode => objects.addOne(b)
-          case _ =>
-        }
-      } else used.set(i)
-      i += 1
-    }
-    val all = new Array[Int](seen.size)
-    var start = 0
-    subjects.foreach { indices =>
-      indices.all = all
-      indices.start = start
-      start += indices.count
-      indices.count = 0
-    }
-    i = 0
-    while (i < n) {
-      val indices = subjectOf(i)
-      if (indices ne null) {
-        all(indices.start + indices.count) = i
-        indices.count += 1
-      }
-      i += 1
-    }
-  }
 
   /** The number of subjects. */
   def subjectCount: Int = subjects.length
@@ -137,6 +89,115 @@ final class Graph(val triples: IndexedSeq[Triple]) {
 }
 
 object Graph {
+
+  def apply(triples: IndexedSeq[Triple]): Graph = {
+    val builder = new Builder
+    triples.foreach(builder.add)
+    builder.result()
+  }
+
+  /** Indexes the triples pushed into it by subject as they come, for [[result]]. */
+  final class Builder extends RdfSink {
+    private var ns = Vector.newBuilder[Namespace]
+    private var triples = Vector.newBuilder[Triple]
+    private var size = 0
+    private var bySubject = mutable.HashMap.empty[Resource, Indices]
+
+    /** The subjects, in order of first appearance. */
+    private var subjects = mutable.ArrayBuffer.empty[Indices]
+
+    /** Blank nodes used as an object, so they belong to something else. */
+    private var objects = mutable.HashSet.empty[AnyBlankNode]
+
+    def namespace(prefix: String, name: String): Unit = ns.addOne(Namespace(prefix, name))
+
+    def triple(subj: Resource, pred: Iri, obj: Node): Unit = add(Triple(subj, pred, obj))
+
+    private[Graph] def add(t: Triple): Unit = {
+      triples.addOne(t)
+      size += 1
+      var indices = bySubject.getOrElse(t.subj, null)
+      if (indices eq null) {
+        indices = new Indices(t.subj)
+        bySubject.update(t.subj, indices)
+        subjects.addOne(indices)
+      }
+      indices.count += 1
+      t.obj match {
+        case b: AnyBlankNode => objects.addOne(b)
+        case _ =>
+      }
+    }
+
+    /** The namespaces pushed so far. */
+    def namespaces: Seq[Namespace] = ns.result()
+
+    /** The graph of the triples pushed so far. The builder starts over empty, so it holds on to
+      * nothing of the graph.
+      */
+    def result(): Graph = {
+      val all = triples.result()
+      // Put the indices of each subject's triples in one array, grouped by subject.
+      val grouped = new Array[Int](size)
+      var start = 0
+      subjects.foreach { indices =>
+        indices.all = grouped
+        indices.start = start
+        start += indices.count
+        indices.count = 0
+      }
+      var i = 0
+      while (i < size) {
+        val indices = bySubject(all(i).subj)
+        grouped(indices.start + indices.count) = i
+        indices.count += 1
+        i += 1
+      }
+      val used = new java.util.BitSet(size)
+      subjects.foreach(dropRepeats(_, all, used))
+      val graph = new Graph(all, bySubject, subjects, objects, used)
+      ns = Vector.newBuilder
+      triples = Vector.newBuilder
+      size = 0
+      bySubject = mutable.HashMap.empty
+      subjects = mutable.ArrayBuffer.empty
+      objects = mutable.HashSet.empty
+      graph
+    }
+  }
+
+  /** Leaves only the first of each repeated triple in `indices`, marking the others as used. */
+  private def dropRepeats(
+      indices: Indices,
+      triples: IndexedSeq[Triple],
+      used: java.util.BitSet,
+  ): Unit = {
+    val all = indices.all
+    val start = indices.start
+    val end = start + indices.count
+    // A few triples are quicker to compare with each other than to hash.
+    val seen = if (indices.count > 16) new mutable.HashSet[Triple] else null
+    var kept = start
+    var k = start
+    while (k < end) {
+      val i = all(k)
+      val t = triples(i)
+      val repeat =
+        if (seen ne null) !seen.add(t)
+        else {
+          var j = start
+          while (j < kept && triples(all(j)) != t) j += 1
+          j < kept
+        }
+      if (repeat) used.set(i)
+      else {
+        all(kept) = i
+        kept += 1
+      }
+      k += 1
+    }
+    indices.count = kept - start
+  }
 
   /** The indices in [[Graph.triples]] of the triples about one subject, in input order. */
   final class Indices private[Graph] (val subject: Resource) {
