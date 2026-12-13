@@ -48,12 +48,12 @@ object `package` extends Module, NativeOptional {
         mvn"org.sangria-graphql::sangria:4.2.20",
         mvn"org.scala-lang::scala3-compiler:${v.scala}",
         mvn"io.github.edadma::markdown:${v.markdown}",
-        mvn"org.neo4j.spec.graph:ontology-graph-spec-java:0.14.2",
+        mvn"org.neo4j.spec.graph:ontology-graph-spec-java:0.14.4",
       )
 
       /** Fetch the linkml-benchmark-schemas datasets: the LinkML schemas in `benchmark_data` that
-        * `BenchmarkSchemaSpec` loads, the ontologies in `owl` and `rdfs` that `OwlCorpusSpec`
-        * and `RdfsCorpusSpec` import, and the ones in `ossie` and `neo4j` for `OssieCorpusSpec` and
+        * `BenchmarkSchemaSpec` loads, the ontologies in `owl` and `rdfs` that `OwlCorpusSpec` and
+        * `RdfsCorpusSpec` import, and the ones in `ossie` and `neo4j` for `OssieCorpusSpec` and
         * `Neo4jOntologyCorpusSpec`.
         */
       def benchmarkSchemas = Task(persistent = true) {
@@ -76,9 +76,9 @@ object `package` extends Module, NativeOptional {
         PathRef(Task.dest)
       }
 
-      /** A virtualenv with the Python packages of `python/requirements.txt`, for the tests that
-        * run Python: FrictionlessIntegrationSpec, PydanticRoundTripSpec and the upstream
-        * validator in OssieIntegrationSpec. Mill downloads uv, and uv the Python, if needed.
+      /** A virtualenv with the Python packages of `python/requirements.txt`, for the tests that run
+        * Python: FrictionlessIntegrationSpec, PydanticRoundTripSpec and the upstream validator in
+        * OssieIntegrationSpec. Mill downloads uv, and uv the Python, if needed.
         */
       object python extends PythonModule {
         def requirements = Task.Source("requirements.txt")
