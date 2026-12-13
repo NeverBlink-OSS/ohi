@@ -102,16 +102,12 @@ class LinkMlGenerator(using sv: SchemaView) extends DocumentGenerator[LinkMlGene
   override def serialize(
       options: LinkMlGeneratorOptions = LinkMlGeneratorOptions(),
   ): String =
-    JsonUtil.write(SchemaCodec.encode(generate(options), options.fullUris), options.format)
+    JsonUtil.writeSchema(generate(options), options.fullUris, options.format)
 
   /** Generate a derived [[SchemaDefinition]] and write it to [[out]]. */
   override def writeTo(
       out: OutputStream,
       options: LinkMlGeneratorOptions = LinkMlGeneratorOptions(),
   ): Unit =
-    JsonUtil.write(
-      SchemaCodec.encode(generate(options), options.fullUris),
-      options.format,
-      out,
-    )
+    JsonUtil.writeSchema(generate(options), options.fullUris, options.format, out)
 }

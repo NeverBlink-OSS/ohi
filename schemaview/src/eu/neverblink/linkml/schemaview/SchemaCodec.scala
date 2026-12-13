@@ -3,7 +3,7 @@ package eu.neverblink.linkml.schemaview
 import eu.neverblink.linkml.metamodel.{Codec, Prefix, Prefixes, SchemaDefinition}
 import eu.neverblink.linkml.runtime.{PrefixMap, UriOrCurie, named, simpleDict}
 import eu.neverblink.linkml.runtime.FastUtils.*
-import eu.neverblink.linkml.yaml.LinkmlYamlCodec
+import eu.neverblink.linkml.yaml.{LinkmlYamlCodec, NodeSink}
 import org.virtuslab.yaml.{Node, StringNode}
 
 /** Decodes and encodes LinkML schemas with their prefixes.
@@ -78,6 +78,12 @@ object SchemaCodec {
   def encode(schema: SchemaDefinition, fullUris: Boolean = false): Node = {
     val prefixes = prefixMap(schema)
     Codec.codec.encode(schema, prefixes = if (fullUris) prefixes.withoutCompaction else prefixes)
+  }
+
+  /** Write a schema to `out` as [[encode]] would encode it, without making its node. */
+  def write(schema: SchemaDefinition, out: NodeSink, fullUris: Boolean): Unit = {
+    val prefixes = prefixMap(schema)
+    Codec.codec.write(schema, out, prefixes = if (fullUris) prefixes.withoutCompaction else prefixes)
   }
 
   /** Get the prefixes of a schema, in the order of precedence given above.

@@ -28,7 +28,7 @@ class Neo4jOntologyGenerator(using sv: SchemaView)
   def generate(): Neo4jOntologyDocument = new Neo4jOntologyBuilder().document
 
   private def text(model: Neo4jOntology, options: Neo4jOntologyGeneratorOptions): String =
-    JsonUtil.write(Neo4jOntology.codec.encode(model), options.format)
+    JsonUtil.writeEvents(options.format)(Neo4jOntology.codec.write(model, _))
 
   override def writeTo(out: OutputStream, options: Neo4jOntologyGeneratorOptions): Unit =
     writeWithWarnings(out, options)
@@ -41,7 +41,7 @@ class Neo4jOntologyGenerator(using sv: SchemaView)
       options: Neo4jOntologyGeneratorOptions,
   ): Seq[GeneratorWarning] = {
     val document = generate()
-    JsonUtil.write(Neo4jOntology.codec.encode(document.model), options.format, out)
+    JsonUtil.writeEvents(options.format, out)(Neo4jOntology.codec.write(document.model, _))
     document.warnings
   }
 
