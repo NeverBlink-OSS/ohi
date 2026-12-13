@@ -83,7 +83,11 @@ object SchemaCodec {
   /** Write a schema to `out` as [[encode]] would encode it, without making its node. */
   def write(schema: SchemaDefinition, out: NodeSink, fullUris: Boolean): Unit = {
     val prefixes = prefixMap(schema)
-    Codec.codec.write(schema, out, prefixes = if (fullUris) prefixes.withoutCompaction else prefixes)
+    Codec.codec.write(
+      schema,
+      out,
+      prefixes = if (fullUris) prefixes.withoutCompaction else prefixes,
+    )
   }
 
   /** Get the prefixes of a schema, in the order of precedence given above.

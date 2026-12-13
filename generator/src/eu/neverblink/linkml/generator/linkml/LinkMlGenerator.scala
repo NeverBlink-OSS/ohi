@@ -5,7 +5,7 @@ import eu.neverblink.linkml.generator.DocumentGenerator
 import eu.neverblink.linkml.generator.util.JsonUtil
 import eu.neverblink.linkml.generator.util.Pruning.pruning
 import eu.neverblink.linkml.metamodel.*
-import eu.neverblink.linkml.schemaview.{SchemaCodec, SchemaView}
+import eu.neverblink.linkml.schemaview.SchemaView
 
 import java.io.OutputStream
 

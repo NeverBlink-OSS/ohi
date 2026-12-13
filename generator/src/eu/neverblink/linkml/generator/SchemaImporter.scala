@@ -9,7 +9,7 @@ import eu.neverblink.linkml.generator.options.{
 }
 import eu.neverblink.linkml.generator.util.JsonUtil
 import eu.neverblink.linkml.metamodel.SchemaDefinition
-import eu.neverblink.linkml.schemaview.{SchemaCodec, SchemaView}
+import eu.neverblink.linkml.schemaview.SchemaView
 import eu.neverblink.linkml.validation.SchemaFatal
 
 import java.io.{ByteArrayInputStream, ByteArrayOutputStream, InputStream, OutputStream}

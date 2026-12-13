@@ -27,7 +27,6 @@ import eu.neverblink.linkml.generator.SchemaImporter
 import eu.neverblink.linkml.schemaview.{
   ImportMapImporter,
   Importer,
-  SchemaCodec,
   SchemaIssues,
   SchemaValidator,
   SchemaView,
