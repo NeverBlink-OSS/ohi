@@ -117,6 +117,30 @@ private object ClassView:
   // Used to avoid as many allocations as possible when deriving slots.
   val emptySlotDef: SlotDefinition = SlotDefinition(name = "!!! invalid, internal !!!")
 
+  /** What a derived slot is built from, so classes with the same inputs share one slot. The
+    * top-level slot follows from the name. `source` and the `changes` are compared by identity.
+    */
+  final class DerivedSlotKey(
+      private val name: String,
+      private val source: ElementView[?, ?],
+      private val fromAttributes: Boolean,
+      private val changes: collection.Seq[SlotDefinition],
+  ) {
+    override val hashCode: Int = {
+      var h = name.hashCode * 31 + System.identityHashCode(source)
+      changes.foreach(s => h = h * 31 + System.identityHashCode(s))
+      if (fromAttributes) ~h else h
+    }
+
+    override def equals(other: Any): Boolean = other match {
+      case k: DerivedSlotKey =>
+        hashCode == k.hashCode && name == k.name && (source eq k.source) &&
+        fromAttributes == k.fromAttributes && changes.length == k.changes.length &&
+        changes.indices.forall(i => changes(i) eq k.changes(i))
+      case _ => false
+    }
+  }
+
   /** Finish a derived slot:
     *   - merge [[inherited]] and its ancestors into [[start]], if [[inherited]] is given
     *   - set the name, the URI, `inlined` and `required`
@@ -575,22 +599,26 @@ final case class ClassView(cls: ClassDefinition, definingSchema: SchemaDefinitio
     if ((changes eq None) && (resolved ne None) && (resolved.get eq source))
       resolved.get.unchangedDerived
     else {
-      // Use empty slot base here to avoid an extra allocation
-      var currentSlot = ClassView.emptySlotDef
-      changes.foreachFast { slots =>
-        slots.foreach { s =>
-          // Merging into the empty start gives `s` itself, but for its name, which is set later.
-          currentSlot =
-            if (currentSlot eq ClassView.emptySlotDef) s
-            else currentSlot.combineWith(s, sv.combineRangeFunction)
-        }
-      }
-      // Note this is a bit off-spec, but it's a pretty reasonable
-      ClassView.derived(
-        currentSlot,
-        name,
-        if (isSlotFromAttributes(slotRef)) None else resolved,
-        source,
+      val fromAttributes = isSlotFromAttributes(slotRef)
+      // Classes that merge the same changes into the slot share it, such as a class and a parent
+      // it inherits the slot from
+      val key =
+        new ClassView.DerivedSlotKey(name, source, fromAttributes, changes.getOrElseFast(Nil))
+      sv.derivedSlots.getOrElseUpdate(
+        key, {
+          // Use empty slot base here to avoid an extra allocation
+          var currentSlot = ClassView.emptySlotDef
+          changes.foreachFast { slots =>
+            slots.foreach { s =>
+              // Merging into the empty start gives `s` itself, but for its name, which is set later.
+              currentSlot =
+                if (currentSlot eq ClassView.emptySlotDef) s
+                else currentSlot.combineWith(s, sv.combineRangeFunction)
+            }
+          }
+          // Note this is a bit off-spec, but it's a pretty reasonable
+          ClassView.derived(currentSlot, name, if (fromAttributes) None else resolved, source)
+        },
       )
     }
   }

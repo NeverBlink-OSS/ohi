@@ -623,6 +623,11 @@ class ShaclGeneratorSpec extends AnyWordSpec, Matchers {
            |      name: {}
            |  Sub:
            |    is_a: Base
+           |  Changed:
+           |    is_a: Base
+           |    slot_usage:
+           |      name:
+           |        required: true
            |  Book:
            |    attributes:
            |      title: {}
@@ -647,7 +652,9 @@ class ShaclGeneratorSpec extends AnyWordSpec, Matchers {
       val t = "https://neverblink.eu/linkml/shacl/test/"
 
       shapes("Base") shouldBe Map(s"${t}name" -> s"${t}Base-name")
-      shapes("Sub") shouldBe Map(s"${t}name" -> s"${t}Sub-name")
+      // Sub has the slot as Base has it, so it uses Base's PropertyShape
+      shapes("Sub") shouldBe Map(s"${t}name" -> s"${t}Base-name")
+      shapes("Changed") shouldBe Map(s"${t}name" -> s"${t}Changed-name")
       // Two paths with the same local name are numbered in IRI order, and so is a taken IRI
       shapes("Book") shouldBe Map(
         "http://purl.org/dc/terms/title" -> s"${t}Book-title-1",
