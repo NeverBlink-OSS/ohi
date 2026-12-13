@@ -77,9 +77,18 @@ trait Importer {
     *   failure
     */
   def parseSchema(yaml: String, uri: String = ""): Either[SchemaParseError, SchemaDefinition] =
+    decodeSchema(() => yaml, uri)
+
+  /** Decode a SchemaDefinition from the text that `read` gives. `read` is called again only to find
+    * where a decoding error is, so the text isn't kept while decoding.
+    */
+  private[schemaview] def decodeSchema(
+      read: () => String,
+      uri: String,
+  ): Either[SchemaParseError, SchemaDefinition] =
     // The metamodel decoder signals structural problems by throwing DecodeError
     try
-      YamlInput.decode(yaml)(SchemaCodec.decode).left.map { err =>
+      YamlInput.decode(read)(SchemaCodec.decode).left.map { err =>
         Importer.parseError(err.msg, uri, Importer.codeRegionOf(err))
       }
     catch {
@@ -242,9 +251,9 @@ object Importer {
       )
 
   /** Read a schema text that may throw, turning any failure into a [[SchemaImportError]]. */
-  def readText(
+  def readText[A](
       uri: String,
-  )(read: => String): Either[SchemaImportError, String] =
+  )(read: => A): Either[SchemaImportError, A] =
     try new Right(read)
     catch {
       case ex if NonFatal(ex) => new Left(importError(uri, ex.getMessage))
@@ -256,17 +265,36 @@ object Importer {
   * cases.
   */
 trait StringImporter extends Importer {
-  final override def readSchema(path: String): Either[ImportFailure, SchemaDefinition] =
-    Importer.readText(path)(read(path)) match {
-      case Right(text) => parseSchema(text, path)
+  final override def readSchema(path: String): Either[ImportFailure, SchemaDefinition] = {
+    // Only `text` holds the text, so it can be freed once parsed
+    val text = new StringImporter.Once(() => read(path))
+    Importer.readText(path)(text.load()) match {
+      case Right(_) => decodeSchema(text, path)
       case err => err.asInstanceOf[Either[ImportFailure, SchemaDefinition]]
     }
+  }
 
   /** Read the schema text from the given path and return it as a string.
     * @param path
     *   The path to the schema to read.
     */
   def read(path: String): String
+}
+
+object StringImporter {
+
+  /** Holds a text until it is first asked for. Asking again reads it again. */
+  private final class Once(read: () => String) extends (() => String) {
+    private var text: String = null
+
+    def load(): Unit = text = read()
+
+    def apply(): String = {
+      val t = text
+      text = null
+      if (t ne null) t else read()
+    }
+  }
 }
 
 /** A basic importer implementation which delegates the read operation to a mapping

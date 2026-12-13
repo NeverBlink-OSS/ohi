@@ -18,9 +18,22 @@ object NodeParser {
     try new Right(new Composer(ParserImpl(Tokenizer.make(text)), positions).document())
     catch { case e: YamlError => new Left(e) }
 
+  /** Scalars at most this long are shared within a document. Longer ones rarely repeat. */
+  private final val MaxShared = 64
+
   /** A copy of scala-yaml's `ComposerImpl`, reading from the parser. */
   private final class Composer(parser: ParserImpl, positions: Boolean) {
     private var aliases: java.util.HashMap[Anchor, Node] = null
+
+    // Repeated keys and values share one string, which the decoded document then keeps
+    private val strings = new java.util.HashMap[String, String]
+
+    private def shared(s: String): String =
+      if ((s eq null) || s.length > MaxShared) s
+      else {
+        val known = strings.putIfAbsent(s, s)
+        if (known eq null) s else known
+      }
 
     def document(): Node = {
       val root = node(next())
@@ -48,7 +61,7 @@ object NodeParser {
           case Some(t) => t
           case _ => Tag.resolveTag(s.value, new Some(s.style))
         }
-        val n = new Node.ScalarNode(s.value, tag, pos(e))
+        val n = new Node.ScalarNode(shared(s.value), tag, pos(e))
         addAlias(s.metadata.anchor, n)
         n
       case s: EventKind.SequenceStart => sequence(s.metadata.anchor)

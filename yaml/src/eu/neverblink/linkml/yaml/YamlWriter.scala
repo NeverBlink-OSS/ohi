@@ -8,10 +8,10 @@ import scala.annotation.switch
 /** Writes YAML to `out` as the events come, with the same text as scala-yaml's `asYaml`. Call
   * [[flush]] at the end.
   */
-final class YamlWriter(out: Writer) extends NodeSink {
+final class YamlWriter(out: Writer, bufferSize: Int = 8 * 1024) extends NodeSink {
   import YamlWriter.*
 
-  private val buffer = new Array[Char](8 * 1024)
+  private val buffer = new Array[Char](bufferSize)
   private var pos = 0
   private var written = false
 
@@ -176,5 +176,5 @@ private object YamlWriter {
   /** Inside a key that is a collection. */
   private final val ComplexKey: Byte = 4
 
-  private val Newline = System.lineSeparator()
+  val Newline: String = System.lineSeparator()
 }

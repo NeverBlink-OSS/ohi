@@ -22,8 +22,12 @@ private[owl] final class OwlAxiomIndex(val axioms: Seq[Axiom]) {
     a
   }
 
-  /** Calls `f` with each axiom that was not turned into LinkML, in order. */
-  def foreachUnhandled(f: Axiom => Unit): Unit = axioms.foreach(a => if (!handled.contains(a)) f(a))
+  /** Calls `f` with each axiom that was not turned into LinkML, in order. Annotation assertions are
+    * all handled, so they are not kept in [[handled]], which would be most of it.
+    */
+  def foreachUnhandled(f: Axiom => Unit): Unit = axioms.foreach { a =>
+    if (!a.isInstanceOf[AnnotationAssertion] && !handled.contains(a)) f(a)
+  }
 
   /** The kinds each IRI is declared as, one bit per [[EntityKind]]. */
   private val declared = mutable.HashMap.empty[String, IntRef]
@@ -175,7 +179,7 @@ private[owl] final class OwlAxiomIndex(val axioms: Seq[Axiom]) {
     case a: Declaration =>
       declared.getOrElseUpdate(a.iri, IntRef.create(0)).elem |= 1 << a.kind.ordinal
       add(declarationsByIriIndex, a.iri, a)
-    case a: AnnotationAssertion => add(annotationsOfIndex, a.subject, take(a).annotation)
+    case a: AnnotationAssertion => add(annotationsOfIndex, a.subject, a.annotation)
     case a: SubClassOf =>
       a.sub match {
         case n: ClassExpr.Named =>
