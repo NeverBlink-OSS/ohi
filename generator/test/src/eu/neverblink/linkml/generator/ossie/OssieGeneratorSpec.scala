@@ -262,6 +262,35 @@ class OssieGeneratorSpec extends AnyWordSpec, Matchers, OssieFixtures {
       concept(o, "Sub").requires shouldBe Seq("Sub.name")
       concept(o, "Base").requires shouldBe empty
     }
+
+    "leave off relationships inherited from a grandparent or a mixin" in {
+      names(ontologyOf(inheritedFromAfar), "Sub") shouldBe Seq("c")
+    }
+
+    "keep an inherited relationship that the subtype names differently" in {
+      // The slot's IRI is `<Sub's URI>.kind`, so Sub names it after that.
+      val o = ontologyOf(memberOfSubtype)
+      names(o, "Base") shouldBe Seq("k")
+      names(o, "Sub") shouldBe Seq("kind")
+    }
+
+    "keep an inherited key that does not identify the subtype" in {
+      val o = ontologyOf("""
+        |slots:
+        |  code:
+        |    key: true
+        |classes:
+        |  Base:
+        |    slots: [code]
+        |  Sub:
+        |    is_a: Base
+        |    attributes:
+        |      id:
+        |        identifier: true
+        |""")
+      relationship(o, "Base", "code").multiplicity shouldBe Some(Multiplicity.OneToOne)
+      relationship(o, "Sub", "code").multiplicity shouldBe Some(Multiplicity.ManyToOne)
+    }
   }
 
   "slots not used by any class" should {

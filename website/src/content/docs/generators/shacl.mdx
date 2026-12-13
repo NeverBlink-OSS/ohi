@@ -23,6 +23,9 @@ import { Description, Options, Usage } from '../../../components/converter';
 Each property shape gets an IRI made of the class's node shape and the local name of the slot's path, like `skos:Collection-member`.
 This lets other graphs refer to it, for example to switch it off with `sh:deactivated true` or to add triples to it.
 
+A class that has a slot exactly as a parent has it, with the same `sh:order`, uses the parent's property shape instead of getting its own.
+So the shape is named after the topmost class that has the slot that way, and switching it off switches it off in all of these classes.
+
 ## Property order
 
 A slot's `rank` becomes `sh:order`.

@@ -402,6 +402,37 @@ object OssieCases {
     |        required: true
     """)
 
+  val inheritedFromAfar: Case =
+    of("top-level slots a subtype inherits from a grandparent and a mixin")("""
+    |slots:
+    |  a: {}
+    |  b: {}
+    |  c: {}
+    |classes:
+    |  Root:
+    |    slots: [a]
+    |  Base:
+    |    is_a: Root
+    |  Mixed:
+    |    mixin: true
+    |    slots: [b]
+    |  Sub:
+    |    is_a: Base
+    |    mixins: [Mixed]
+    |    slots: [c]
+    """)
+
+  val memberOfSubtype: Case = of("an inherited slot whose IRI makes it a member of the subtype")("""
+    |slots:
+    |  k:
+    |    slot_uri: ex:Sub.kind
+    |classes:
+    |  Base:
+    |    slots: [k]
+    |  Sub:
+    |    is_a: Base
+    """)
+
   val slotsWithoutClass: Case = of("slots not used by any class")("""
     |classes:
     |  Base:
@@ -631,6 +662,8 @@ object OssieCases {
     inheritedUnchanged,
     narrowedRange,
     narrowedRequired,
+    inheritedFromAfar,
+    memberOfSubtype,
     slotsWithoutClass,
     slotWithoutClassAndThing,
     identifierSlot,

@@ -594,22 +594,52 @@ class ShaclGenerator(using sv: SchemaView) extends RdfGeneratorBase[ShaclGenerat
     // Names of the classes that are parents of other classes, including in imported schemas.
     val parentNames = new java.util.HashSet[String]
     sv.classes.values.foreach(_.parents.foreach(p => parentNames.add(p.name)))
-    classes.values.foreach { c =>
-      // `sh:targetClass` also selects instances of subclasses when the data graph has the
-      // `rdfs:subClassOf` triples, and these instances can have more slots. So a class with
-      // subclasses gets an open shape.
-      val closed = !open && c.isConcrete && !c.allowsExtraSlots && !parentNames.contains(c.name)
-      // In declaration order: the class's own slots, then its ancestors'. The type designator gets
-      // no PropertyShape: in RDF, the class of an instance is its `rdf:type`, which closed shapes
-      // list in sh:ignoredProperties.
+    // In declaration order: the class's own slots, then its ancestors'. The type designator gets
+    // no PropertyShape: in RDF, the class of an instance is its `rdf:type`, which closed shapes
+    // list in sh:ignoredProperties.
+    def viewsOf(c: ClassView): Vector[AttributeView] = {
       val declared = c.ancestorsWithSelf.iterator
         .flatMap(a => a.cls.attributes.keysIterator ++ a.cls.slots.iterator.map(_.value))
         .distinct
         .zipWithIndex
         .toMap
-      val views = c.attributeViews.values.toVector
+      c.attributeViews.values.toVector
         .filterNot(_.slotView.slot.designatesType)
         .sortBy(av => declared.getOrElse(av.slotView.name, Int.MaxValue))
+    }
+    val orders = mutable.HashMap.empty[String, Map[String, Int]]
+    def ordersOf(c: ClassView): Map[String, Int] =
+      orders.getOrElseUpdate(c.name, slotOrders(viewsOf(c)))
+    // A class shares the PropertyShape of a parent that has the same slot, as the same object, and
+    // the same sh:order. The shape then only exists once, on the topmost class that has it.
+    def sharedFrom(c: ClassView, name: String): ClassView = {
+      val slot = c.derivedAttributes(name)
+      val order = ordersOf(c).get(name)
+      c.parents.find { p =>
+        classes.contains(p.name) && p.derivedAttributes.get(name).exists(_ eq slot) &&
+        ordersOf(p).get(name) == order
+      }.orNull
+    }
+    val ownShapeIris = mutable.HashMap.empty[String, Map[String, Iri]]
+    def ownShapeIrisOf(c: ClassView): Map[String, Iri] =
+      ownShapeIris.getOrElseUpdate(
+        c.name,
+        propertyShapeIris(
+          c.uriStr,
+          viewsOf(c).filter(av => sharedFrom(c, av.slotView.name) eq null),
+          taken,
+        ),
+      )
+    def shapeIri(c: ClassView, name: String): Iri = {
+      val from = sharedFrom(c, name)
+      if (from ne null) shapeIri(from, name) else ownShapeIrisOf(c)(name)
+    }
+    classes.values.foreach { c =>
+      // `sh:targetClass` also selects instances of subclasses when the data graph has the
+      // `rdfs:subClassOf` triples, and these instances can have more slots. So a class with
+      // subclasses gets an open shape.
+      val closed = !open && c.isConcrete && !c.allowsExtraSlots && !parentNames.contains(c.name)
+      val views = viewsOf(c)
       // A shape that checks nothing is left out, such as one for `rdf:List`, which an ontology
       // only uses as a range.
       if (closed || views.nonEmpty) {
@@ -623,14 +653,17 @@ class ShaclGenerator(using sv: SchemaView) extends RdfGeneratorBase[ShaclGenerat
           sink.triple(classNameIri, Shacl.closed, Literal("true", XmlSchema.boolean))
           sink.list(classNameIri, Shacl.ignoredProperties, Seq(Rdf.`type`))
         }
-        val orders = slotOrders(views)
-        val shapeIris = propertyShapeIris(c.uriStr, views, taken)
-        // The NodeShape comes first, then its PropertyShapes, so Turtle can write each in one
+        val own = ownShapeIrisOf(c)
+        // The NodeShape comes first, then its own PropertyShapes, so Turtle can write each in one
         // block.
-        views.foreach(av => processSlotOnClass(sink, av, classNameIri, shapeIris(av.slotView.name)))
+        views.foreach { av =>
+          processSlotOnClass(sink, av, classNameIri, shapeIri(c, av.slotView.name))
+        }
         sink.triple(classNameIri, Shacl.targetClass, classNameIri)
         views.foreach { av =>
-          processSlot(sink, av, orders.get(av.slotView.name), shapeIris(av.slotView.name), groups)
+          own.get(av.slotView.name).foreachFast { iri =>
+            processSlot(sink, av, ordersOf(c).get(av.slotView.name), iri, groups)
+          }
         }
       }
     }
