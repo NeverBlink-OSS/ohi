@@ -37,7 +37,6 @@ import eu.neverblink.linkml.schemaview.{
   ImportFailure,
   ImportMapImporter,
   Importer,
-  SchemaCodec,
   SchemaIssues,
   SchemaValidator,
   SchemaView,
