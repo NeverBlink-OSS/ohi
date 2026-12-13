@@ -16,8 +16,7 @@ import eu.neverblink.linkml.runtime.{
 }
 import eu.neverblink.linkml.schemaview.{Case, SchemaView}
 import eu.neverblink.linkml.validation.SchemaFatal
-import eu.neverblink.linkml.yaml.DecodeError
-import org.virtuslab.yaml.parseYaml
+import eu.neverblink.linkml.yaml.{DecodeError, YamlInput}
 
 import java.io.InputStream
 
@@ -49,12 +48,12 @@ class Neo4jOntologyImporter extends SchemaImporter[Neo4jOntologyImporterOptions]
 
   /** JSON works too, as it is YAML. */
   private def decode(input: String): Neo4jOntology =
-    parseYaml(input) match {
-      case Right(node) =>
-        try Neo4jOntology.codec.decode(node)
-        catch { case e: DecodeError => throw notReadable(e.getMessage) }
-      case Left(error) => throw notReadable(error.msg)
-    }
+    try
+      YamlInput.decode(input)(Neo4jOntology.codec.decode(_)).fold(
+        error => throw notReadable(error.msg),
+        identity,
+      )
+    catch { case e: DecodeError => throw notReadable(e.getMessage) }
 
   private def notReadable(reason: String): SchemaConversionException =
     SchemaConversionException("Not a readable Neo4j ontology: ".concat(reason))
