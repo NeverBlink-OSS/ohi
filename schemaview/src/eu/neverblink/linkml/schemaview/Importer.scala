@@ -3,8 +3,8 @@ package eu.neverblink.linkml.schemaview
 import eu.neverblink.linkml.metamodel.SchemaDefinition
 import eu.neverblink.linkml.runtime.FastUtils.*
 import eu.neverblink.linkml.validation.*
-import eu.neverblink.linkml.yaml.DecodeError
-import org.virtuslab.yaml.{ConstructError, ParseError, Range, ScannerError, YamlError, parseYaml}
+import eu.neverblink.linkml.yaml.{DecodeError, YamlInput}
+import org.virtuslab.yaml.{ConstructError, ParseError, Range, ScannerError, YamlError}
 
 import scala.annotation.unused
 import scala.util.control.NonFatal
@@ -77,19 +77,17 @@ trait Importer {
     *   failure
     */
   def parseSchema(yaml: String, uri: String = ""): Either[SchemaParseError, SchemaDefinition] =
-    new Left(parseYaml(yaml) match {
-      case Right(node) =>
-        // The metamodel decoder signals structural problems by throwing DecodeError, which carries
-        // the offending node's position.
-        try return new Right(SchemaCodec.decode(node))
-        catch {
-          case ex: DecodeError =>
-            Importer.parseError(ex.getMessage, uri, ex.position.map(Importer.codeRegion))
-          case ex if NonFatal(ex) =>
-            Importer.parseError(ex.getMessage, uri, None)
-        }
-      case Left(err) => Importer.parseError(err.msg, uri, Importer.codeRegionOf(err))
-    })
+    // The metamodel decoder signals structural problems by throwing DecodeError
+    try
+      YamlInput.decode(yaml)(SchemaCodec.decode).left.map { err =>
+        Importer.parseError(err.msg, uri, Importer.codeRegionOf(err))
+      }
+    catch {
+      case ex: DecodeError =>
+        new Left(Importer.parseError(ex.getMessage, uri, ex.position.map(Importer.codeRegion)))
+      case ex if NonFatal(ex) =>
+        new Left(Importer.parseError(ex.getMessage, uri, None))
+    }
 }
 
 object Importer {

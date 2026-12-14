@@ -18,8 +18,8 @@ import eu.neverblink.linkml.runtime.{
 }
 import eu.neverblink.linkml.schemaview.{Case, SchemaCodec, SchemaView}
 import eu.neverblink.linkml.validation.SchemaFatal
-import eu.neverblink.linkml.yaml.DecodeError
-import org.virtuslab.yaml.{Node, NodeOps, parseYaml}
+import eu.neverblink.linkml.yaml.{DecodeError, YamlInput}
+import org.virtuslab.yaml.{Node, NodeOps}
 
 import java.io.InputStream
 
@@ -56,12 +56,12 @@ class OssieImporter extends SchemaImporter[OssieImporterOptions] {
     *   if the document isn't YAML, or doesn't have the shape of an ontology
     */
   private def decode(input: String): OssieOntology =
-    parseYaml(input) match {
-      case Right(node) =>
-        try OssieOntology.decode(node)
-        catch { case e: DecodeError => throw notReadable(e.getMessage) }
-      case Left(error) => throw notReadable(error.msg)
-    }
+    try
+      YamlInput.decode(input)(OssieOntology.decode).fold(
+        error => throw notReadable(error.msg),
+        identity,
+      )
+    catch { case e: DecodeError => throw notReadable(e.getMessage) }
 
   private def notReadable(reason: String): SchemaConversionException =
     SchemaConversionException("Not a readable Ossie ontology: ".concat(reason))

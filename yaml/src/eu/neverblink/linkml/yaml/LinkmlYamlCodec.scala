@@ -57,12 +57,11 @@ object LinkmlYamlCodec {
     override def decode(node: Node, id: Option[Any], prefixes: PrefixMap): LinkmlAny =
       LinkmlAny.apply(NodeYaml.write(node))
 
-    override def encode(x: LinkmlAny, skipId: Boolean, prefixes: PrefixMap): Node = parseYaml(
-      x.toString,
-    ) match {
-      case Right(n) => n
-      case _ => nullNode
-    }
+    override def encode(x: LinkmlAny, skipId: Boolean, prefixes: PrefixMap): Node =
+      NodeParser.parse(x.toString, positions = false) match {
+        case Right(n) => n
+        case _ => nullNode
+      }
 
     private val nullNode = Node.ScalarNode(null)
   }
