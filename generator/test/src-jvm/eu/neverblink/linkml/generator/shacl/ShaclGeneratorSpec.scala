@@ -623,6 +623,11 @@ class ShaclGeneratorSpec extends AnyWordSpec, Matchers {
            |      name: {}
            |  Sub:
            |    is_a: Base
+           |  Changed:
+           |    is_a: Base
+           |    slot_usage:
+           |      name:
+           |        required: true
            |  Book:
            |    attributes:
            |      title: {}
@@ -647,7 +652,9 @@ class ShaclGeneratorSpec extends AnyWordSpec, Matchers {
       val t = "https://neverblink.eu/linkml/shacl/test/"
 
       shapes("Base") shouldBe Map(s"${t}name" -> s"${t}Base-name")
-      shapes("Sub") shouldBe Map(s"${t}name" -> s"${t}Sub-name")
+      // Sub has the slot as Base has it, so it uses Base's PropertyShape
+      shapes("Sub") shouldBe Map(s"${t}name" -> s"${t}Base-name")
+      shapes("Changed") shouldBe Map(s"${t}name" -> s"${t}Changed-name")
       // Two paths with the same local name are numbered in IRI order, and so is a taken IRI
       shapes("Book") shouldBe Map(
         "http://purl.org/dc/terms/title" -> s"${t}Book-title-1",
@@ -1124,47 +1131,23 @@ class ShaclGeneratorSpec extends AnyWordSpec, Matchers {
           |@prefix sh: <http://www.w3.org/ns/shacl#> .
           |@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
           |
+          |# A class shares the PropertyShape of a slot it has as it is in a parent.
           |linkml:Annotatable a sh:NodeShape;
           |  rdfs:comment "mixin for classes that support annotations";
-          |  sh:property [
-          |      sh:class linkml:Annotation;
-          |      sh:description "a collection of tag/text tuples with the semantics of OWL Annotation";
-          |      sh:nodeKind sh:BlankNodeOrIRI;
-          |      sh:order 199;
-          |      sh:path linkml:annotations
-          |    ];
+          |  sh:property _:annotations;
           |  sh:targetClass linkml:Annotatable .
+          |
+          |_:annotations sh:class linkml:Annotation;
+          |  sh:description "a collection of tag/text tuples with the semantics of OWL Annotation";
+          |  sh:nodeKind sh:BlankNodeOrIRI;
+          |  sh:order 199;
+          |  sh:path linkml:annotations .
           |
           |linkml:Annotation a sh:NodeShape;
           |  rdfs:comment "a tag/value pair with the semantics of OWL Annotation";
           |  sh:closed true;
           |  sh:ignoredProperties (rdf:type);
-          |  sh:property [
-          |      sh:class linkml:Annotation;
-          |      sh:description "a collection of tag/text tuples with the semantics of OWL Annotation";
-          |      sh:nodeKind sh:BlankNodeOrIRI;
-          |      sh:order 199;
-          |      sh:path linkml:annotations
-          |    ], [
-          |      sh:description "a tag associated with an extension";
-          |      sh:maxCount 1;
-          |      sh:minCount 1;
-          |      sh:nodeKind sh:IRI;
-          |      sh:order 200;
-          |      sh:path linkml:extension_tag
-          |    ], [
-          |      sh:description "the actual annotation";
-          |      sh:maxCount 1;
-          |      sh:minCount 1;
-          |      sh:order 201;
-          |      sh:path linkml:extension_value
-          |    ], [
-          |      sh:class linkml:Extension;
-          |      sh:description "a tag/text tuple attached to an arbitrary element";
-          |      sh:nodeKind sh:BlankNodeOrIRI;
-          |      sh:order 199;
-          |      sh:path linkml:extensions
-          |    ];
+          |  sh:property _:annotations, _:extension_tag, _:extension_value, _:extensions;
           |  sh:targetClass linkml:Annotation .
           |
           |linkml:Any a sh:NodeShape;
@@ -1175,27 +1158,27 @@ class ShaclGeneratorSpec extends AnyWordSpec, Matchers {
           |
           |linkml:Extension a sh:NodeShape;
           |  rdfs:comment "a tag/value pair used to add non-model information to an entry";
-          |  sh:property [
-          |      sh:description "a tag associated with an extension";
-          |      sh:maxCount 1;
-          |      sh:minCount 1;
-          |      sh:nodeKind sh:IRI;
-          |      sh:order 200;
-          |      sh:path linkml:extension_tag
-          |    ], [
-          |      sh:description "the actual annotation";
-          |      sh:maxCount 1;
-          |      sh:minCount 1;
-          |      sh:order 201;
-          |      sh:path linkml:extension_value
-          |    ], [
-          |      sh:class linkml:Extension;
-          |      sh:description "a tag/text tuple attached to an arbitrary element";
-          |      sh:nodeKind sh:BlankNodeOrIRI;
-          |      sh:order 199;
-          |      sh:path linkml:extensions
-          |    ];
+          |  sh:property _:extension_tag, _:extension_value, _:extensions;
           |  sh:targetClass linkml:Extension .
+          |
+          |_:extension_tag sh:description "a tag associated with an extension";
+          |  sh:maxCount 1;
+          |  sh:minCount 1;
+          |  sh:nodeKind sh:IRI;
+          |  sh:order 200;
+          |  sh:path linkml:extension_tag .
+          |
+          |_:extension_value sh:description "the actual annotation";
+          |  sh:maxCount 1;
+          |  sh:minCount 1;
+          |  sh:order 201;
+          |  sh:path linkml:extension_value .
+          |
+          |_:extensions sh:class linkml:Extension;
+          |  sh:description "a tag/text tuple attached to an arbitrary element";
+          |  sh:nodeKind sh:BlankNodeOrIRI;
+          |  sh:order 199;
+          |  sh:path linkml:extensions .
           |
           |linkml:Extensible a sh:NodeShape;
           |  rdfs:comment "mixin for classes that support extension";

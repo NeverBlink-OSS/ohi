@@ -417,6 +417,9 @@ final case class SchemaView(schemas: Seq[SchemaDefinition]) extends ReferenceRes
       : (Reference[Element], Reference[Element]) => Reference[Element] =
     combineRange
 
+  /** The slots of classes that change them, so classes that change a slot the same way share it. */
+  private[schemaview] val derivedSlots = mutable.HashMap.empty[ClassView.DerivedSlotKey, SlotView]
+
   /** The prefixes of the root schema */
   val rootPrefixes: PrefixMap = SchemaCodec.prefixMap(root)
   private val validator = new SchemaValidator()

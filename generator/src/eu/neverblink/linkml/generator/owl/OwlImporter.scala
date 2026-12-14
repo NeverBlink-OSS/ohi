@@ -76,16 +76,17 @@ class OwlImporter(schemas: Importer = FileSystemImporter, base: String = "")
       in: InputStream,
       options: OwlImporterOptions = OwlImporterOptions(),
   ): Result = {
-    val sink = CollectingRdfSink()
+    val graph = Graph.Builder()
     options.inputFormat match {
-      case RdfFormat.Ttl => TurtleParser.parse(in, sink)
-      case RdfFormat.Nt => NTriplesParser.parse(in, sink)
+      case RdfFormat.Ttl => TurtleParser.parse(in, graph)
+      case RdfFormat.Nt => NTriplesParser.parse(in, graph)
     }
-    val read = OwlRdfReader.read(sink.triples)
+    val namespaces = graph.namespaces
+    val read = OwlRdfReader.read(graph.result())
     // Document prefixes override those from `sh:declare`. LinkML has no empty prefix, so skip it.
     val prefixes = Vector.newBuilder[(String, String)]
     prefixes.addAll(read.ontology.prefixes)
-    sink.namespaces.foreach(n => if (n.prefix.nonEmpty) prefixes.addOne(n.prefix -> n.name))
+    namespaces.foreach(n => if (n.prefix.nonEmpty) prefixes.addOne(n.prefix -> n.name))
     importOntology(read.ontology.copy(prefixes = prefixes.result()), options, read.unparsed)
   }
 
