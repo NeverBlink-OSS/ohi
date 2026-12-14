@@ -86,7 +86,7 @@ class CatalogOutputSpec extends AnyWordSpec, Matchers {
     |  Keywords: sensors
     |  Domains: internet-of-things, units-and-measurement""".stripMargin
 
-  private def release(version: String): SearchHit =
+  private def release(version: String, previous: Option[String] = None): SearchHit =
     SearchHit(
       baseUrl = Uri(s"https://example.org/release/$version/"),
       description = "Synthetic release",
@@ -101,6 +101,7 @@ class CatalogOutputSpec extends AnyWordSpec, Matchers {
       publishedAt = LinkmlDateTime("2026-10-15T00:00:00Z"),
       title = "Example ontology",
       version = version,
+      previous = previous,
     )
 
   "CatalogOutput.publication" should {
@@ -308,7 +309,10 @@ class CatalogOutputSpec extends AnyWordSpec, Matchers {
     }
 
     "list 10 versions after the release URL, then the count of the rest" in {
-      val releases = (1 to 12).map(version => release(version.toString))
+      // Each version follows the one before, so 12 is the latest
+      val releases = (1 to 12).map(version =>
+        release(version.toString, Option.when(version > 1)((version - 1).toString))
+      )
       val output = CatalogOutput.publication(
         base,
         json = false,

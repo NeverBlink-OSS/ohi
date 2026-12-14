@@ -80,7 +80,8 @@ private[cli] object CatalogOutput {
       versions.foreach { case Versions(latest, releases) =>
         section("Versions")
         val (latestHits, others) = releases.partition(hit => latest.contains(hit.baseUrl.original))
-        val entries = latestHits ++ others.sortBy(_.version)(using VersionOrder.reverse)
+        val entries =
+          latestHits ++ ReleaseOrder.newestFirst(others, latestHits.headOption.map(ReleaseOrder.original))
         if entries.isEmpty then output += "  None"
         entries.take(10).foreach { hit =>
           val reference = clean(s"${hit.namespace}/${hit.name}@${hit.version}")

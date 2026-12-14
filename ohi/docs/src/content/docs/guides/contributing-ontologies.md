@@ -83,6 +83,11 @@ originalSources: ["https://github.com/biodatamodels/obograph"]
 Match `namespace`, `name` and `version` to the folder path. Quote `version` to keep it as
 text. `roots` must name exactly one ontology file.
 
+For a new version of an ontology already on ohi, add `previous` with the version it follows,
+usually the latest, such as `previous: "0.0.1"`. That version must be published already. ohi
+orders the versions by `previous`, not by their labels. A version becomes the latest when it
+follows the latest one. Leave `previous` out only for an ontology's first version.
+
 Set `language` and `syntax` for the source file:
 
 | | `language` | `syntax` |

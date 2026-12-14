@@ -89,7 +89,8 @@ ohi inspect <release-url> [options]
 
 Shows a release's metadata, all files, formats and dependencies. Releases on ohi.dev link to their
 pages there. For a reference, terminal
-output also lists the ontology's versions, latest first.
+output also lists the ontology's versions, latest first. They are in the order the publisher
+gives, where each version names the one it follows, not sorted by their labels.
 
 ```sh
 ohi inspect w3c/prov-o@2013
