@@ -55,15 +55,50 @@ object LinkmlYamlCodec {
 
   implicit val anythingCodec: LinkmlYamlCodec[LinkmlAny] = new LinkmlYamlCodec[LinkmlAny] {
     override def decode(node: Node, id: Option[Any], prefixes: PrefixMap): LinkmlAny =
-      LinkmlAny.apply(NodeYaml.write(node))
+      LinkmlAny.apply(node match {
+        case s: Node.ScalarNode
+            if (if (s.tag == Tag.str) !PlainScalar.needsQuotes(s.value)
+                else s.tag != Tag.nullTag) =>
+          plainText(s.value)
+        case n => NodeYaml.write(n)
+      })
 
-    override def encode(x: LinkmlAny, skipId: Boolean, prefixes: PrefixMap): Node =
-      NodeParser.parse(x.toString, positions = false) match {
-        case Right(n) => n
-        case _ => nullNode
-      }
+    override def encode(x: LinkmlAny, skipId: Boolean, prefixes: PrefixMap): Node = {
+      val text = x.toString
+      val value =
+        if (text.endsWith(YamlWriter.Newline))
+          text.substring(0, text.length - YamlWriter.Newline.length)
+        else null
+      // The reverse of plainText. Document markers only mean something at the top, so they are parsed
+      if (
+        (value ne null) && !PlainScalar.needsQuotes(value) && !value.startsWith("---") &&
+        !value.startsWith("...")
+      ) Node.ScalarNode(value)
+      else
+        NodeParser.parse(text, positions = false) match {
+          case Right(n) => n
+          case _ => nullNode
+        }
+    }
 
     private val nullNode = Node.ScalarNode(null)
+
+    // Values such as subset IRIs repeat often. Racing threads at worst miss a shared text.
+    private val texts = new Array[String](4096)
+
+    private def plainText(value: String): String = {
+      val i = value.hashCode & (texts.length - 1)
+      val known = texts(i)
+      if (
+        (known ne null) && known.length == value.length + YamlWriter.Newline.length &&
+        known.startsWith(value)
+      ) known
+      else {
+        val text = value + YamlWriter.Newline
+        texts(i) = text
+        text
+      }
+    }
   }
 
   implicit val uriOrCurieCodec: LinkmlYamlCodec[UriOrCurie] = new LinkmlYamlCodec[UriOrCurie] {

@@ -3,6 +3,7 @@ package eu.neverblink.linkml.yaml
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
 import org.scalatestplus.scalacheck.ScalaCheckPropertyChecks
+import eu.neverblink.linkml.runtime.LinkmlAny
 import org.virtuslab.yaml.*
 
 class NodeParserSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyChecks {
@@ -45,6 +46,47 @@ class NodeParserSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyChecks {
         parsed.map(NodeYaml.write) shouldBe parseYaml(doc).map(NodeYaml.write)
         parsed.left.toOption.map(_.msg) shouldBe parseYaml(doc).left.toOption.map(_.msg)
         parsed.foreach(n => withoutPositions(n) shouldBe true)
+      }
+    }
+  }
+
+  "anythingCodec" should {
+    val literals = Seq(
+      "",
+      "---",
+      "--- a",
+      "...",
+      "0",
+      "-1",
+      "1.5e3",
+      ".inf",
+      "0x1F",
+      "true",
+      "~",
+      "null",
+      "-",
+      "a: b",
+      " a",
+      "a ",
+      "#a",
+      "'a'",
+      "\"a\"",
+      "a\\b",
+      "chebi_ontology",
+      "http://x.org/a#b",
+    )
+
+    "encode to the node that parsing gives" in {
+      def check(text: String) =
+        LinkmlYamlCodec.anythingCodec.encode(LinkmlAny(text)) shouldBe
+          NodeParser.parse(text, positions = false).getOrElse(Node.ScalarNode(null))
+      for (v <- literals) check(v + System.lineSeparator())
+      forAll(NodeGen.scalar, minSuccessful(2000))(n => check(NodeYaml.write(n)))
+    }
+
+    "decode to the text NodeYaml writes" in {
+      forAll(node(3), minSuccessful(1000)) { n =>
+        LinkmlYamlCodec.anythingCodec.decode(n).value shouldBe NodeYaml.write(n)
       }
     }
   }

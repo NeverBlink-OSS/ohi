@@ -12,7 +12,10 @@ object NodeYaml {
 
   def write(yaml: Node): String = {
     val out = new StringWriter
-    write(yaml, out)
+    // Most nodes written to a string are small, such as annotation values
+    val writer = new YamlWriter(out, 256)
+    writer.node(yaml)
+    writer.flush()
     out.toString
   }
 
