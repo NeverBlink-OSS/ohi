@@ -12,7 +12,8 @@ trait CommonBuildModule
       PlatformScalaModule,
       ScalafixModule,
       ScalafmtModule,
-      ScoverageModule {
+      ScoverageModule,
+      CompilerStackModule {
   final def v: Version.type = Version
 
   /** The JDK to build and test with: 17, the oldest supported one, unless `LINKML_JDK` names
