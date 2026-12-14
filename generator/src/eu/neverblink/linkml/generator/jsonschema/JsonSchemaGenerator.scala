@@ -249,10 +249,12 @@ class JsonSchemaGenerator(using sv: SchemaView)
             if (typeAttribute.slotView.slot.designatesType && owner.isConcrete)
               owner.typeDesignatorValues
             else Nil
+          val allowed = typeAttribute.allowedStrings
           def withText(schema: Schema): Schema = schema.copy(
             minLength = typeAttribute.minimumLength,
             maxLength = typeAttribute.maximumLength,
             pattern = typeAttribute.pattern.mapFast(p => new Pattern(p.linkml)),
+            `enum` = Option.when(allowed.nonEmpty)(allowed.map(ExampleSingleValue(_)).toList),
           )
           val tv = typeAttribute.typeView
           // The lengths and the pattern apply to a plain string and to the text in each language
@@ -264,12 +266,10 @@ class JsonSchemaGenerator(using sv: SchemaView)
                 minimum = toBigDecimalOpt(typeAttribute.minimumValue),
                 maximum = toBigDecimalOpt(typeAttribute.maximumValue),
               )
-          schema
-            .copy(`enum` =
-              if (designatorValues.isEmpty) None
-              else Some(designatorValues.map(ExampleSingleValue(_)).toList),
-            )
-            .arrayOfIf(typeAttribute.slotView.slot.multivalued)
+          val withDesignator =
+            if (designatorValues.isEmpty) schema
+            else schema.copy(`enum` = Some(designatorValues.map(ExampleSingleValue(_)).toList))
+          withDesignator.arrayOfIf(typeAttribute.slotView.slot.multivalued)
         case EnumAttributeView(slotView, _, enumView) =>
           new Schema(
             $ref = new Some("#/$defs/".concat(enumName(enumView))),

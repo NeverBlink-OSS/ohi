@@ -35,7 +35,7 @@ class ShaclIntegrationSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
   )
   val vf: SimpleValueFactory = SimpleValueFactory.getInstance()
   "ShaclGenerator" should {
-    for entry <- ModelCatalogue.all do
+    for entry <- ModelCatalogue.all :+ ModelCatalogue.equalsStringIn do
       s"generate SHACL for model '${entry.model.root.name}'" when {
 
         lazy val ttl = RdfUtils.toTurtle(ShaclGenerator(using entry.model).generate(_))

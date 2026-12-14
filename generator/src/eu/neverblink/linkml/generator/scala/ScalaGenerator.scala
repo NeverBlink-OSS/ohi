@@ -613,7 +613,8 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
       case "https://w3id.org/linkml/minimum_value" => combineOption(combineMin)
       case "https://w3id.org/linkml/pattern" => combineOption(combinePattern)
       case "https://w3id.org/linkml/range" => combineOption(combineRange)
-      case "https://w3id.org/linkml/any_of" | "https://w3id.org/linkml/exactly_one_of" =>
+      case "https://w3id.org/linkml/any_of" | "https://w3id.org/linkml/exactly_one_of" |
+          "https://w3id.org/linkml/equals_string_in" =>
         combineNonEmpty
       case "https://w3id.org/linkml/all_of" => combineAllOf(scalaType)
       case "https://w3id.org/linkml/none_of" => combineDistinct

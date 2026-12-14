@@ -1,0 +1,8 @@
+@prefix : <https://neverblink.eu/linkml/tests/equalsStringIn/> .
+
+_:b a :Record;
+    :color "red";
+    :status "active";
+    :kind "fixed";
+    :tags "a", "b";
+    :homepage <https://example.org/a> .

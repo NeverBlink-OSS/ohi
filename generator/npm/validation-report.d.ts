@@ -19,6 +19,29 @@ export interface CodeRegion {
   start_line: number;
 }
 
+/** The `equals_string` of a slot isn't one of the values in its `equals_string_in`, so no value is valid. */
+export interface ConflictingEqualsString {
+  /** class name: Name of the class the issue was found in. */
+  class_name: string;
+  /** details: Longer, human-readable message describing the issue in more detail. */
+  details?: string;
+  /** issue type: The type of the issue: name of the concrete issue class (e.g. `InvalidRange`). Filled automatically with the class name on serialization, and used to recover the concrete issue type when reading a report back. */
+  issue_type: "ConflictingEqualsString";
+  /** location: The location in the schema where the issue was found. */
+  location: IssueLocation;
+  /** message: Short, human-readable message describing the issue. */
+  message?: string;
+  /**
+   * severity: The severity of the issue.
+   * @defaultValue "ERROR"
+   */
+  severity: IssueSeverity;
+  /** slot name */
+  slot_name: string;
+  /** value */
+  value: string;
+}
+
 /** Elements refer to each other in a loop through a relation that must not loop, such as a class that inherits from itself through `is_a` or `mixins`, a type that is its own `typeof` ancestor, or a type that is a member of its own `union_of`. */
 export interface CyclicReference {
   /** cycle: The names of the elements in the loop, starting and ending with the same one. */
@@ -97,7 +120,7 @@ export interface InvalidDefaultRange {
   severity: IssueSeverity;
 }
 
-/** The `equals_string` of a slot whose range is a URI type or a class isn't a valid URI or CURIE. The OWL generator writes such a value as an IRI, so `generate owl` fails for it. */
+/** A value in the `equals_string` or `equals_string_in` of a slot whose range is a URI type or a class isn't a valid URI or CURIE. The OWL generator writes such a value as an IRI, so `generate owl` fails for it. */
 export interface InvalidEqualsString {
   /** class name: Name of the class the issue was found in. */
   class_name: string;
@@ -109,6 +132,8 @@ export interface InvalidEqualsString {
   location: IssueLocation;
   /** message: Short, human-readable message describing the issue. */
   message?: string;
+  /** metaslot: `equals_string` or `equals_string_in`. */
+  metaslot: string;
   /**
    * severity: The severity of the issue.
    * @defaultValue "ERROR"
@@ -118,6 +143,29 @@ export interface InvalidEqualsString {
   slot_name: string;
   /** value */
   value: string;
+}
+
+/** A slot has `equals_string_in`, but its range doesn't hold strings, such as a number type, an enum or a class other than `Any`. No value can be one of the strings. */
+export interface InvalidEqualsStringIn {
+  /** class name: Name of the class the issue was found in. */
+  class_name: string;
+  /** details: Longer, human-readable message describing the issue in more detail. */
+  details?: string;
+  /** issue type: The type of the issue: name of the concrete issue class (e.g. `InvalidRange`). Filled automatically with the class name on serialization, and used to recover the concrete issue type when reading a report back. */
+  issue_type: "InvalidEqualsStringIn";
+  /** location: The location in the schema where the issue was found. */
+  location: IssueLocation;
+  /** message: Short, human-readable message describing the issue. */
+  message?: string;
+  /**
+   * severity: The severity of the issue.
+   * @defaultValue "ERROR"
+   */
+  severity: IssueSeverity;
+  /** slot name */
+  slot_name: string;
+  /** slot range */
+  slot_range: string;
 }
 
 /** A `key` or `identifier` slot has a range that is not a scalar type. */
@@ -394,8 +442,10 @@ export interface SchemaConversionError {
 }
 
 export type SchemaError =
+  | ConflictingEqualsString
   | EmptyName
   | InvalidEqualsString
+  | InvalidEqualsStringIn
   | InvalidKeyOrIdSlotType
   | MultipleKeyOrIdSlots
   | MultipleTreeRoots
@@ -403,6 +453,7 @@ export type SchemaError =
   | NonUniqueName
   | UndefinedPrefix
   | UnrelatedSlotRange
+  | WiderEqualsStringIn
   | WiderSlotCardinality;
 
 export type SchemaFatal =
@@ -459,11 +510,13 @@ export interface SchemaImportError {
 
 /** Schema issue: A single issue found during the validation of a LinkML schema. */
 export type SchemaIssue =
+  | ConflictingEqualsString
   | CyclicReference
   | EmptyName
   | FlankingSeparator
   | InvalidDefaultRange
   | InvalidEqualsString
+  | InvalidEqualsStringIn
   | InvalidKeyOrIdSlotType
   | InvalidRange
   | InvalidSlotUsage
@@ -490,6 +543,7 @@ export type SchemaIssue =
   | UnquotedStringDefault
   | UnrelatedSlotRange
   | UnwritableUri
+  | WiderEqualsStringIn
   | WiderSlotCardinality;
 
 /** The schema text could not be parsed as YAML, or could not be decoded into the LinkML metamodel. Where the underlying parser reported a position, it is carried in `location.code_region`. */
@@ -733,6 +787,31 @@ export interface UnwritableUri {
   severity: IssueSeverity;
   /** URI */
   uri: string;
+}
+
+/** A class allows values with `equals_string_in` for an inherited slot that the `equals_string_in` of a parent doesn't allow. A class can only narrow the list. */
+export interface WiderEqualsStringIn {
+  /** class name: Name of the class the issue was found in. */
+  class_name: string;
+  /** details: Longer, human-readable message describing the issue in more detail. */
+  details?: string;
+  /** issue type: The type of the issue: name of the concrete issue class (e.g. `InvalidRange`). Filled automatically with the class name on serialization, and used to recover the concrete issue type when reading a report back. */
+  issue_type: "WiderEqualsStringIn";
+  /** location: The location in the schema where the issue was found. */
+  location: IssueLocation;
+  /** message: Short, human-readable message describing the issue. */
+  message?: string;
+  /** parent name */
+  parent_name: string;
+  /**
+   * severity: The severity of the issue.
+   * @defaultValue "ERROR"
+   */
+  severity: IssueSeverity;
+  /** slot name */
+  slot_name: string;
+  /** values: The values that the class allows and the parent doesn't. */
+  values: string[];
 }
 
 /** A class allows more values, or requires fewer values, for an inherited slot than a parent does, with `required`, `multivalued`, `minimum_cardinality`, `maximum_cardinality` or `exact_cardinality`. A class can only narrow the number of values that a parent allows. */

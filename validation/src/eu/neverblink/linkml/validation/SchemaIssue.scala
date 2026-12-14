@@ -20,11 +20,13 @@ import eu.neverblink.linkml.runtime.*
   */
 @typeDesignator(
   "issue_type",
+  typeDesignator.Member(classOf[ConflictingEqualsString], "ConflictingEqualsString"),
   typeDesignator.Member(classOf[CyclicReference], "CyclicReference"),
   typeDesignator.Member(classOf[EmptyName], "EmptyName"),
   typeDesignator.Member(classOf[FlankingSeparator], "FlankingSeparator"),
   typeDesignator.Member(classOf[InvalidDefaultRange], "InvalidDefaultRange"),
   typeDesignator.Member(classOf[InvalidEqualsString], "InvalidEqualsString"),
+  typeDesignator.Member(classOf[InvalidEqualsStringIn], "InvalidEqualsStringIn"),
   typeDesignator.Member(classOf[InvalidKeyOrIdSlotType], "InvalidKeyOrIdSlotType"),
   typeDesignator.Member(classOf[InvalidRange], "InvalidRange"),
   typeDesignator.Member(classOf[InvalidSlotUsage], "InvalidSlotUsage"),
@@ -51,6 +53,7 @@ import eu.neverblink.linkml.runtime.*
   typeDesignator.Member(classOf[UnquotedStringDefault], "UnquotedStringDefault"),
   typeDesignator.Member(classOf[UnrelatedSlotRange], "UnrelatedSlotRange"),
   typeDesignator.Member(classOf[UnwritableUri], "UnwritableUri"),
+  typeDesignator.Member(classOf[WiderEqualsStringIn], "WiderEqualsStringIn"),
   typeDesignator.Member(classOf[WiderSlotCardinality], "WiderSlotCardinality"),
 )
 abstract class SchemaIssue {

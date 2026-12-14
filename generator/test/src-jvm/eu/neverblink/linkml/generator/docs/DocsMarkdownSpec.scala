@@ -72,7 +72,7 @@ class DocsMarkdownSpec extends AnyWordSpec, Matchers {
   )
 
   private lazy val schemas: Seq[(String, SchemaView)] =
-    ModelCatalogue.all.map(entry => (entry.name, entry.model)) ++ Seq(
+    (ModelCatalogue.all :+ ModelCatalogue.equalsStringIn).map(e => (e.name, e.model)) ++ Seq(
       ("awkward", awkward),
       ("metamodel", SchemaIssues.orThrow(SchemaView.loadSchemaViewFromUri("linkml:meta"))),
     )

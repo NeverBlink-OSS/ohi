@@ -16,7 +16,7 @@ class OwlIntegrationSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
   override val skipInstances: Map[(String, String), String] = OwlIntegrationSpec.skipInstances
 
   "OwlGenerator" should {
-    for entry <- ModelCatalogue.all do
+    for entry <- ModelCatalogue.all :+ ModelCatalogue.equalsStringIn do
       s"generate OWL for model '${entry.name}'" when {
         lazy val nt =
           OwlGenerator(using entry.model).serialize(OwlGeneratorOptions(format = RdfFormat.Nt))
@@ -105,6 +105,7 @@ object OwlIntegrationSpec {
         "its value is either. OWL doesn't reject it: it concludes that the value is one of them " +
         "(not a bug)"),
     "enum" -> "badType" -> noUniqueNames,
+    "equalsStringIn" -> "homepageNotInList" -> noUniqueNames,
     "langString" -> "repeatedLanguage" -> oneTextValue,
     "langString" -> "plainAndLanguage" -> oneTextValue,
     "typed" -> "notDate" -> "HermiT does not support xsd:date, so it cannot reject a value that is not a date",

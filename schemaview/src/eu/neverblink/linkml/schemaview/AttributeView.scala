@@ -186,7 +186,15 @@ final case class TypeAttributeView(
 
   /** @see [[slot.equalsStringIn]] */
   def equalsStringIn: Seq[String] =
-    combineSeq(slot.equalsStringIn, _type.equalsStringIn)
+    combineNonEmpty(slot.equalsStringIn, _type.equalsStringIn)
+
+  /** The only values that [[equalsString]] or else [[equalsStringIn]] allow, empty if any value is
+    * allowed.
+    */
+  def allowedStrings: Seq[String] = equalsString match {
+    case Some(text) => text :: Nil
+    case _ => equalsStringIn
+  }
 
   /** @see [[slot.equalsNumber]] */
   def equalsNumber: Option[Int] =
