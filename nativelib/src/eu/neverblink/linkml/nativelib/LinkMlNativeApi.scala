@@ -37,7 +37,6 @@ import eu.neverblink.linkml.schemaview.{
   ImportFailure,
   ImportMapImporter,
   Importer,
-  SchemaCodec,
   SchemaIssues,
   SchemaValidator,
   SchemaView,
@@ -160,7 +159,7 @@ object LinkMlNativeApi {
     */
   def serialize(handle: Long, optionsJson: String, out: OutputStream): Unit = {
     val options = Options.serialize(optionsJson)
-    JsonUtil.write(SchemaCodec.encode(view(handle).root, options.fullUris), options.format, out)
+    JsonUtil.writeSchema(view(handle).root, options.fullUris, options.format, out)
   }
 
   /** Drop a schema handle. Closing one that is already gone is not an error, so a caller can close

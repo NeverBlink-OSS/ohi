@@ -136,7 +136,9 @@ for shell in bash zsh; do
     continue
   fi
   new_case "default_sourced_$shell"
-  run_case 0 "$(command -v "$shell")" -c 'set -- ohi ignored; . "$INSTALLER"; command -v ohi'
+  # zsh -c still reads ~/.zshenv, which can put Homebrew's curl and gh before the fixtures
+  run_case 0 env TEST_BIN="$test_root/bin" "$(command -v "$shell")" \
+    -c 'PATH="$TEST_BIN:$PATH"; set -- ohi ignored; . "$INSTALLER"; command -v ohi'
   assert_installed ohi
   grep -Fq "$case_dir/install/ohi" "$case_dir/output" || fail "source did not update PATH"
   passed

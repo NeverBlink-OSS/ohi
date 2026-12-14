@@ -12,6 +12,8 @@ import eu.neverblink.linkml.runtime.*
   * @param metadataLanguage
   *   The language of the titles and descriptions in the output, for schemas with text in more than
   *   one language.
+  * @param ossieVersion
+  *   The version of the Ossie ontology spec to write.
   * @param pruningMode
   *   Which elements become concepts.
   * @param treeRoot
@@ -26,6 +28,9 @@ final case class OssieGeneratorOptions(
     @named("metadata_language")
     @serializeDefault
     metadataLanguage: String = "en",
+    @named("ossie_version")
+    @serializeDefault
+    ossieVersion: OssieVersion = OssieVersion.V0_3_0Dev0,
     @named("pruning_mode")
     @serializeDefault
     pruningMode: PruningMode = PruningMode.Skip,

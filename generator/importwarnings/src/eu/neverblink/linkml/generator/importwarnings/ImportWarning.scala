@@ -82,6 +82,7 @@ import eu.neverblink.linkml.runtime.*
   typeDesignator.Member(classOf[UnmappedImport], "UnmappedImport"),
   typeDesignator.Member(classOf[UnreadableExpression], "UnreadableExpression"),
   typeDesignator.Member(classOf[UnreadableImportedSchema], "UnreadableImportedSchema"),
+  typeDesignator.Member(classOf[UnrelatedInheritedRange], "UnrelatedInheritedRange"),
   typeDesignator.Member(classOf[UnsupportedSuperproperty], "UnsupportedSuperproperty"),
   typeDesignator.Member(classOf[ValueTypeIdentifier], "ValueTypeIdentifier"),
   typeDesignator.Member(classOf[ValueTypeRelationship], "ValueTypeRelationship"),

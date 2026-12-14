@@ -126,7 +126,9 @@ import { LinkML } from "@neverblink/linkml";
   const yaml = readFileSync("prov-o.linkml.yaml", "utf8");
   const { view, report } = LinkML.loadFromString(yaml, {});
   if (!view) throw new Error(JSON.stringify(report));
-  const output = view.ossie({ format: "json" });
+  const output = view.ossie(
+    { format: "json", ossie_version: "v0_3_0_dev0_2" },
+  );
   if (!output) throw new Error("ossie gave nothing");
 }
 

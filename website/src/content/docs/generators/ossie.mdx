@@ -22,6 +22,10 @@ import { Description, Options, Usage } from '../../../components/converter';
 
 The generator writes [Apache Ossie](https://github.com/apache/ossie) ontologies (`ontology/ontology.json`, version `0.3.0.dev0`). The [Ossie importer](/docs/importers/ossie/) does the reverse.
 
+Ossie renamed two JSON keys of `0.3.0.dev0` in [apache/ossie#850](https://github.com/apache/ossie/pull/850) without changing the specification version.
+Use the `ossie_version` option to decide how to write the keys. `v0_3_0_dev0` (the default) lists the concepts under `ontology` and identifies each with `concept`.
+`v0_3_0_dev0_2` lists them under `concepts` and identifies each with `name`. The [Ossie importer](/docs/importers/ossie/) can read both variants.
+
 The [property graph modeling guide](/docs/property-graphs/) shows how to model a graph in LinkML for Neo4j and Ossie.
 
 ### Document
@@ -31,7 +35,7 @@ The [property graph modeling guide](/docs/property-graphs/) shows how to model a
 | Always `0.3.0.dev0`                            | `version`           |
 | `name`                                         | `name`              |
 | `description`                                  | `description`       |
-| One component per class, enum, and named type. | `ontology`          |
+| One component per class, enum, and named type. | `ontology` or `concepts`, see above |
 | `extensions.ai_context`                        | `ai_context`        |
 | The root schema's `prefixes` that `iri`s use.  | `prefixes`          |
 
@@ -41,7 +45,7 @@ The [property graph modeling guide](/docs/property-graphs/) shows how to model a
 
 | LinkML                                                                               | Ossie field     |
 |--------------------------------------------------------------------------------------|-----------------|
-| Element name in PascalCase.                                                          | `concept`       |
+| Element name in PascalCase.                                                          | `concept` or `name`, see above |
 | `EntityType` for classes, `ValueType` for enums and types.                           | `type`          |
 | `class_uri`, `enum_uri`, or the type's `uri`. See [IRIs](#iris).                     | `iri`           |
 | Element `description`, in `metadata_language`.                                       | `description`   |

@@ -47,6 +47,25 @@ class GraphSpec extends AnyWordSpec, Matchers {
       graph.about(iri(9)).isEmpty shouldBe true
     }
 
+    "be built from pushed triples, and let the builder start over" in {
+      val builder = Graph.Builder()
+      builder.namespace("ex", "http://example.org/")
+      builder.triple(s, p, iri(1))
+      builder.triple(b("x"), p, iri(2))
+      builder.triple(s, p, iri(1))
+      builder.namespaces shouldBe Seq(Namespace("ex", "http://example.org/"))
+      val graph = builder.result()
+      graph.triples shouldBe Seq(
+        Triple(s, p, iri(1)),
+        Triple(b("x"), p, iri(2)),
+        Triple(s, p, iri(1)),
+      )
+      graph.subjectCount shouldBe 2
+      graph.isUsed(2) shouldBe true
+      builder.namespaces shouldBe empty
+      builder.result().triples shouldBe empty
+    }
+
     "tell which blank nodes are objects" in {
       val graph = Graph(Vector(Triple(s, p, b("x")), Triple(b("y"), p, s)))
       graph.isObject(b("x")) shouldBe true

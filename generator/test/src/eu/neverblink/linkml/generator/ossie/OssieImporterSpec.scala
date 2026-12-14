@@ -4,6 +4,7 @@ import eu.neverblink.linkml.generator.options.{
   JsonOutputFormat,
   OssieGeneratorOptions,
   OssieImporterOptions,
+  OssieVersion,
 }
 import eu.neverblink.linkml.generator.ossie.OssieCases.*
 import eu.neverblink.linkml.generator.ossie.expression.{Expression, Literal}
@@ -88,6 +89,25 @@ class OssieImporterSpec extends AnyWordSpec, Matchers, OssieFixtures {
         |    type: EntityType
         """))
       sv.sortedClasses.map(_.name) shouldBe Seq("Zebra", "Apple")
+    }
+
+    "read the keys of either Ossie version the same way" in {
+      val generator = OssieGenerator(using schemaOf(severalKinds))
+      def imported(version: OssieVersion) =
+        importOf(generator.serialize(OssieGeneratorOptions(ossieVersion = version)))
+      imported(OssieVersion.V0_3_0Dev0_2) shouldBe imported(OssieVersion.V0_3_0Dev0)
+    }
+
+    "refuse a document with both `ontology` and `concepts`" in {
+      val thrown = intercept[RuntimeException](importOf(ossie("""
+        |ontology:
+        |  - concept: Thing
+        |    type: EntityType
+        |concepts:
+        |  - name: Other
+        |    type: EntityType
+        """)))
+      thrown.getMessage should include("either `ontology` or `concepts`, not both")
     }
 
     "invent a schema id, since an Ossie ontology has none" in {

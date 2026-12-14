@@ -280,6 +280,11 @@ export interface OssieGeneratorOptions {
    */
   metadata_language?: string;
   /**
+   * The version of the Ossie ontology spec to write.
+   * @defaultValue "v0_3_0_dev0"
+   */
+  ossie_version?: OssieVersion;
+  /**
    * Which elements become concepts.
    * @defaultValue "skip"
    */
@@ -576,6 +581,11 @@ export type JavaStyle =
 export type JsonOutputFormat =
   | "yaml"
   | "json";
+
+/** A version of the Ossie ontology spec. Both versions write `version: 0.3.0.dev0`, as the spec changed without a new version number. */
+export type OssieVersion =
+  | "v0_3_0_dev0"
+  | "v0_3_0_dev0_2";
 
 /** The annotation property for descriptions in OWL. */
 export type OwlMetadataProfile =

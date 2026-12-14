@@ -62,6 +62,14 @@ object EnumParsers {
     ),
   )
 
+  given ArgParser[OssieVersion] = parser(
+    "ossie version",
+    Seq(
+      OssieVersion.V0_3_0Dev0 -> Seq("v0_3_0_dev0"),
+      OssieVersion.V0_3_0Dev0_2 -> Seq("v0_3_0_dev0_2"),
+    ),
+  )
+
   given ArgParser[OwlMetadataProfile] = parser(
     "owl metadata profile",
     Seq(

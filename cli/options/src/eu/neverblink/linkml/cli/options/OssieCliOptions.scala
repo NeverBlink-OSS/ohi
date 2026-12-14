@@ -16,6 +16,10 @@ final case class OssieCliOptions(
     )
     metadataLanguage: String = "en",
     @HelpMessage(
+      "The version of the Ossie ontology spec to write. `v0_3_0_dev0`: The concepts are under `ontology`, and each concept has its name in `concept`. `v0_3_0_dev0_2`: The concepts are under `concepts`, and each concept has its name in `name`. See: apache/ossie#850. Default: v0_3_0_dev0",
+    )
+    ossieVersion: OssieVersion = OssieVersion.V0_3_0Dev0,
+    @HelpMessage(
       "Which elements become concepts. `tree_root`: The elements reachable from the tree root class. Without a tree root, the same as `schema`. `schema`: Everything defined in the root schema, and every element reachable from it. This leaves out the unused parts of imported schemas, such as most of `linkml:types`. `skip`: Every element of the root schema and of all its imports. Default: skip",
     )
     pruningMode: PruningMode = PruningMode.Skip,
@@ -30,6 +34,7 @@ final case class OssieCliOptions(
     OssieGeneratorOptions(
       format = format,
       metadataLanguage = metadataLanguage,
+      ossieVersion = ossieVersion,
       pruningMode = pruningMode,
       treeRoot = treeRoot,
     )

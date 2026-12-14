@@ -1298,37 +1298,37 @@
           "sdk": "Cli",
           "label": "CLI",
           "lang": "shell",
-          "code": "ohi get w3c/prov-o\nohi linkml to ossie --format json \\\n  --to prov-o.ossie.json prov-o.linkml.yaml"
+          "code": "ohi get w3c/prov-o\nohi linkml to ossie --format json --ossie-version v0_3_0_dev0_2 \\\n  --to prov-o.ossie.json prov-o.linkml.yaml"
         },
         {
           "sdk": "Python",
           "label": "Python",
           "lang": "python",
-          "code": "import ohi_linkml\n\nwith ohi_linkml.load_file(\"prov-o.linkml.yaml\") as schema:\n    output = schema.ossie(format=\"json\")"
+          "code": "import ohi_linkml\n\nwith ohi_linkml.load_file(\"prov-o.linkml.yaml\") as schema:\n    output = schema.ossie(format=\"json\", ossie_version=\"v0_3_0_dev0_2\")"
         },
         {
           "sdk": "JavaScript",
           "label": "JavaScript",
           "lang": "js",
-          "code": "import { readFileSync } from \"node:fs\";\nimport { LinkML } from \"@neverblink/linkml\";\n\nconst yaml = readFileSync(\"prov-o.linkml.yaml\", \"utf8\");\nconst { view, report } = LinkML.loadFromString(yaml, {});\nif (!view) throw new Error(JSON.stringify(report));\nconst output = view.ossie({ format: \"json\" });"
+          "code": "import { readFileSync } from \"node:fs\";\nimport { LinkML } from \"@neverblink/linkml\";\n\nconst yaml = readFileSync(\"prov-o.linkml.yaml\", \"utf8\");\nconst { view, report } = LinkML.loadFromString(yaml, {});\nif (!view) throw new Error(JSON.stringify(report));\nconst output = view.ossie(\n  { format: \"json\", ossie_version: \"v0_3_0_dev0_2\" },\n);"
         },
         {
           "sdk": "Rust",
           "label": "Rust",
           "lang": "rust",
-          "code": "use ohi_linkml::{load_file, JsonOutputFormat, OssieGeneratorOptions};\n\nlet schema = load_file(\"prov-o.linkml.yaml\", &Default::default())?;\nlet output = schema.ossie(&OssieGeneratorOptions {\n    format: JsonOutputFormat::Json,\n    ..Default::default()\n})?;"
+          "code": "use ohi_linkml::{\n    load_file, JsonOutputFormat, OssieGeneratorOptions, OssieVersion,\n};\n\nlet schema = load_file(\"prov-o.linkml.yaml\", &Default::default())?;\nlet output = schema.ossie(&OssieGeneratorOptions {\n    format: JsonOutputFormat::Json,\n    ossie_version: OssieVersion::V0_3_0Dev0_2,\n    ..Default::default()\n})?;"
         },
         {
           "sdk": "C",
           "label": "C",
           "lang": "c",
-          "code": "#include <stddef.h>\n#include \"ohi_linkml.h\"\n\nchar *report = NULL, *error = NULL;\nlong long schema =\n    linkml_load_file(\"prov-o.linkml.yaml\", NULL, &report, &error);\nchar *output = linkml_ossie(schema, \"{\\\"format\\\": \\\"json\\\"}\", &error);\nlinkml_free(output);\nlinkml_free(report);\nlinkml_free(error);\nlinkml_close(schema);"
+          "code": "#include <stddef.h>\n#include \"ohi_linkml.h\"\n\nchar *report = NULL, *error = NULL;\nlong long schema =\n    linkml_load_file(\"prov-o.linkml.yaml\", NULL, &report, &error);\nchar *output = linkml_ossie(\n    schema,\n    \"{\\\"format\\\": \\\"json\\\", \\\"ossie_version\\\": \\\"v0_3_0_dev0_2\\\"}\",\n    &error\n);\nlinkml_free(output);\nlinkml_free(report);\nlinkml_free(error);\nlinkml_close(schema);"
         },
         {
           "sdk": "Scala",
           "label": "Scala",
           "lang": "scala",
-          "code": "import eu.neverblink.linkml.generator.options.*\nimport eu.neverblink.linkml.generator.ossie.OssieGenerator\nimport eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}\n\nval loaded = SchemaView.loadSchemaViewFromUri(\"prov-o.linkml.yaml\")\ngiven SchemaView = SchemaIssues.orThrow(loaded)\nval output = OssieGenerator().serialize(\n  OssieGeneratorOptions(format = JsonOutputFormat.Json),\n)"
+          "code": "import eu.neverblink.linkml.generator.options.*\nimport eu.neverblink.linkml.generator.ossie.OssieGenerator\nimport eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}\n\nval loaded = SchemaView.loadSchemaViewFromUri(\"prov-o.linkml.yaml\")\ngiven SchemaView = SchemaIssues.orThrow(loaded)\nval output = OssieGenerator().serialize(\n  OssieGeneratorOptions(format = JsonOutputFormat.Json, ossieVersion = OssieVersion.V0_3_0Dev0_2),\n)"
         }
       ],
       "options": [
@@ -1357,6 +1357,19 @@
           "description": "The language of the titles and descriptions in the output, for schemas with text in more than one language.",
           "cli": "--metadata-language",
           "scala": "metadataLanguage"
+        },
+        {
+          "name": "ossie_version",
+          "type": {
+            "kind": "enum",
+            "name": "OssieVersion",
+            "collection": null
+          },
+          "required": false,
+          "default": "v0_3_0_dev0",
+          "description": "The version of the Ossie ontology spec to write.",
+          "cli": "--ossie-version",
+          "scala": "ossieVersion"
         },
         {
           "name": "pruning_mode",
@@ -2761,6 +2774,19 @@
         {
           "name": "upper_snake",
           "description": "`HAS_VALUE`"
+        }
+      ]
+    },
+    "OssieVersion": {
+      "description": "A version of the Ossie ontology spec. Both versions write `version: 0.3.0.dev0`, as the spec changed without a new version number.",
+      "values": [
+        {
+          "name": "v0_3_0_dev0",
+          "description": "The concepts are under `ontology`, and each concept has its name in `concept`."
+        },
+        {
+          "name": "v0_3_0_dev0_2",
+          "description": "The concepts are under `concepts`, and each concept has its name in `name`. See: apache/ossie#850."
         }
       ]
     },

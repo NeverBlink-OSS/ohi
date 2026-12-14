@@ -27,6 +27,7 @@ pub use crate::options::Neo4jOntologyGeneratorOptions;
 pub use crate::options::Neo4jOntologyImporterOptions;
 pub use crate::options::OssieGeneratorOptions;
 pub use crate::options::OssieImporterOptions;
+pub use crate::options::OssieVersion;
 pub use crate::options::OwlGeneratorOptions;
 pub use crate::options::OwlImportConfig;
 pub use crate::options::OwlImporterOptions;

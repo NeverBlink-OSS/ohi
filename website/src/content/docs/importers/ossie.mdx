@@ -30,7 +30,7 @@ The [property graph modeling guide](/docs/property-graphs/) shows how to model a
 |---------------------|------------------------------------------------|
 | `name`              | `name`                                         |
 | `description`       | `description`                                  |
-| `ontology`          | A class, enum, or type per component.          |
+| `ontology` or `concepts` | A class, enum, or type per component.     |
 | `ai_context`        | `extensions.ai_context`                        |
 | `prefixes`          | `prefixes`, declared after `linkml`.           |
 
@@ -48,7 +48,7 @@ By default, the importer invents an identifier for the LinkML schema as `https:/
 
 | Ossie field     | LinkML                                                                                                            |
 |-----------------|-------------------------------------------------------------------------------------------------------------------|
-| `concept`       | Element name, with the original spelling in `alias`.                                                              |
+| `concept` or `name` | Element name, with the original spelling in `alias`.                                                          |
 | `type`          | A class for `EntityType`, an enum or a type for `ValueType`.                                                      |
 | `iri`           | `class_uri`, `enum_uri`, or the type's `uri`. See [IRIs](#iris).                                                  |
 | `description`   | `description`                                                                                                     |

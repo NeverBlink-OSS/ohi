@@ -254,7 +254,9 @@ class DocSnippetsSpec extends AnyWordSpec {
 
   "the ossie examples" should {
     "run on the command line" in {
-      ohiLinkml("to ossie --format json --to prov-o.ossie.json prov-o.linkml.yaml")
+      ohiLinkml(
+        "to ossie --format json --ossie-version v0_3_0_dev0_2 --to prov-o.ossie.json prov-o.linkml.yaml",
+      )
     }
     "run in Scala" in {
       import eu.neverblink.linkml.generator.options.*
@@ -264,7 +266,10 @@ class DocSnippetsSpec extends AnyWordSpec {
       val loaded = SchemaView.loadSchemaViewFromUri("prov-o.linkml.yaml")
       given SchemaView = SchemaIssues.orThrow(loaded)
       val output = OssieGenerator().serialize(
-        OssieGeneratorOptions(format = JsonOutputFormat.Json),
+        OssieGeneratorOptions(
+          format = JsonOutputFormat.Json,
+          ossieVersion = OssieVersion.V0_3_0Dev0_2,
+        ),
       )
       assert(output.nonEmpty)
     }

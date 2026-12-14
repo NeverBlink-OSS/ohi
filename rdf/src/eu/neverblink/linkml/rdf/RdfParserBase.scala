@@ -18,6 +18,17 @@ private[rdf] abstract class RdfParserBase(bufferSize: Int) {
 
   private var lastLanguage = ""
 
+  private val iris = new java.util.HashMap[String, Iri]
+
+  private val blankNodes = new java.util.HashMap[String, BlankNode]
+
+  /** The [[BlankNode]] labelled `label`, the same object for every occurrence of it. */
+  protected final def labelledBlankNode(label: String): BlankNode =
+    blankNodes.computeIfAbsent(label, new BlankNode(_))
+
+  /** The [[Iri]] for `value`, the same object for every occurrence of it. */
+  protected final def iri(value: String): Iri = iris.computeIfAbsent(value, new Iri(_))
+
   /** Throw an [[RdfParseException]] for the problem at `buf(at)`. */
   protected def failAt(reason: String, at: Int): Nothing
 

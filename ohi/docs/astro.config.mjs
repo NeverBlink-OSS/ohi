@@ -91,6 +91,7 @@ export default defineConfig({
             'reference/sdks',
             'reference/project-files',
             'reference/compatibility',
+            'reference/revisions',
             'reference/quality-seal',
           ],
         },
@@ -99,6 +100,7 @@ export default defineConfig({
           items: [
             'integrations/cognee',
             'integrations/auto-ontology',
+            'integrations/context',
             'integrations/context-ontology-accelerator',
             'integrations/neo4j',
             'integrations/protege',

@@ -460,7 +460,7 @@ final class TurtleParser private (
       else if (base == null) fail("Relative IRI with no base IRI to resolve it against")
       else base.resolve(value)
     pos += iriEnd
-    new Iri(iri)
+    this.iri(iri)
   }
 
   /** Where the IRIREF that [[readIriRef]] is reading ends, as an offset from [[pos]]. */
@@ -529,7 +529,7 @@ final class TurtleParser private (
     appendString(namespace)
     appendAscii(pos, pos + end)
     pos += end
-    new Iri(new String(chars, 0, nChars))
+    iri(new String(chars, 0, nChars))
   }
 
   private def lookupPrefix(k: Int): String = {
@@ -595,7 +595,7 @@ final class TurtleParser private (
       }
     }
     pos += end
-    new Iri(new String(chars, 0, endChars))
+    iri(new String(chars, 0, endChars))
   }
 
   private def isHexDigit(c: Int): Boolean =
@@ -626,7 +626,7 @@ final class TurtleParser private (
     val label = new String(buf, pos + 2, k - 2, if (ascii) ISO_8859_1 else UTF_8)
     pos += k
     // Keep clear of the `_1`, `_2`, ... labels made up for `[ ... ]` and collections.
-    new BlankNode(if (label.charAt(0) == '_') "_".concat(label) else label)
+    labelledBlankNode(if (label.charAt(0) == '_') "_".concat(label) else label)
   }
 
   // Literals

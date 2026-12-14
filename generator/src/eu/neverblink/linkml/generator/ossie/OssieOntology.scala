@@ -1,8 +1,9 @@
 package eu.neverblink.linkml.generator.ossie
 
+import eu.neverblink.linkml.generator.options.OssieVersion
 import eu.neverblink.linkml.runtime.{PrefixMap, named, serializeDefault}
-import eu.neverblink.linkml.yaml.LinkmlYamlCodec
-import org.virtuslab.yaml.Node
+import eu.neverblink.linkml.yaml.{DecodeError, LinkmlYamlCodec}
+import org.virtuslab.yaml.{Node, StringNode}
 
 object BuiltInConcept {
   val any = "Any"
@@ -130,5 +131,58 @@ object OssieOntology {
   }
 
   // Ossie documents may carry fields that this model does not cover yet, which are then ignored.
+  // The keys are those of `v0_3_0_dev0`: `decode` and `encode` rename them for `v0_3_0_dev0_2`.
   given codec: LinkmlYamlCodec[OssieOntology] = LinkmlYamlCodec.derived(extraSlotsAllowed = true)
+
+  /** Read an ontology of either [[OssieVersion]], told apart by the key of the concept list.
+    *
+    * @throws DecodeError
+    *   if `node` isn't an ontology
+    */
+  def decode(node: Node): OssieOntology = codec.decode(node match {
+    case Node.MappingNode(entries, _) if entries.keysIterator.exists(isKey(_, "concepts")) =>
+      if entries.keysIterator.exists(isKey(_, "ontology")) then
+        throw DecodeError("An ontology has either `ontology` or `concepts`, not both", node.pos)
+      renamed(node, "concepts" -> "ontology", "name" -> "concept")
+    case _ => node
+  })
+
+  /** Write an ontology with the keys of `version`. */
+  def encode(ontology: OssieOntology, version: OssieVersion): Node = {
+    val node = codec.encode(ontology)
+    version match {
+      case OssieVersion.V0_3_0Dev0 => node
+      case OssieVersion.V0_3_0Dev0_2 => renamed(node, "ontology" -> "concepts", "concept" -> "name")
+    }
+  }
+
+  /** `root` with the key of its concept list renamed, and the key naming each concept in it. */
+  private def renamed(root: Node, list: (String, String), name: (String, String)): Node =
+    renameKey(
+      root,
+      list,
+      {
+        case s: Node.SequenceNode => Node.SequenceNode(s.nodes.map(renameKey(_, name))*)
+        case other => other
+      },
+    )
+
+  /** `node` with the key `key._1` renamed to `key._2`, and its value changed by `value`.
+    *
+    * The new nodes have no source position, as scala-yaml only lets its own package set one.
+    */
+  private def renameKey(node: Node, key: (String, String), value: Node => Node = identity): Node =
+    node match {
+      case m: Node.MappingNode =>
+        Node.MappingNode(m.mappings.map {
+          case (k, v) if isKey(k, key._1) => StringNode(key._2) -> value(v)
+          case kv => kv
+        })
+      case _ => node
+    }
+
+  private def isKey(node: Node, key: String): Boolean = node match {
+    case Node.ScalarNode(`key`, _) => true
+    case _ => false
+  }
 }

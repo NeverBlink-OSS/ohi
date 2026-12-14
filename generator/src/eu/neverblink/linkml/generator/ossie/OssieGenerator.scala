@@ -78,18 +78,16 @@ class OssieGenerator(using sv: SchemaView)
     val thing = thingClass(query, named.values.toSet ++ BuiltInConcept.all)
     val conceptOf = named ++ thing.map(cv => cv.name -> cv.name)
 
-    // Every class' relationships, before inherited ones are taken back out. Needed up front
-    // because subtypes only redeclare relationships that differ from their supertypes.
-    val declared: Map[String, Seq[Rel]] = (classes ++ thing)
-      .map(cv => cv.name -> relationships(cv, conceptOf(cv.name), conceptOf)).toMap
+    // Only the relationships of these classes count as inherited
+    val concepts = (classes ++ thing).iterator.map(_.name).toSet
 
     val classConcepts = classes.map { cv =>
-      val concept = classConcept(cv, conceptOf, declared)
+      val concept = classConcept(cv, conceptOf, concepts)
       if thing.isEmpty || concept.extendsConcepts.nonEmpty then concept
       else concept.copy(extendsConcepts = Seq(thing.get.name))
     }
     val components =
-      thing.map(cv => classConcept(cv, conceptOf, declared)).toSeq ++ classConcepts ++
+      thing.map(cv => classConcept(cv, conceptOf, concepts)).toSeq ++ classConcepts ++
         enums.map(ev => enumConcept(ev, conceptOf(ev.name))) ++
         types.map(tv => typeConcept(tv, conceptOf(tv.name), conceptOf))
 
@@ -124,22 +122,26 @@ class OssieGenerator(using sv: SchemaView)
       .flatMap(ext => parseYaml(ext.extensionValue.toString).toOption)
 
   override def serialize(options: OssieGeneratorOptions = OssieGeneratorOptions()): String =
-    JsonUtil.write(OssieOntology.codec.encode(generate(options)), options.format)
+    JsonUtil.write(OssieOntology.encode(generate(options), options.ossieVersion), options.format)
 
   override def writeTo(
       out: OutputStream,
       options: OssieGeneratorOptions = OssieGeneratorOptions(),
   ): Unit =
-    JsonUtil.write(OssieOntology.codec.encode(generate(options)), options.format, out)
+    JsonUtil.write(
+      OssieOntology.encode(generate(options), options.ossieVersion),
+      options.format,
+      out,
+    )
 
   /** A class, plus the relationships it declares rather than inherits. */
   private def classConcept(
       cv: ClassView,
       conceptOf: Map[String, String],
-      declared: Map[String, Seq[Rel]],
+      concepts: Set[String],
   )(using options: OssieGeneratorOptions): Concept = {
     val name = conceptOf(cv.name)
-    val own = ownRelationships(cv, declared)
+    val own = ownRelationships(cv, conceptOf, concepts)
     Concept(
       concept = name,
       conceptType = ConceptType.EntityType,
@@ -148,8 +150,8 @@ class OssieGenerator(using sv: SchemaView)
       // Ancestors that were pruned away are simply not extended.
       extendsConcepts = cv.parents.flatMap(p => conceptOf.get(p.name)).distinct,
       identifyBy = identifyingSlots(cv)
-        .flatMap(slot => declared(cv.name).find(_.slotName == slot))
-        .map(_.relationship.name),
+        .flatMap(slot => cv.attributeViews.get(slot))
+        .map(av => relationship(cv, av, conceptOf).relationship.name),
       // Only this concept's own required relationships - a supertype already states its own. An
       // identifier only if the schema says so: LinkML makes it required anyway.
       requires = own
@@ -187,18 +189,43 @@ class OssieGenerator(using sv: SchemaView)
     }
   }
 
-  /** The relationships `cv` declares: everything it derives, minus what a supertype declared. */
-  private def ownRelationships(cv: ClassView, declared: Map[String, Seq[Rel]]): Seq[Rel] = {
-    // Direct parents are enough: their own entries were built from their derived slots, so each one
-    // already covers everything it inherited in turn.
-    //
-    // `required` is part of the comparison: a subtype that only makes an inherited slot mandatory
-    // has to keep the relationship, or the `requires` entry built from it would be lost.
-    val inherited = cv.parents.iterator
-      .flatMap(p => declared.getOrElse(p.name, Nil))
-      .map(r => (r.relationship.shape, r.required))
-      .toSet
-    declared(cv.name).filterNot(r => inherited.contains((r.relationship.shape, r.required)))
+  /** The relationships `cv` declares: one for each slot it derives, except where a parent that is a
+    * concept has the same relationship for the slot.
+    *
+    * Direct parents are enough: each of them has every slot it inherited in turn.
+    *
+    * `required` is part of the comparison: a subtype that only makes an inherited slot mandatory
+    * has to keep the relationship, or the `requires` entry built from it would be lost.
+    */
+  private def ownRelationships(
+      cv: ClassView,
+      conceptOf: Map[String, String],
+      concepts: Set[String],
+  )(using options: OssieGeneratorOptions): Seq[Rel] = {
+    val parents = cv.parents.filter(p => concepts.contains(p.name))
+    val identifier = singleIdentifierSlot(cv)
+    orderedViews(cv).flatMap { av =>
+      val name = av.slotView.name
+      val iri = av.slotView.uriStr
+      // The same slot gives the same relationship, unless one of the parts that depend on the
+      // class differs. Checked first, as it saves building most inherited relationships.
+      val same = parents.exists(p =>
+        p.derivedAttributes.get(name).exists(_ eq av.slotView) &&
+          singleIdentifierSlot(p).contains(name) == identifier.contains(name) &&
+          memberOf(iri, p) == memberOf(iri, cv),
+      )
+      if same then None
+      else {
+        val r = relationship(cv, av, conceptOf)
+        val inherited = parents.exists(p =>
+          p.attributeViews.get(name).exists { pav =>
+            val pr = relationship(p, pav, conceptOf)
+            pr.required == r.required && pr.relationship.shape == r.relationship.shape
+          },
+        )
+        Option.unless(inherited)(r)
+      }
+    }
   }
 
   /** The slots that identify `cv`, in the order Ossie's `identify_by` wants them. */
@@ -217,80 +244,88 @@ class OssieGenerator(using sv: SchemaView)
     * the tuple is unique, but each slot in it is still many-to-one on its own.
     */
   private def singleIdentifierSlot(cv: ClassView): Option[String] =
-    cv.identifier.mapFast(_.slot.name).orElse(
-      cv.sortedAttributeViews.collectFirst {
-        case av if av.slotView.slot.key => av.slotView.slot.name
-      },
+    singleIdentifierSlots.getOrElseUpdate(
+      cv.name,
+      cv.identifier.mapFast(_.slot.name).orElse(
+        cv.sortedAttributeViews.collectFirst {
+          case av if av.slotView.slot.key => av.slotView.slot.name
+        },
+      ),
     )
 
-  /** One relationship per derived slot of `cv`. */
-  private def relationships(
-      cv: ClassView,
-      conceptName: String,
-      conceptOf: Map[String, String],
-  )(using options: OssieGeneratorOptions): Seq[Rel] = {
-    val singleIdentifier = singleIdentifierSlot(cv)
-    // By rank, then in the order the class lists them, as a schema imported from OWL has no ranks
+  private val singleIdentifierSlots = mutable.HashMap.empty[String, Option[String]]
+
+  /** The derived slots of `cv`: by rank, then in the order the class lists them, as a schema
+    * imported from OWL has no ranks.
+    */
+  private def orderedViews(cv: ClassView): Seq[AttributeView] = {
     val listed = (cv.cls.attributes.keysIterator ++ cv.cls.slots.iterator.map(_.value))
       .zipWithIndex.toMap
-    val ordered = cv.sortedAttributeViews.sortBy { av =>
+    cv.sortedAttributeViews.sortBy { av =>
       val slot = av.slotView.slot
       (slot.rank.getOrElse(Int.MaxValue), listed.getOrElse(slot.name, Int.MaxValue))
     }
+  }
 
-    ordered.map { av =>
-      val slot = av.slotView.slot
-      val iri = av.slotView.uriStr
-      val member = memberOf(iri, cv)
-      val memberName = member.map(_._2)
-      val name =
-        if slot.alias.isDefined then slotName(av.slotView)
-        else memberName.getOrElse(slotName(av.slotView))
+  /** The relationship for the derived slot `av` of `cv`. */
+  private def relationship(
+      cv: ClassView,
+      av: AttributeView,
+      conceptOf: Map[String, String],
+  )(using options: OssieGeneratorOptions): Rel = {
+    val conceptName = conceptOf(cv.name)
+    val singleIdentifier = singleIdentifierSlot(cv)
+    val slot = av.slotView.slot
+    val iri = av.slotView.uriStr
+    val member = memberOf(iri, cv)
+    val memberName = member.map(_._2)
+    val name =
+      if slot.alias.isDefined then slotName(av.slotView)
+      else memberName.getOrElse(slotName(av.slotView))
 
-      heldRelationship(av) match {
-        case Some(shape) =>
-          naryRelationship(av, shape, name, member, conceptName, conceptOf)
-        case None =>
-          val range = rangeOf(av, conceptOf)
-          // Ossie needs a role name when both roles have the same concept
-          val selfReference = range == conceptName
-          val role = Role(range, if selfReference then Some(name) else None)
+    heldRelationship(av) match {
+      case Some(shape) =>
+        naryRelationship(av, shape, name, member, conceptName, conceptOf)
+      case None =>
+        val range = rangeOf(av, conceptOf)
+        // Ossie needs a role name when both roles have the same concept
+        val selfReference = range == conceptName
+        val role = Role(range, if selfReference then Some(name) else None)
 
-          val singleValued = !slot.multivalued || slot.maximumCardinality.contains(1)
-          val multiplicity =
-            if !singleValued then None
-            else if singleIdentifier.contains(slot.name) then Some(Multiplicity.OneToOne)
-            else Some(Multiplicity.ManyToOne)
+        val singleValued = !slot.multivalued || slot.maximumCardinality.contains(1)
+        val multiplicity =
+          if !singleValued then None
+          else if singleIdentifier.contains(slot.name) then Some(Multiplicity.OneToOne)
+          else Some(Multiplicity.ManyToOne)
 
-          Rel(
-            relationship = Relationship(
-              name = name,
-              iri = Option.unless(member.exists(_._1.defaultPrefixUri == importedNamespace))(iri),
-              verbalizes = {
-                val first = Verbalization(
-                  Ref(conceptName),
-                  slot.title.localized
-                    .getOrElse(Case.base(name).replace('_', ' ')),
-                  Ref(range),
-                  Option.when(selfReference)(name),
-                )
-                // The importer keeps the other verbalizations in `aliases`
-                val target = first.role.fold(range)(r => s"$range:$r")
-                val readings = slot.aliases.localized
-                  .flatMap(Verbalization.fromPlain(_, Seq(conceptName, target)))
-                // Replaces the first if it extends it, as in `{Aircraft} has {Integer} seats`
-                val text = first.render
-                (readings.find(_.startsWith(text + " ")).getOrElse(text) +: readings).distinct
-              },
-              description = slot.description.localized,
-              roles = Seq(role),
-              multiplicity = multiplicity,
-              requires = slotConstraints(av, role.ref),
-            ),
-            required = slot.required,
-            slotName = slot.name,
-          )
-      }
+        Rel(
+          relationship = Relationship(
+            name = name,
+            iri = Option.unless(member.exists(_._1.defaultPrefixUri == importedNamespace))(iri),
+            verbalizes = {
+              val first = Verbalization(
+                Ref(conceptName),
+                slot.title.localized
+                  .getOrElse(Case.base(name).replace('_', ' ')),
+                Ref(range),
+                Option.when(selfReference)(name),
+              )
+              // The importer keeps the other verbalizations in `aliases`
+              val target = first.role.fold(range)(r => s"$range:$r")
+              val readings = slot.aliases.localized
+                .flatMap(Verbalization.fromPlain(_, Seq(conceptName, target)))
+              // Replaces the first if it extends it, as in `{Aircraft} has {Integer} seats`
+              val text = first.render
+              (readings.find(_.startsWith(text + " ")).getOrElse(text) +: readings).distinct
+            },
+            description = slot.description.localized,
+            roles = Seq(role),
+            multiplicity = multiplicity,
+            requires = slotConstraints(av, role.ref),
+          ),
+          required = slot.required,
+          slotName = slot.name,
+        )
     }
   }
 
@@ -355,12 +390,15 @@ class OssieGenerator(using sv: SchemaView)
     * IRIs.
     */
   private def memberOf(iri: String, cv: ClassView): Option[(ClassView, String)] =
-    cv.ancestorsWithSelf.iterator.map(a => (a, a.modelUri.original + ".")).collectFirst {
-      case (a, owner)
-          if iri.startsWith(owner) && iri.length > owner.length &&
-            !iri.substring(owner.length).exists(c => c == '/' || c == '#') =>
-        (a, iri.substring(owner.length))
-    }
+    // Only an IRI with a `.` after its last `/` and `#` can have that form.
+    if iri.lastIndexOf('.') < math.max(iri.lastIndexOf('/'), iri.lastIndexOf('#')) then None
+    else
+      cv.ancestorsWithSelf.iterator.map(a => (a, a.modelUri.original + ".")).collectFirst {
+        case (a, owner)
+            if iri.startsWith(owner) && iri.length > owner.length &&
+              !iri.substring(owner.length).exists(c => c == '/' || c == '#') =>
+          (a, iri.substring(owner.length))
+      }
 
   /** An enum becomes a value type over strings, constrained to its permissible values. */
   private def enumConcept(ev: EnumView, name: String)(using

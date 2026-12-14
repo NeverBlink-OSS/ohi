@@ -50,7 +50,7 @@ releases when a format is unavailable.
 
 Published versions may be corrected with a revision, such as `w3c/prov-o@2013-revision-2026-12-01`. 
 By default, the latest revision is selected, unless an exact revision is requested.
-To opt out of revisions completely, add `-no-revision`, for example `w3c/prov-o@2013-no-revision`.
+To opt out of revisions completely, add `-no-revision`, for example `w3c/prov-o@2013-no-revision`. See [Revisions](/docs/reference/revisions/).
 
 ## search
 
