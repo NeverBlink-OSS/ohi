@@ -16,6 +16,27 @@ import scala.scalanative.unsafe.*
   */
 object LinkMlCApi {
 
+  warmUpSystemProperties()
+
+  /** Builds `java.lang.ThreadLocal`'s holder, and `scala.reflect.ClassTag` with it, before anything
+    * in here reads a system property.
+    *
+    * Scala Native 0.5.13 fills the system properties in from the OS with `fromCString`, which
+    * decodes through a `Charset` and so calls `ThreadLocal.get`. With multithreading off that
+    * builds `ThreadLocal.Values.Unsupported`, whose empty array needs a `ClassTag`, and `ClassTag`
+    * reads a system property of its own - from the properties object that is still being built,
+    * whose state field is null at that point, so it throws. Whatever reads a system property first
+    * runs into this, and the half-built `Vector`, `VectorMap` and `SystemProperties` it leaves
+    * behind break unrelated code for the rest of the process.
+    *
+    * Going through `ThreadLocal` first walks the same cycle the other way round: the re-entrant
+    * `ThreadLocal.get` only compares the half-built holder by reference and reads no field of it,
+    * so every module finishes.
+    */
+  private def warmUpSystemProperties(): Unit = {
+    val _ = new ThreadLocal[AnyRef]().get()
+  }
+
   @exported("linkml_abi_version")
   def abiVersion(): CInt = LinkMlNativeApi.abiVersion
 

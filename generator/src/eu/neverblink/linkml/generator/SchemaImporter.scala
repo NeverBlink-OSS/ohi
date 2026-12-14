@@ -9,7 +9,7 @@ import eu.neverblink.linkml.generator.options.{
 }
 import eu.neverblink.linkml.generator.util.JsonUtil
 import eu.neverblink.linkml.metamodel.SchemaDefinition
-import eu.neverblink.linkml.schemaview.{SchemaCodec, SchemaView}
+import eu.neverblink.linkml.schemaview.SchemaView
 import eu.neverblink.linkml.validation.SchemaFatal
 
 import java.io.{ByteArrayInputStream, ByteArrayOutputStream, InputStream, OutputStream}
@@ -54,17 +54,11 @@ trait SchemaImporter[O <: SchemaOutputOptions] {
 
   /** The schema as a LinkML document. Prefer [[writeTo]] where an output stream exists. */
   final def serialize(in: InputStream, options: O = defaultOptions): String =
-    JsonUtil.write(
-      SchemaCodec.encode(importSchema(in, options), options.fullUris),
-      options.format,
-    )
+    JsonUtil.writeSchema(importSchema(in, options), options.fullUris, options.format)
 
   /** The same, for a document that is already in memory. */
   final def serializeFromString(input: String, options: O = defaultOptions): String =
-    JsonUtil.write(
-      SchemaCodec.encode(importSchemaFromString(input, options), options.fullUris),
-      options.format,
-    )
+    JsonUtil.writeSchema(importSchemaFromString(input, options), options.fullUris, options.format)
 
   /** The schema as a document, with what could not be imported, as the bindings return them. */
   final def importResult(in: InputStream, options: O = defaultOptions): ImportResult = {
@@ -78,11 +72,7 @@ trait SchemaImporter[O <: SchemaOutputOptions] {
 
   /** Write the schema to `out`. Flushes, but closes neither stream. */
   final def writeTo(in: InputStream, out: OutputStream, options: O = defaultOptions): Unit =
-    JsonUtil.write(
-      SchemaCodec.encode(importSchema(in, options), options.fullUris),
-      options.format,
-      out,
-    )
+    JsonUtil.writeSchema(importSchema(in, options), options.fullUris, options.format, out)
 
   /** A schema this importer made, as a document, for callers that look at more than the schema.
     * With `fullUris`, URIs are written in full instead of as CURIEs.
@@ -92,7 +82,7 @@ trait SchemaImporter[O <: SchemaOutputOptions] {
       format: JsonOutputFormat,
       fullUris: Boolean = false,
   ): String =
-    JsonUtil.write(SchemaCodec.encode(schema, fullUris), format)
+    JsonUtil.writeSchema(schema, fullUris, format)
 
   /** Write a schema this importer made, for callers that look at more than the schema first. With
     * `fullUris`, URIs are written in full instead of as CURIEs.
@@ -103,7 +93,7 @@ trait SchemaImporter[O <: SchemaOutputOptions] {
       format: JsonOutputFormat,
       fullUris: Boolean = false,
   ): Unit =
-    JsonUtil.write(SchemaCodec.encode(schema, fullUris), format, out)
+    JsonUtil.writeSchema(schema, fullUris, format, out)
 
   protected final def readUtf8(in: InputStream): String = {
     val buffer = ByteArrayOutputStream()

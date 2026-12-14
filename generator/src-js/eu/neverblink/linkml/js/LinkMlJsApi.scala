@@ -27,7 +27,6 @@ import eu.neverblink.linkml.generator.SchemaImporter
 import eu.neverblink.linkml.schemaview.{
   ImportMapImporter,
   Importer,
-  SchemaCodec,
   SchemaIssues,
   SchemaValidator,
   SchemaView,
@@ -140,7 +139,7 @@ final class SchemaViewJs private[js] (private[js] val underlying: SchemaView) {
     */
   def serialize(params: Params = js.undefined): String = {
     val options = decode[SerializeOptions](params)
-    JsonUtil.write(SchemaCodec.encode(underlying.root, options.fullUris), options.format)
+    JsonUtil.writeSchema(underlying.root, options.fullUris, options.format)
   }
 }
 
