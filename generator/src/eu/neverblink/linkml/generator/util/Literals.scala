@@ -13,7 +13,7 @@ object Literals {
     * that `unicodeEscape` accepts is written as `\uXXXX`, one per UTF-16 unit.
     */
   def string(value: String, unicodeEscape: Int => Boolean): String = {
-    val sb = new java.lang.StringBuilder(value.length + 2)
+    val sb = java.lang.StringBuilder(value.length + 2)
     sb.append('"')
     var i = 0
     while (i < value.length) {

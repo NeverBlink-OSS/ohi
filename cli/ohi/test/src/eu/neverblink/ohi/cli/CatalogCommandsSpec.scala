@@ -71,8 +71,8 @@ class CatalogCommandsSpec extends AnyWordSpec, Matchers {
   private def withServerResponses(responses: String => String => (Int, Array[Byte]))(
       check: (String, ConcurrentLinkedQueue[String]) => Unit,
   ): Unit = {
-    val requests = new ConcurrentLinkedQueue[String]()
-    val server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0)
+    val requests = ConcurrentLinkedQueue[String]()
+    val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     val base = s"http://127.0.0.1:${server.getAddress.getPort}"
     val respond = responses(base)
     server.createContext(
@@ -144,7 +144,7 @@ class CatalogCommandsSpec extends AnyWordSpec, Matchers {
   }
 
   private def query(request: String): Map[String, String] =
-    new URI(request).getRawQuery.split("&").map { parameter =>
+    URI(request).getRawQuery.split("&").map { parameter =>
       val pair = parameter.split("=", 2)
       URLDecoder.decode(pair(0), UTF_8) -> URLDecoder.decode(pair(1), UTF_8)
     }.toMap
@@ -167,7 +167,7 @@ class CatalogCommandsSpec extends AnyWordSpec, Matchers {
         "request_params":{"per_page":$perPage},"search_cutoff":false}"""
       val metadata = inspectionPublication(base).toString
       request =>
-        new URI(request).getPath match {
+        URI(request).getPath match {
           case `latestPath` => 200 -> search(10).getBytes(UTF_8)
           // A listing of every release, or the version itself when the hub has no revisions
           case `searchPath` =>
@@ -212,7 +212,7 @@ class CatalogCommandsSpec extends AnyWordSpec, Matchers {
         zHit(base, "3"),
       )
       request =>
-        new URI(request).getPath match {
+        URI(request).getPath match {
           case `hub` => 200 -> inspectionPublication(base).toString.getBytes(UTF_8)
           case "/files/packages/example/z/3/" => 200 -> latest.toString.getBytes(UTF_8)
           case `latestPath` => 200 -> page(Seq(zHit(base, "3")), 1, 10).getBytes(UTF_8)
@@ -269,7 +269,7 @@ class CatalogCommandsSpec extends AnyWordSpec, Matchers {
     val search = s"""{"hits":$selectedHits,"found":2,"page":1,
       "request_params":{"per_page":10},"search_cutoff":false}"""
     request =>
-      new URI(request).getPath match {
+      URI(request).getPath match {
         // The latest version, or the version itself when the hub has no revisions
         case `latestPath` | `searchPath` => 200 -> search.getBytes(UTF_8)
         case `hub` => 200 -> acquisitionPublication(base, format).getBytes(UTF_8)
@@ -313,7 +313,7 @@ class CatalogCommandsSpec extends AnyWordSpec, Matchers {
           "--color=never",
         )
         requests should have size 1
-        new URI(requests.peek()).getPath shouldBe "/exact" + latestPath
+        URI(requests.peek()).getPath shouldBe "/exact" + latestPath
         query(requests.peek()) shouldBe Map(
           "q" -> "ü + & sensors",
           "query_by" -> "title,description",
@@ -413,7 +413,7 @@ class CatalogCommandsSpec extends AnyWordSpec, Matchers {
           "--all-releases",
         )
         out.linesIterator.next() shouldBe "2 matching releases"
-        requests.asScala.toSeq.map(value => new URI(value).getPath) shouldBe Seq(searchPath)
+        requests.asScala.toSeq.map(value => URI(value).getPath) shouldBe Seq(searchPath)
       }
     }
 
@@ -510,7 +510,7 @@ class CatalogCommandsSpec extends AnyWordSpec, Matchers {
           base + "/second.ttl",
           "https://example.org/dependency/",
         ).foreach(out should include(_))
-        requests.asScala.toSeq.map(value => new URI(value).getPath) shouldBe
+        requests.asScala.toSeq.map(value => URI(value).getPath) shouldBe
           Seq(revisionPath, searchPath, hub, latestPath, searchPath)
       }
     }
@@ -521,7 +521,7 @@ class CatalogCommandsSpec extends AnyWordSpec, Matchers {
         code shouldBe 0
         err shouldBe empty
         json(out) shouldBe inspectionPublication(base)
-        requests.asScala.toSeq.map(value => new URI(value).getPath) shouldBe Seq(
+        requests.asScala.toSeq.map(value => URI(value).getPath) shouldBe Seq(
           revisionPath,
           searchPath,
           hub,
@@ -537,7 +537,7 @@ class CatalogCommandsSpec extends AnyWordSpec, Matchers {
         out shouldBe empty
         json(err) shouldBe json("""{"code":"HTTP_ERROR","operation":"INSPECT","status":404,
           "url":"example/missing","message":"no ontology matches example/missing"}""")
-        requests.asScala.toSeq.map(value => new URI(value).getPath) shouldBe Seq(latestPath)
+        requests.asScala.toSeq.map(value => URI(value).getPath) shouldBe Seq(latestPath)
       }
     }
 
@@ -555,7 +555,7 @@ class CatalogCommandsSpec extends AnyWordSpec, Matchers {
             "Files\n",
         )
         val recorded = requests.asScala.toSeq
-        recorded.map(value => new URI(value).getPath) shouldBe Seq(
+        recorded.map(value => URI(value).getPath) shouldBe Seq(
           revisionPath,
           searchPath,
           hub,
@@ -585,7 +585,7 @@ class CatalogCommandsSpec extends AnyWordSpec, Matchers {
             "  - example/z@1\n\n" +
             "Files\n",
         )
-        requests.asScala.toSeq.map(value => new URI(value).getPath) shouldBe
+        requests.asScala.toSeq.map(value => URI(value).getPath) shouldBe
           Seq(latestPath, "/files/packages/example/z/3/", searchPath)
       }
     }
@@ -615,7 +615,7 @@ class CatalogCommandsSpec extends AnyWordSpec, Matchers {
           os.read(directory / "ohi.yaml") shouldBe declaration
           os.read(directory / "ohi.lock.json") shouldBe lock
           os.list(directory).map(_.last).toSet shouldBe Set("ohi.yaml", "ohi.lock.json")
-          requests.asScala.toSeq.map(value => new URI(value).getPath) shouldBe
+          requests.asScala.toSeq.map(value => URI(value).getPath) shouldBe
             Seq(latestPath, hub)
         }
       }
@@ -733,7 +733,7 @@ class CatalogCommandsSpec extends AnyWordSpec, Matchers {
           err should include(s"Files\n  $base/first.ttl\n  $base/second.ttl")
           err should include(s"ohi get $base/first.ttl --to '$destination'")
           err should not include "Error:"
-          requests.asScala.toSeq.map(value => new URI(value).getPath) shouldBe Seq(
+          requests.asScala.toSeq.map(value => URI(value).getPath) shouldBe Seq(
             revisionPath,
             searchPath,
             hub,
@@ -763,7 +763,7 @@ class CatalogCommandsSpec extends AnyWordSpec, Matchers {
           err should startWith("Error: Could not update the project.")
           err should include("example/z@2.0 has more than one file in owl-turtle format.")
           err should include("standalone ohi get for an exact file URL")
-          requests.asScala.toSeq.map(value => new URI(value).getPath) shouldBe Seq(
+          requests.asScala.toSeq.map(value => URI(value).getPath) shouldBe Seq(
             revisionPath,
             searchPath,
             hub,
@@ -791,7 +791,7 @@ class CatalogCommandsSpec extends AnyWordSpec, Matchers {
           ).toSeq shouldBe binary.toSeq
           os.read(cwd / ".ohi" / ".gitignore") shouldBe "*\n"
           os.list(cwd).map(_.last) shouldBe Seq(".ohi")
-          requests.asScala.toSeq.map(value => new URI(value).getPath) shouldBe
+          requests.asScala.toSeq.map(value => URI(value).getPath) shouldBe
             Seq(revisionPath, searchPath, hub, hub + "original")
         }
       }
@@ -810,7 +810,7 @@ class CatalogCommandsSpec extends AnyWordSpec, Matchers {
           ).toSeq shouldBe binary.toSeq
           os.read(cwd / "ontologies" / ".gitignore") shouldBe "*\n"
           os.read(cwd / "ohi.yaml") shouldBe configuredDeclaration
-          requests.asScala.toSeq.map(value => new URI(value).getPath) shouldBe Seq(
+          requests.asScala.toSeq.map(value => URI(value).getPath) shouldBe Seq(
             latestPath,
             hub,
             hub + "original",
@@ -836,7 +836,7 @@ class CatalogCommandsSpec extends AnyWordSpec, Matchers {
           os.exists(cwd / "ontologies") shouldBe false
           os.read(cwd / "ohi.yaml") shouldBe configuredDeclaration
           os.read(cwd / "ohi.lock.json") shouldBe "stale lock bytes"
-          requests.asScala.toSeq.map(value => new URI(value).getPath) shouldBe Seq(
+          requests.asScala.toSeq.map(value => URI(value).getPath) shouldBe Seq(
             latestPath,
             hub,
             hub + "original",
@@ -868,7 +868,7 @@ class CatalogCommandsSpec extends AnyWordSpec, Matchers {
           ).toSeq shouldBe binary.toSeq
           os.exists(cwd / ".ohi" / ".gitignore") shouldBe false
           os.read(cwd / "ohi.yaml") shouldBe "invalid declaration"
-          requests.asScala.toSeq.map(value => new URI(value).getPath) shouldBe Seq(
+          requests.asScala.toSeq.map(value => URI(value).getPath) shouldBe Seq(
             latestPath,
             hub,
             hub + "original",
@@ -1066,7 +1066,7 @@ class CatalogCommandsSpec extends AnyWordSpec, Matchers {
     "report only the completed prefix on failure and resume the same command in lock order" in {
       withDirectory { directory =>
         val zBytes = Array[Byte](0, -1, 65, -128)
-        val unavailable = new java.util.concurrent.atomic.AtomicBoolean(true)
+        val unavailable = java.util.concurrent.atomic.AtomicBoolean(true)
         val serverError = """{"error":{"reason":null,"retry":true},"attempt":2,"delay":1.25}"""
         withServerResponses(_ => {
           case "/files/packages/example/z/2.0/source.ttl" => 200 -> zBytes
@@ -1223,7 +1223,7 @@ class CatalogCommandsSpec extends AnyWordSpec, Matchers {
           future("url") = base + hub + "future"
           metadata("artifacts").arr.prepend(future)
           request =>
-            new URI(request).getPath match {
+            URI(request).getPath match {
               case `hub` => 200 -> metadata.toString.getBytes(UTF_8)
               case path if path == hub + "original" => 200 -> binary
               case `searchPath` => 200 -> page(Seq.empty, 0, 10).getBytes(UTF_8)
@@ -1243,7 +1243,7 @@ class CatalogCommandsSpec extends AnyWordSpec, Matchers {
           json(out) shouldBe json(
             s"""{"url":"$base${hub}original","path":"$cwd/.ohi/example/z/2.0/z.owl.ttl"}""",
           )
-          requests.asScala.toSeq.map(value => new URI(value).getPath) shouldBe
+          requests.asScala.toSeq.map(value => URI(value).getPath) shouldBe
             Seq(revisionPath, searchPath, hub, hub + "original")
         }
       }

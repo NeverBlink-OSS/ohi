@@ -8,7 +8,7 @@ object Rdf4jModels {
   private val vf = SimpleValueFactory.getInstance()
 
   def toModel(triples: Seq[Triple]): Model = {
-    val model = new LinkedHashModel
+    val model = LinkedHashModel()
     triples.foreach { t =>
       model.add(toResource(t.subj), vf.createIRI(t.pred.value), toValue(t.obj))
     }

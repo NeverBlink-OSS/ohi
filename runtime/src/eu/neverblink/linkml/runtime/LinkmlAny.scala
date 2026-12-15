@@ -16,7 +16,7 @@ object LinkmlAny {
 
   /** Encodes a string as a double-quoted YAML scalar, escaped so it reads back unchanged. */
   def text(value: String): LinkmlAny = {
-    val sb = new java.lang.StringBuilder(value.length + 4)
+    val sb = java.lang.StringBuilder(value.length + 4)
     sb.append('"')
     var i = 0
     while (i < value.length) {

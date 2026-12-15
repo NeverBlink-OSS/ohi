@@ -3,6 +3,7 @@
 
 package eu.neverblink.linkml.cli.options
 
+import java.util.Locale
 import caseapp.core.Error
 import caseapp.core.argparser.{ArgParser, SimpleArgParser}
 import eu.neverblink.linkml.generator.options.*
@@ -155,5 +156,6 @@ object EnumParsers {
 
   private def same(a: String, b: String): Boolean = normalize(a) == normalize(b)
 
-  private def normalize(s: String): String = s.filter(c => c != '-' && c != '_').toLowerCase
+  private def normalize(s: String): String =
+    s.filter(c => c != '-' && c != '_').toLowerCase(Locale.ROOT)
 }

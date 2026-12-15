@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.scala
 
+import java.util.Locale
 import eu.neverblink.linkml.generator.options.{ScalaErrorHandling, ScalaGeneratorOptions}
 import eu.neverblink.linkml.generator.util.*
 import eu.neverblink.linkml.generator.util.metadataLanguage
@@ -91,7 +92,7 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
     val files = Vector.newBuilder[(String, String)]
     val fileNames = mutable.HashSet.empty[String]
     def add(file: (String, String)): Unit = {
-      fileNames.addOne(file._1.toLowerCase)
+      fileNames.addOne(file._1.toLowerCase(Locale.ROOT))
       files.addOne((file._1, header.concat(file._2)))
     }
     generateClasses(options).foreach(add)
@@ -104,7 +105,8 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
       // A name that another file already has gets underscores at the end until it is free. Names
       // are compared ignoring case, as macOS and Windows compare file names.
       var name = documentTypeName(sv)
-      while (fileNames.contains(name.toLowerCase.concat(".scala"))) name = name.concat("_")
+      while (fileNames.contains(name.toLowerCase(Locale.ROOT).concat(".scala")))
+        name = name.concat("_")
       val document = generateDocument(root, name, options)
       if (document ne null) files.addOne((name.concat(".scala"), header.concat(document)))
     }
@@ -141,7 +143,7 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
       else if (typeDesignatorAnnotation(root, options).isDefined) className(root)
       else if (root.isConcrete) implName(root, options)
       else return null
-    val sb = new java.lang.StringBuilder(256)
+    val sb = java.lang.StringBuilder(256)
     sb.append("package ").append(options.`package`).append("\n\n")
     if (collection eq null) sb.append("import eu.neverblink.linkml.runtime.*\n\n")
     sb.append("/** ").append(TreeRootDocument.description(root, inlineType)).append(" */\n")
@@ -327,7 +329,7 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
   private def generateEmitPrefixes(pkg: String): Option[(String, String)] = {
     if sv.root.emitPrefixes.isEmpty then return None
 
-    val sb = new java.lang.StringBuilder
+    val sb = java.lang.StringBuilder()
     sv.root.emitPrefixes.foreach { prefix =>
       val uri = sv.rootPrefixes.namespaceOrNull(prefix)
       if (uri eq null) sys.error(s"Unknown prefix to emit: $prefix")
@@ -841,7 +843,7 @@ object ScalaGenerator {
     * @param docs
     *   ScalaDoc for generating Scaladoc for this class.
     */
-  case class ScalaClassInfo(
+  final case class ScalaClassInfo(
       name: String,
       pkg: String,
       fields: Seq[ScalaField],
@@ -1044,7 +1046,7 @@ object ScalaGenerator {
     * @param docs
     *   ScalaDoc for generating Scaladoc for this class.
     */
-  case class ScalaEnumInfo(
+  final case class ScalaEnumInfo(
       name: String,
       pkg: String,
       cases: Seq[ScalaEnumCase],
@@ -1095,7 +1097,7 @@ object ScalaGenerator {
     * @param examples
     *   Strings to include in `@example` tags
     */
-  case class ScalaDoc(
+  final case class ScalaDoc(
       main: String,
       see: Iterable[String],
       notes: Iterable[String],
@@ -1186,7 +1188,7 @@ object ScalaGenerator {
     * @param doc
     *   [[ScalaDoc]] to provide for the interface field.
     */
-  case class ScalaField(
+  final case class ScalaField(
       name: String,
       typeName: String,
       interfaceTypeName: String,
@@ -1241,7 +1243,7 @@ object ScalaGenerator {
     * @param expression
     *   Scala expression computing the field's value from the other fields of the class.
     */
-  case class InferredField(
+  final case class InferredField(
       name: String,
       slotName: String,
       optional: Boolean,
@@ -1263,7 +1265,7 @@ object ScalaGenerator {
     * @param doc
     *   [[ScalaDoc]] to provide for the enum case.
     */
-  case class ScalaEnumCase(
+  final case class ScalaEnumCase(
       caseName: String,
       objectName: String,
       enumName: String,
@@ -1324,7 +1326,7 @@ object ScalaGenerator {
     * @param combineFunc
     *   The combining function appropriate for the [[typeName]].
     */
-  case class TypedDefault(
+  final case class TypedDefault(
       typeName: String,
       interfaceTypeName: String,
       default: Option[String] = None,

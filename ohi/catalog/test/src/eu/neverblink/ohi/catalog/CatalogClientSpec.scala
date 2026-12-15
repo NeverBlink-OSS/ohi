@@ -28,8 +28,8 @@ class CatalogClientSpec extends AnyWordSpec, Matchers {
   private def withServer(
       respond: HttpExchange => Unit,
   )(check: (String, ConcurrentLinkedQueue[(String, String)]) => Unit): Unit = {
-    val requests = new ConcurrentLinkedQueue[(String, String)]()
-    val server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0)
+    val requests = ConcurrentLinkedQueue[(String, String)]()
+    val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     server.createContext(
       "/",
       exchange => {
@@ -131,14 +131,14 @@ class CatalogClientSpec extends AnyWordSpec, Matchers {
   private def withSocketResponse(response: String, endBody: Boolean = false)(
       check: String => Unit,
   ): Unit = {
-    val listener = new ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1"))
+    val listener = ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1"))
     val executor = Executors.newSingleThreadExecutor()
     val closed = executor.submit(new Callable[Int] {
       override def call(): Int = {
         val socket = listener.accept()
         try {
           socket.setSoTimeout(5000)
-          val reader = new BufferedReader(new InputStreamReader(socket.getInputStream, UTF_8))
+          val reader = BufferedReader(InputStreamReader(socket.getInputStream, UTF_8))
           while (reader.readLine() != "") {}
           // Disable server keep-alive so EOF observes cleanup rather than host connection pooling.
           socket.getOutputStream.write(
@@ -687,7 +687,7 @@ class CatalogClientSpec extends AnyWordSpec, Matchers {
     }
 
     "report refused connections without a fabricated status" in {
-      val socket = new ServerSocket(0)
+      val socket = ServerSocket(0)
       val url = s"http://127.0.0.1:${socket.getLocalPort}/file"
       socket.close()
       error(CatalogErrorCode.ConnectionError, CatalogOperation.Get, Some(url), None)(

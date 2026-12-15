@@ -359,7 +359,7 @@ final case class SchemaView(schemas: Seq[SchemaDefinition]) extends ReferenceRes
     // So only the ancestors of the first class need to be checked.
     val candidates = views.head.ancestorsWithSelf.toArray
     val candidateCount = candidates.length
-    val indexByName = new java.util.HashMap[String, Integer](candidateCount << 1, 0.5f)
+    val indexByName = java.util.HashMap[String, Integer](candidateCount << 1, 0.5f)
     var i = 0
     while i < candidateCount do {
       indexByName.put(candidates(i).name, i)
@@ -583,7 +583,7 @@ object SchemaView {
       importer: Importer = FileSystemImporter,
   ): Either[ImportFailure, Seq[SchemaDefinition]] =
     importer.mapImport(ImportMap.rootLookupKey(uri), None) match {
-      case Right(location) => loadSchemasInternal(location, true, importer, new LoadState)
+      case Right(location) => loadSchemasInternal(location, true, importer, LoadState())
       case err => err.asInstanceOf[Either[ImportFailure, Seq[SchemaDefinition]]]
     }
 
@@ -619,7 +619,7 @@ object SchemaView {
     val visited: mutable.Set[String] = mutable.Set.empty
 
     /** The first location and content loaded for each schema `id`. */
-    private val loadedById = new java.util.HashMap[String, (String, SchemaDefinition)]
+    private val loadedById = java.util.HashMap[String, (String, SchemaDefinition)]()
 
     /** Return the schema, or a [[SchemaImportError]] that names both locations when a schema with
       * the same `id` and other content was already loaded from another location. Without it, a
@@ -714,7 +714,7 @@ object SchemaView {
       baseUri: String = "",
       importer: Importer = FileSystemImporter,
   ): Either[ImportFailure, Seq[SchemaDefinition]] =
-    loadImportsInternal(schema, ImportMap.directory(baseUri), importer, new LoadState)
+    loadImportsInternal(schema, ImportMap.directory(baseUri), importer, LoadState())
 
   /** Load the imports of `schema`, joining relative ones to `directory`, which is empty or ends
     * with a separator.

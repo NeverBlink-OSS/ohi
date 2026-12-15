@@ -1,4 +1,5 @@
 package eu.neverblink.linkml.schemaview.expression
+import java.util.Locale
 import eu.neverblink.linkml.metamodel.*
 import eu.neverblink.linkml.schemaview.*
 
@@ -101,7 +102,7 @@ object ConstructorExpression:
 
   /** Evaluate a boolean default: `true` or `false`. */
   def evaluateBoolean(expr: String): Boolean =
-    expr.trim.toLowerCase match {
+    expr.trim.toLowerCase(Locale.ROOT) match {
       case "true" => true
       case "false" => false
       case _ =>

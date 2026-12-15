@@ -196,7 +196,7 @@ final class LoadResult private[js] (
 object LinkMlJsApi {
   import SchemaViewJs.*
 
-  private case class JsImporter(map: js.Dictionary[String]) extends StringImporter {
+  private final case class JsImporter(map: js.Dictionary[String]) extends StringImporter {
     private val lookup = Importer.normalizedMap(map)
 
     override def read(path: String): String =
@@ -322,9 +322,9 @@ object LinkMlJsApi {
     loaded match {
       case Right(sv) =>
         val issues = SchemaValidator(using sv).lintProblems
-        new LoadResult(new SchemaViewJs(sv), reportJson(issues, runId, inferMessages))
+        LoadResult(SchemaViewJs(sv), reportJson(issues, runId, inferMessages))
       case Left(problems) =>
-        new LoadResult(js.undefined, reportJson(problems, runId, inferMessages))
+        LoadResult(js.undefined, reportJson(problems, runId, inferMessages))
     }
 
   /** Serialize issues as a `SchemaValidationReport`, as a plain JS object. */
@@ -397,7 +397,7 @@ object LinkMlJsApi {
     )
     val loaded =
       loadResult(importer.load(result.schema, options), runId = None, inferMessages = true)
-    new LoadResult(loaded.view, loaded.report, notImported)
+    LoadResult(loaded.view, loaded.report, notImported)
   }
 
   private def imported[O <: SchemaOutputOptions: LinkmlYamlDecoder](

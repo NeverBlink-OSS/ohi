@@ -12,7 +12,7 @@ private[model] object LockException {
       path: Option[String],
       message: String,
       cause: Option[Throwable] = None,
-  ): LockException = new LockException(
+  ): LockException = LockException(
     LockError(code = code, operation = operation, path = path, message = message),
     cause,
   )

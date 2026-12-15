@@ -9,7 +9,7 @@ import eu.neverblink.linkml.cli.{App, Generate, Version, VersionCommand, Version
 import java.io.PrintStream
 
 object Main {
-  def main(args: Array[String]): Unit = new OhiApp().main(args)
+  def main(args: Array[String]): Unit = OhiApp().main(args)
 }
 
 final class OhiApp private[cli] (

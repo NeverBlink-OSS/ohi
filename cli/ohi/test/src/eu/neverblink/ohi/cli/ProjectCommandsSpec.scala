@@ -34,8 +34,8 @@ class ProjectCommandsSpec extends AnyWordSpec, Matchers {
   private def withServer(responses: String => Map[String, (Int, String)])(
       check: (String, ConcurrentLinkedQueue[String]) => Unit,
   ): Unit = {
-    val requests = new ConcurrentLinkedQueue[String]()
-    val server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0)
+    val requests = ConcurrentLinkedQueue[String]()
+    val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     val base = s"http://127.0.0.1:${server.getAddress.getPort}"
     val routes = responses(base)
     server.createContext(

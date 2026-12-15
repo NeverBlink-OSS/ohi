@@ -46,7 +46,7 @@ private[rdf] object RdfSyntax {
 
   /** `U+` and a code point up to U+FFFF in four upper case hex digits, as in error messages. */
   def codePoint(c: Int): String =
-    new java.lang.StringBuilder(6).append("U+").append(HexDigits.charAt((c >> 12) & 0xf))
+    java.lang.StringBuilder(6).append("U+").append(HexDigits.charAt((c >> 12) & 0xf))
       .append(HexDigits.charAt((c >> 8) & 0xf)).append(HexDigits.charAt((c >> 4) & 0xf))
       .append(HexDigits.charAt(c & 0xf)).toString
 

@@ -306,7 +306,7 @@ object GraphQlDefinition:
   * @param nameOverride
   *   Name of the interface, if it should be different (like when generating split classes)
   */
-case class GraphQlInterfaceDefinition(
+final case class GraphQlInterfaceDefinition(
     classView: ClassView,
     fields: Iterable[GraphQlField],
     inherits: Seq[String],
@@ -335,7 +335,7 @@ case class GraphQlInterfaceDefinition(
   * @param inherits
   *   Aliased names to use for the `implements` part of the definition
   */
-case class GraphQlTypeDefinition(
+final case class GraphQlTypeDefinition(
     classView: ClassView,
     fields: Iterable[GraphQlField],
     inherits: Seq[String],
@@ -362,7 +362,7 @@ case class GraphQlTypeDefinition(
   * @param values
   *   Enum's permissible values
   */
-case class GraphQlEnumDefinition(
+final case class GraphQlEnumDefinition(
     enumView: EnumView,
     values: Iterable[GraphQlEnumValueDefinition],
 )(using GraphQlGeneratorOptions)
@@ -391,8 +391,9 @@ object GraphQlEnumDefinition:
   * @param pv
   *   The metamodel permissible value this element is generated for
   */
-case class GraphQlEnumValueDefinition(pv: PermissibleValue)(using opt: GraphQlGeneratorOptions)
-    extends GraphQlElement:
+final case class GraphQlEnumValueDefinition(pv: PermissibleValue)(using
+    opt: GraphQlGeneratorOptions,
+) extends GraphQlElement:
   val name: String = GraphQlRenamer.permissibleValueName(pv)
   override def print: String =
     indentMargin"""${descriptionFor(pv)}
@@ -404,7 +405,7 @@ case class GraphQlEnumValueDefinition(pv: PermissibleValue)(using opt: GraphQlGe
   * @param typeView
   *   TypeView of the linkml type this scalar definition is generated for
   */
-case class GraphQlScalarDefinition(
+final case class GraphQlScalarDefinition(
     typeView: TypeView,
 )(using opt: GraphQlGeneratorOptions)
     extends GraphQlDefinition:
@@ -420,7 +421,7 @@ case class GraphQlScalarDefinition(
   * @param enumView
   *   EnumView this definition is generated for
   */
-case class GraphQlEnumScalarDefinition(
+final case class GraphQlEnumScalarDefinition(
     enumView: EnumView,
 )(using GraphQlGeneratorOptions)
     extends GraphQlDefinition:
@@ -433,7 +434,8 @@ case class GraphQlEnumScalarDefinition(
 
 /** Container for creating an "Any" scalar
   */
-case class GraphQlAnyScalarDefinition()(using GraphQlGeneratorOptions) extends GraphQlDefinition:
+final case class GraphQlAnyScalarDefinition()(using GraphQlGeneratorOptions)
+    extends GraphQlDefinition:
   override def print: String = {
     indentMargin""""Scalar definition for a linkml:Any class"
             |scalar Any
@@ -447,7 +449,7 @@ case class GraphQlAnyScalarDefinition()(using GraphQlGeneratorOptions) extends G
   * @param range
   *   The type of the field, without the list and non-null marks
   */
-case class GraphQlField(
+final case class GraphQlField(
     attributeView: AttributeView,
     range: String,
 )(using GraphQlGeneratorOptions)

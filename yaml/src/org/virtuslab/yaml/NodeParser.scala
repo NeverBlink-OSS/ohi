@@ -15,7 +15,7 @@ import scala.collection.mutable
 object NodeParser {
 
   def parse(text: String, positions: Boolean): Either[YamlError, Node] =
-    try new Right(new Composer(ParserImpl(Tokenizer.make(text)), positions).document())
+    try new Right(Composer(ParserImpl(Tokenizer.make(text)), positions).document())
     catch { case e: YamlError => new Left(e) }
 
   /** Scalars at most this long are shared within a document. Longer ones rarely repeat. */
@@ -26,7 +26,7 @@ object NodeParser {
     private var aliases: java.util.HashMap[Anchor, Node] = null
 
     // Repeated keys and values share one string, which the decoded document then keeps
-    private val strings = new java.util.HashMap[String, String]
+    private val strings = java.util.HashMap[String, String]()
 
     private def shared(s: String): String =
       if ((s eq null) || s.length > MaxShared) s
@@ -50,7 +50,7 @@ object NodeParser {
     private def pos(e: Event): Option[Range] = if (positions) e.pos else None
 
     private def addAlias(anchor: Option[Anchor], n: Node): Unit = if (anchor.isDefined) {
-      if (aliases eq null) aliases = new java.util.HashMap[Anchor, Node]
+      if (aliases eq null) aliases = java.util.HashMap[Anchor, Node]()
       aliases.put(anchor.get, n)
     }
 

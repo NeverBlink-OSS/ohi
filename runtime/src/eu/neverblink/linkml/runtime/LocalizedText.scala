@@ -30,7 +30,7 @@ sealed trait LocalizedText:
 /** A plain string, which does not carry any language information. For schema
   * backwards-compatibility, and "I don't care" usages.
   */
-case class PlainText(value: String) extends LocalizedText:
+final case class PlainText(value: String) extends LocalizedText:
   override def inLanguage(tag: LanguageTag): Some[String] = Some(value)
 
   override def plain: String = value
@@ -44,7 +44,7 @@ type LanguageTag = String
   * @param mapping
   *   Non-empty mapping of the language tag to the localized text
   */
-case class MultilingualText(mapping: Map[LanguageTag, String]) extends LocalizedText:
+final case class MultilingualText(mapping: Map[LanguageTag, String]) extends LocalizedText:
   assume(mapping.nonEmpty)
 
   override def inLanguage(tag: LanguageTag): Option[String] = mapping.get(tag)

@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.javagen
 
+import java.util.Locale
 import eu.neverblink.linkml.generator.options.{JavaGeneratorOptions, JavaStyle}
 import eu.neverblink.linkml.generator.util.{
   DocLines,
@@ -61,7 +62,8 @@ final class JavaGenerator(using sv: SchemaView) extends JavaRenamer {
   /** The package of the generated classes: the option, or the schema's name. */
   def packageName(options: JavaGeneratorOptions): String =
     options.`package`.getOrElseFast {
-      val name = sv.root.name.toLowerCase.filter(c => Case.isAlphaLower(c) || Case.isNumeric(c))
+      val name =
+        sv.root.name.toLowerCase(Locale.ROOT).filter(c => Case.isAlphaLower(c) || Case.isNumeric(c))
       if name.isEmpty || !Case.isAlphaLower(name.head) || keywords(name) then "model" else name
     }
 
@@ -97,7 +99,7 @@ final class JavaGenerator(using sv: SchemaView) extends JavaRenamer {
   private def checkNames(defs: Definitions): Unit = {
     val seen = mutable.HashMap.empty[String, String]
     def claim(name: String, owner: String): Unit =
-      seen.put(name.toLowerCase, owner).foreachFast { other =>
+      seen.put(name.toLowerCase(Locale.ROOT), owner).foreachFast { other =>
         throw new IllegalArgumentException(
           s"$owner and $other both map to the Java name '$name'. " +
             "Rename one of them to generate Java.",
@@ -695,7 +697,7 @@ object JavaGenerator {
   private def file(header: String, pkg: String, body: String): String = {
     val used = usedImports(body).toSeq.map(imports).sorted
     val (libraries, standard) = used.partition(!_.startsWith("java."))
-    val sb = new java.lang.StringBuilder(header)
+    val sb = java.lang.StringBuilder(header)
     sb.append("package ").append(pkg).append(";\n\n")
     libraries.foreach(i => sb.append("import ").append(i).append(";\n"))
     if libraries.nonEmpty && standard.nonEmpty then sb.append('\n')
@@ -753,7 +755,7 @@ object JavaGenerator {
 
   /** Builds the body of a Java file, four spaces per level of indentation. */
   final class Code {
-    private val sb = new java.lang.StringBuilder
+    private val sb = java.lang.StringBuilder()
 
     /** Writes [[text]] at [[level]]. The lines of a multi-line text keep their own indentation. */
     def line(level: Int, text: String): Unit =
@@ -781,7 +783,7 @@ object JavaGenerator {
 
   /** A line of doc comment text, as HTML that can't end the comment or start a Unicode escape. */
   private def docText(line: String, tags: Boolean): String = {
-    val sb = new java.lang.StringBuilder(line.length)
+    val sb = java.lang.StringBuilder(line.length)
     line.foreach {
       case '&' => sb.append("&amp;")
       case '<' => sb.append("&lt;")

@@ -15,7 +15,7 @@ class NTriplesWriterStreamSpec extends AnyWordSpec, Matchers {
   private def cp(c: Int): String = new String(Character.toChars(c))
 
   private def bytes(triples: Seq[Triple], bufferSize: Int = 8 * 1024): Array[Byte] = {
-    val out = new ByteArrayOutputStream
+    val out = ByteArrayOutputStream()
     val sink = new Utf8ByteSink(out, bufferSize)
     val writer = new NTriplesWriter(sink)
     triples.foreach(t => writer.triple(t.subj, t.pred, t.obj))

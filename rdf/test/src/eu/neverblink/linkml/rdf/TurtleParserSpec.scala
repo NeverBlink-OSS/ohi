@@ -15,7 +15,7 @@ class TurtleParserSpec extends AnyWordSpec, Matchers {
 
   private def parseBytes(bytes: Array[Byte], bufferSize: Int): Seq[Triple] = {
     val sink = new CollectingRdfSink
-    TurtleParser.parse(new ByteArrayInputStream(bytes), sink, bufferSize = bufferSize)
+    TurtleParser.parse(ByteArrayInputStream(bytes), sink, bufferSize = bufferSize)
     sink.triples
   }
 
@@ -258,13 +258,13 @@ class TurtleParserSpec extends AnyWordSpec, Matchers {
       val sink = new CollectingRdfSink
       val doc = "<http://ex/s> <http://ex/p> " + "( " * 500 + ")" * 500 + " ."
       TurtleParser.parse(
-        new ByteArrayInputStream(doc.getBytes(UTF_8)),
+        ByteArrayInputStream(doc.getBytes(UTF_8)),
         sink,
         maxNesting = 500,
       )
       sink.triples should not be empty
       intercept[RdfParseException](
-        TurtleParser.parse(new ByteArrayInputStream(doc.getBytes(UTF_8)), sink, maxNesting = 499),
+        TurtleParser.parse(ByteArrayInputStream(doc.getBytes(UTF_8)), sink, maxNesting = 499),
       )
     }
     "make up labels that do not clash with the document's own" in {

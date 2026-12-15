@@ -91,7 +91,7 @@ final class Graph private (
 object Graph {
 
   def apply(triples: IndexedSeq[Triple]): Graph = {
-    val builder = new Builder
+    val builder = Builder()
     triples.foreach(builder.add)
     builder.result()
   }
@@ -118,7 +118,7 @@ object Graph {
       size += 1
       var indices = bySubject.getOrElse(t.subj, null)
       if (indices eq null) {
-        indices = new Indices(t.subj)
+        indices = Indices(t.subj)
         bySubject.update(t.subj, indices)
         subjects.addOne(indices)
       }
@@ -153,7 +153,7 @@ object Graph {
         indices.count += 1
         i += 1
       }
-      val used = new java.util.BitSet(size)
+      val used = java.util.BitSet(size)
       subjects.foreach(dropRepeats(_, all, used))
       val graph = new Graph(all, bySubject, subjects, objects, used)
       ns = Vector.newBuilder
@@ -229,6 +229,6 @@ object Graph {
   }
 
   object Indices {
-    val empty: Indices = new Indices(null)
+    val empty: Indices = Indices(null)
   }
 }

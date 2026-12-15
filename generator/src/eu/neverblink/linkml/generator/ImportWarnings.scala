@@ -32,7 +32,7 @@ object ImportWarnings {
       byKind.getOrElseUpdate(w.kind.get, mutable.LinkedHashSet.empty).addOne(w.detail.get)
     }
     byKind.iterator.map { (kind, details) =>
-      val line = new java.lang.StringBuilder(kind).append(" (").append(details.size).append("): ")
+      val line = java.lang.StringBuilder(kind).append(" (").append(details.size).append("): ")
       var i = 0
       details.iterator.take(shownDetails).foreach { d =>
         if (i > 0) line.append("; ")

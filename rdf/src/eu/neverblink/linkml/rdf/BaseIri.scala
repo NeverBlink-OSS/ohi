@@ -31,7 +31,7 @@ private[rdf] final class BaseIri private (
     val hasQuery = question >= 0 && question < beforeFragment
     val pathEnd = if (hasQuery) question else beforeFragment
 
-    val sb = new java.lang.StringBuilder(iri.length + len)
+    val sb = java.lang.StringBuilder(iri.length + len)
     sb.append(scheme).append(':')
     if (ref.startsWith("//")) {
       var authorityEnd = 2

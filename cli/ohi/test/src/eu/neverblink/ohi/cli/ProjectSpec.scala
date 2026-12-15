@@ -107,7 +107,7 @@ class ProjectSpec extends AnyWordSpec, Matchers {
     "report failed init with no completed writes after removing its partial declaration" in {
       withDirectory { directory =>
         val target = directory / "nested" / "ohi.yaml"
-        val primary = new IOException("injected write failure")
+        val primary = IOException("injected write failure")
         val project = new Project(
           target.toNIO.getParent,
           ProjectOperation.Init,

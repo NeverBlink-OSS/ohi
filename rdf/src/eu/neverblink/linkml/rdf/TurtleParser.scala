@@ -43,13 +43,13 @@ object TurtleParser {
       bufferSize: Int = DefaultBufferSize,
       maxNesting: Int = DefaultMaxNesting,
   ): Unit =
-    new TurtleParser(in, sink, baseIri.fold[BaseIri](null)(BaseIri(_)), bufferSize, maxNesting)
+    TurtleParser(in, sink, baseIri.fold[BaseIri](null)(BaseIri(_)), bufferSize, maxNesting)
       .run()
 
   def parse(document: String, sink: RdfSink): Unit = parse(document, sink, None)
 
   def parse(document: String, sink: RdfSink, baseIri: Option[String]): Unit =
-    parse(new ByteArrayInputStream(document.getBytes(UTF_8)), sink, baseIri)
+    parse(ByteArrayInputStream(document.getBytes(UTF_8)), sink, baseIri)
 
   private val True = Literal("true", XmlSchema.boolean)
   private val False = Literal("false", XmlSchema.boolean)

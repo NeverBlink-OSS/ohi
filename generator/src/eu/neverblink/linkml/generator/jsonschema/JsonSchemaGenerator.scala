@@ -552,7 +552,8 @@ object JsonSchemaGenerator {
 
   implicit lazy val codec: JsonValueCodec[Schema] = {
     implicit val schemaLikeCodec: JsonValueCodec[SchemaLike] = new JsonValueCodec {
-      override def decodeValue(in: JsonReader, default: SchemaLike): SchemaLike = ???
+      override def decodeValue(in: JsonReader, default: SchemaLike): SchemaLike =
+        throw UnsupportedOperationException("This codec only encodes")
 
       override def encodeValue(x: SchemaLike, out: JsonWriter): Unit = x match {
         case s: Schema => codec.encodeValue(s, out)
@@ -560,10 +561,12 @@ object JsonSchemaGenerator {
         case AnySchema.Nothing => out.writeVal(false)
       }
 
-      override def nullValue: SchemaLike = ???
+      override def nullValue: SchemaLike =
+        throw UnsupportedOperationException("This codec only encodes")
     }
     implicit val listOfSchemaTypeCodec: JsonValueCodec[List[SchemaType]] = new JsonValueCodec {
-      override def decodeValue(in: JsonReader, default: List[SchemaType]): List[SchemaType] = ???
+      override def decodeValue(in: JsonReader, default: List[SchemaType]): List[SchemaType] =
+        throw UnsupportedOperationException("This codec only encodes")
 
       override def encodeValue(xs: List[SchemaType], out: JsonWriter): Unit =
         if (xs.size == 1) out.writeNonEscapedAsciiVal(xs.head.value)
@@ -573,17 +576,20 @@ object JsonSchemaGenerator {
           out.writeArrayEnd()
         }
 
-      override def nullValue: List[SchemaType] = ???
+      override def nullValue: List[SchemaType] =
+        throw UnsupportedOperationException("This codec only encodes")
     }
     implicit val exampleValueCodec: JsonValueCodec[ExampleValue] = new JsonValueCodec {
-      override def decodeValue(in: JsonReader, default: ExampleValue): ExampleValue = ???
+      override def decodeValue(in: JsonReader, default: ExampleValue): ExampleValue =
+        throw UnsupportedOperationException("This codec only encodes")
 
       override def encodeValue(x: ExampleValue, out: JsonWriter): Unit = x match {
         case s: ExampleSingleValue => out.writeVal(s.value.toString)
         case m: ExampleMultipleValue => m.values.foreach(a => out.writeVal(a.toString))
       }
 
-      override def nullValue: ExampleValue = ???
+      override def nullValue: ExampleValue =
+        throw UnsupportedOperationException("This codec only encodes")
     }
     JsonCodecMaker.make[Schema](
       CodecMakerConfig.withDiscriminatorFieldName(None)

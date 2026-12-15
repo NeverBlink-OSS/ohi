@@ -17,7 +17,7 @@ private[nativelib] final class MallocOutputStream extends OutputStream {
   private var capacity: Int = if buffer == null then 0 else MallocOutputStream.InitialCapacity
   private var length: Int = 0
 
-  if buffer == null then throw new OutOfMemoryError("could not allocate the output buffer")
+  if buffer == null then throw OutOfMemoryError("could not allocate the output buffer")
 
   override def write(b: Int): Unit = {
     ensure(1)
@@ -64,11 +64,11 @@ private[nativelib] final class MallocOutputStream extends OutputStream {
             MallocOutputStream.MaxCapacity
           else grown + grown / 2
       if grown < needed then
-        throw new OutOfMemoryError(
+        throw OutOfMemoryError(
           s"the generated document does not fit in ${MallocOutputStream.MaxCapacity} bytes",
         )
       val moved = stdlib.realloc(buffer, grown)
-      if moved == null then throw new OutOfMemoryError("could not grow the output buffer")
+      if moved == null then throw OutOfMemoryError("could not grow the output buffer")
       buffer = moved
       capacity = grown
     }

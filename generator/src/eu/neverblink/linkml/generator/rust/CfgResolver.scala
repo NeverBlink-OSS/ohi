@@ -194,7 +194,7 @@ private[rust] object CfgResolver {
           i += 1
         }
       }
-      throw new IllegalStateException(s"Unclosed bracket in generated Rust at $open")
+      throw IllegalStateException(s"Unclosed bracket in generated Rust at $open")
     }
 
     private def skipSpace(from: Int): Int = {

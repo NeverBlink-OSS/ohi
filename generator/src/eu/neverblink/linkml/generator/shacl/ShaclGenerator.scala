@@ -607,7 +607,7 @@ class ShaclGenerator(using sv: SchemaView) extends RdfGeneratorBase[ShaclGenerat
     sv.classes.values.foreach(c => taken.add(c.uriStr))
     sv.slotDefinitions.values.foreach(s => taken.add(s.uriStr))
     // Names of the classes that are parents of other classes, including in imported schemas.
-    val parentNames = new java.util.HashSet[String]
+    val parentNames = java.util.HashSet[String]()
     sv.classes.values.foreach(_.parents.foreach(p => parentNames.add(p.name)))
     // In declaration order: the class's own slots, then its ancestors'. The type designator gets
     // no PropertyShape: in RDF, the class of an instance is its `rdf:type`, which closed shapes

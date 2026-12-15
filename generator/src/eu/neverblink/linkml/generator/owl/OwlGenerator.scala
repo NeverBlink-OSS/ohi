@@ -30,7 +30,7 @@ class OwlGenerator(using sv: SchemaView) extends RdfGeneratorBase[OwlGeneratorOp
 
   /** Builds the ontology without writing it as RDF. */
   def ontology(options: OwlGeneratorOptions = defaultOptions): Ontology =
-    new Build(options).ontology
+    Build(options).ontology
 
   override def generate(sink: RdfSink, options: OwlGeneratorOptions = defaultOptions): Unit =
     OwlRdfWriter(sink).write(ontology(options))
@@ -1205,8 +1205,10 @@ object OwlGenerator {
         // The text goes in `skos:notation`. The importer falls back to the local name, so the
         // notation is only written when they differ. This keeps it off IRIs that are also
         // classes, which Schema.org has.
+        // scalafix:off PermissibleValueName, the value itself
         if (OwlImportNames.localName(pvIri) != pv.text) {
           add(AnnotationAssertion(pvIri, Annotation.text(skosNotation, pv.text)))
+          // scalafix:on PermissibleValueName
         }
         annotate(pvIri, pv)
         valuesBuilder.addOne(pvIri)

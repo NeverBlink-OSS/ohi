@@ -43,7 +43,7 @@ private[schemaview] object ReferenceCollector {
 private object ReferenceCollectorImpl {
   def make[T: Type](skippedRootFields: Expr[Seq[String]])(using
       Quotes,
-  ): Expr[ReferenceCollector[T]] = new ReferenceCollectorImpl().make[T](skippedRootFields)
+  ): Expr[ReferenceCollector[T]] = ReferenceCollectorImpl().make[T](skippedRootFields)
 }
 
 private class ReferenceCollectorImpl(using Quotes) extends MacroUtils {
