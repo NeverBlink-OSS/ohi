@@ -92,14 +92,11 @@ class PydanticRoundTripSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
 
   private lazy val outDir: os.Path = os.temp.dir(prefix = "linkml-pydantic-")
 
-  private val equalsStringIn = ModelCatalogue.equalsStringIn
-  private val models = catalogue ++ documentForms :+ modelOf(equalsStringIn)
-
   /** The models to check, by variant and model name. */
   private lazy val generated: Map[(String, String), Try[String]] =
     (for
       (variant, options, jsonOptions) <- variants
-      model <- models
+      model <- catalogue ++ documentForms
     yield {
       val dir = outDir / variant / safeName(model.name)
       val source = Try {
@@ -125,7 +122,7 @@ class PydanticRoundTripSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
     val py = python.getOrElse(throw IllegalStateException("no Python"))
     val manifest = for
       (variant, _, _) <- variants
-      model <- models
+      model <- catalogue ++ documentForms
       source <- generated((variant, model.name)).toOption.toSeq
     yield {
       val dir = outDir / variant / safeName(model.name)
@@ -206,7 +203,7 @@ class PydanticRoundTripSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
   "Pydantic generator" should {
     for (variant, _, _) <- variants do
       s"generate Python ($variant)" when {
-        for entry <- ModelCatalogue.all :+ equalsStringIn do
+        for entry <- ModelCatalogue.all do
           s"model '${entry.name}'" should {
             "import" in {
               skipModels.get(entry.name).foreach(cancel(_))

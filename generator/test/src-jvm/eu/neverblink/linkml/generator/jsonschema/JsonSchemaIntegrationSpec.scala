@@ -293,7 +293,7 @@ class JsonSchemaIntegrationSpec extends AnyWordSpec, Matchers, ModelCatalogueSpe
       ) should not be empty
     }
 
-    for entry <- ModelCatalogue.all :+ ModelCatalogue.equalsStringIn do
+    for entry <- ModelCatalogue.all do
       s"generate Json Schema for model '${entry.model.root.name}'" when {
 
         lazy val jsonSchema = JsonSchemaGenerator(using entry.model).serialize()

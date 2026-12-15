@@ -16,14 +16,11 @@ object DocumentModels {
       invalid: Seq[(String, String)],
   )
 
-  /** The model of a catalogue entry, such as an `opt_in` one. */
-  def modelOf(entry: ModelCatalogue.Entry): Model = {
+  val catalogue: Seq[Model] = ModelCatalogue.all.map { entry =>
     def jsons(instances: Seq[ModelCatalogue.InstanceInFormats]) =
       instances.distinct.flatMap(i => i.json.map(i.name -> _))
     Model(entry.name, entry.model, jsons(entry.validInstances), jsons(entry.invalidInstances))
   }
-
-  val catalogue: Seq[Model] = ModelCatalogue.all.map(modelOf)
 
   /** No catalogue model has a tree root in another form than `plain`, so these cover the rest. */
   val documentForms: Seq[Model] = {

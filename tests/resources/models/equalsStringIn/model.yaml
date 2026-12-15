@@ -1,9 +1,6 @@
 id: https://neverblink.eu/linkml/tests/equalsStringIn/
 name: equalsStringIn
 
-extensions:
-  opt_in: true
-
 imports:
   - linkml:types
 

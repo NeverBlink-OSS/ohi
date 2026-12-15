@@ -16,7 +16,7 @@ class OwlIntegrationSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
   override val skipInstances: Map[(String, String), String] = OwlIntegrationSpec.skipInstances
 
   "OwlGenerator" should {
-    for entry <- ModelCatalogue.all :+ ModelCatalogue.equalsStringIn do
+    for entry <- ModelCatalogue.all do
       s"generate OWL for model '${entry.name}'" when {
         lazy val nt =
           OwlGenerator(using entry.model).serialize(OwlGeneratorOptions(format = RdfFormat.Nt))
