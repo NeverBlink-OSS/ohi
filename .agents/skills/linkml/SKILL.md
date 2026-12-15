@@ -152,14 +152,15 @@ The reverse of `to`: read a document in another format and write a LinkML schema
 ohi linkml from owl --list-not-imported --to schema.yaml ontology.ttl
 ```
 
-Importers: `owl`, `ossie`, `neo4j-ontology`.
+Importers: `owl`, `ossie`, `neo4j-ontology`, `shacl`.
 
 `from owl` reads OWL ontologies and plain RDFS vocabularies (DC terms, Schema.org and the like) in
 Turtle or N-Triples. `from ossie` reads an [Apache Ossie](https://github.com/apache/ossie)
 ontology. Both keep the source IRIs, and the result usually needs only small manual fixes.
 `from neo4j-ontology` reads a [Neo4j Ontology Graph Specification](https://neo4j.com/docs/ontology-graph-spec/)
-model, in YAML or JSON. How to import, check and finish the result is in
-[300-bootstrap.md](300-bootstrap.md).
+model, in YAML or JSON. `from shacl` reads SHACL shapes in Turtle or N-Triples, with the RDFS of their
+classes if the graph has it. Without `rdfs:subClassOf`, check the `is_a` of the result. How to
+import, check and finish the result is in [300-bootstrap.md](300-bootstrap.md).
 
 Many published ontologies are already on [ohi.dev](https://ohi.dev) as `linkml-yaml`, ready to
 import or reuse. Use the `ohi` skill to find and download them before converting one yourself.

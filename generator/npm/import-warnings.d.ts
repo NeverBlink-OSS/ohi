@@ -127,11 +127,13 @@ export type ImportWarning =
   | MergedRelationships
   | NaryMultiplicity
   | NonOwlRdf
+  | NonShaclRdf
   | NonStringValues
   | NonValueTypeBase
   | OntologyMapping
   | OntologyWideExpression
   | OptionalLabel
+  | PathNotProperty
   | RenamedPermissibleValue
   | RenamedTerm
   | SeveralDomains
@@ -153,6 +155,7 @@ export type ImportWarning =
   | UnknownIdentifierRelationships
   | UnlabelledNode
   | UnmappedImport
+  | UnreadShacl
   | UnreadableExpression
   | UnreadableImportedSchema
   | UnrelatedInheritedRange
@@ -392,6 +395,20 @@ export interface NonOwlRdf {
   warning_type: "NonOwlRdf";
 }
 
+/** RDF triples that are not part of the SHACL shapes. */
+export interface NonShaclRdf {
+  /** detail: Which element the warning is about. */
+  detail?: string;
+  /** kind: Short description of the kind of warning. Warnings are grouped by it. */
+  kind?: string;
+  /** predicate: The predicate of the triples. */
+  predicate: string;
+  /** triple count: How many triples have the predicate. */
+  triple_count: number;
+  /** warning type: The type of the warning: name of the concrete warning class (e.g. `UnmappedImport`). */
+  warning_type: "NonShaclRdf";
+}
+
 /** `one_of` on a property that isn't a string. The values are left out. */
 export interface NonStringValues {
   /** datatype: Name or IRI of the datatype. */
@@ -454,6 +471,18 @@ export interface OptionalLabel {
   label: string;
   /** warning type: The type of the warning: name of the concrete warning class (e.g. `UnmappedImport`). */
   warning_type: "OptionalLabel";
+}
+
+/** A property shape whose `sh:path` is not one property, such as an inverse or a sequence path. A slot is one property, so the shape is not read. */
+export interface PathNotProperty {
+  /** detail: Which element the warning is about. */
+  detail?: string;
+  /** kind: Short description of the kind of warning. Warnings are grouped by it. */
+  kind?: string;
+  /** shape: The property shape. */
+  shape: string;
+  /** warning type: The type of the warning: name of the concrete warning class (e.g. `UnmappedImport`). */
+  warning_type: "PathNotProperty";
 }
 
 /** An individual is given another permissible value text than the one it would have, because that text is taken by another value of the same enum, once the texts are normalized. */
@@ -754,6 +783,20 @@ export interface UnmappedImport {
   kind?: string;
   /** warning type: The type of the warning: name of the concrete warning class (e.g. `UnmappedImport`). */
   warning_type: "UnmappedImport";
+}
+
+/** SHACL triples that the importer doesn't read, such as `sh:minExclusive`, `sh:qualifiedValueShape` or a second `sh:targetClass`. */
+export interface UnreadShacl {
+  /** detail: Which element the warning is about. */
+  detail?: string;
+  /** kind: Short description of the kind of warning. Warnings are grouped by it. */
+  kind?: string;
+  /** predicate: The predicate of the triples. */
+  predicate: string;
+  /** triple count: How many triples have the predicate. */
+  triple_count: number;
+  /** warning type: The type of the warning: name of the concrete warning class (e.g. `UnmappedImport`). */
+  warning_type: "UnreadShacl";
 }
 
 /** An expression that cannot be read. */

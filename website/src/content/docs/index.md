@@ -22,6 +22,7 @@ To install the CLI, see the [install guide](https://ohi.dev/docs/getting-started
 
 - [All generators](/docs/generators/) and [all importers](/docs/importers/).
 - [OWL generator](/docs/generators/owl/) and [OWL importer](/docs/importers/owl/).
+- [SHACL generator](/docs/generators/shacl/) and [SHACL importer](/docs/importers/shacl/).
 - [Pydantic](/docs/generators/pydantic/): Python classes for your data.
 - [TypeScript](/docs/generators/typescript/): TypeScript types for your data.
 - [Java](/docs/generators/java/): Java classes for your data.

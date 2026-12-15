@@ -94,6 +94,18 @@ class DocSnippetsTest(unittest.TestCase):
             output = schema.serialize()
         self.assertTrue(output)
 
+    def test_from_shacl(self) -> None:
+        from pathlib import Path
+
+        import ohi_linkml
+
+        with ohi_linkml.load_shacl(
+            Path("prov-o.shacl.ttl").read_text(),
+            schema_id="https://example.org/prov",
+        ) as schema:
+            output = schema.serialize()
+        self.assertTrue(output)
+
     def test_graphql(self) -> None:
         import ohi_linkml
 

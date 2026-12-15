@@ -58,6 +58,7 @@ LOAD_FUNCTIONS = (
     "linkml_load_neo4j_ontology",
     "linkml_load_ossie",
     "linkml_load_owl",
+    "linkml_load_shacl",
 )
 
 
@@ -857,6 +858,30 @@ def load_owl(
         "schemas": schemas,
     }
     return _load("linkml_load_owl", document, options)
+
+
+def load_shacl(
+    document: str,
+    *,
+    input_format: Literal["ttl", "nt"] = "ttl",
+    schema_id: str | None = None,
+) -> Schema:
+    """Read SHACL shapes, as Turtle or N-Triples, and produce the LinkML schema they describe.
+    The opposite of `shacl`. :attr:`Schema.not_imported` says what could not be imported.
+
+    :param document: The document to import.
+    :param input_format: The RDF syntax of the shapes. Turtle also reads N-Triples.
+    :param schema_id: The `id` of the schema. The default is the IRI of the `owl:Ontology` in
+        the shapes graph, or else the IRI with its `sh:declare` prefixes. Without either, it is
+        the namespace of most of its classes and properties.
+    :raises SchemaConversionError: if the document can't be imported as a schema.
+    :raises SchemaLoadError: if fatal problems stopped the schema from loading.
+    """
+    options = {
+        "input_format": input_format,
+        "schema_id": schema_id,
+    }
+    return _load("linkml_load_shacl", document, options)
 
 
 def _load(function: str, document: str, options: dict[str, Any]) -> Schema:

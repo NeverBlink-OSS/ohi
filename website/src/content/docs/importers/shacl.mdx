@@ -1,0 +1,98 @@
+---
+title: SHACL
+description: The SHACL importer, which reads SHACL shapes into a LinkML schema.
+head:
+  - tag: title
+    content: 'Convert SHACL shapes to LinkML | ohi LinkML'
+---
+
+import { Description, Options, Usage } from '../../../components/converter';
+
+<Description name="from_shacl" />
+
+## Usage
+
+<Usage name="from_shacl" />
+
+## Options
+
+<Options name="from_shacl" />
+
+## Mapping SHACL to LinkML
+
+The importer reverses the [SHACL generator](/docs/generators/shacl/), and also reads shapes written
+by hand. What it can't import is in `warnings` and in an
+[`ImportReport`](https://github.com/NeverBlink-OSS/ohi/blob/main/model/import-warnings.yaml), which
+`--list-not-imported` and `--import-report <file>` print.
+
+### Node shapes
+
+| SHACL                           | LinkML                                                     |
+|---------------------------------|------------------------------------------------------------|
+| A node shape                    | A class, named after its `sh:targetClass`, or the shape    |
+| `sh:targetClass`                | `class_uri`                                                |
+| `sh:property`                   | `slots`                                                    |
+| No `sh:closed true`             | `extra_slots: {allowed: true}`, unless the class has subclasses |
+| `sh:name`, `sh:description`     | `title`, `description`                                     |
+
+Node shapes with the same target class become one class.
+
+### RDFS and OWL
+
+| RDFS or OWL                              | LinkML                                         |
+|------------------------------------------|------------------------------------------------|
+| `rdfs:Class`, `owl:Class`                | A class, also without a shape                  |
+| `rdfs:subClassOf`                        | `is_a`, and `mixins` for more parents          |
+| `rdfs:subPropertyOf` between two slots   | The slot's `is_a`                              |
+| Labels, comments and other annotations   | The metaslots of the [OWL importer](/docs/importers/owl/) |
+
+Without `rdfs:subClassOf`, a class gets as parents the classes whose property shapes it uses, as
+the generator names a property shape after its class: `<class IRI>-<slot>`.
+
+### Property shapes
+
+All the property shapes with one `sh:path` become one slot. What they don't agree on goes in
+`slot_usage`.
+
+| SHACL                                   | LinkML                                           |
+|-----------------------------------------|--------------------------------------------------|
+| `sh:path`                               | `slot_uri`                                       |
+| `sh:datatype`                           | A type as the `range`                            |
+| `sh:class`, `sh:node`                   | A class as the `range`                           |
+| `sh:nodeKind sh:IRI`                    | `range: uriorcurie`                              |
+| `sh:or ( [ sh:datatype xsd:string ] [ sh:datatype rdf:langString ] )` | `range: langstring` |
+| `sh:in` with IRIs                       | An enum as the `range`                           |
+| `sh:in` with texts, or one integer      | `equals_string_in`, `equals_string`, `equals_number` |
+| `sh:minCount`, `sh:maxCount`            | `required`, `multivalued`, `minimum_cardinality`, `maximum_cardinality` |
+| `sh:minCount 1` with `sh:severity sh:Warning` | `recommended: true`                        |
+| `sh:pattern`                            | `pattern`                                        |
+| `sh:minLength`, `sh:maxLength`          | `minimum_length`, `maximum_length`               |
+| `sh:minInclusive`, `sh:maxInclusive`    | `minimum_value`, `maximum_value`                 |
+| `sh:or`, `sh:xone`, `sh:and`, `sh:not`  | `any_of`, `exactly_one_of`, `all_of`, `none_of`  |
+| `sh:name`, `sh:description`             | `title`, `description`                           |
+| `sh:order`                              | `rank`                                           |
+| `sh:group`                              | `slot_group`                                     |
+
+A slot without a range gets `Any`. A class that narrows an inherited class range to an unrelated
+class gets the new range in `all_of`, as SHACL checks both.
+
+### The schema
+
+The `id` is the `owl:Ontology`, or else the IRI of `sh:declare` or `sh:prefixes`, or else the
+namespace of most of the classes and properties. Its annotations fill the schema's metaslots. The prefixes come from
+the Turtle and from `sh:declare`.
+
+## Not imported
+
+SHACL has no names, `tree_root`, `abstract`, `inlined` or `identifier`. From the SHACL generator's
+output, these also don't come back:
+
+- a parent whose slots the subclass all changes with `slot_usage`,
+- classes with the same `class_uri`, which become one class,
+- slots of a class with the same `slot_uri`, which become one slot,
+- a multivalued slot with at most one value, which becomes single-valued.
+
+Not read: paths that aren't one property, `sh:minExclusive`, `sh:maxExclusive`, `sh:lessThan`,
+`sh:equals`, `sh:disjoint`, `sh:qualifiedValueShape`, `sh:uniqueLang`, `sh:languageIn`,
+`sh:hasValue`, `sh:flags`, SPARQL constraints, SHACL rules, `sh:message`, `sh:deactivated`, other
+targets than `sh:targetClass`, and `rdfs:domain`, `rdfs:range` and OWL restrictions.

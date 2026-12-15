@@ -187,6 +187,43 @@ class FromSpec extends AnyWordSpec, Matchers {
     }
   }
 
+  private val shaclShapes =
+    """PREFIX ex: <https://example.org/>
+      |PREFIX sh: <http://www.w3.org/ns/shacl#>
+      |PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+      |
+      |ex:Person a sh:NodeShape ;
+      |  sh:closed true ;
+      |  sh:property [ sh:path ex:name ; sh:datatype xsd:string ; sh:maxCount 1 ] ;
+      |  sh:property [ sh:path ex:age ; sh:datatype xsd:integer ; sh:minExclusive 0 ] .
+      |""".stripMargin
+
+  "from shacl" should {
+    "write the schema to stdout, and list what it could not import on stderr" in {
+      withOntology(shaclShapes) { path =>
+        val (out, err, code) = FromShacl.runTestCommandWithExitCode(
+          List("from", "shacl", "--list-not-imported", path),
+        )
+        withClue(s"stderr was: $err\nstdout was: $out\n") {
+          code shouldBe 0
+          out should include("Person:")
+          out should include("name:")
+          err should include("sh:minExclusive")
+        }
+      }
+    }
+
+    "say why shapes can't be read" in {
+      withOntology("not turtle") { path =>
+        val (out, err, code) =
+          FromShacl.runTestCommandWithExitCode(List("from", "shacl", path))
+        code shouldBe 1
+        out shouldBe empty
+        err should startWith(s"Cannot import $path")
+      }
+    }
+  }
+
   private val owlOntology =
     """<https://example.org/Person> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .
       |<https://example.org/knows> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#ObjectProperty> .

@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.owl
 
+import eu.neverblink.linkml.generator.BenchmarkCorpus
 import eu.neverblink.linkml.generator.SchemaImporter
 import eu.neverblink.linkml.generator.options.{JsonOutputFormat, OwlGeneratorOptions, RdfFormat}
 import eu.neverblink.linkml.generator.owl.Axiom.*
@@ -18,11 +19,7 @@ import eu.neverblink.linkml.schemaview.{MapImporter, SchemaCodec, SchemaView}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
 
-import java.nio.charset.StandardCharsets.UTF_8
-import java.util.zip.GZIPInputStream
-
 import scala.collection.mutable
-import eu.neverblink.linkml.tests.TestEnvironment
 
 /** Imports real ontologies from the `owl` and `rdfs` folders of linkml-benchmark-schemas and checks
   * the schemas and the OWL generated back from them. Ontologies that import others from the corpus
@@ -177,26 +174,18 @@ class OwlCorpusSpec extends AnyWordSpec, Matchers {
 object OwlCorpusSpec {
 
   /** The `owl` and `rdfs` folders of linkml-benchmark-schemas. */
-  private val corpora: Seq[os.Path] =
-    Seq("LINKML_OWL_CORPUS", "LINKML_RDFS_CORPUS").flatMap(v =>
-      Option(System.getenv(v)).filter(_.nonEmpty).map(os.Path(_, os.pwd)),
-    )
+  private val corpus = BenchmarkCorpus(
+    "`owl` and `rdfs` folders",
+    "main.nt.gz",
+    "LINKML_OWL_CORPUS",
+    "LINKML_RDFS_CORPUS",
+  )
 
-  def fileOf(name: String): Option[os.Path] =
-    corpora.map(_ / name / "main.nt.gz").find(os.exists)
+  def fileOf(name: String): Option[os.Path] = corpus.fileOf(name)
 
   /** The N-Triples of an ontology. Cancels the test if the corpus is missing, and fails it in CI.
     */
-  def text(name: String): String = {
-    val file = fileOf(name).getOrElse {
-      val hint = "Set LINKML_OWL_CORPUS and LINKML_RDFS_CORPUS to the `owl` and `rdfs` folders " +
-        "of linkml-benchmark-schemas"
-      TestEnvironment.missing(s"$name is missing. $hint")
-    }
-    val in = GZIPInputStream(os.read.inputStream(file))
-    try String(in.readAllBytes(), UTF_8)
-    finally in.close()
-  }
+  def text(name: String): String = corpus.text(name)
 
   /** The paths of the fields that differ between [[a]] and [[b]], with both values. */
   def differences(path: String, a: Any, b: Any): Seq[String] = (a, b) match {

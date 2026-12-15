@@ -291,4 +291,24 @@ object LinkMlCGenerators {
       error,
       LinkMlNativeApi.loadOwl,
     )
+
+  /** Read SHACL shapes, as Turtle or N-Triples, and produce the LinkML schema they describe. The
+    * opposite of `shacl`. Returns the schema's handle. Options: `input_format`, `schema_id`.
+    */
+  @exported("linkml_load_shacl")
+  def loadShacl(
+      document: CString,
+      options: CString,
+      notImported: Ptr[CString],
+      report: Ptr[CString],
+      error: Ptr[CString],
+  ): CLongLong =
+    LinkMlCApi.loadImported(
+      document,
+      options,
+      notImported,
+      report,
+      error,
+      LinkMlNativeApi.loadShacl,
+    )
 }

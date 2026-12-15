@@ -21,9 +21,6 @@ final case class Ontology(
     axioms: Seq[Axiom] = Nil,
 )
 
-/** `sh:prefix`. `Shacl.prefix` can't be used, because it is the SHACL namespace. */
-private[owl] val shaclPrefix: Iri = eu.neverblink.linkml.rdf.Shacl.get("prefix")
-
 final case class Annotation(property: String, value: Node)
 
 object Annotation {

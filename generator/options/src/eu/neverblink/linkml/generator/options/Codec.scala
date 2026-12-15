@@ -33,5 +33,6 @@ object Codec {
   given LinkmlYamlDecoder[OssieImporterOptions] = LinkmlYamlCodec.derivedDecoder
   given LinkmlYamlDecoder[OwlImporterOptions] = LinkmlYamlCodec.derivedDecoder
   given LinkmlYamlDecoder[Neo4jOntologyImporterOptions] = LinkmlYamlCodec.derivedDecoder
+  given LinkmlYamlDecoder[ShaclImporterOptions] = LinkmlYamlCodec.derivedDecoder
   given LinkmlYamlDecoder[SerializeOptions] = LinkmlYamlCodec.derivedDecoder
 }

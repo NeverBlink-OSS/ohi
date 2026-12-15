@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.ossie
 
+import eu.neverblink.linkml.generator.BenchmarkCorpus
 import eu.neverblink.linkml.generator.importwarnings.{
   ImportWarning,
   NaryMultiplicity,
@@ -16,7 +17,6 @@ import org.scalatest.wordspec.AnyWordSpec
 import org.virtuslab.yaml.parseYaml
 
 import java.nio.charset.StandardCharsets.UTF_8
-import eu.neverblink.linkml.tests.TestEnvironment
 
 /** Converts the ontologies in the `ossie` folder of linkml-benchmark-schemas to LinkML and back,
   * directly and through OWL, and checks that they keep everything the importer doesn't warn about.
@@ -144,15 +144,10 @@ object OssieCorpusSpec {
   private def stream(text: String) = java.io.ByteArrayInputStream(text.getBytes(UTF_8))
 
   /** The `ossie` folder of linkml-benchmark-schemas. */
-  private val corpus: Option[os.Path] =
-    Option(System.getenv("LINKML_OSSIE_CORPUS")).filter(_.nonEmpty).map(os.Path(_, os.pwd))
+  private val corpus = BenchmarkCorpus("`ossie` folder", "ontology.yaml", "LINKML_OSSIE_CORPUS")
 
   /** The YAML of an ontology. Cancels the test if the corpus is missing, and fails it in CI. */
-  def text(name: String): String =
-    corpus.map(_ / name / "ontology.yaml").filter(os.exists).map(os.read(_)).getOrElse {
-      val hint = "Set LINKML_OSSIE_CORPUS to the `ossie` folder of linkml-benchmark-schemas"
-      TestEnvironment.missing(s"$name is missing. $hint")
-    }
+  def text(name: String): String = corpus.text(name)
 
   private def load(yaml: String): SchemaView =
     SchemaIssues.orThrow(SchemaView.loadSchemaViewFromString(yaml))

@@ -89,12 +89,16 @@ private object Options {
   def fromNeo4jOntology(json: String): Neo4jOntologyImporterOptions =
     model(json, Neo4jOntologyImporterOptions())
 
+  def fromShacl(json: String): ShaclImporterOptions = model(json, ShaclImporterOptions())
+
   def loadOssie(json: String): OssieImporterOptions = withoutText(json, fromOssie)
 
   def loadOwl(json: String): OwlImporterOptions = withoutText(json, fromOwl)
 
   def loadNeo4jOntology(json: String): Neo4jOntologyImporterOptions =
     withoutText(json, fromNeo4jOntology)
+
+  def loadShacl(json: String): ShaclImporterOptions = withoutText(json, fromShacl)
 
   def serialize(json: String): SerializeOptions = model(json, SerializeOptions())
 

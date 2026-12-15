@@ -144,6 +144,24 @@ class DocSnippetsSpec extends AnyWordSpec {
     }
   }
 
+  "the from_shacl examples" should {
+    "run on the command line" in {
+      ohiLinkml("from shacl --schema-id https://example.org/prov --to prov.yaml prov-o.shacl.ttl")
+    }
+    "run in Scala" in {
+      import eu.neverblink.linkml.generator.options.ShaclImporterOptions
+      import eu.neverblink.linkml.generator.shacl.ShaclImporter
+
+      import java.nio.file.{Files, Path}
+
+      val schema = ShaclImporter().serializeFromString(
+        Files.readString(Path.of("prov-o.shacl.ttl")),
+        ShaclImporterOptions(schemaId = Some("https://example.org/prov")),
+      )
+      assert(schema.nonEmpty)
+    }
+  }
+
   "the graphql examples" should {
     "run on the command line" in {
       ohiLinkml("to graphql --pruning-mode schema --to prov-o.graphql prov-o.linkml.yaml")

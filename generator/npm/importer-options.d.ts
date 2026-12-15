@@ -246,6 +246,27 @@ export interface SerializeOptions {
   full_uris?: boolean;
 }
 
+/** Options of the SHACL importer. */
+export interface ShaclImporterOptions {
+  /**
+   * The serialization of the schema.
+   * @defaultValue "yaml"
+   */
+  format?: JsonOutputFormat;
+  /**
+   * Whether to write URIs in full, instead of compacting them to CURIEs with the schema's prefixes.
+   * @defaultValue false
+   */
+  full_uris?: boolean;
+  /**
+   * The RDF syntax of the shapes. Turtle also reads N-Triples.
+   * @defaultValue "ttl"
+   */
+  input_format?: RdfFormat;
+  /** The `id` of the schema. The default is the IRI of the `owl:Ontology` in the shapes graph, or else the IRI with its `sh:declare` prefixes. Without either, it is the namespace of most of its classes and properties. */
+  schema_id?: string;
+}
+
 /** A fixed name for a term. */
 export interface TermRename {
   new_name: string;
@@ -291,6 +312,9 @@ export interface ImporterFunctions {
 
   /** Read an OWL ontology or RDFS vocabulary, as Turtle or N-Triples, and produce the LinkML schema it describes. The opposite of `owl`. */
   fromOwl(params?: OwlImporterOptions): ImportResult;
+
+  /** Read SHACL shapes, as Turtle or N-Triples, and produce the LinkML schema they describe. The opposite of `shacl`. */
+  fromShacl(params?: ShaclImporterOptions): ImportResult;
 }
 
 /** The object `T`, with the key slot `K` optional, as used in dict values. */

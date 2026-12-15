@@ -1061,3 +1061,64 @@ classes:
         equals_expression: "Key read as a unique key"
       detail:
         equals_expression: "{graph_element}: {constraint}"
+
+  # ---- SHACL ------------------------------------------------------------------------------------
+
+  UnreadShacl:
+    is_a: ImportWarning
+    description: >-
+      SHACL triples that the importer doesn't read, such as `sh:minExclusive`,
+      `sh:qualifiedValueShape` or a second `sh:targetClass`.
+    attributes:
+      predicate:
+        range: string
+        required: true
+        title: predicate
+        description: The predicate of the triples.
+      triple_count:
+        range: integer
+        required: true
+        title: triple count
+        description: How many triples have the predicate.
+    slot_usage:
+      kind:
+        equals_expression: "SHACL that is not read"
+      detail:
+        equals_expression: "{triple_count} triples with {predicate}"
+
+  NonShaclRdf:
+    is_a: ImportWarning
+    description: RDF triples that are not part of the SHACL shapes.
+    attributes:
+      predicate:
+        range: string
+        required: true
+        title: predicate
+        description: The predicate of the triples.
+      triple_count:
+        range: integer
+        required: true
+        title: triple count
+        description: How many triples have the predicate.
+    slot_usage:
+      kind:
+        equals_expression: "RDF that is not SHACL"
+      detail:
+        equals_expression: "{triple_count} triples with {predicate}"
+
+  PathNotProperty:
+    is_a: ImportWarning
+    description: >-
+      A property shape whose `sh:path` is not one property, such as an inverse or a sequence path.
+      A slot is one property, so the shape is not read.
+    attributes:
+      shape:
+        range: string
+        required: true
+        title: shape
+        description: The property shape.
+    slot_usage:
+      kind:
+        equals_expression: "Property shape with a path that is not one property"
+      detail:
+        equals_expression: "{shape}"

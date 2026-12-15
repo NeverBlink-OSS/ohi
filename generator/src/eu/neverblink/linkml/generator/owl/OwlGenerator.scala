@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.owl
 
+import eu.neverblink.linkml.generator.util.PrefixDeclarations
 import eu.neverblink.linkml.generator.options.{
   OwlGeneratorOptions,
   OwlMetadataProfile,
@@ -205,7 +206,7 @@ object OwlGenerator {
       }
       // The ontology always has prefixes, which are written with these SHACL terms.
       use(Shacl.declare.value)
-      use(shaclPrefix.value)
+      use(PrefixDeclarations.shPrefix.value)
       use(Shacl.namespace.value)
       // Never declare RDF, RDFS, OWL or XSD terms. An annotation like `rdf:type voaf:Vocabulary`
       // is just written back as plain RDF. Declaring adds to `axioms`, so it is done after the

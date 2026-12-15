@@ -53,8 +53,8 @@ object `package` extends Module, NativeOptional {
 
       /** Fetch the linkml-benchmark-schemas datasets: the LinkML schemas in `benchmark_data` that
         * `BenchmarkSchemaSpec` loads, the ontologies in `owl` and `rdfs` that `OwlCorpusSpec` and
-        * `RdfsCorpusSpec` import, and the ones in `ossie` and `neo4j` for `OssieCorpusSpec` and
-        * `Neo4jOntologyCorpusSpec`.
+        * `RdfsCorpusSpec` import, the ones in `ossie` and `neo4j` for `OssieCorpusSpec` and
+        * `Neo4jOntologyCorpusSpec`, and the SHACL shapes in `shacl` for `ShaclCorpusSpec`.
         */
       def benchmarkSchemas = Task(persistent = true) {
         if Task.offline then Task.fail("Can't fetch linkml-benchmark-schemas offline")
@@ -69,7 +69,7 @@ object `package` extends Module, NativeOptional {
           cwd = cloneDir,
         )
         os.list(Task.dest).foreach(os.remove.all)
-        Seq("benchmark_data", "owl", "rdfs", "ossie", "neo4j")
+        Seq("benchmark_data", "owl", "rdfs", "ossie", "neo4j", "shacl")
           .map(d => d -> cloneDir / "linkml-benchmark-schemas" / d)
           .filter((_, source) => os.exists(source))
           .foreach((d, source) => os.copy.over(source, Task.dest / d))
@@ -234,6 +234,7 @@ object `package` extends Module, NativeOptional {
         "LINKML_OKF_CLI" -> (okfCli().path / "bin" / "okf").toString,
         "LINKML_NEO4J_SPEC_REPO" -> neo4jSpecRepo().path.toString,
         "LINKML_NEO4J_CORPUS" -> (benchmarkSchemas().path / "neo4j").toString,
+        "LINKML_SHACL_CORPUS" -> (benchmarkSchemas().path / "shacl").toString,
         "LINKML_TEST_PYTHON" -> python.pythonExe().path.toString,
       ) ++
         // From the shell that runs `./mill`, not from the Mill daemon, which may have been started

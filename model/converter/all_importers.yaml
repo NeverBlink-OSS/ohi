@@ -11,3 +11,4 @@ imports:
   - importer/neo4j-ontology
   - importer/ossie
   - importer/owl
+  - importer/shacl

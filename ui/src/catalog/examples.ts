@@ -241,3 +241,35 @@ lib:title a owl:DatatypeProperty, owl:FunctionalProperty ;
   rdfs:domain lib:Book ;
   rdfs:range xsd:string .
 `;
+
+/** Small SHACL shapes in Turtle. */
+export const EXAMPLE_SHACL = `@prefix lib: <https://example.org/library/> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+lib:Book a sh:NodeShape ;
+  rdfs:comment "A written work." ;
+  sh:closed true ;
+  sh:ignoredProperties ( rdf:type ) ;
+  sh:targetClass lib:Book ;
+  sh:property [
+    sh:path lib:title ;
+    sh:datatype xsd:string ;
+    sh:minCount 1 ;
+    sh:maxCount 1
+  ] , [
+    sh:path lib:hasAuthor ;
+    sh:class lib:Person ;
+    sh:minCount 1
+  ] .
+
+lib:Person a sh:NodeShape ;
+  sh:targetClass lib:Person ;
+  sh:property [
+    sh:path lib:name ;
+    sh:datatype xsd:string ;
+    sh:maxCount 1
+  ] .
+`;
