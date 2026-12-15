@@ -101,8 +101,9 @@ object CliGen {
         val names = (c.name +: c.aliases).map(Literals.string).mkString(", ")
         s"      ${c.scalaCase} -> Seq($names),"
       }
+      val label = name.replaceAll("([a-z])([A-Z])", "$1 $2").toLowerCase(Locale.ROOT)
       s"""  given ArgParser[$name] = parser(
-         |    ${Literals.string(name.replaceAll("([a-z])([A-Z])", "$1 $2").toLowerCase(Locale.ROOT))},
+         |    ${Literals.string(label)},
          |    Seq(
          |${cases.mkString("\n")}
          |    ),

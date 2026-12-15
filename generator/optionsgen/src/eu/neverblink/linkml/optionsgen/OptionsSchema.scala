@@ -199,8 +199,10 @@ final case class OptionField(attribute: AttributeView) {
   val onCli: Boolean = !(multivalued && valueClass.isDefined)
 
   /** The command line flag, such as `--metadata-language`. */
-  val cliFlag: String =
-    "--" + scalaName.filter(_ != '`').replaceAll("([a-z0-9])([A-Z])", "$1-$2").toLowerCase(Locale.ROOT)
+  val cliFlag: String = {
+    val words = scalaName.filter(_ != '`').replaceAll("([a-z0-9])([A-Z])", "$1-$2")
+    "--" + words.toLowerCase(Locale.ROOT)
+  }
 
   /** The names of the values, if the option is an enum. */
   val enumValues: Option[Seq[String]] = attribute match {
