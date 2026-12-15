@@ -30,8 +30,7 @@ export const IMPORTERS: Importer[] = [
     reverses: ["neo4jOntology"],
     lang: (o) => (o.format === "json" ? "json" : "yaml"),
     example: EXAMPLE_NEO4J,
-    // ohi.dev has no Neo4j files, so the load dialog offers no search.
-    ohiFormats: [],
+    ohiFormats: [{ format: "neo4j-yaml", label: "Neo4j", name: "Neo4j ontology (YAML)" }],
     options: [
       { key: "schema_id", type: "text", label: "Schema id", placeholder: "https://… (optional)" },
       { key: "full_uris", type: "checkbox", label: "Full URIs", title: "Write URIs in full, instead of as CURIEs" },
