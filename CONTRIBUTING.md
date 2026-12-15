@@ -49,8 +49,6 @@ In IntelliJ, [import the project as BSP](https://mill-build.org/mill/cli/install
 | Build a runnable jar         | `./mill cli.jvm.assembly`, `./mill cli.ohi.jvm.assembly` |
 | Publish to the local Ivy repository | `./mill __.publishLocal`              |
 
-Besides the standard Scalafix rules, `./mill lint` runs our own, in [`scalafix/Rules.scala`](scalafix/Rules.scala). Some fix the code themselves, like `RequireFinalCaseClass`. The others report a problem to fix by hand. Where a rule is wrong about a line, add `// scalafix:ok RuleName, reason` to it, or put the lines between `// scalafix:off RuleName, reason` and `// scalafix:on RuleName`.
-
 ### Paths to build outputs
 
 Don't write paths into `out/` in code, tests or scripts, like `out/generator/js/fullLinkJS.dest/main.js`. Where mill puts a task's output is up to mill, and the path says nothing about which task has to run first, so it breaks quietly when a task is renamed or hasn't run yet. Instead, have a mill task return the path, and pass it on:
