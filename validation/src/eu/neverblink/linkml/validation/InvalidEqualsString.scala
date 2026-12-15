@@ -5,8 +5,9 @@ package eu.neverblink.linkml.validation
 
 import eu.neverblink.linkml.runtime.*
 
-/** The `equals_string` of a slot whose range is a URI type or a class isn't a valid URI or CURIE.
-  * The OWL generator writes such a value as an IRI, so `generate owl` fails for it.
+/** A value in the `equals_string` or `equals_string_in` of a slot whose range is a URI type or a
+  * class isn't a valid URI or CURIE. The OWL generator writes such a value as an IRI, so
+  * `generate owl` fails for it.
   *
   * @param className
   *   Name of the class the issue was found in.
@@ -21,6 +22,8 @@ import eu.neverblink.linkml.runtime.*
   *
   * @param message
   *   Short, human-readable message describing the issue.
+  * @param metaslot
+  *   `equals_string` or `equals_string_in`.
   * @param severity
   *   The severity of the issue.
   *
@@ -36,6 +39,7 @@ final case class InvalidEqualsString(
     issueType: String = "InvalidEqualsString",
     location: IssueLocation,
     message: Option[String] = None,
+    metaslot: String,
     @serializeDefault
     severity: IssueSeverity = IssueSeverity.Error,
     @named("slot_name")
@@ -55,12 +59,12 @@ final case class InvalidEqualsString(
       details = inferOptional(
         "details",
         details,
-        "equals_string '" + value + "' of slot '" + slotName + "' in class '" + className + "' isn't a valid URI or CURIE. The range of the slot is a URI type or a class, so the value is an IRI, and `generate owl` fails for it. Use a URI, or a CURIE with a declared prefix.",
+        metaslot + " '" + value + "' of slot '" + slotName + "' in class '" + className + "' isn't a valid URI or CURIE. The range of the slot is a URI type or a class, so the value is an IRI, and `generate owl` fails for it. Use a URI, or a CURIE with a declared prefix.",
       ),
       message = inferOptional(
         "message",
         message,
-        "equals_string '" + value + "' of slot '" + slotName + "' in class '" + className + "' isn't a valid URI or CURIE",
+        metaslot + " '" + value + "' of slot '" + slotName + "' in class '" + className + "' isn't a valid URI or CURIE",
       ),
     )
 

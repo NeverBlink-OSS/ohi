@@ -169,6 +169,54 @@ class AttributeViewSpec extends AnyWordSpec, Matchers {
         .equalsString shouldBe Some("blep")
     }
 
+    val equalsStringInSchema =
+      """id: urn:test
+        |name: test
+        |imports:
+        |  - linkml:types
+        |types:
+        |  status:
+        |    typeof: string
+        |    equals_string_in: [a, b, c]
+        |slots:
+        |  inherited:
+        |    range: string
+        |    equals_string_in: [a, b, c]
+        |classes:
+        |  C5:
+        |    slots:
+        |      - inherited
+        |    attributes:
+        |      from_type:
+        |        range: status
+        |      narrowed:
+        |        range: status
+        |        equals_string_in: [a, b]
+        |      fixed:
+        |        range: status
+        |        equals_string: a
+        |  C6:
+        |    is_a: C5
+        |    slot_usage:
+        |      inherited:
+        |        equals_string_in: [b]
+        |""".stripMargin
+
+    lazy val svIn = SchemaIssues.orThrow(SchemaView.loadSchemaViewFromString(equalsStringInSchema))
+
+    "use the slot's equals_string_in over the type's, and not join them" in {
+      val c5 = svIn.classes("C5").attributeViews
+      c5("from_type").shouldBeA[TypeAttributeView].allowedStrings shouldBe Seq("a", "b", "c")
+      c5("narrowed").shouldBeA[TypeAttributeView].allowedStrings shouldBe Seq("a", "b")
+      c5("fixed").shouldBeA[TypeAttributeView].allowedStrings shouldBe Seq("a")
+    }
+
+    "use the closest equals_string_in of an inherited slot, and not join them" in {
+      svIn.classes("C6").attributeViews("inherited")
+        .shouldBeA[TypeAttributeView]
+        .allowedStrings shouldBe Seq("b")
+    }
+
     val equalsExpressionSchema =
       """id: urn:test
         |name: test

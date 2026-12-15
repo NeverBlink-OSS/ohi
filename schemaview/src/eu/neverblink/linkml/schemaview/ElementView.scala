@@ -1074,9 +1074,7 @@ final case class TypeView(_type: TypeDefinition, definingSchema: SchemaDefinitio
           structuredPattern =
             combineOption(derived.structuredPattern, parent.structuredPattern, combineFallback),
           equalsString = combineOption(derived.equalsString, parent.equalsString, combineFallback),
-          equalsStringIn =
-            if derived.equalsStringIn.nonEmpty then derived.equalsStringIn
-            else parent.equalsStringIn,
+          equalsStringIn = combineNonEmpty(derived.equalsStringIn, parent.equalsStringIn),
           equalsNumber = combineOption(derived.equalsNumber, parent.equalsNumber, combineFallback),
           minimumValue = combineOption(derived.minimumValue, parent.minimumValue, combineMin),
           maximumValue = combineOption(derived.maximumValue, parent.maximumValue, combineMax),

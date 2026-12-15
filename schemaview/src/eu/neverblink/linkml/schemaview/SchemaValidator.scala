@@ -394,28 +394,77 @@ final class SchemaValidator(using sv: SchemaView) {
     errors.result()
   }
 
-  /** Errors for an `equals_string` of a slot in a class that isn't a valid URI or CURIE, when the
-    * range of the slot is a URI type or a class. The OWL generator writes such a value as an IRI,
-    * with [[SlotView.uriValueOrNull]]. A slot with range `Any` may hold text, so any value is
-    * accepted there.
+  /** Errors for an `equals_string` or `equals_string_in` value of a slot in a class that isn't a
+    * valid URI or CURIE, when the range of the slot is a URI type or a class. The OWL generator
+    * writes such a value as an IRI, with [[SlotView.uriValueOrNull]]. A slot with range `Any` may
+    * hold text, so any value is accepted there.
     */
   private lazy val invalidEqualsStrings: Seq[SchemaError] = {
     val errors = Seq.newBuilder[SchemaError]
     sv.classes.values.foreach { cv =>
       cv.derivedAttributes.values.foreach { s =>
-        s.slot.equalsString.foreachFast { text =>
+        val equalsString = s.slot.equalsString
+        val equalsStringIn = s.slot.equalsStringIn
+        if (equalsString.isDefined || equalsStringIn.nonEmpty) {
           val isIri = s.derivedRange.resolve.orNullFast match {
             case tv: TypeView => tv.isIri
             case cv: ClassView => !cv.isAny
             case _ => false
           }
-          if (isIri && (s.uriValueOrNull(text) eq null)) {
+          def check(metaslot: String, text: String): Unit =
+            if (isIri && (s.uriValueOrNull(text) eq null)) {
+              errors.addOne(
+                new InvalidEqualsString(
+                  location = locationOf(cv),
+                  className = cv.cls.name,
+                  slotName = s.slot.name,
+                  metaslot = metaslot,
+                  value = text,
+                ),
+              )
+            }
+          equalsString.foreachFast(check("equals_string", _))
+          equalsStringIn.foreach(check("equals_string_in", _))
+        }
+      }
+    }
+    errors.result()
+  }
+
+  /** Errors for an `equals_string_in` of a slot in a class whose range doesn't hold strings, and
+    * for an `equals_string` that isn't in the slot's `equals_string_in`. Both lists include those
+    * of the slot's type.
+    */
+  private lazy val invalidEqualsStringIns: Seq[SchemaError] = {
+    val errors = Seq.newBuilder[SchemaError]
+    sv.classes.values.foreach { cv =>
+      cv.attributeViews.values.foreach { a =>
+        val slot = a.slotView.slot
+        val (equalsString, equalsStringIn, range) = a match {
+          case t: TypeAttributeView =>
+            val holds = holdsStrings(t.typeView.runtimeType)
+            (t.equalsString, t.equalsStringIn, if (holds) null else t.typeView.name)
+          case _: AnyView => (slot.equalsString, slot.equalsStringIn, null)
+          case _ =>
+            (slot.equalsString, slot.equalsStringIn, a.slotView.allowedRanges.mkString("' or '"))
+        }
+        if (equalsStringIn.nonEmpty) {
+          if (range ne null) {
             errors.addOne(
-              new InvalidEqualsString(
+              new InvalidEqualsStringIn(
                 location = locationOf(cv),
                 className = cv.cls.name,
-                slotName = s.slot.name,
-                value = text,
+                slotName = slot.name,
+                slotRange = range,
+              ),
+            )
+          } else if (equalsString.exists(!equalsStringIn.contains(_))) {
+            errors.addOne(
+              new ConflictingEqualsString(
+                location = locationOf(cv),
+                className = cv.cls.name,
+                slotName = slot.name,
+                value = equalsString.get,
               ),
             )
           }
@@ -423,6 +472,14 @@ final class SchemaValidator(using sv: SchemaView) {
       }
     }
     errors.result()
+  }
+
+  /** Whether values of the type are strings. An unknown type may be one. */
+  private def holdsStrings(runtimeType: RuntimeType): Boolean = runtimeType match {
+    case StringType | NcNameType | UriType | CurieType | UriOrCurieType | LocalizedTextType |
+        AnyType | UnknownType =>
+      true
+    case _ => false
   }
 
   /** Errors for classes, types, and enums that have non-unique names
@@ -682,8 +739,9 @@ final class SchemaValidator(using sv: SchemaView) {
   }
 
   /** Report each slot of a class in the root schema that doesn't narrow what a parent gives the
-    * slot: its range is not derived from the parent's range, or it allows more values or requires
-    * fewer values. Each slot gets at most one issue of each kind, with the first such parent.
+    * slot: its range is not derived from the parent's range, it allows more values or requires
+    * fewer values, or its `equals_string_in` has values that the parent's doesn't. Each slot gets
+    * at most one issue of each kind, with the first such parent.
     */
   private lazy val widenedInheritedSlots: Seq[SchemaError] = {
     val errors = Vector.newBuilder[SchemaError]
@@ -732,6 +790,7 @@ final class SchemaValidator(using sv: SchemaView) {
           var location: IssueLocation = null
           var rangeReported = false
           var cardinalityReported = false
+          var valuesReported = false
           parents.foreach { parent =>
             val inherited = parent.derivedAttributes.getOrElse(name, null)
             // A slot that no class changes is the same object in the class and the parent
@@ -764,6 +823,23 @@ final class SchemaValidator(using sv: SchemaView) {
                     parentCardinality = cardinality(inherited.slot, exactFirst),
                   ),
                 )
+              }
+              val parentValues = inherited.slot.equalsStringIn
+              if (!valuesReported && parentValues.nonEmpty) {
+                val wider = own.slot.equalsStringIn.filterNot(parentValues.contains)
+                if (wider.nonEmpty) {
+                  valuesReported = true
+                  if (location eq null) location = slotLocation(className, cls, name, schemaId)
+                  errors.addOne(
+                    new WiderEqualsStringIn(
+                      location = location,
+                      className = className,
+                      slotName = name,
+                      values = wider,
+                      parentName = parent.name,
+                    ),
+                  )
+                }
               }
             }
           }
@@ -969,6 +1045,7 @@ final class SchemaValidator(using sv: SchemaView) {
       nonUniqueNames ++
       unknownPrefixes ++
       invalidEqualsStrings ++
+      invalidEqualsStringIns ++
       widenedInheritedSlots ++
       namingIssues.collect { case e: SchemaError => e }
 

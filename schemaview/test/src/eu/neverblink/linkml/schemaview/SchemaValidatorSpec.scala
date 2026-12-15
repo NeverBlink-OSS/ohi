@@ -1793,6 +1793,150 @@ class SchemaValidatorSpec extends AnyWordSpec, Matchers {
         )
     }
 
+    "report an equals_string_in that should be URIs, but isn't" in {
+      val schemaYaml =
+        s"""$schemaShared
+           |prefixes:
+           |  linkml: https://w3id.org/linkml/
+           |imports:
+           |  - linkml:types
+           |classes:
+           |  Thing:
+           |    tree_root: true
+           |    attributes:
+           |      link:
+           |        range: uriorcurie
+           |        equals_string_in: [https://example.org/a, not a URI]
+           |      name:
+           |        range: string
+           |        equals_string_in: [any text]
+           |""".stripMargin
+
+      load(schemaYaml).validationProblems.map(_.infer().message.get) shouldBe Seq(
+        "equals_string_in 'not a URI' of slot 'link' in class 'Thing' isn't a valid URI or CURIE",
+      )
+    }
+
+    "report an equals_string_in on a range that doesn't hold strings" in {
+      val schemaYaml =
+        s"""$schemaShared
+           |prefixes:
+           |  linkml: https://w3id.org/linkml/
+           |imports:
+           |  - linkml:types
+           |types:
+           |  Code:
+           |    typeof: integer
+           |    equals_string_in: ["1", "2"]
+           |enums:
+           |  Color:
+           |    permissible_values:
+           |      red:
+           |classes:
+           |  Any:
+           |    class_uri: linkml:Any
+           |  Thing:
+           |    tree_root: true
+           |    attributes:
+           |      count:
+           |        range: integer
+           |        equals_string_in: ["1", "2"]
+           |      code:
+           |        range: Code
+           |      color:
+           |        range: Color
+           |        equals_string_in: [red]
+           |      name:
+           |        range: string
+           |        equals_string_in: [a, b]
+           |      label:
+           |        range: ncname
+           |        equals_string_in: [a, b]
+           |      anything:
+           |        range: Any
+           |        equals_string_in: [a, b]
+           |""".stripMargin
+
+      load(schemaYaml).validationProblems.map(
+        _.infer().message.get,
+      ) should contain theSameElementsAs Seq(
+        "Slot 'count' in class 'Thing' has equals_string_in, but its range 'integer' doesn't " +
+          "hold strings",
+        "Slot 'code' in class 'Thing' has equals_string_in, but its range 'Code' doesn't hold " +
+          "strings",
+        "Slot 'color' in class 'Thing' has equals_string_in, but its range 'Color' doesn't hold " +
+          "strings",
+      )
+    }
+
+    "report an equals_string that isn't in the equals_string_in" in {
+      val schemaYaml =
+        s"""$schemaShared
+           |prefixes:
+           |  linkml: https://w3id.org/linkml/
+           |imports:
+           |  - linkml:types
+           |types:
+           |  Status:
+           |    typeof: string
+           |    equals_string_in: [active, inactive]
+           |classes:
+           |  Thing:
+           |    tree_root: true
+           |    attributes:
+           |      status:
+           |        range: Status
+           |        equals_string: deleted
+           |      fine:
+           |        range: Status
+           |        equals_string: active
+           |      own:
+           |        range: string
+           |        equals_string: c
+           |        equals_string_in: [a, b]
+           |""".stripMargin
+
+      load(schemaYaml).validationProblems.map(
+        _.infer().message.get,
+      ) should contain theSameElementsAs Seq(
+        "equals_string 'deleted' of slot 'status' in class 'Thing' isn't in its equals_string_in",
+        "equals_string 'c' of slot 'own' in class 'Thing' isn't in its equals_string_in",
+      )
+    }
+
+    "report a class that allows values with equals_string_in that a parent doesn't" in {
+      val schemaYaml =
+        s"""$schemaShared
+           |prefixes:
+           |  linkml: https://w3id.org/linkml/
+           |imports:
+           |  - linkml:types
+           |slots:
+           |  status:
+           |    range: string
+           |    equals_string_in: [a, b, c]
+           |classes:
+           |  Parent:
+           |    slots:
+           |      - status
+           |  Narrower:
+           |    is_a: Parent
+           |    slot_usage:
+           |      status:
+           |        equals_string_in: [a, b]
+           |  Wider:
+           |    is_a: Narrower
+           |    slot_usage:
+           |      status:
+           |        equals_string_in: [a, c, d]
+           |""".stripMargin
+
+      load(schemaYaml).validationProblems.map(_.infer().message.get) shouldBe Seq(
+        "Class 'Wider' allows values for slot 'status' that the equals_string_in of its parent " +
+          "'Narrower' doesn't: c, d",
+      )
+    }
+
     "accept a text equals_string on a slot with range Any" in {
       // `Any` is a class, but it can hold text, so the value doesn't have to be a URI
       val schemaYaml =

@@ -33,6 +33,8 @@ class TypeScriptCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
 
   /** Invalid instances whose problem the types cannot catch, and valid ones they reject. */
   private val itemCount = "TypeScript types cannot express the number of items in a list"
+  private val allowedStrings =
+    "TypeScript types do not express the string values that a slot or type allows"
 
   override val skipInstances: Map[(String, String), String] = Map(
     "cardinalityExplicit" -> "exactlyTwoTooFew" -> itemCount,
@@ -58,6 +60,11 @@ class TypeScriptCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
     "identifiedLangString" -> "tooShortInLanguage" -> "TypeScript types cannot express lengths",
     "unionOf" -> "badPattern" -> pattern,
     "unionOf" -> "negative" -> bounds,
+    "equalsStringIn" -> "colorNotInList" -> allowedStrings,
+    "equalsStringIn" -> "homepageNotInList" -> allowedStrings,
+    "equalsStringIn" -> "kindNotEqualsString" -> allowedStrings,
+    "equalsStringIn" -> "statusNotInTypeList" -> allowedStrings,
+    "equalsStringIn" -> "tagNotInList" -> allowedStrings,
     "allOf" -> "matchesFirstOnly" -> pattern,
     "allOfInheritance" -> "failsBase" -> pattern,
     "allOfInheritance" -> "failsSlotUsage" -> pattern,

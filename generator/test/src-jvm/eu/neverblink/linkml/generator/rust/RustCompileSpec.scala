@@ -58,6 +58,7 @@ class RustCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
       "Not checked: an `any_of` narrowed by a subclass or mixin, or the constraints of its members"
     val booleanExpressions = "Not checked: `all_of`, `exactly_one_of` and `none_of`"
     val itemCount = "Not checked: the number of items in a list"
+    val allowedStrings = "Not checked: the string values that a slot or type allows"
     Map(
       "treeRootAsCompactDict" -> "empty" -> document,
       "treeRootAsCompactDict" -> "provided" -> document,
@@ -91,6 +92,11 @@ class RustCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
       "typeDerivation" -> "negativeCount" -> constraints,
       "unionOf" -> "badPattern" -> constraints,
       "unionOf" -> "negative" -> constraints,
+      "equalsStringIn" -> "colorNotInList" -> allowedStrings,
+      "equalsStringIn" -> "homepageNotInList" -> allowedStrings,
+      "equalsStringIn" -> "kindNotEqualsString" -> allowedStrings,
+      "equalsStringIn" -> "statusNotInTypeList" -> allowedStrings,
+      "equalsStringIn" -> "tagNotInList" -> allowedStrings,
       "anyOfChain" -> "stringNotInChild" -> anyOf,
       "anyOfMixins" -> "booleanNotInBase" -> anyOf,
       "anyOfWidening" -> "booleanNotInBase" -> anyOf,

@@ -336,8 +336,68 @@ classes:
   InvalidEqualsString:
     is_a: SchemaError
     description: >-
-      The `equals_string` of a slot whose range is a URI type or a class isn't a valid URI or
-      CURIE. The OWL generator writes such a value as an IRI, so `generate owl` fails for it.
+      A value in the `equals_string` or `equals_string_in` of a slot whose range is a URI type or a
+      class isn't a valid URI or CURIE. The OWL generator writes such a value as an IRI, so
+      `generate owl` fails for it.
+    slots:
+      - class_name
+    attributes:
+      slot_name:
+        range: string
+        required: true
+        title: slot name
+      metaslot:
+        range: string
+        required: true
+        title: metaslot
+        description: "`equals_string` or `equals_string_in`."
+      value:
+        range: string
+        required: true
+        title: value
+    slot_usage:
+      message:
+        equals_expression: >-
+          {metaslot} '{value}' of slot '{slot_name}' in class '{class_name}' isn't a valid URI or
+          CURIE
+      details:
+        equals_expression: >-
+          {metaslot} '{value}' of slot '{slot_name}' in class '{class_name}' isn't a valid URI or
+          CURIE. The range of the slot is a URI type or a class, so the value is an IRI, and
+          `generate owl` fails for it. Use a URI, or a CURIE with a declared prefix.
+
+  InvalidEqualsStringIn:
+    is_a: SchemaError
+    description: >-
+      A slot has `equals_string_in`, but its range doesn't hold strings, such as a number type, an
+      enum or a class other than `Any`. No value can be one of the strings.
+    slots:
+      - class_name
+    attributes:
+      slot_name:
+        range: string
+        required: true
+        title: slot name
+      slot_range:
+        range: string
+        required: true
+        title: slot range
+    slot_usage:
+      message:
+        equals_expression: >-
+          Slot '{slot_name}' in class '{class_name}' has equals_string_in, but its range
+          '{slot_range}' doesn't hold strings
+      details:
+        equals_expression: >-
+          Slot '{slot_name}' in class '{class_name}' has equals_string_in, but its range
+          '{slot_range}' doesn't hold strings. Use a string type as the range, or for an enum,
+          list the values in the enum.
+
+  ConflictingEqualsString:
+    is_a: SchemaError
+    description: >-
+      The `equals_string` of a slot isn't one of the values in its `equals_string_in`, so no value
+      is valid.
     slots:
       - class_name
     attributes:
@@ -352,13 +412,8 @@ classes:
     slot_usage:
       message:
         equals_expression: >-
-          equals_string '{value}' of slot '{slot_name}' in class '{class_name}' isn't a valid URI
-          or CURIE
-      details:
-        equals_expression: >-
-          equals_string '{value}' of slot '{slot_name}' in class '{class_name}' isn't a valid URI
-          or CURIE. The range of the slot is a URI type or a class, so the value is an IRI, and
-          `generate owl` fails for it. Use a URI, or a CURIE with a declared prefix.
+          equals_string '{value}' of slot '{slot_name}' in class '{class_name}' isn't in its
+          equals_string_in
 
   # ---- Warning ----------------------------------------------------------------------------------
 
@@ -580,6 +635,39 @@ classes:
           Class '{class_name}' allows {slot_cardinality} values for slot '{slot_name}', which is
           wider than the {parent_cardinality} of its parent '{parent_name}'. A class can only
           narrow the number of values of an inherited slot.
+
+  WiderEqualsStringIn:
+    is_a: SchemaError
+    description: >-
+      A class allows values with `equals_string_in` for an inherited slot that the
+      `equals_string_in` of a parent doesn't allow. A class can only narrow the list.
+    slots:
+      - class_name
+    attributes:
+      slot_name:
+        range: string
+        required: true
+        title: slot name
+      values:
+        range: string
+        required: true
+        multivalued: true
+        title: values
+        description: The values that the class allows and the parent doesn't.
+      parent_name:
+        range: string
+        required: true
+        title: parent name
+    slot_usage:
+      message:
+        equals_expression: >-
+          Class '{class_name}' allows values for slot '{slot_name}' that the equals_string_in of
+          its parent '{parent_name}' doesn't: {values}
+      details:
+        equals_expression: >-
+          Class '{class_name}' allows values for slot '{slot_name}' that the equals_string_in of
+          its parent '{parent_name}' doesn't: {values}. A class can only narrow the list of values
+          of an inherited slot.
 
   NonStandardSeparator:
     is_a: SchemaWarning

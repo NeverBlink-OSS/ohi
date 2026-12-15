@@ -643,6 +643,26 @@ class DocsGeneratorSpec extends AnyWordSpec, Matchers {
       pages("slots/friends.md") should include("- **Inlined:** yes, as a list\n")
     }
 
+    "show the values that a slot and a type allow" in {
+      val sv = schemaOf(
+        """  status:
+          |    typeof: string
+          |    equals_string_in: [active, inactive]
+          |classes:
+          |  Person:
+          |    slots: [color, state]
+          |slots:
+          |  color:
+          |    equals_string_in: [red, "a|b"]
+          |  state:
+          |    range: status
+          |""".stripMargin,
+      )
+      val pages = files(sv)
+      pages("slots/color.md") should include("- **Equals one of:** `red`, `a|b`\n")
+      pages("types/status.md") should include("- **Equals one of:** `active`, `inactive`\n")
+    }
+
     "show the parent and the constraints of a type" in {
       val page = files(ModelCatalogue.typeDerivation.model)("types/code.md")
       page should include("- **Parent:** [string](string.md)\n")

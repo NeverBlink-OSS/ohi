@@ -1,0 +1,51 @@
+id: https://neverblink.eu/linkml/tests/equalsStringIn/
+name: equalsStringIn
+
+imports:
+  - linkml:types
+
+types:
+  Status:
+    typeof: string
+    equals_string_in:
+      - active
+      - inactive
+
+classes:
+  Record:
+    tree_root: true
+    attributes:
+      color:
+        rank: 1
+        range: string
+        equals_string_in:
+          - red
+          - green
+          - blue
+      # The list comes from the type
+      status:
+        rank: 2
+        range: Status
+      # equals_string allows only its own value, even with a longer equals_string_in
+      kind:
+        rank: 3
+        range: string
+        equals_string: fixed
+        equals_string_in:
+          - fixed
+          - other
+      # Each value must be in the list
+      tags:
+        rank: 4
+        range: string
+        multivalued: true
+        equals_string_in:
+          - a
+          - b
+      # The values are IRIs in RDF
+      homepage:
+        rank: 5
+        range: uri
+        equals_string_in:
+          - https://example.org/a
+          - https://example.org/b

@@ -757,6 +757,8 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
         md.endItem()
       }
       t.base.foreachFast(b => codeItem(md, "Base", b))
+      t.equalsString.foreachFast(v => codeItem(md, "Equals", v))
+      codesItem(md, "Equals one of", t.equalsStringIn)
       t.pattern.foreachFast(p => codeItem(md, "Pattern", p))
       t.minimumValue.foreachFast(v => codeItem(md, "Minimum value", v.value))
       t.maximumValue.foreachFast(v => codeItem(md, "Maximum value", v.value))
@@ -885,6 +887,7 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
       if (slot.inlinedAsList) md.item("Inlined", "yes, as a list")
       else if (slot.inlined) md.item("Inlined", "yes")
       slot.equalsString.foreachFast(v => codeItem(md, "Equals", v))
+      codesItem(md, "Equals one of", slot.equalsStringIn)
       slot.pattern.foreachFast(p => codeItem(md, "Pattern", p))
       slot.minimumValue.foreachFast(v => codeItem(md, "Minimum value", v.value))
       slot.maximumValue.foreachFast(v => codeItem(md, "Maximum value", v.value))
@@ -1359,6 +1362,14 @@ object DocsGenerator {
     md.number(n)
     md.endItem()
   }
+
+  /** A list item with a bold label and [[values]] as code, if there are any. */
+  private def codesItem(md: Markdown, label: String, values: Seq[String]): Unit =
+    if (values.nonEmpty) {
+      md.startItem(label)
+      joined(md, values)(md.code)
+      md.endItem()
+    }
 
   /** [[items]] written with [[write]], separated by commas. */
   private def joined[V](md: Markdown, items: Iterable[V])(write: V => Unit): Unit = {

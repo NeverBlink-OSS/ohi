@@ -132,7 +132,15 @@ final class PydanticGenerator(using sv: SchemaView)
     * each language.
     */
   private def constrainedType(tav: TypeAttributeView, ctx: Context): String = {
-    val base = runtimeType(tav.typeView, ctx)
+    val runtime = runtimeType(tav.typeView, ctx)
+    val allowed = if runtime == "str" then tav.allowedStrings else Nil
+    // Pydantic can't add a pattern or a length to a `Literal`, and the values are stricter anyway
+    val base =
+      if allowed.isEmpty then runtime
+      else {
+        ctx.imports.typing("Literal")
+        allowed.map(pyString).mkString("Literal[", ", ", "]")
+      }
     val constraints = mutable.ListBuffer.empty[String]
     if base == "str" then {
       tav.pattern.foreachFast(p => constraints.addOne("pattern=".concat(pyPattern(p.linkml))))

@@ -28,6 +28,7 @@ class JavaRoundTripSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
   private val classUnion =
     "Not checked: an `any_of` with classes, whose value is the JSON as Jackson reads it"
   private val memberCardinality = "Not checked: cardinality in `any_of` members"
+  private val allowedStrings = "Not checked: the string values that a slot or type allows"
 
   /** Instances to skip: invalid ones that the classes accept, and valid ones that they reject. */
   override val skipInstances: Map[(String, String), String] = Map(
@@ -62,6 +63,11 @@ class JavaRoundTripSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
     "anyOfInlinedList" -> "emptyObject" -> classUnion,
     "anyOfTypeOrClass" -> "integer" -> classUnion,
     "anyOfTypeOrClass" -> "objectWithoutName" -> classUnion,
+    "equalsStringIn" -> "colorNotInList" -> allowedStrings,
+    "equalsStringIn" -> "homepageNotInList" -> allowedStrings,
+    "equalsStringIn" -> "kindNotEqualsString" -> allowedStrings,
+    "equalsStringIn" -> "statusNotInTypeList" -> allowedStrings,
+    "equalsStringIn" -> "tagNotInList" -> allowedStrings,
     "importedOverride" -> "unaliasedLabel" ->
       "An alias set by a `slot_usage` adds a second property, as the field of the parent stays",
   )
