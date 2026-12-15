@@ -84,7 +84,9 @@ export const IMPORTERS: Importer[] = [
     inputLang: "turtle",
     lang: (o) => (o.format === "json" ? "json" : "yaml"),
     example: EXAMPLE_SHACL,
-    ohiFormats: [{ format: "shacl-turtle", label: "SHACL", name: "SHACL (Turtle)" }],
+    // The version of @neverblink/ohi that the UI uses has no `shacl-turtle` format, so the load
+    // dialog offers no search.
+    ohiFormats: [],
     options: [
       { key: "schema_id", type: "text", label: "Schema id", placeholder: "https://… (optional)" },
       { key: "full_uris", type: "checkbox", label: "Full URIs", title: "Write URIs in full, instead of as CURIEs" },

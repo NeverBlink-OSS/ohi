@@ -25,7 +25,7 @@ export type { DocsGeneratorOptions, ErDiagramGeneratorOptions, File, Files, Fric
 
 // The importers and their options, generated from model/converter/all_importers.yaml.
 import type { ImporterFunctions } from "../../generator/npm/importer-options.js";
-export type { DatatypeMapping, ImportMapping, MetadataSources, NamespacePrefix, Naming, Neo4jOntologyImporterOptions, OssieImporterOptions, OwlImportConfig, OwlImporterOptions, TermRename, NameStyle, SomeValuesFrom, ImporterFunctions } from "../../generator/npm/importer-options.js";
+export type { DatatypeMapping, ImportMapping, MetadataSources, NamespacePrefix, Naming, Neo4jOntologyImporterOptions, OssieImporterOptions, OwlImportConfig, OwlImporterOptions, ShaclImporterOptions, TermRename, NameStyle, SomeValuesFrom, ImporterFunctions } from "../../generator/npm/importer-options.js";
 
 /**
  * A loaded, import-resolved LinkML schema, with the generators as its methods. Create one
