@@ -1,5 +1,7 @@
 package eu.neverblink.linkml.optionsgen
 
+import java.util.Locale
+
 /** The command line options of each generator and importer, for case-app, with the conversion to
   * its own options.
   *
@@ -100,7 +102,7 @@ object CliGen {
         s"      ${c.scalaCase} -> Seq($names),"
       }
       s"""  given ArgParser[$name] = parser(
-         |    ${Literals.string(name.replaceAll("([a-z])([A-Z])", "$1 $2").toLowerCase)},
+         |    ${Literals.string(name.replaceAll("([a-z])([A-Z])", "$1 $2").toLowerCase(Locale.ROOT))},
          |    Seq(
          |${cases.mkString("\n")}
          |    ),
@@ -108,6 +110,7 @@ object CliGen {
     }
 
     s"""$header
+       |import java.util.Locale
        |import caseapp.core.Error
        |import caseapp.core.argparser.{ArgParser, SimpleArgParser}
        |import eu.neverblink.linkml.generator.options.*
@@ -130,7 +133,7 @@ object CliGen {
        |
        |  private def same(a: String, b: String): Boolean = normalize(a) == normalize(b)
        |
-       |  private def normalize(s: String): String = s.filter(c => c != '-' && c != '_').toLowerCase
+       |  private def normalize(s: String): String = s.filter(c => c != '-' && c != '_').toLowerCase(Locale.ROOT)
        |}
        |""".stripMargin
   }
