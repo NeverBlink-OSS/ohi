@@ -2,6 +2,7 @@ package eu.neverblink.linkml.nativelib
 
 import eu.neverblink.linkml.generator.erdiagram.ErDiagramGenerator
 import eu.neverblink.linkml.generator.docs.DocsGenerator
+import eu.neverblink.linkml.generator.okf.OkfGenerator
 import eu.neverblink.linkml.generator.frictionless.FrictionlessGenerator
 import eu.neverblink.linkml.generator.graphql.GraphQlGenerator
 import eu.neverblink.linkml.generator.jsonschema.JsonSchemaGenerator
@@ -340,6 +341,14 @@ object LinkMlNativeApi {
   def docs(handle: Long, optionsJson: String, out: OutputStream): Unit = {
     given SchemaView = view(handle)
     writeFiles(DocsGenerator().generateFiles(Options.docs(optionsJson)).map(_.toTuple), out)
+  }
+
+  /** An Open Knowledge Format bundle, as a filename-to-content JSON object: `index.md` plus a
+    * concept for each class and enum.
+    */
+  def okf(handle: Long, optionsJson: String, out: OutputStream): Unit = {
+    given SchemaView = view(handle)
+    writeFiles(OkfGenerator().generateFiles(Options.okf(optionsJson)).map(_.toTuple), out)
   }
 
   /** Statistics about the schema, as a `SchemaStats` in JSON. */

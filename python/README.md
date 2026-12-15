@@ -24,7 +24,7 @@ with ohi_linkml.load_file("model.yaml") as schema:
 
 Generators available on a `Schema`: `json_schema()`, `shacl()`, `rdfs()`, `jsonld_context()`,
 `jsonld_context_with_warnings()`, `linkml()`,
-`frictionless()`, `graphql()`, `typescript()`, `pydantic()`, `java()`, `rust()`, `er_diagram()`, `docs()`, `translation()`,
+`frictionless()`, `graphql()`, `typescript()`, `pydantic()`, `java()`, `rust()`, `er_diagram()`, `docs()`, `okf()`, `translation()`,
 `ossie()`, `neo4j_ontology()`, `neo4j_ontology_with_warnings()`, `owl()`, `scala()` and `stats()`,
 plus `lint()` for validation. For how to use the classes
 `pydantic()`, `java()` and `rust()` generate, see the

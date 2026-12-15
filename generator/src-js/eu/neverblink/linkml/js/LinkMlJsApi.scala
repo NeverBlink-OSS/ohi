@@ -1,6 +1,7 @@
 package eu.neverblink.linkml.js
 
 import eu.neverblink.linkml.generator.docs.DocsGenerator
+import eu.neverblink.linkml.generator.okf.OkfGenerator
 import eu.neverblink.linkml.generator.erdiagram.ErDiagramGenerator
 import eu.neverblink.linkml.generator.graphql.GraphQlGenerator
 import eu.neverblink.linkml.generator.jsonschema.JsonSchemaGenerator
@@ -101,6 +102,10 @@ final class SchemaViewJs private[js] (private[js] val underlying: SchemaView) {
 
   // Kept, so that writing one page at a time with `only_file` prepares the pages only once
   private lazy val docsGenerator = DocsGenerator()
+
+  def okf(params: Params = js.undefined): js.Dictionary[String] =
+    OkfGenerator().generateFiles(decode[OkfGeneratorOptions](params))
+      .map(_.toTuple).toMap.toJSDictionary
 
   def ossie(params: Params = js.undefined): String =
     LinkMlJsApi.converting(OssieGenerator().serialize(decode[OssieGeneratorOptions](params)))

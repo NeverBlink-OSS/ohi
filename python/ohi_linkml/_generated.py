@@ -28,6 +28,7 @@ DOCUMENT_FUNCTIONS = (
     "linkml_jsonld_context",
     "linkml_linkml",
     "linkml_neo4j_ontology",
+    "linkml_okf",
     "linkml_ossie",
     "linkml_owl",
     "linkml_pydantic",
@@ -336,6 +337,36 @@ class Generators:
         return self._document(
             "linkml_neo4j_ontology",
             format=format,
+        )
+
+    def okf(
+        self,
+        *,
+        bundle_root: bool = True,
+        metadata_language: str = "en",
+        pruning_mode: Literal["tree_root", "schema", "skip"] = "schema",
+        tree_root: str | None = None,
+    ) -> dict[str, str]:
+        """Generate an Open Knowledge Format (OKF) bundle that describes the schema to agents.
+        The files are `index.md` plus a concept for each class and enum, such as
+        `classes/<name>.md`.
+
+        :param bundle_root: Whether the output is a bundle of its own, so `index.md` has front
+            matter with `okf_version` and the schema's title, description and license. Turn it
+            off to use the output as a folder of a larger bundle, such as `ontology/`, as only
+            the `index.md` at the root of a bundle can have front matter.
+        :param metadata_language: The language of the titles and descriptions in the output, for
+            schemas with text in more than one language.
+        :param pruning_mode: The elements of the schema to include in the output.
+        :param tree_root: The class to use as the tree root, instead of the class with
+            `tree_root: true` in the schema. Only for the `tree_root` pruning mode.
+        """
+        return self._json(
+            "linkml_okf",
+            bundle_root=bundle_root,
+            metadata_language=metadata_language,
+            pruning_mode=pruning_mode,
+            tree_root=tree_root,
         )
 
     def ossie(

@@ -252,6 +252,24 @@ class DocSnippetsSpec extends AnyWordSpec {
     }
   }
 
+  "the okf examples" should {
+    "run on the command line" in {
+      ohiLinkml("to okf --bundle-root=false --to ontology/ prov-o.linkml.yaml")
+    }
+    "run in Scala" in {
+      import eu.neverblink.linkml.generator.options.OkfGeneratorOptions
+      import eu.neverblink.linkml.generator.okf.OkfGenerator
+      import eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}
+
+      val loaded = SchemaView.loadSchemaViewFromUri("prov-o.linkml.yaml")
+      given SchemaView = SchemaIssues.orThrow(loaded)
+      val files = OkfGenerator().generateFiles(
+        OkfGeneratorOptions(bundleRoot = false),
+      )
+      assert(files.nonEmpty)
+    }
+  }
+
   "the ossie examples" should {
     "run on the command line" in {
       ohiLinkml(

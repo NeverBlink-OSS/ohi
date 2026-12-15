@@ -89,6 +89,7 @@ schema.java(package=None, pruning_mode="skip", tree_root=None, open=False, stric
 schema.rust(crate_name=None, serde=False, pyo3=False, stubgen=True, handwritten_lib=False, expand_subproperty_of=True)
 schema.er_diagram(pruning_mode="schema", tree_root=None, optional_marker=True)
 schema.docs(pruning_mode="schema", tree_root=None, metadata_language="en", single_file=False)
+schema.okf(pruning_mode="schema", tree_root=None, metadata_language="en", bundle_root=True)
 schema.ossie(pruning_mode="skip", tree_root=None, format="yaml")
 schema.neo4j_ontology(format="yaml")
 schema.neo4j_ontology_with_warnings(format="yaml")
@@ -188,7 +189,7 @@ The library is compiled with [Scala Native](https://scala-native.org/), and expo
 ```c
 char* linkml_shacl      (long long handle, const char* opts, char** err);
 char* linkml_json_schema(long long handle, const char* opts, char** err);
-/* rdfs, jsonld_context, owl, linkml, frictionless, graphql, typescript, pydantic, java, rust, er_diagram, docs, ossie, neo4j_ontology, scala, stats, lint - same shape */
+/* rdfs, jsonld_context, owl, linkml, frictionless, graphql, typescript, pydantic, java, rust, er_diagram, docs, okf, ossie, neo4j_ontology, scala, stats, lint - same shape */
 char* linkml_jsonld_context_with_warnings(long long handle, const char* opts, char** warnings, char** err);
 /* neo4j_ontology_with_warnings - same shape */
 

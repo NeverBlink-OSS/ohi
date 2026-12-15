@@ -106,6 +106,7 @@ generators, their options and the defaults are the functions of
 | `rust(options?)` | `Files` | path → the files of a Rust crate, with serde and PyO3 support |
 | `erDiagram(options?)` | `string` | Mermaid entity relationship diagram |
 | `docs(options?)` | `Files` | filename → Markdown documentation (`index.md` and a page per element) |
+| `okf(options?)` | `Files` | filename → Open Knowledge Format bundle (`index.md` and a concept per class and enum) |
 | `ossie(options?)` | `string` | Apache Ossie ontology, `yaml` (default) or `json` |
 | `neo4jOntology(options?)` | `string` | Neo4j Ontology Graph Specification model, `yaml` (default) or `json` |
 | `neo4jOntologyWithWarnings(options?)` | `GeneratedDocument` | the same, with `warnings`: what it can't express, as `{ kind, places }` |

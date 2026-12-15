@@ -73,6 +73,13 @@ jobs:
         with:
           node-version: 22
 
+      - name: Restore the okf CLI
+        id: okf-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: out/generator/jvm/test/okfCli.dest
+          key: okf-cli-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('generator/package.mill') }}
+
       - name: Install test deps
         run: |
           # Mermaid, to validate the generated ER diagrams
@@ -81,8 +88,17 @@ jobs:
           ./mill --no-server generator.jvm.test.typescriptCompiler
           # apache/ossie, for the upstream ontology validator
           ./mill --no-server generator.jvm.test.ossieRepo
+          # The okf CLI, to validate and lint the generated OKF bundles
+          ./mill --no-server generator.jvm.test.okfCli
           # The virtualenv of the specs that run Python
           ./mill --no-server generator.jvm.test.python.venv
+
+      - name: Save the okf CLI
+        if: github.ref == 'refs/heads/main' && steps.okf-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: out/generator/jvm/test/okfCli.dest
+          key: ${{ steps.okf-cache.outputs.cache-primary-key }}
 
       # A separate Mill run, so that its compiler JVMs have exited before the tests start. Together
       # they don't fit in the runner's memory, and a runner out of memory hangs.

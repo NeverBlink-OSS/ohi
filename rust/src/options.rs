@@ -302,6 +302,7 @@ pub mod slots {
     pub type tree_root = String;
     pub type warnings = Vec<String>;
     pub type annotations = bool;
+    pub type bundle_root = bool;
     pub type classes = NameStyle;
     pub type config = OwlImportConfig;
     pub type content = String;
@@ -1511,6 +1512,7 @@ pub enum MetadataLanguageOptionsOrSubtype {
     GraphQlGeneratorOptions(GraphQlGeneratorOptions),
     JavaGeneratorOptions(JavaGeneratorOptions),
     JsonSchemaGeneratorOptions(JsonSchemaGeneratorOptions),
+    OkfGeneratorOptions(OkfGeneratorOptions),
     OssieGeneratorOptions(OssieGeneratorOptions),
     PydanticGeneratorOptions(PydanticGeneratorOptions),
     RustGeneratorOptions(RustGeneratorOptions),
@@ -1541,6 +1543,11 @@ impl From<JavaGeneratorOptions> for MetadataLanguageOptionsOrSubtype {
 impl From<JsonSchemaGeneratorOptions> for MetadataLanguageOptionsOrSubtype {
     fn from(x: JsonSchemaGeneratorOptions) -> Self {
         Self::JsonSchemaGeneratorOptions(x)
+    }
+}
+impl From<OkfGeneratorOptions> for MetadataLanguageOptionsOrSubtype {
+    fn from(x: OkfGeneratorOptions) -> Self {
+        Self::OkfGeneratorOptions(x)
     }
 }
 impl From<OssieGeneratorOptions> for MetadataLanguageOptionsOrSubtype {
@@ -1830,6 +1837,57 @@ impl NotImported {
     /// A `NotImported` with the given required fields, and the optional ones set to `None`.
     pub fn new(report: Any, warnings: Vec<String>) -> Self {
         NotImported { report, warnings }
+    }
+}
+
+/// Options of the Open Knowledge Format (OKF) generator.
+#[derive(Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize)]
+pub struct OkfGeneratorOptions {
+    /// Whether the output is a bundle of its own, so `index.md` has front matter with `okf_version` and the schema's title, description and license. Turn it off to use the output as a folder of a larger bundle, such as `ontology/`, as only the `index.md` at the root of a bundle can have front matter.
+    #[serde(default = "OkfGeneratorOptions::default_bundle_root")]
+    pub bundle_root: bool,
+    /// The language of the titles and descriptions in the output, for schemas with text in more than one language.
+    #[serde(default = "OkfGeneratorOptions::default_metadata_language")]
+    pub metadata_language: String,
+    /// The elements of the schema to include in the output.
+    #[serde(default = "OkfGeneratorOptions::default_pruning_mode")]
+    pub pruning_mode: PruningMode,
+    /// The class to use as the tree root, instead of the class with `tree_root: true` in the schema. Only for the `tree_root` pruning mode.
+    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tree_root: Option<String>
+}
+
+impl OkfGeneratorOptions {
+    /// A `OkfGeneratorOptions` with the given required fields, and the optional ones set to `None`.
+    pub fn new(bundle_root: bool, metadata_language: String, pruning_mode: PruningMode) -> Self {
+        OkfGeneratorOptions { bundle_root, metadata_language, pruning_mode, tree_root: None }
+    }
+}
+
+impl OkfGeneratorOptions {
+    fn default_bundle_root() -> bool {
+        true
+    }
+
+    fn default_metadata_language() -> String {
+        "en".to_owned()
+    }
+
+    fn default_pruning_mode() -> PruningMode {
+        PruningMode::Schema
+    }
+}
+
+impl Default for OkfGeneratorOptions {
+    fn default() -> Self {
+        OkfGeneratorOptions {
+            bundle_root: true,
+            metadata_language: "en".to_owned(),
+            pruning_mode: PruningMode::Schema,
+            tree_root: None,
+        }
     }
 }
 
@@ -2206,6 +2264,7 @@ pub enum PruningOptionsOrSubtype {
     GraphQlGeneratorOptions(GraphQlGeneratorOptions),
     JavaGeneratorOptions(JavaGeneratorOptions),
     LinkMlGeneratorOptions(LinkMlGeneratorOptions),
+    OkfGeneratorOptions(OkfGeneratorOptions),
     OssieGeneratorOptions(OssieGeneratorOptions),
     PydanticGeneratorOptions(PydanticGeneratorOptions),
     StatsGeneratorOptions(StatsGeneratorOptions),
@@ -2240,6 +2299,11 @@ impl From<JavaGeneratorOptions> for PruningOptionsOrSubtype {
 impl From<LinkMlGeneratorOptions> for PruningOptionsOrSubtype {
     fn from(x: LinkMlGeneratorOptions) -> Self {
         Self::LinkMlGeneratorOptions(x)
+    }
+}
+impl From<OkfGeneratorOptions> for PruningOptionsOrSubtype {
+    fn from(x: OkfGeneratorOptions) -> Self {
+        Self::OkfGeneratorOptions(x)
     }
 }
 impl From<OssieGeneratorOptions> for PruningOptionsOrSubtype {

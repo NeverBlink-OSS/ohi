@@ -121,6 +121,15 @@ import { LinkML } from "@neverblink/linkml";
   if (!output) throw new Error("neo4j_ontology gave nothing");
 }
 
+// okf
+{
+  const yaml = readFileSync("prov-o.linkml.yaml", "utf8");
+  const { view, report } = LinkML.loadFromString(yaml, {});
+  if (!view) throw new Error(JSON.stringify(report));
+  const files = view.okf({ bundle_root: false });
+  if (!files) throw new Error("okf gave nothing");
+}
+
 // ossie
 {
   const yaml = readFileSync("prov-o.linkml.yaml", "utf8");

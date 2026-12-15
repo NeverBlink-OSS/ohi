@@ -42,6 +42,7 @@ class App protected[cli] (
     Rust,
     ErDiagram,
     Docs,
+    Okf,
     Translation,
     Stats,
     Ossie,

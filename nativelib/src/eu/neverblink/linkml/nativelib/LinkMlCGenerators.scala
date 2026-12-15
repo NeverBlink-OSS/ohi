@@ -106,6 +106,14 @@ object LinkMlCGenerators {
   def neo4jOntology(handle: CLongLong, options: CString, error: Ptr[CString]): CString =
     LinkMlCApi.document(handle, options, error, LinkMlNativeApi.neo4jOntology)
 
+  /** Generate an Open Knowledge Format (OKF) bundle that describes the schema to agents. The files
+    * are `index.md` plus a concept for each class and enum, such as `classes/<name>.md`. Returns
+    * JSON. Options: `bundle_root`, `metadata_language`, `pruning_mode`, `tree_root`.
+    */
+  @exported("linkml_okf")
+  def okf(handle: CLongLong, options: CString, error: Ptr[CString]): CString =
+    LinkMlCApi.document(handle, options, error, LinkMlNativeApi.okf)
+
   /** Generate an Apache Ossie ontology, serialized as YAML or JSON. Classes become entity types,
     * enums and named types become value types, and slots become relationships. Options: `format`,
     * `metadata_language`, `ossie_version`, `pruning_mode`, `tree_root`.

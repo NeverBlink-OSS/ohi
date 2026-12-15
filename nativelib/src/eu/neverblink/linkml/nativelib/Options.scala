@@ -62,6 +62,8 @@ private object Options {
 
   def docs(json: String): DocsGeneratorOptions = model(json, DocsGeneratorOptions())
 
+  def okf(json: String): OkfGeneratorOptions = model(json, OkfGeneratorOptions())
+
   def ossie(json: String): OssieGeneratorOptions = model(json, OssieGeneratorOptions())
 
   def neo4jOntology(json: String): Neo4jOntologyGeneratorOptions =

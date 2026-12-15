@@ -153,6 +153,42 @@ object `package` extends Module, NativeOptional {
         PathRef(Task.dest)
       }
 
+      /** cargo on the PATH, or in `~/.cargo/bin` where rustup puts it. */
+      def cargoPath = Task.Input {
+        val home = os.Path(System.getProperty("user.home")) / ".cargo" / "bin" / "cargo"
+        if scala.util.Try(os.call(("cargo", "--version"))).isSuccess then Some("cargo")
+        else Option.when(os.isFile(home))(home.toString)
+      }
+
+      /** The version of the `okf` crate that `okfCli` installs. */
+      def okfVersion = "0.3.0"
+
+      /** The OKF v0.3 validator and linter (https://github.com/W4G1/okf). */
+      def okfCli = Task(persistent = true) {
+        cargoPath() match {
+          case Some(cargo) =>
+            os.call(
+              (
+                cargo,
+                "install",
+                "okf",
+                "--version",
+                okfVersion,
+                "--locked",
+                "--root",
+                Task.dest,
+                "--no-default-features",
+                "--features",
+                "validator",
+              ),
+              stdout = os.Inherit,
+              stderr = os.Inherit,
+            )
+          case None => Task.log.warn("cargo is not on the PATH, so the okf CLI is not installed")
+        }
+        PathRef(Task.dest, quick = true)
+      }
+
       /** Tag `release/v0.14.2`, same as the library in [[mvnDeps]]. */
       def neo4jSpecCommit = "e024e2d015b9c1e014f44f9b82dd8d89853bf0a5"
 
@@ -195,6 +231,7 @@ object `package` extends Module, NativeOptional {
         "LINKML_MERMAID_VALIDATOR" -> mermaidValidator().path.toString,
         "LINKML_TYPESCRIPT_COMPILER" -> typescriptCompiler().path.toString,
         "LINKML_OSSIE_REPO" -> ossieRepo().path.toString,
+        "LINKML_OKF_CLI" -> (okfCli().path / "bin" / "okf").toString,
         "LINKML_NEO4J_SPEC_REPO" -> neo4jSpecRepo().path.toString,
         "LINKML_NEO4J_CORPUS" -> (benchmarkSchemas().path / "neo4j").toString,
         "LINKML_TEST_PYTHON" -> python.pythonExe().path.toString,
