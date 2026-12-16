@@ -158,6 +158,15 @@ export interface IndexFile {
   [key: string]: unknown;
 }
 
+/** A license and the file with its full text. */
+export interface License {
+  /** Reported license name or standard identifier such as Apache-2.0. */
+  name: string;
+  /** Permanent absolute download URL of the file with the license text. */
+  url: string;
+  [key: string]: unknown;
+}
+
 /** Direct selections and their artifact files. */
 export interface Lock {
   /** Each (base_url, url) pair is unique. Every selection matches a file by that pair. */
@@ -222,6 +231,8 @@ export interface Publication {
   base_url: string;
   /** The people or organizations that contributed to the ontology. */
   contributors?: Agent[];
+  /** Links to files with copyright notices. License texts are in `licensing`. An empty list means the publication has none. */
+  copyright_files?: string[];
   /** Complete set of direct and indirect runtime dependency publications, excluding this publication. Each base_url occurs once. An empty list means this publication has no runtime dependencies. */
   dependencies: Dependency[];
   /** Short description of the ontology's domain and intended use. */
@@ -234,10 +245,12 @@ export interface Publication {
   hub_version?: string;
   /** Keywords describing the ontology's subject. An empty list means no keywords are provided. */
   keywords: string[];
-  /** Links to files with the licensing/copyright text. */
+  /** Deprecated, use `licensing` and `copyright_files`. Links to the license and copyright files, both kinds in one list. */
   license_files?: string[];
-  /** Reported license names or standard identifiers such as Apache-2.0. Empty means no information supplied. The list specifies neither AND nor OR combination semantics. */
+  /** Deprecated, use `licensing`. The license names of `licensing`, as reported names or standard identifiers such as Apache-2.0. Empty means no information supplied. The list specifies neither AND nor OR combination semantics. */
   licenses: string[];
+  /** The licenses of the publication, each with the file with its full text. The list specifies neither AND nor OR combination semantics. */
+  licensing?: License[];
   /** The third-party people or organizations that maintain the ontology in the ohi index. */
   maintainers?: Agent[];
   /** Short catalog identifier, qualified by namespace. The namespace/name pair identifies the same ontology across releases. */

@@ -301,6 +301,17 @@ class IndexFile(File):
     """Permanent absolute download URL of an immutable ontology file."""
 
 
+class License(LinkMLModel):
+    """A license and the file with its full text."""
+
+    model_config = ConfigDict(extra="allow")
+
+    name: Annotated[str, Field(pattern=r"^[\s\S]*\S")]
+    """Reported license name or standard identifier such as Apache-2.0."""
+    url: str
+    """Permanent absolute download URL of the file with the license text."""
+
+
 class Lock(LinkMLModel):
     """Direct selections and their artifact files."""
 
@@ -373,6 +384,8 @@ class Publication(LinkMLModel):
     """Permanent absolute URL identifying one exact immutable publication. GET this exact URL returns its publication JSON. Do not append a filename."""
     contributors: list[Agent] | None = None
     """The people or organizations that contributed to the ontology."""
+    copyright_files: list[str] | None = None
+    """Links to files with copyright notices. License texts are in `licensing`. An empty list means the publication has none."""
     dependencies: list[Dependency]
     """Complete set of direct and indirect runtime dependency publications, excluding this publication. Each base_url occurs once. An empty list means this publication has no runtime dependencies."""
     description: Annotated[str, Field(pattern=r"^[\s\S]*\S")]
@@ -386,9 +399,11 @@ class Publication(LinkMLModel):
     keywords: list[str]
     """Keywords describing the ontology's subject. An empty list means no keywords are provided."""
     license_files: list[str] | None = None
-    """Links to files with the licensing/copyright text."""
+    """Deprecated, use `licensing` and `copyright_files`. Links to the license and copyright files, both kinds in one list."""
     licenses: list[Annotated[str, Field(pattern=r"^[\s\S]*\S")]]
-    """Reported license names or standard identifiers such as Apache-2.0. Empty means no information supplied. The list specifies neither AND nor OR combination semantics."""
+    """Deprecated, use `licensing`. The license names of `licensing`, as reported names or standard identifiers such as Apache-2.0. Empty means no information supplied. The list specifies neither AND nor OR combination semantics."""
+    licensing: list[License] | None = None
+    """The licenses of the publication, each with the file with its full text. The list specifies neither AND nor OR combination semantics."""
     maintainers: list[Agent] | None = None
     """The third-party people or organizations that maintain the ontology in the ohi index."""
     name: Annotated[str, Field(pattern=r"^[\s\S]*\S")]

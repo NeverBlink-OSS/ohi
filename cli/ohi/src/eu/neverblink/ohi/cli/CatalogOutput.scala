@@ -181,9 +181,16 @@ private[cli] object CatalogOutput {
         )
       result.namespaceIri.foreach(value => field("RDF namespace", value.original, code = "36"))
       result.preferredPrefix.foreach(value => field("Preferred prefix", value))
-      field("License", reported(result.licenses))
-      if result.licenseFiles.nonEmpty then
-        field("License files", result.licenseFiles.map(_.original).mkString(", "), code = "36")
+      // Publications without licensing have only the deprecated licenses and license_files. Their
+      // license_files holds the copyright notices too.
+      val (licenses, licenseFiles) =
+        if result.licensing.nonEmpty then
+          (result.licensing.map(_.name).distinct, result.licensing.map(_.url.original).distinct)
+        else (result.licenses, result.licenseFiles.map(_.original))
+      field("License", reported(licenses))
+      if licenseFiles.nonEmpty then field("License files", licenseFiles.mkString(", "), code = "36")
+      if result.copyrightFiles.nonEmpty then
+        field("Copyright files", result.copyrightFiles.map(_.original).mkString(", "), code = "36")
       field("Keywords", reported(result.keywords))
       if result.domains.nonEmpty then field("Domains", result.domains.mkString(", "))
       output.mkString("\n")

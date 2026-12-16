@@ -50,6 +50,25 @@ test("maps publication fields", () => {
   assert.deepEqual(publication.dependencies, [{ base_url: "https://example.org/packages/units/2.0.0/" }]);
 });
 
+test("maps licenses with their files, and copyright files", () => {
+  const publication = decode(example("complete"));
+  const release = "https://example.org/packages/sensors/1.0.0-revision-2026-12-01";
+  assert.deepEqual(publication.licensing, [
+    { name: "Apache-2.0", url: `${release}/LICENSE` },
+    { name: "CC-BY-4.0", url: `${release}/LICENSE` },
+  ]);
+  assert.deepEqual(publication.copyright_files, [`${release}/NOTICE`]);
+  assert.deepEqual(publication.licenses, ["Apache-2.0", "CC-BY-4.0"]);
+  assert.deepEqual(publication.license_files, [`${release}/LICENSE`, `${release}/NOTICE`]);
+});
+
+test("accepts a publication without licensing and copyright files", () => {
+  const publication = decode(data);
+  assert.equal("licensing" in publication, false);
+  assert.equal("copyright_files" in publication, false);
+  assert.deepEqual(publication.licenses, ["Apache-2.0"]);
+});
+
 test("keeps fields and ignores artifacts added later", () => {
   const future = example("future");
   const publication = decode(future);

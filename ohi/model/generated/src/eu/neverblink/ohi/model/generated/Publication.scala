@@ -18,6 +18,9 @@ import eu.neverblink.linkml.runtime.*
   *   its publication JSON. Do not append a filename.
   * @param contributors
   *   The people or organizations that contributed to the ontology.
+  * @param copyrightFiles
+  *   Links to files with copyright notices. License texts are in `licensing`. An empty list means
+  *   the publication has none.
   * @param dependencies
   *   Complete set of direct and indirect runtime dependency publications, excluding this
   *   publication. Each base_url occurs once. An empty list means this publication has no runtime
@@ -33,10 +36,15 @@ import eu.neverblink.linkml.runtime.*
   * @param keywords
   *   Keywords describing the ontology's subject. An empty list means no keywords are provided.
   * @param licenseFiles
-  *   Links to files with the licensing/copyright text.
+  *   Deprecated, use `licensing` and `copyright_files`. Links to the license and copyright files,
+  *   both kinds in one list.
   * @param licenses
-  *   Reported license names or standard identifiers such as Apache-2.0. Empty means no information
-  *   supplied. The list specifies neither AND nor OR combination semantics.
+  *   Deprecated, use `licensing`. The license names of `licensing`, as reported names or standard
+  *   identifiers such as Apache-2.0. Empty means no information supplied. The list specifies
+  *   neither AND nor OR combination semantics.
+  * @param licensing
+  *   The licenses of the publication, each with the file with its full text. The list specifies
+  *   neither AND nor OR combination semantics.
   * @param maintainers
   *   The third-party people or organizations that maintain the ontology in the ohi index.
   * @param name
@@ -89,6 +97,8 @@ final case class Publication(
     @named("base_url")
     baseUrl: Uri,
     contributors: Seq[Agent] = Seq(),
+    @named("copyright_files")
+    copyrightFiles: Seq[Uri] = Seq(),
     dependencies: Seq[Dependency],
     description: String,
     domains: Seq[String] = Seq(),
@@ -100,6 +110,7 @@ final case class Publication(
     @named("license_files")
     licenseFiles: Seq[Uri] = Seq(),
     licenses: Seq[String],
+    licensing: Seq[License] = Seq(),
     maintainers: Seq[Agent] = Seq(),
     name: String,
     namespace: String,

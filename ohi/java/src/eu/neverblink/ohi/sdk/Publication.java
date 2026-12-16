@@ -32,6 +32,7 @@ import java.util.Objects;
     "authors",
     "base_url",
     "contributors",
+    "copyright_files",
     "dependencies",
     "description",
     "domains",
@@ -40,6 +41,7 @@ import java.util.Objects;
     "keywords",
     "license_files",
     "licenses",
+    "licensing",
     "maintainers",
     "name",
     "namespace",
@@ -71,6 +73,9 @@ public class Publication {
     @JsonProperty("contributors")
     private List<Agent> contributors;
 
+    @JsonProperty("copyright_files")
+    private List<String> copyrightFiles;
+
     @JsonProperty("dependencies")
     private List<Dependency> dependencies;
 
@@ -94,6 +99,9 @@ public class Publication {
 
     @JsonProperty("licenses")
     private List<String> licenses;
+
+    @JsonProperty("licensing")
+    private List<License> licensing;
 
     @JsonProperty("maintainers")
     private List<Agent> maintainers;
@@ -188,6 +196,17 @@ public class Publication {
     }
 
     /**
+     * Links to files with copyright notices. License texts are in `licensing`. An empty list means the publication has none.
+     */
+    public List<String> getCopyrightFiles() {
+        return copyrightFiles;
+    }
+
+    public void setCopyrightFiles(List<String> copyrightFiles) {
+        this.copyrightFiles = copyrightFiles;
+    }
+
+    /**
      * Complete set of direct and indirect runtime dependency publications, excluding this publication. Each base_url occurs once. An empty list means this publication has no runtime dependencies.
      */
     public List<Dependency> getDependencies() {
@@ -243,7 +262,9 @@ public class Publication {
         this.keywords = keywords;
     }
 
-    /** Links to files with the licensing/copyright text. */
+    /**
+     * Deprecated, use `licensing` and `copyright_files`. Links to the license and copyright files, both kinds in one list.
+     */
     public List<String> getLicenseFiles() {
         return licenseFiles;
     }
@@ -253,7 +274,7 @@ public class Publication {
     }
 
     /**
-     * Reported license names or standard identifiers such as Apache-2.0. Empty means no information supplied. The list specifies neither AND nor OR combination semantics.
+     * Deprecated, use `licensing`. The license names of `licensing`, as reported names or standard identifiers such as Apache-2.0. Empty means no information supplied. The list specifies neither AND nor OR combination semantics.
      */
     public List<String> getLicenses() {
         return licenses;
@@ -261,6 +282,17 @@ public class Publication {
 
     public void setLicenses(List<String> licenses) {
         this.licenses = licenses;
+    }
+
+    /**
+     * The licenses of the publication, each with the file with its full text. The list specifies neither AND nor OR combination semantics.
+     */
+    public List<License> getLicensing() {
+        return licensing;
+    }
+
+    public void setLicensing(List<License> licensing) {
+        this.licensing = licensing;
     }
 
     /** The third-party people or organizations that maintain the ontology in the ohi index. */
@@ -448,6 +480,7 @@ public class Publication {
             && Objects.equals(authors, other.authors)
             && Objects.equals(baseUrl, other.baseUrl)
             && Objects.equals(contributors, other.contributors)
+            && Objects.equals(copyrightFiles, other.copyrightFiles)
             && Objects.equals(dependencies, other.dependencies)
             && Objects.equals(description, other.description)
             && Objects.equals(domains, other.domains)
@@ -456,6 +489,7 @@ public class Publication {
             && Objects.equals(keywords, other.keywords)
             && Objects.equals(licenseFiles, other.licenseFiles)
             && Objects.equals(licenses, other.licenses)
+            && Objects.equals(licensing, other.licensing)
             && Objects.equals(maintainers, other.maintainers)
             && Objects.equals(name, other.name)
             && Objects.equals(namespace, other.namespace)
@@ -478,7 +512,7 @@ public class Publication {
 
     @Override
     public int hashCode() {
-        return Objects.hash(artifacts, authors, baseUrl, contributors, dependencies, description, domains, elementCount, hubVersion, keywords, licenseFiles, licenses, maintainers, name, namespace, namespaceIri, nativeElementCount, originalSources, preferredPrefix, previous, provenance, publications, publishedAt, publisher, publishers, revision, schemaVersion, title, version, extraProperties);
+        return Objects.hash(artifacts, authors, baseUrl, contributors, copyrightFiles, dependencies, description, domains, elementCount, hubVersion, keywords, licenseFiles, licenses, licensing, maintainers, name, namespace, namespaceIri, nativeElementCount, originalSources, preferredPrefix, previous, provenance, publications, publishedAt, publisher, publishers, revision, schemaVersion, title, version, extraProperties);
     }
 
     @Override
@@ -488,6 +522,7 @@ public class Publication {
             + ", authors=" + getAuthors()
             + ", baseUrl=" + getBaseUrl()
             + ", contributors=" + getContributors()
+            + ", copyrightFiles=" + getCopyrightFiles()
             + ", dependencies=" + getDependencies()
             + ", description=" + getDescription()
             + ", domains=" + getDomains()
@@ -496,6 +531,7 @@ public class Publication {
             + ", keywords=" + getKeywords()
             + ", licenseFiles=" + getLicenseFiles()
             + ", licenses=" + getLicenses()
+            + ", licensing=" + getLicensing()
             + ", maintainers=" + getMaintainers()
             + ", name=" + getName()
             + ", namespace=" + getNamespace()
@@ -525,6 +561,7 @@ public class Publication {
             @JsonProperty(value = "authors", required = true) @JsonSetter(contentNulls = Nulls.FAIL) List<Agent> authors,
             @JsonProperty(value = "base_url", required = true) String baseUrl,
             @JsonProperty("contributors") @JsonSetter(contentNulls = Nulls.FAIL) List<Agent> contributors,
+            @JsonProperty("copyright_files") @JsonSetter(contentNulls = Nulls.FAIL) List<String> copyrightFiles,
             @JsonProperty(value = "dependencies", required = true) @JsonSetter(contentNulls = Nulls.FAIL) List<Dependency> dependencies,
             @JsonProperty(value = "description", required = true) String description,
             @JsonProperty("domains") @JsonSetter(contentNulls = Nulls.FAIL) List<String> domains,
@@ -533,6 +570,7 @@ public class Publication {
             @JsonProperty(value = "keywords", required = true) @JsonSetter(contentNulls = Nulls.FAIL) List<String> keywords,
             @JsonProperty("license_files") @JsonSetter(contentNulls = Nulls.FAIL) List<String> licenseFiles,
             @JsonProperty(value = "licenses", required = true) @JsonSetter(contentNulls = Nulls.FAIL) List<String> licenses,
+            @JsonProperty("licensing") @JsonSetter(contentNulls = Nulls.FAIL) List<License> licensing,
             @JsonProperty("maintainers") @JsonSetter(contentNulls = Nulls.FAIL) List<Agent> maintainers,
             @JsonProperty(value = "name", required = true) String name,
             @JsonProperty(value = "namespace", required = true) String namespace,
@@ -555,6 +593,7 @@ public class Publication {
         json$item.setAuthors(authors);
         json$item.setBaseUrl(baseUrl);
         json$item.setContributors(contributors);
+        json$item.setCopyrightFiles(copyrightFiles);
         json$item.setDependencies(dependencies);
         json$item.setDescription(description);
         json$item.setDomains(domains);
@@ -563,6 +602,7 @@ public class Publication {
         json$item.setKeywords(keywords);
         json$item.setLicenseFiles(licenseFiles);
         json$item.setLicenses(licenses);
+        json$item.setLicensing(licensing);
         json$item.setMaintainers(maintainers);
         json$item.setName(name);
         json$item.setNamespace(namespace);

@@ -326,6 +326,7 @@ pub mod slots {
     pub type commit = String;
     pub type contact = String;
     pub type converted_line_endings = bool;
+    pub type copyright_files = Vec<uri>;
     pub type count = i64;
     pub type counts = Vec<FacetValueCount>;
     pub type dependencies = Vec<Dependency>;
@@ -346,6 +347,7 @@ pub mod slots {
     pub type index = Vec<IndexFile>;
     pub type json_patch = uri;
     pub type license_files = Vec<uri>;
+    pub type licensing = Vec<License>;
     pub type link = uri;
     pub type max_facet_values = i64;
     pub type namespace_iri = uri;
@@ -943,6 +945,23 @@ impl std::fmt::Debug for JsonValue {
     }
 }
 
+/// A license and the file with its full text.
+#[derive(Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize)]
+pub struct License {
+    /// Reported license name or standard identifier such as Apache-2.0.
+    pub name: String,
+    /// Permanent absolute download URL of the file with the license text.
+    pub url: uri
+}
+
+impl License {
+    /// A `License` with the given required fields, and the optional ones set to `None`.
+    pub fn new(name: String, url: uri) -> Self {
+        License { name, url }
+    }
+}
+
 /// Direct selections and their artifact files.
 #[derive(Debug, Clone, PartialEq)]
 #[derive(Serialize, Deserialize)]
@@ -1073,6 +1092,11 @@ pub struct Publication {
     #[serde(default)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub contributors: Option<Vec<Agent>>,
+    /// Links to files with copyright notices. License texts are in `licensing`. An empty list means the publication has none.
+    #[serde(deserialize_with = "serde_utils::deserialize_primitive_list_or_single_value_optional")]
+    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub copyright_files: Option<Vec<uri>>,
     /// Complete set of direct and indirect runtime dependency publications, excluding this publication. Each base_url occurs once. An empty list means this publication has no runtime dependencies.
     pub dependencies: Vec<Dependency>,
     /// Short description of the ontology's domain and intended use.
@@ -1093,14 +1117,18 @@ pub struct Publication {
     /// Keywords describing the ontology's subject. An empty list means no keywords are provided.
     #[serde(deserialize_with = "serde_utils::deserialize_primitive_list_or_single_value")]
     pub keywords: Vec<String>,
-    /// Links to files with the licensing/copyright text.
+    /// Deprecated, use `licensing` and `copyright_files`. Links to the license and copyright files, both kinds in one list.
     #[serde(deserialize_with = "serde_utils::deserialize_primitive_list_or_single_value_optional")]
     #[serde(default)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub license_files: Option<Vec<uri>>,
-    /// Reported license names or standard identifiers such as Apache-2.0. Empty means no information supplied. The list specifies neither AND nor OR combination semantics.
+    /// Deprecated, use `licensing`. The license names of `licensing`, as reported names or standard identifiers such as Apache-2.0. Empty means no information supplied. The list specifies neither AND nor OR combination semantics.
     #[serde(deserialize_with = "serde_utils::deserialize_primitive_list_or_single_value")]
     pub licenses: Vec<String>,
+    /// The licenses of the publication, each with the file with its full text. The list specifies neither AND nor OR combination semantics.
+    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub licensing: Option<Vec<License>>,
     /// The third-party people or organizations that maintain the ontology in the ohi index.
     #[serde(default)]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1158,7 +1186,7 @@ impl Publication {
     /// A `Publication` with the given required fields, and the optional ones set to `None`.
     #[allow(clippy::too_many_arguments)]
     pub fn new(artifacts: Vec<Artifact>, authors: Vec<Agent>, base_url: uri, dependencies: Vec<Dependency>, description: String, keywords: Vec<String>, licenses: Vec<String>, name: String, namespace: String, original_sources: Vec<uri>, published_at: String, publisher: String, publishers: Vec<Agent>, schema_version: i64, title: String, version: String) -> Self {
-        Publication { artifacts, authors, base_url, contributors: None, dependencies, description, domains: None, element_count: None, hub_version: None, keywords, license_files: None, licenses, maintainers: None, name, namespace, namespace_iri: None, native_element_count: None, original_sources, preferred_prefix: None, previous: None, provenance: None, publications: None, published_at, publisher, publishers, revision: None, schema_version, title, version }
+        Publication { artifacts, authors, base_url, contributors: None, copyright_files: None, dependencies, description, domains: None, element_count: None, hub_version: None, keywords, license_files: None, licenses, licensing: None, maintainers: None, name, namespace, namespace_iri: None, native_element_count: None, original_sources, preferred_prefix: None, previous: None, provenance: None, publications: None, published_at, publisher, publishers, revision: None, schema_version, title, version }
     }
 }
 

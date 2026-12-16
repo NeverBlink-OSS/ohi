@@ -82,6 +82,33 @@ class PublicationJsonSpec extends AnyWordSpec, Matchers {
       )
     }
 
+    "map the licenses with their files, and the copyright files" in {
+      val publication = decode(example("complete"))
+      val release = "https://example.org/packages/sensors/1.0.0-revision-2026-12-01"
+      publication.licensing.map(license => (license.name, license.url.original)) shouldBe Seq(
+        ("Apache-2.0", s"$release/LICENSE"),
+        ("CC-BY-4.0", s"$release/LICENSE"),
+      )
+      publication.copyrightFiles.map(_.original) shouldBe Seq(s"$release/NOTICE")
+      publication.licenses shouldBe Seq("Apache-2.0", "CC-BY-4.0")
+      publication.licenseFiles.map(_.original) shouldBe Seq(s"$release/LICENSE", s"$release/NOTICE")
+    }
+
+    "accept a publication without licensing and copyright files" in {
+      val publication = decode(example())
+      publication.licensing shouldBe empty
+      publication.copyrightFiles shouldBe empty
+      publication.licenses shouldBe Seq("Apache-2.0")
+    }
+
+    for (field <- Seq("name", "url")) {
+      s"require license $field" in {
+        val value = example("complete")
+        value("licensing")(0).obj.remove(field)
+        intercept[IllegalArgumentException](decode(value))
+      }
+    }
+
     "accept no dependencies" in {
       val publication = decode(example("units"))
       publication.baseUrl.original shouldBe "https://example.org/packages/units/2.0.0/"

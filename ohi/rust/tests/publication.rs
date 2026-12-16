@@ -69,6 +69,36 @@ fn maps_publication_fields() {
 }
 
 #[test]
+fn maps_licenses_with_their_files_and_copyright_files() {
+    let publication = decode(&example("complete"));
+    let license = "https://example.org/packages/sensors/1.0.0-revision-2026-12-01/LICENSE";
+    let notice = "https://example.org/packages/sensors/1.0.0-revision-2026-12-01/NOTICE";
+    let licensing = publication.licensing.unwrap();
+    let pairs: Vec<_> = licensing.iter().map(|l| (l.name.as_str(), l.url.as_str())).collect();
+    assert_eq!(pairs, [("Apache-2.0", license), ("CC-BY-4.0", license)]);
+    assert_eq!(publication.copyright_files.unwrap(), [notice]);
+    assert_eq!(publication.licenses, ["Apache-2.0", "CC-BY-4.0"]);
+    assert_eq!(publication.license_files.unwrap(), [license, notice]);
+}
+
+#[test]
+fn accepts_a_publication_without_licensing_and_copyright_files() {
+    let publication = decode(&example("sensors"));
+    assert!(publication.licensing.is_none());
+    assert!(publication.copyright_files.is_none());
+    assert_eq!(publication.licenses, ["Apache-2.0"]);
+}
+
+#[test]
+fn requires_license_name_and_url() {
+    for field in ["name", "url"] {
+        let mut data = example("complete");
+        data["licensing"][0].as_object_mut().unwrap().remove(field);
+        reject(&data);
+    }
+}
+
+#[test]
 fn accepts_no_dependencies_and_empty_keywords() {
     let publication = decode(&example("units"));
     assert_eq!(publication.base_url, "https://example.org/packages/units/2.0.0/");
