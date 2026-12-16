@@ -21,6 +21,7 @@ classes:
       - namespace
       - name
       - version
+      - previous
       - title
       - description
       - licenses

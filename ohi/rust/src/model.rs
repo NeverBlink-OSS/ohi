@@ -307,6 +307,7 @@ pub mod slots {
     pub type native_element_count = i64;
     pub type original_sources = Vec<uri>;
     pub type path = String;
+    pub type previous = String;
     pub type publications = Vec<Citation>;
     pub type published_at = String;
     pub type publishers = Vec<Agent>;
@@ -1123,6 +1124,10 @@ pub struct Publication {
     #[serde(default)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub preferred_prefix: Option<String>,
+    /// The previous version of this package. Used for ordering versions. As a version label such as 1.0.0, not revision.
+    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub previous: Option<String>,
     /// Provenance information about this Publication, if it has any
     #[serde(default)]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1153,7 +1158,7 @@ impl Publication {
     /// A `Publication` with the given required fields, and the optional ones set to `None`.
     #[allow(clippy::too_many_arguments)]
     pub fn new(artifacts: Vec<Artifact>, authors: Vec<Agent>, base_url: uri, dependencies: Vec<Dependency>, description: String, keywords: Vec<String>, licenses: Vec<String>, name: String, namespace: String, original_sources: Vec<uri>, published_at: String, publisher: String, publishers: Vec<Agent>, schema_version: i64, title: String, version: String) -> Self {
-        Publication { artifacts, authors, base_url, contributors: None, dependencies, description, domains: None, element_count: None, hub_version: None, keywords, license_files: None, licenses, maintainers: None, name, namespace, namespace_iri: None, native_element_count: None, original_sources, preferred_prefix: None, provenance: None, publications: None, published_at, publisher, publishers, revision: None, schema_version, title, version }
+        Publication { artifacts, authors, base_url, contributors: None, dependencies, description, domains: None, element_count: None, hub_version: None, keywords, license_files: None, licenses, maintainers: None, name, namespace, namespace_iri: None, native_element_count: None, original_sources, preferred_prefix: None, previous: None, provenance: None, publications: None, published_at, publisher, publishers, revision: None, schema_version, title, version }
     }
 }
 
@@ -1257,6 +1262,10 @@ pub struct SearchHit {
     #[serde(default)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub original_version: Option<String>,
+    /// The previous version of this package. Used for ordering versions. As a version label such as 1.0.0, not revision.
+    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub previous: Option<String>,
     /// Papers that introduce or describe the ontology.
     #[serde(default)]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1287,7 +1296,7 @@ impl SearchHit {
     /// A `SearchHit` with the given required fields, and the optional ones set to `None`.
     #[allow(clippy::too_many_arguments)]
     pub fn new(authors: Vec<Agent>, base_url: uri, description: String, formats: Vec<Format>, keywords: Vec<String>, licenses: Vec<String>, name: String, namespace: String, original_sources: Vec<uri>, published_at: String, publishers: Vec<Agent>, title: String, version: String) -> Self {
-        SearchHit { authors, base_url, contributors: None, description, domains: None, element_count: None, formats, hub_version: None, keywords, licenses, maintainers: None, name, namespace, native_element_count: None, original_sources, original_version: None, publications: None, published_at, publishers, quality_assessment_sha256: None, quality_score: None, revision_id: None, title, version }
+        SearchHit { authors, base_url, contributors: None, description, domains: None, element_count: None, formats, hub_version: None, keywords, licenses, maintainers: None, name, namespace, native_element_count: None, original_sources, original_version: None, previous: None, publications: None, published_at, publishers, quality_assessment_sha256: None, quality_score: None, revision_id: None, title, version }
     }
 }
 

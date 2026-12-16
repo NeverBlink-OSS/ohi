@@ -86,7 +86,7 @@ class CatalogOutputSpec extends AnyWordSpec, Matchers {
     |  Keywords: sensors
     |  Domains: internet-of-things, units-and-measurement""".stripMargin
 
-  private def release(version: String): SearchHit =
+  private def release(version: String, previous: Option[String] = None, day: Int = 15): SearchHit =
     SearchHit(
       baseUrl = Uri(s"https://example.org/release/$version/"),
       description = "Synthetic release",
@@ -98,9 +98,10 @@ class CatalogOutputSpec extends AnyWordSpec, Matchers {
       authors = Seq(Agent(name = "Example author")),
       publishers = Seq(Agent(name = "Example publisher")),
       originalSources = Seq(Uri("https://example.org/source/")),
-      publishedAt = LinkmlDateTime("2026-10-15T00:00:00Z"),
+      publishedAt = LinkmlDateTime(f"2026-10-$day%02dT00:00:00Z"),
       title = "Example ontology",
       version = version,
+      previous = previous,
     )
 
   "CatalogOutput.publication" should {
@@ -308,7 +309,10 @@ class CatalogOutputSpec extends AnyWordSpec, Matchers {
     }
 
     "list 10 versions after the release URL, then the count of the rest" in {
-      val releases = (1 to 12).map(version => release(version.toString))
+      // Each version follows the one before, so 12 is the latest
+      val releases = (1 to 12).map(version =>
+        release(version.toString, Option.when(version > 1)((version - 1).toString)),
+      )
       val output = CatalogOutput.publication(
         base,
         json = false,
@@ -331,6 +335,27 @@ class CatalogOutputSpec extends AnyWordSpec, Matchers {
           |  and 2 more
           |
           |Files
+          |""".stripMargin,
+      )
+    }
+
+    "follow the chain back from the latest version" in {
+      // 0.5 is outside the chain and was published after 1.0
+      val releases = Seq(
+        release("0.5", day = 20),
+        release("1.0", day = 10),
+        release("2.0", previous = Some("1.0"), day = 11),
+      )
+      val output = CatalogOutput.publication(
+        base,
+        json = false,
+        versions = Some(CatalogOutput.Versions(Some("https://example.org/release/2.0/"), releases)),
+      )
+      output should include(
+        """Versions
+          |  - test/example@2.0 (latest)
+          |  - test/example@1.0
+          |  - test/example@0.5
           |""".stripMargin,
       )
     }

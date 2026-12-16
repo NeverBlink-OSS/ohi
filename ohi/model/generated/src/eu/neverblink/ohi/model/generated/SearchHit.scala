@@ -45,6 +45,9 @@ import eu.neverblink.linkml.runtime.*
   * @param originalVersion
   *   The version first published. For a revision, the original_version of its revision, otherwise
   *   the version itself. Filtering on it finds a release and all its revisions.
+  * @param previous
+  *   The previous version of this package. Used for ordering versions. As a version label such as
+  *   1.0.0, not revision.
   * @param publications
   *   Papers that introduce or describe the ontology.
   * @param publishedAt
@@ -92,6 +95,7 @@ final case class SearchHit(
     originalSources: Seq[Uri],
     @named("original_version")
     originalVersion: Option[String] = None,
+    previous: Option[String] = None,
     publications: Seq[Citation] = Seq(),
     @named("published_at")
     publishedAt: LinkmlDateTime,

@@ -55,6 +55,9 @@ import eu.neverblink.linkml.runtime.*
   * @param preferredPrefix
   *   Optional abbreviation for namespace_iri, without whitespace or a colon. Requires
   *   namespace_iri. This constraint does not certify prefix syntax for every ontology language.
+  * @param previous
+  *   The previous version of this package. Used for ordering versions. As a version label such as
+  *   1.0.0, not revision.
   * @param provenance
   *   Provenance information about this Publication, if it has any
   * @param publications
@@ -108,6 +111,7 @@ final case class Publication(
     originalSources: Seq[Uri],
     @named("preferred_prefix")
     preferredPrefix: Option[String] = None,
+    previous: Option[String] = None,
     provenance: Option[Provenance] = None,
     publications: Seq[Citation] = Seq(),
     @named("published_at")

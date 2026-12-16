@@ -403,6 +403,8 @@ class Publication(LinkMLModel):
     """Upstream official sources of the ontology, such as its homepage or repository."""
     preferred_prefix: Annotated[str, Field(pattern=r"^[^\s:]+(?![\s\S])")] | None = None
     """Optional abbreviation for namespace_iri, without whitespace or a colon. Requires namespace_iri. This constraint does not certify prefix syntax for every ontology language."""
+    previous: str | None = None
+    """The previous version of this package. Used for ordering versions. As a version label such as 1.0.0, not revision."""
     provenance: Provenance | None = None
     """Provenance information about this Publication, if it has any"""
     publications: list[Citation] | None = None
@@ -488,6 +490,8 @@ class SearchHit(LinkMLModel):
     """Upstream official sources of the ontology, such as its homepage or repository."""
     original_version: str | None = None
     """The version first published. For a revision, the original_version of its revision, otherwise the version itself. Filtering on it finds a release and all its revisions."""
+    previous: str | None = None
+    """The previous version of this package. Used for ordering versions. As a version label such as 1.0.0, not revision."""
     publications: list[Citation] | None = None
     """Papers that introduce or describe the ontology."""
     published_at: JsonDateTime

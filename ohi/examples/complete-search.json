@@ -83,7 +83,8 @@
           }
         ],
         "original_version": "1.0.0",
-        "revision_id": "2026-12-01"
+        "revision_id": "2026-12-01",
+        "previous": "0.9.0"
       }
     }
   ]

@@ -47,6 +47,7 @@ import java.util.Objects;
     "native_element_count",
     "original_sources",
     "preferred_prefix",
+    "previous",
     "provenance",
     "publications",
     "published_at",
@@ -114,6 +115,9 @@ public class Publication {
 
     @JsonProperty("preferred_prefix")
     private String preferredPrefix;
+
+    @JsonProperty("previous")
+    private String previous;
 
     @JsonProperty("provenance")
     private Provenance provenance;
@@ -330,6 +334,17 @@ public class Publication {
         this.preferredPrefix = preferredPrefix;
     }
 
+    /**
+     * The previous version of this package. Used for ordering versions. As a version label such as 1.0.0, not revision.
+     */
+    public String getPrevious() {
+        return previous;
+    }
+
+    public void setPrevious(String previous) {
+        this.previous = previous;
+    }
+
     /** Provenance information about this Publication, if it has any */
     public Provenance getProvenance() {
         return provenance;
@@ -448,6 +463,7 @@ public class Publication {
             && Objects.equals(nativeElementCount, other.nativeElementCount)
             && Objects.equals(originalSources, other.originalSources)
             && Objects.equals(preferredPrefix, other.preferredPrefix)
+            && Objects.equals(previous, other.previous)
             && Objects.equals(provenance, other.provenance)
             && Objects.equals(publications, other.publications)
             && Objects.equals(publishedAt, other.publishedAt)
@@ -462,7 +478,7 @@ public class Publication {
 
     @Override
     public int hashCode() {
-        return Objects.hash(artifacts, authors, baseUrl, contributors, dependencies, description, domains, elementCount, hubVersion, keywords, licenseFiles, licenses, maintainers, name, namespace, namespaceIri, nativeElementCount, originalSources, preferredPrefix, provenance, publications, publishedAt, publisher, publishers, revision, schemaVersion, title, version, extraProperties);
+        return Objects.hash(artifacts, authors, baseUrl, contributors, dependencies, description, domains, elementCount, hubVersion, keywords, licenseFiles, licenses, maintainers, name, namespace, namespaceIri, nativeElementCount, originalSources, preferredPrefix, previous, provenance, publications, publishedAt, publisher, publishers, revision, schemaVersion, title, version, extraProperties);
     }
 
     @Override
@@ -487,6 +503,7 @@ public class Publication {
             + ", nativeElementCount=" + getNativeElementCount()
             + ", originalSources=" + getOriginalSources()
             + ", preferredPrefix=" + getPreferredPrefix()
+            + ", previous=" + getPrevious()
             + ", provenance=" + getProvenance()
             + ", publications=" + getPublications()
             + ", publishedAt=" + getPublishedAt()
@@ -523,6 +540,7 @@ public class Publication {
             @JsonProperty("native_element_count") Long nativeElementCount,
             @JsonProperty(value = "original_sources", required = true) @JsonSetter(contentNulls = Nulls.FAIL) List<String> originalSources,
             @JsonProperty("preferred_prefix") String preferredPrefix,
+            @JsonProperty("previous") String previous,
             @JsonProperty("provenance") Provenance provenance,
             @JsonProperty("publications") @JsonSetter(contentNulls = Nulls.FAIL) List<Citation> publications,
             @JsonProperty(value = "published_at", required = true) Object publishedAt,
@@ -552,6 +570,7 @@ public class Publication {
         json$item.setNativeElementCount(nativeElementCount);
         json$item.setOriginalSources(originalSources);
         json$item.setPreferredPrefix(preferredPrefix);
+        json$item.setPrevious(previous);
         json$item.setProvenance(provenance);
         json$item.setPublications(publications);
         json$item.setPublishedAt(LinkMLJson.dateTime(publishedAt));

@@ -36,3 +36,46 @@ test("the latest version may itself be a revision", () => {
   const [group] = groupHits([hit("o", "1.0"), hit("o", "1.0-revision-2026-12-01", { original_version: "1.0" })]);
   assert.deepEqual(group!.versions.map((v) => v.version), ["1.0-revision-2026-12-01"]);
 });
+
+function versions(hits: SearchHit[]): string[] {
+  return groupHits(hits)[0]!.versions.map((v) => v.version);
+}
+
+test("versions follow previous, not their labels", () => {
+  assert.deepEqual(versions([hit("o", "10.0"), hit("o", "2.0", { previous: "10.0" })]), ["2.0", "10.0"]);
+});
+
+test("a revision keeps its version's place in the chain", () => {
+  assert.deepEqual(
+    versions([
+      hit("o", "1.0"),
+      hit("o", "2.0", { previous: "1.0" }),
+      hit("o", "1.0-revision-2026-12-01", { original_version: "1.0" }),
+      hit("o", "3.0", { previous: "2.0" }),
+    ]),
+    ["3.0", "2.0", "1.0-revision-2026-12-01"],
+  );
+});
+
+test("versions outside the chain come after it, the highest label first", () => {
+  assert.deepEqual(
+    versions([
+      hit("o", "9.0"),
+      hit("o", "1.0"),
+      hit("o", "a", { previous: "1.0" }),
+      hit("o", "5.0"),
+    ]),
+    ["a", "1.0", "9.0", "5.0"],
+  );
+});
+
+test("without previous, versions are in label order", () => {
+  assert.deepEqual(versions([hit("o", "2.0"), hit("o", "10.0"), hit("o", "1.0")]), ["10.0", "2.0", "1.0"]);
+});
+
+test("a loop of versions still lists each version once", () => {
+  assert.deepEqual(
+    versions([hit("o", "1.0", { previous: "2.0" }), hit("o", "2.0", { previous: "1.0" })]),
+    ["2.0", "1.0"],
+  );
+});
