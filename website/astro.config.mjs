@@ -7,6 +7,7 @@
 // `./mill ui.site` and `./mill ui.serve` build it as part of the whole site.
 import fs from 'node:fs';
 import { defineConfig } from 'astro/config';
+import sitemap from '@astrojs/sitemap';
 import starlight from '@astrojs/starlight';
 import starlightLinksValidator from 'starlight-links-validator';
 import starlightLlmsTxt from 'starlight-llms-txt';
@@ -35,6 +36,7 @@ const sidebar = [
     label: 'Reference',
     items: [
       'implementation-differences',
+      // Only shown in full on the metamodel pages, see src/routeData.ts
       {
         label: 'Metamodel reference',
         collapsed: true,
@@ -108,6 +110,8 @@ export default defineConfig({
   },
   integrations: [
     playgroundAssets,
+    // Replaces Starlight's own sitemap, to leave out the noindex metamodel element pages
+    sitemap({ filter: (page) => !/\/docs\/metamodel\/./.test(page) }),
     starlight({
       title: 'ohi LinkML',
       description: 'Documentation for ohi LinkML, a LinkML implementation for the JVM, browsers, Python and native code.',
@@ -132,6 +136,7 @@ export default defineConfig({
       ],
       editLink: { baseUrl: `${repoUrl}/edit/main/website/` },
       sidebar,
+      routeMiddleware: './src/routeData.ts',
       plugins: [
         starlightLinksValidator({
           // The generated metamodel pages link to each other with relative links, which the
