@@ -37,8 +37,8 @@ function byNewestVersion(a: SearchHit, b: SearchHit): number {
 /** Orders one hit per version newest first, along the publisher's `previous` chain.
  *
  * A chain starts at a version that no other version follows and goes back along `previous`. Versions
- * outside the chain come after it, as chains of their own. Starts that name a previous version go
- * first, because only versions published before the hub had `previous` lack it. Otherwise the
+ * outside the chain come after it, as chains of their own. Releases that name a previous version go
+ * first, because only the ones published before the hub had `previous` lack it. Otherwise the
  * highest label goes first. So with a hub that doesn't send `previous`, the order is by label. */
 function newestFirst(hits: SearchHit[]): SearchHit[] {
   const byVersion = new Map(hits.map((hit) => [revisedVersion(hit), hit]));
