@@ -59,7 +59,8 @@ editing project files or recovering from a failed command.
   pages when the right one may be missing. When the user names a well-known ontology, search for
   its short name (`prov-o`) or inspect a likely reference directly.
 - Inspect a candidate before downloading it. Check that it offers the format you need and that its
-  `licenses` suit the user's purpose.
+  licenses suit the user's purpose. `licensing` lists them with their texts, and the deprecated
+  `licenses` only their names.
 - When the user needs the publisher's exact definitions, prefer the `UPSTREAM` file.
 - Metadata only summarizes an ontology. To see what it defines, download a file and read it.
 - Without `--format`, `get` and `add` use the project's `default_format`, or `linkml-yaml`

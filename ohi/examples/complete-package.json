@@ -18,7 +18,8 @@
   "hub_version": "v0.2.0",
   "publisher": "Example Project",
   "licenses": [
-    "Apache-2.0"
+    "Apache-2.0",
+    "CC-BY-4.0"
   ],
   "namespace_iri": "https://example.org/sensors#",
   "preferred_prefix": "sensors",
@@ -85,7 +86,21 @@
     "reason": "Derived again with hub v0.2.0"
   },
   "license_files": [
-    "https://example.org/packages/sensors/1.0.0-revision-2026-12-01/LICENSE"
+    "https://example.org/packages/sensors/1.0.0-revision-2026-12-01/LICENSE",
+    "https://example.org/packages/sensors/1.0.0-revision-2026-12-01/NOTICE"
+  ],
+  "copyright_files": [
+    "https://example.org/packages/sensors/1.0.0-revision-2026-12-01/NOTICE"
+  ],
+  "licensing": [
+    {
+      "name": "Apache-2.0",
+      "url": "https://example.org/packages/sensors/1.0.0-revision-2026-12-01/LICENSE"
+    },
+    {
+      "name": "CC-BY-4.0",
+      "url": "https://example.org/packages/sensors/1.0.0-revision-2026-12-01/LICENSE"
+    }
   ],
   "previous": "0.9.0",
   "provenance": {
@@ -100,6 +115,11 @@
         "url": "https://example.org/packages/sensors/1.0.0-revision-2026-12-01/LICENSE",
         "commit": "0123456789abcdef0123456789abcdef01234567",
         "path": "LICENSE"
+      },
+      {
+        "url": "https://example.org/packages/sensors/1.0.0-revision-2026-12-01/NOTICE",
+        "commit": "0123456789abcdef0123456789abcdef01234567",
+        "path": "NOTICE"
       }
     ],
     "patched": [

@@ -62,8 +62,9 @@ version: "0.0.1"
 language: linkml
 syntax: yaml
 roots: [obograph.yaml]
-licenses: ["CC0-1.0"]
-licenseFiles: [LICENSE]
+licensing:
+  - name: CC0-1.0
+    file: LICENSE
 dependencies: []
 title: "Obographs LinkML model"
 description: "A schema for ontology graphs with nodes, edges and metadata."
@@ -98,9 +99,11 @@ Set `language` and `syntax` for the source file:
 | OWL | `owl` | `turtle` or `rdfxml` |
 | RDF Schema | `rdfs` | `turtle` |
 
-Use [SPDX identifiers](https://spdx.org/licenses/) in `licenses` where available. List full
-license texts in `licenseFiles` and separate copyright notices in `copyrightFiles`, using
-paths relative to the release folder.
+List each license in `licensing`, with its `name` and the `file` with its full text. Use
+[SPDX identifiers](https://spdx.org/licenses/) as names where available. Several licenses can
+share one file. `licensing` replaces the older `licenses` and `licenseFiles` lists, which are no
+longer accepted. List separate copyright notices in `copyrightFiles`. Paths are relative to the
+release folder.
 
 Pick the ontology's thematic areas in `domains` from the [domain list](https://api.ohi.dev/files/domains_v1.json),
 by their ids. Unlike `keywords`, which can be anything, a domain must be in the list. Unknown,

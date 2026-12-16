@@ -85,6 +85,7 @@ class PublicationsTest {
             assertEquals(declared(Agent.class), keys(complete.get(field).get(0)));
         }
         assertEquals(declared(Citation.class), keys(complete.get("publications").get(0)));
+        assertEquals(declared(License.class), keys(complete.get("licensing").get(0)));
         assertEquals(complete, json(decode(complete)));
     }
 
@@ -115,6 +116,36 @@ class PublicationsTest {
         assertEquals(Format.LINKML_YAML, publication.getArtifacts().get(1).getFormat());
         assertEquals(ArtifactOrigin.GENERATED, publication.getArtifacts().get(1).getOrigin());
         assertEquals(List.of("https://example.org/packages/units/2.0.0/"), bases(publication));
+    }
+
+    @Test
+    void mapsLicensesWithTheirFilesAndCopyrightFiles() {
+        Publication publication = decode(example("complete"));
+        String release = "https://example.org/packages/sensors/1.0.0-revision-2026-12-01";
+        List<License> licensing = publication.getLicensing();
+        assertEquals(List.of("Apache-2.0", "CC-BY-4.0"),
+                licensing.stream().map(License::getName).collect(Collectors.toList()));
+        assertEquals(List.of(release + "/LICENSE", release + "/LICENSE"),
+                licensing.stream().map(License::getUrl).collect(Collectors.toList()));
+        assertEquals(List.of(release + "/NOTICE"), publication.getCopyrightFiles());
+        assertEquals(List.of("Apache-2.0", "CC-BY-4.0"), publication.getLicenses());
+        assertEquals(List.of(release + "/LICENSE", release + "/NOTICE"), publication.getLicenseFiles());
+    }
+
+    @Test
+    void acceptsAPublicationWithoutLicensingAndCopyrightFiles() {
+        Publication publication = decode(data);
+        assertNull(publication.getLicensing());
+        assertNull(publication.getCopyrightFiles());
+        assertEquals(List.of("Apache-2.0"), publication.getLicenses());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"name", "url"})
+    void requiresLicenseNameAndUrl(String field) {
+        data = example("complete");
+        ((ObjectNode) data.withArray("licensing").get(0)).remove(field);
+        reject();
     }
 
     @Test

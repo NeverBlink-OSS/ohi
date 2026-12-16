@@ -37,6 +37,12 @@ classes:
       - maintainers
       - original_sources
       - publications
+    slot_usage:
+      licenses:
+        description: Deprecated, use `licensing`. The license names of `licensing`, as reported
+          names or standard identifiers such as Apache-2.0. Empty means no information supplied. The
+          list specifies neither AND nor OR combination semantics.
+        deprecated: Use licensing, which pairs each license with its text.
     attributes:
       schema_version:
         description: Metadata contract revision, independent of the ontology's version.
@@ -84,11 +90,29 @@ classes:
         range: RevisionInfo
         inlined: true
       license_files:
-        description: Links to files with the licensing/copyright text.
+        description: Deprecated, use `licensing` and `copyright_files`. Links to the license and
+          copyright files, both kinds in one list.
+        deprecated: Use licensing for the license texts and copyright_files for the copyright notices.
         range: uri
         multivalued: true
         notes:
           - Immutable api.ohi.dev link
+      copyright_files:
+        description: Links to files with copyright notices. License texts are in `licensing`. An
+          empty list means the publication has none.
+        range: uri
+        multivalued: true
+        notes:
+          - Immutable api.ohi.dev link
+      licensing:
+        description: The licenses of the publication, each with the file with its full text.
+          The list specifies neither AND nor OR combination semantics.
+        comments:
+          - "`licenses` names the same licenses."
+        range: License
+        multivalued: true
+        inlined: true
+        inlined_as_list: true
       provenance:
         description: Provenance information about this Publication, if it has any
         range: Provenance
@@ -227,6 +251,22 @@ classes:
         description: Tool that was used for the conversion
         range: string
         required: true
+
+  License:
+    description: A license and the file with its full text.
+    extra_slots:
+      allowed: true
+    attributes:
+      name:
+        description: Reported license name or standard identifier such as Apache-2.0.
+        range: string
+        required: true
+        pattern: ^[\s\S]*\S
+    slots:
+      - url
+    slot_usage:
+      url:
+        description: Permanent absolute download URL of the file with the license text.
 
   RevisionInfo:
     description: Information about the revision

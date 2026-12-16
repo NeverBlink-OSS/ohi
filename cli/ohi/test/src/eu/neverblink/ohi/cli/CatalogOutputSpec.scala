@@ -9,6 +9,7 @@ import eu.neverblink.ohi.model.generated.{
   Format,
   GeneratedFile,
   IndexFile,
+  License,
   PatchedFile,
   Provenance,
   RemoteFile,
@@ -188,6 +189,47 @@ class CatalogOutputSpec extends AnyWordSpec, Matchers {
            |  Authors:""".stripMargin,
       )
       output should include(s"  License: MIT\n  License files: ${release}LICENSE\n")
+    }
+
+    "show the license files from licensing, and the copyright files apart" in {
+      val release = "https://example.org/release/1/"
+      val output = CatalogOutput.publication(
+        publication.copy(
+          licenses = Seq("MIT", "CC0-1.0"),
+          licenseFiles = Seq("LICENSE", "LICENSE-CC0", "NOTICE").map(file => Uri(release + file)),
+          // Two licenses share a file, and one license has two files
+          licensing = Seq(
+            License(name = "MIT", url = Uri(release + "LICENSE")),
+            License(name = "CC0-1.0", url = Uri(release + "LICENSE")),
+            License(name = "CC0-1.0", url = Uri(release + "LICENSE-CC0")),
+          ),
+          copyrightFiles = Seq(Uri(release + "NOTICE")),
+        ),
+        json = false,
+      )
+      output should include(
+        s"""  License: MIT, CC0-1.0
+           |  License files: ${release}LICENSE, ${release}LICENSE-CC0
+           |  Copyright files: ${release}NOTICE
+           |  Keywords:""".stripMargin,
+      )
+    }
+
+    "show licenses and license_files of a publication without licensing" in {
+      val release = "https://example.org/release/1/"
+      val output = CatalogOutput.publication(
+        publication.copy(
+          licenses = Seq("MIT", "CC0-1.0"),
+          licenseFiles = Seq(Uri(release + "LICENSE"), Uri(release + "NOTICE")),
+        ),
+        json = false,
+      )
+      output should include(
+        s"""  License: MIT, CC0-1.0
+           |  License files: ${release}LICENSE, ${release}NOTICE
+           |  Keywords:""".stripMargin,
+      )
+      output should not include "Copyright files:"
     }
 
     "leave out the provenance when it lists no files" in {

@@ -10,7 +10,7 @@ import unittest
 from datetime import datetime, timezone
 from pathlib import Path
 
-from ohi.generated import Agent, Artifact, Citation, Dependency, Publication
+from ohi.generated import Agent, Artifact, Citation, Dependency, License, Publication
 from ohi.publication import decode_publication
 
 
@@ -46,6 +46,7 @@ class PublicationTests(unittest.TestCase):
         for field in ("authors", "publishers", "contributors", "maintainers"):
             self.assertEqual(set(complete[field][0]), set(Agent.model_fields))
         self.assertEqual(set(complete["publications"][0]), set(Citation.model_fields))
+        self.assertEqual(set(complete["licensing"][0]), set(License.model_fields))
         self.assertEqual(dumped(decode(complete)), complete)
 
     def test_maps_publication_fields(self):
@@ -78,6 +79,28 @@ class PublicationTests(unittest.TestCase):
         )
         self.assertEqual([d.base_url for d in publication.dependencies],
                          ["https://example.org/packages/units/2.0.0/"])
+
+    def test_maps_licenses_with_their_files_and_copyright_files(self):
+        publication = decode(example("complete"))
+        release = "https://example.org/packages/sensors/1.0.0-revision-2026-12-01"
+        self.assertEqual([(license.name, license.url) for license in publication.licensing],
+                         [("Apache-2.0", f"{release}/LICENSE"), ("CC-BY-4.0", f"{release}/LICENSE")])
+        self.assertEqual(publication.copyright_files, [f"{release}/NOTICE"])
+        self.assertEqual(publication.licenses, ["Apache-2.0", "CC-BY-4.0"])
+        self.assertEqual(publication.license_files, [f"{release}/LICENSE", f"{release}/NOTICE"])
+
+    def test_accepts_a_publication_without_licensing_and_copyright_files(self):
+        publication = decode(self.data)
+        self.assertIsNone(publication.licensing)
+        self.assertIsNone(publication.copyright_files)
+        self.assertEqual(publication.licenses, ["Apache-2.0"])
+
+    def test_requires_license_name_and_url(self):
+        for field in ("name", "url"):
+            with self.subTest(field=field):
+                self.data = example("complete")
+                del self.data["licensing"][0][field]
+                self.reject()
 
     def test_accepts_no_dependencies(self):
         publication = decode(example("units"))

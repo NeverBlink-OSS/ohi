@@ -404,6 +404,10 @@ illustrated by the synthetic
 Check the publication's licenses and each artifact's format and loading roots. Verify downloaded
 bytes against its `size_bytes` and `sha256` if needed. `get` does not perform that check.
 
+`licensing` lists each license with the URL of its text, and `copyright_files` the copyright
+notices. They replace `licenses` and `license_files`, which are deprecated. A publication without
+`licensing` has only the deprecated fields.
+
 ## Failures
 
 Catalog failures raise `CatalogException`. Lock validation and file failures raise `LockException`.

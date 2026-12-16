@@ -67,9 +67,9 @@ pub use lock::{decode_lock, encode_lock, read_lock, write_lock, LockException};
 pub use model::{
     Agent, Artifact, ArtifactOrigin, ArtifactSelection, ArtifactSelectionOrSubtype, CatalogConfig, CatalogError,
     CatalogErrorCode, CatalogOperation, Citation, Dependency, Domain, DomainGroup, DomainList, FacetCount,
-    FacetValueCount, File, FileOrSubtype, Format, GeneratedFile, IndexFile, JsonValue, Lock, LockError, LockErrorCode,
-    LockOperation, LockedFile, PatchedFile, Provenance, Publication, RemoteFile, RevisionInfo, SearchHit,
-    SearchRequest, SearchResult,
+    FacetValueCount, File, FileOrSubtype, Format, GeneratedFile, IndexFile, JsonValue, License, Lock, LockError,
+    LockErrorCode, LockOperation, LockedFile, PatchedFile, Provenance, Publication, RemoteFile, RevisionInfo,
+    SearchHit, SearchRequest, SearchResult,
 };
 pub use pages::{ohi_release_page, Release};
 pub use publication::{decode_publication, InvalidMetadata};

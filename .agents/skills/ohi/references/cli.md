@@ -20,9 +20,9 @@ error.
 selects the latest version. For a release URL, check that the returned `base_url` equals it before
 choosing a file.
 
-Before selecting a file, check its `format`, `origin` and `roots`, and the release's `licenses`.
-A format combines a language and a syntax, such as `owl-turtle`. Retrieve the file to read its
-definitions.
+Before selecting a file, check its `format`, `origin` and `roots`, and the release's `licensing`.
+Releases without `licensing` have the license names in `licenses`. A format combines a language and
+a syntax, such as `owl-turtle`. Retrieve the file to read its definitions.
 
 ohi serves files that were prepared when the release was published. To convert local edits, use
 `ohi linkml`. A conversion can leave out constraints that its target format cannot express.
