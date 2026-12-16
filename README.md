@@ -1,6 +1,9 @@
 <div align="center">
 
-<img alt="ohi.dev" src="./ohi/docs/src/assets/ohi-logo-readme.webp" width="400">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./ohi/docs/src/assets/ohi-logo-dark.svg">
+  <img alt="ohi.dev" src="./ohi/docs/src/assets/ohi-logo.svg" width="400">
+</picture>
 
 <br>
 <br>
@@ -28,9 +31,9 @@ ohi helps you find, download and manage ontologies. **ohi LinkML** helps you wri
 [LinkML](https://linkml.ohi.dev/) schemas. Both ship as one native binary for Linux, macOS and Windows,
 with libraries for Python, JavaScript/TypeScript, Rust, C/C++ and the JVM.
 
-- 📚 **1000+ ontologies** in one catalog at [ohi.dev](https://ohi.dev), searchable by name, prefix or IRI
-- 🧩 **Dependencies included:** ohi downloads the ontologies your ontology builds on
+- 📚 **1000+ ontologies** in one catalog at [ohi.dev](https://ohi.dev)
 - 🔄 **Many formats:** OWL, RDFS, SHACL, LinkML, Apache Ossie and Neo4j ontology models
+- 🧩 **Dependencies included:** ohi downloads the ontologies your ontology builds on
 - 🛠️ **LinkML converters** to JSON Schema, SHACL, OWL, RDFS, JSON-LD, Pydantic, TypeScript, Java, Scala, Rust, GraphQL, Frictionless, Markdown, Mermaid, Apache Ossie and Neo4j, and from OWL, Apache Ossie and Neo4j
 - 📦 **Libraries** for [Python, JavaScript/TypeScript, Java and other JVM languages, Rust, and C/C++](#libraries)
 - 🤖 **Ready for AI agents:** a [plugin](.agents/README.md) for Claude Code and Codex, plus [llms.txt](https://ohi.dev/llms.txt)
@@ -48,9 +51,8 @@ For more, see the [documentation](https://ohi.dev/docs/).
 5. [Community integrations](#community-integrations)
 6. [Contributing](#contributing)
 7. [Support & contacts](#support--contacts)
-8. [Show your support](#show-your-support)
-9. [FAQ](#faq)
-10. [License](#license)
+8. [FAQ](#faq)
+9. [License](#license)
 
 ## Install
 
@@ -87,7 +89,7 @@ ohi search foaf
 ohi get foaf/foaf --format owl-turtle
 ```
 
-Leaving out the version gets the latest one. To get an exact version, add it: `foaf/foaf@2014-01-14`.
+If you don't specify the version, you'll get the latest one. To get an exact version, add it: `foaf/foaf@2014-01-14`.
 
 Or record the ontologies your project depends on, so anyone can download the same files later:
 
@@ -188,32 +190,8 @@ or [contribute it](https://ohi.dev/docs/guides/contributing-ontologies/) to the
 - 🐛 Found a bug or want a feature? Check the [existing issues](https://github.com/NeverBlink-OSS/ohi/issues) or [open a new one](https://github.com/NeverBlink-OSS/ohi/issues/new/choose).
 - ✉️ Anything else? Email us at [contact@neverblink.eu](mailto:contact@neverblink.eu).
 
-## Show your support
-
 > [!NOTE]
 > ⭐ If you like ohi, consider [giving it a star](https://github.com/NeverBlink-OSS/ohi) – it helps others find the project!
-
-If you're using ohi, consider adding the ohi badge to your project's `README.md`:
-
-[![ohi](https://img.shields.io/badge/ontologies-ohi.dev-FFCA28?style=flat-square)](https://ohi.dev)
-
-```markdown
-[![ohi](https://img.shields.io/badge/ontologies-ohi.dev-FFCA28?style=flat-square)](https://ohi.dev)
-```
-
-...or `README.rst`:
-
-```rst
-.. image:: https://img.shields.io/badge/ontologies-ohi.dev-FFCA28?style=flat-square
-    :target: https://ohi.dev
-    :alt: ohi
-```
-
-...or, as HTML:
-
-```html
-<a href="https://ohi.dev"><img src="https://img.shields.io/badge/ontologies-ohi.dev-FFCA28?style=flat-square" alt="ohi"></a>
-```
 
 ## FAQ
 
