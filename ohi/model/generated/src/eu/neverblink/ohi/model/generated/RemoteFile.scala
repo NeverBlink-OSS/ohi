@@ -9,6 +9,9 @@ import eu.neverblink.linkml.runtime.*
   *
   * @param from
   *   The URI that was queried for the file
+  * @param retrievalTime
+  *   Time the file was fetched from the remote source. Backend emits UTC date-time text with Z.
+  *   Consumers accept timezone-bearing RFC 3339 text.
   * @param url
   *   Permanent absolute download URL of an immutable ontology file.
   * @see
@@ -17,6 +20,8 @@ import eu.neverblink.linkml.runtime.*
 @extraSlotsAllowed
 final case class RemoteFile(
     from: Uri,
+    @named("retrieval_time")
+    retrievalTime: Option[LinkmlDateTime] = None,
     url: Uri,
 ) extends File {
 

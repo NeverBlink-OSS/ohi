@@ -430,6 +430,8 @@ class RemoteFile(File):
 
     from_: str = Field(alias="from")
     """The URI that was queried for the file"""
+    retrieval_time: JsonDateTime | None = None
+    """Time the file was fetched from the remote source. Backend emits UTC date-time text with Z. Consumers accept timezone-bearing RFC 3339 text."""
     url: str
     """Permanent absolute download URL of an immutable ontology file."""
 

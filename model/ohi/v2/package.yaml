@@ -170,6 +170,10 @@ classes:
         description: The URI that was queried for the file
         range: uri
         required: true
+      retrieval_time:
+        description: Time the file was fetched from the remote source. Backend emits UTC date-time text
+          with Z. Consumers accept timezone-bearing RFC 3339 text.
+        range: datetime
 
   IndexFile:
     description: File that was fetched from the ohi-index repository directly

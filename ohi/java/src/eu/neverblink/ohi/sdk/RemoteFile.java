@@ -6,10 +6,12 @@ import com.fasterxml.jackson.annotation.JsonAnyGetter;
 import com.fasterxml.jackson.annotation.JsonAnySetter;
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonGetter;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 
+import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -20,10 +22,12 @@ import java.util.Objects;
     isGetterVisibility = JsonAutoDetect.Visibility.NONE,
     setterVisibility = JsonAutoDetect.Visibility.NONE)
 @JsonInclude(JsonInclude.Include.NON_NULL)
-@JsonPropertyOrder({"from", "url"})
+@JsonPropertyOrder({"from", "retrieval_time", "url"})
 public class RemoteFile extends File {
     @JsonProperty("from")
     private String from;
+
+    private OffsetDateTime retrievalTime;
 
     private final Map<String, Object> extraProperties = new LinkedHashMap<>();
 
@@ -34,6 +38,17 @@ public class RemoteFile extends File {
 
     public void setFrom(String from) {
         this.from = from;
+    }
+
+    /**
+     * Time the file was fetched from the remote source. Backend emits UTC date-time text with Z. Consumers accept timezone-bearing RFC 3339 text.
+     */
+    public OffsetDateTime getRetrievalTime() {
+        return retrievalTime;
+    }
+
+    public void setRetrievalTime(OffsetDateTime retrievalTime) {
+        this.retrievalTime = retrievalTime;
     }
 
     /** The properties beyond the ones in the schema, by key. */
@@ -51,18 +66,20 @@ public class RemoteFile extends File {
         }
         RemoteFile other = (RemoteFile) o;
         return Objects.equals(from, other.from)
+            && Objects.equals(retrievalTime, other.retrievalTime)
             && Objects.equals(extraProperties, other.extraProperties);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(super.hashCode(), from, extraProperties);
+        return Objects.hash(super.hashCode(), from, retrievalTime, extraProperties);
     }
 
     @Override
     public String toString() {
         return "RemoteFile{"
             + "from=" + getFrom()
+            + ", retrievalTime=" + getRetrievalTime()
             + ", url=" + getUrl()
             + ", extraProperties=" + getExtraProperties()
             + "}";
@@ -73,11 +90,18 @@ public class RemoteFile extends File {
     @JsonCreator
     private static RemoteFile json$create(
             @JsonProperty(value = "from", required = true) String from,
+            @JsonProperty("retrieval_time") Object retrievalTime,
             @JsonProperty(value = "url", required = true) String url) {
         RemoteFile json$item = new RemoteFile();
         json$item.setFrom(from);
+        json$item.setRetrievalTime(LinkMLJson.dateTime(retrievalTime));
         json$item.setUrl(url);
         return json$item;
+    }
+
+    @JsonGetter("retrieval_time")
+    private Object json$retrievalTime() {
+        return LinkMLJson.jsonDateTime(retrievalTime);
     }
 
     @Override
