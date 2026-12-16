@@ -26,7 +26,10 @@ public enum Format {
     SHACL_TURTLE("shacl-turtle"),
 
     /** Neo4j ontology model in YAML syntax. */
-    NEO4J_YAML("neo4j-yaml");
+    NEO4J_YAML("neo4j-yaml"),
+
+    /** Open Knowledge Format (OKF) bundle in a zip archive. */
+    OKF_ZIP("okf-zip");
 
     private final String value;
 

@@ -190,3 +190,5 @@ enums:
         description: SHACL shapes in Turtle syntax.
       neo4j-yaml:
         description: Neo4j ontology model in YAML syntax.
+      okf-zip:
+        description: Open Knowledge Format (OKF) bundle in a zip archive.

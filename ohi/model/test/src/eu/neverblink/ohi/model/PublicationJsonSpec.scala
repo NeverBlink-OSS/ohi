@@ -208,6 +208,7 @@ class PublicationJsonSpec extends AnyWordSpec, Matchers {
         "ossie-yaml" -> Format.OssieYaml,
         "shacl-turtle" -> Format.ShaclTurtle,
         "neo4j-yaml" -> Format.Neo4jYaml,
+        "okf-zip" -> Format.OkfZip,
       )
     ) {
       s"map format $label" in {

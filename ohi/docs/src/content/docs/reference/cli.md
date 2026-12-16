@@ -44,6 +44,7 @@ specific format:
 | `ossie-yaml` | Apache Ossie | YAML | `.ossie.yaml` |
 | `shacl-turtle` | SHACL | Turtle | `.shacl.ttl` |
 | `neo4j-yaml` | Neo4j ontology | YAML | `.neo4j.yaml` |
+| `okf-zip` | [Open Knowledge Format](https://okf.md/) bundle | Markdown in a zip archive | `.okf.zip` |
 
 The release must provide exactly one file in the requested format. ohi does not search older
 releases when a format is unavailable.
