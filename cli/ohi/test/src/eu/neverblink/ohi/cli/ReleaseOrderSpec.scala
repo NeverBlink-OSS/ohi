@@ -58,6 +58,25 @@ class ReleaseOrderSpec extends AnyWordSpec, Matchers {
       versions(releases, latest = Some("b")) shouldBe Seq("b", "a", "old", "older")
     }
 
+    "list a branch of the chain as a chain of its own, the newest published first" in {
+      val releases = Seq(
+        release("a", day = 1),
+        release("b", previous = Some("a"), day = 2),
+        release("c", previous = Some("a"), day = 3),
+      )
+      versions(releases) shouldBe Seq("c", "a", "b")
+    }
+
+    "take previous from a revision when the release it revises has none" in {
+      val releases = Seq(
+        release("1.0", day = 1),
+        release("0.5", day = 2),
+        release("2.0", day = 3),
+        release("2.0-revision-a", previous = Some("1.0"), original = Some("2.0"), day = 4),
+      )
+      versions(releases) shouldBe Seq("2.0-revision-a", "2.0", "1.0", "0.5")
+    }
+
     "start at the latest version" in {
       val releases = Seq(release("x", day = 5), release("y", day = 1))
       versions(releases, latest = Some("y")) shouldBe Seq("y", "x")
