@@ -7,6 +7,7 @@
 // `./mill ui.site` and `./mill ui.serve` build it as part of the whole site.
 import fs from 'node:fs';
 import { defineConfig } from 'astro/config';
+import sitemap from '@astrojs/sitemap';
 import starlight from '@astrojs/starlight';
 import starlightLinksValidator from 'starlight-links-validator';
 import starlightLlmsTxt from 'starlight-llms-txt';
@@ -35,18 +36,9 @@ const sidebar = [
     label: 'Reference',
     items: [
       'implementation-differences',
-      {
-        label: 'Metamodel reference',
-        collapsed: true,
-        items: [
-          { label: 'Overview', slug: 'metamodel' },
-          ...['classes', 'slots', 'enums', 'types', 'subsets'].map((kind) => ({
-            label: kind[0].toUpperCase() + kind.slice(1),
-            collapsed: true,
-            items: [{ autogenerate: { directory: `metamodel/${kind}` } }],
-          })),
-        ],
-      },
+      // Only the overview, which links to the page about each element. Listing all of them here
+      // would put hundreds of links on every page.
+      { label: 'Metamodel reference', slug: 'metamodel' },
       'benchmarks',
     ],
   },
@@ -66,7 +58,7 @@ const pages = fs
  */
 const entries = (items) => items.flatMap((item) => (item.items ? entries(item.items) : [item]));
 const inSidebar = new Set(['index', ...entries(sidebar)]);
-// The metamodel pages are generated, and the sidebar lists their folders
+// The metamodel pages are generated, and the metamodel overview in the sidebar links to them
 const missing = pages.filter((page) => !inSidebar.has(page) && !page.startsWith('metamodel'));
 if (missing.length > 0) {
   throw new Error(`Add these pages to the sidebar in website/astro.config.mjs: ${missing.join(', ')}`);
@@ -108,6 +100,10 @@ export default defineConfig({
   },
   integrations: [
     playgroundAssets,
+    // Starlight adds this sitemap itself unless it's already here. It's here to leave out the pages
+    // about single metamodel elements, which ask search engines not to list them (see
+    // generator/optionsgen/.../MetamodelDocs.scala). The metamodel overview stays in.
+    sitemap({ filter: (page) => !/\/docs\/metamodel\/./.test(page) }),
     starlight({
       title: 'ohi LinkML',
       description: 'Documentation for ohi LinkML, a LinkML implementation for the JVM, browsers, Python and native code.',
