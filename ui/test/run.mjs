@@ -11,6 +11,7 @@ const TESTS = [
   "test/markdown-mode.test.ts",
   "test/ohi-versions.test.ts",
   "test/paths.test.ts",
+  "test/robots.test.ts",
   "test/targets.test.ts",
 ];
 const OUT = "dist/test";

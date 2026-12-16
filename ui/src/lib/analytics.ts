@@ -1,5 +1,5 @@
 /** Query parameters Plausible reads for its sources and campaigns. */
-const CAMPAIGN_PARAMS = /^(utm_[a-z]+|ref|source)$/;
+export const CAMPAIGN_PARAMS = /^(utm_[a-z]+|ref|source)$/;
 
 /**
  * The address of a page as it is reported to Plausible: without the fragment, and with only the
