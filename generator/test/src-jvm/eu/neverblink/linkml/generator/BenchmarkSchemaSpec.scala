@@ -277,7 +277,7 @@ object BenchmarkSchemaSpec {
       .map(os.Path(_, os.pwd))
       .getOrElse(repoRoot / os.up / "linkml-benchmark-schemas")
 
-  private val datasets: Seq[os.Path] =
+  val datasets: Seq[os.Path] =
     if os.exists(modelsDir) && os.isDir(modelsDir) then
       os.list(modelsDir)
         .filter(os.isDir)

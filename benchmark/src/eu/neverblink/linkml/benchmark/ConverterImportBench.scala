@@ -2,6 +2,8 @@ package eu.neverblink.linkml.benchmark
 
 import eu.neverblink.linkml.generator.neo4j.{Neo4jOntologyGenerator, Neo4jOntologyImporter}
 import eu.neverblink.linkml.generator.ossie.{OssieGenerator, OssieImporter}
+import eu.neverblink.linkml.generator.owl.{OwlGenerator, OwlImporter}
+import eu.neverblink.linkml.generator.shacl.{ShaclGenerator, ShaclImporter}
 import eu.neverblink.linkml.metamodel.SchemaDefinition
 import eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}
 import org.openjdk.jmh.annotations.{Benchmark, Param, Setup}
@@ -20,6 +22,8 @@ class ConverterImportBench extends CommonParams {
 
   private var ossie: Array[Byte] = uninitialized
   private var neo4j: Array[Byte] = uninitialized
+  private var shacl: Array[Byte] = uninitialized
+  private var owl: Array[Byte] = uninitialized
 
   @Setup
   def setup(): Unit = {
@@ -29,6 +33,8 @@ class ConverterImportBench extends CommonParams {
     given SchemaView = SchemaIssues.orThrow(SchemaView.loadSchemaViewFromString(yaml))
     ossie = OssieGenerator().serialize().getBytes(UTF_8)
     neo4j = Neo4jOntologyGenerator().serialize().getBytes(UTF_8)
+    shacl = ShaclGenerator().serialize().getBytes(UTF_8)
+    owl = OwlGenerator().serialize().getBytes(UTF_8)
   }
 
   @Benchmark
@@ -38,4 +44,12 @@ class ConverterImportBench extends CommonParams {
   @Benchmark
   def neo4jOntologySchemaFromYaml: SchemaDefinition =
     Neo4jOntologyImporter().importSchema(ByteArrayInputStream(neo4j))
+
+  @Benchmark
+  def owlSchemaFromTurtle: SchemaDefinition =
+    OwlImporter().importSchema(ByteArrayInputStream(owl))
+
+  @Benchmark
+  def shaclSchemaFromTurtle: SchemaDefinition =
+    ShaclImporter().importSchema(ByteArrayInputStream(shacl))
 }

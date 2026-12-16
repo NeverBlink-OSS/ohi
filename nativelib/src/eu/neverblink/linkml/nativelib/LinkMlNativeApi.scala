@@ -17,7 +17,7 @@ import eu.neverblink.linkml.generator.rdfs.RdfsGenerator
 import eu.neverblink.linkml.generator.scala.ScalaGenerator
 import eu.neverblink.linkml.generator.javagen.JavaGenerator
 import eu.neverblink.linkml.generator.rust.RustGenerator
-import eu.neverblink.linkml.generator.shacl.ShaclGenerator
+import eu.neverblink.linkml.generator.shacl.{ShaclGenerator, ShaclImporter}
 import eu.neverblink.linkml.generator.stats.StatsGenerator
 import eu.neverblink.linkml.generator.translation.TranslationGenerator
 import eu.neverblink.linkml.generator.SchemaImporter
@@ -154,6 +154,10 @@ object LinkMlNativeApi {
   /** Import a Neo4j Ontology Graph Specification model and load the LinkML schema it describes. */
   def loadNeo4jOntology(model: String, optionsJson: String): Loaded =
     loadImported(Neo4jOntologyImporter(), model, Options.loadNeo4jOntology(optionsJson))
+
+  /** Import SHACL shapes, in Turtle or N-Triples, and load the LinkML schema they describe. */
+  def loadShacl(shapes: String, optionsJson: String): Loaded =
+    loadImported(ShaclImporter(), shapes, Options.loadShacl(optionsJson))
 
   /** The schema as it was loaded, without its imports merged in, as YAML or JSON depending on the
     * `format` option.

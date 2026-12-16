@@ -5,12 +5,14 @@ import eu.neverblink.linkml.cli.options.{
   FromNeo4jOntologyCliOptions,
   FromOssieCliOptions,
   FromOwlCliOptions,
+  FromShaclCliOptions,
 }
 import eu.neverblink.linkml.generator.ImportWarnings
 import eu.neverblink.linkml.generator.importwarnings.{Codec, ImportReport}
 import eu.neverblink.linkml.generator.neo4j.Neo4jOntologyImporter
 import eu.neverblink.linkml.generator.ossie.OssieImporter
 import eu.neverblink.linkml.generator.owl.OwlImporter
+import eu.neverblink.linkml.generator.shacl.ShaclImporter
 
 import java.io.{InputStream, OutputStream}
 import scala.util.control.NonFatal
@@ -185,6 +187,43 @@ object FromOwl extends From[FromOwlOptions] {
     val importerOptions =
       try options.importer.toOptions
       catch { case e: IllegalArgumentException => err(e.getMessage) }
+    val result = importer.importWithWarnings(in, importerOptions)
+    notImported(result.report, options.listNotImported, options.importReport)
+    out =>
+      importer.writeSchema(result.schema, out, importerOptions.format, importerOptions.fullUris)
+  }
+}
+
+// SHACL
+
+@HelpMessage(
+  "Convert SHACL shapes\n" +
+    "The result is a LinkML schema. The input is read as Turtle or N-Triples.",
+)
+@ArgsName("<input-file>")
+final case class FromShaclOptions(
+    @Recurse
+    common: FromOptions,
+    @Recurse
+    importer: FromShaclCliOptions = FromShaclCliOptions(),
+    @HelpMessage("List what could not be imported, on stderr. Default: false")
+    listNotImported: Boolean = false,
+    @HelpMessage(
+      "Write what could not be imported to this file, as an ImportReport " +
+        "(model/import-warnings.yaml) in JSON, with one entry for each thing.",
+    )
+    importReport: Option[String] = None,
+) extends HasFromOptions
+
+object FromShacl extends From[FromShaclOptions] {
+  override protected def formatName: String = "shacl"
+
+  override protected def convert(
+      options: FromShaclOptions,
+      in: InputStream,
+  ): OutputStream => Unit = {
+    val importer = ShaclImporter()
+    val importerOptions = options.importer.toOptions
     val result = importer.importWithWarnings(in, importerOptions)
     notImported(result.report, options.listNotImported, options.importReport)
     out =>

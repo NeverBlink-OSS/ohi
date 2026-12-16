@@ -1,0 +1,77 @@
+PREFIX prov: <http://www.w3.org/ns/prov#>
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX sh: <http://www.w3.org/ns/shacl#>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+
+prov:Entity a sh:NodeShape ;
+  rdfs:comment "A physical, digital, conceptual, or other kind of thing with some fixed aspects; entities may be real or imaginary." ;
+  sh:closed true ;
+  sh:ignoredProperties ( rdf:type ) ;
+  sh:property prov:Entity-id , prov:Entity-wasGeneratedBy , prov:Entity-wasAttributedTo ;
+  sh:targetClass prov:Entity .
+
+prov:Entity-id sh:minCount 1 ;
+  sh:maxCount 1 ;
+  sh:path prov:id ;
+  sh:datatype xsd:string ;
+  sh:nodeKind sh:Literal .
+
+prov:Entity-wasGeneratedBy sh:maxCount 1 ;
+  sh:path prov:wasGeneratedBy ;
+  sh:class prov:Activity ;
+  sh:nodeKind sh:BlankNodeOrIRI .
+
+prov:Entity-wasAttributedTo sh:maxCount 1 ;
+  sh:path prov:wasAttributedTo ;
+  sh:class prov:Agent ;
+  sh:nodeKind sh:BlankNodeOrIRI .
+
+prov:Activity a sh:NodeShape ;
+  rdfs:comment "Something that occurs over a period of time and acts upon or with entities." ;
+  sh:closed true ;
+  sh:ignoredProperties ( rdf:type ) ;
+  sh:property prov:Activity-id , prov:Activity-startedAtTime , prov:Activity-endedAtTime , prov:Activity-used , prov:Activity-wasAssociatedWith ;
+  sh:targetClass prov:Activity .
+
+prov:Activity-id sh:minCount 1 ;
+  sh:maxCount 1 ;
+  sh:path prov:id ;
+  sh:datatype xsd:string ;
+  sh:nodeKind sh:Literal .
+
+prov:Activity-startedAtTime sh:maxCount 1 ;
+  sh:path prov:startedAtTime ;
+  sh:datatype xsd:dateTime ;
+  sh:nodeKind sh:Literal .
+
+prov:Activity-endedAtTime sh:maxCount 1 ;
+  sh:path prov:endedAtTime ;
+  sh:datatype xsd:dateTime ;
+  sh:nodeKind sh:Literal .
+
+prov:Activity-used sh:path prov:used ;
+  sh:class prov:Entity ;
+  sh:nodeKind sh:BlankNodeOrIRI .
+
+prov:Activity-wasAssociatedWith sh:path prov:wasAssociatedWith ;
+  sh:class prov:Agent ;
+  sh:nodeKind sh:BlankNodeOrIRI .
+
+prov:Agent a sh:NodeShape ;
+  rdfs:comment "Something that bears some form of responsibility for an activity taking place, for the existence of an entity, or for another agent's activity." ;
+  sh:closed true ;
+  sh:ignoredProperties ( rdf:type ) ;
+  sh:property prov:Agent-id , prov:Agent-actedOnBehalfOf ;
+  sh:targetClass prov:Agent .
+
+prov:Agent-id sh:minCount 1 ;
+  sh:maxCount 1 ;
+  sh:path prov:id ;
+  sh:datatype xsd:string ;
+  sh:nodeKind sh:Literal .
+
+prov:Agent-actedOnBehalfOf sh:maxCount 1 ;
+  sh:path prov:actedOnBehalfOf ;
+  sh:class prov:Agent ;
+  sh:nodeKind sh:BlankNodeOrIRI .

@@ -121,6 +121,8 @@ long long linkml_load_owl(const char *ontology, const char *options, char **not_
                           char **report, char **error);
 long long linkml_load_neo4j_ontology(const char *model, const char *options, char **not_imported,
                                      char **report, char **error);
+long long linkml_load_shacl(const char *shapes, const char *options, char **not_imported,
+                            char **report, char **error);
 
 /* Release anything the library returned. NULL-safe. */
 void linkml_free(char *buffer);

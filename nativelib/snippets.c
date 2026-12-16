@@ -150,6 +150,27 @@ static void from_owl(void) {
     free(document);
 }
 
+static void from_shacl(void) {
+    char *document = read_file("prov-o.shacl.ttl");
+    /* document is the text of prov-o.shacl.ttl. */
+    char *not_imported = NULL, *report = NULL, *error = NULL;
+    long long schema = linkml_load_shacl(
+        document,
+        "{\"schema_id\": \"https://example.org/prov\"}",
+        &not_imported,
+        &report,
+        &error
+    );
+    char *output = linkml_serialize(schema, NULL, &error);
+    check("from_shacl", output, error);
+    linkml_free(output);
+    linkml_free(not_imported);
+    linkml_free(report);
+    linkml_free(error);
+    linkml_close(schema);
+    free(document);
+}
+
 static void graphql(void) {
     char *report = NULL, *error = NULL;
     long long schema =
@@ -413,6 +434,7 @@ int main(void) {
     from_neo4j_ontology();
     from_ossie();
     from_owl();
+    from_shacl();
     graphql();
     java();
     json_schema();

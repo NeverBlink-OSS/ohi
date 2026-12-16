@@ -30,7 +30,7 @@ import scala.runtime.IntRef
   * @param allTerms
   *   Every IRI that may need a prefix.
   */
-private[owl] final class OwlImportNames(
+private[generator] final class OwlImportNames(
     ontology: Ontology,
     config: OwlImportConfig,
     ownTerms: collection.Seq[String],
@@ -363,7 +363,7 @@ private[owl] final class OwlImportNames(
     }
 }
 
-private[owl] object OwlImportNames {
+private[generator] object OwlImportNames {
 
   /** Kinds of element for naming. Classes, enums and types share a namespace. */
   enum NameGroup:

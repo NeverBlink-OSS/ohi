@@ -125,10 +125,11 @@ The functions of `LinkML`:
 | `loadFromOssie(document, options?)`                                          | `LoadResult`             | load the LinkML schema of an Apache Ossie ontology; `{ view?, report, notImported }` |
 | `loadFromOwl(document, options?)`                                            | `LoadResult`             | load the LinkML schema of an OWL ontology in Turtle or N-Triples (see the OWL guide) |
 | `loadFromNeo4jOntology(document, options?)`                                  | `LoadResult`             | load the LinkML schema of a Neo4j Ontology Graph Specification model, YAML or JSON |
+| `loadFromShacl(document, options?)`                                          | `LoadResult`             | load the LinkML schema of SHACL shapes in Turtle or N-Triples                  |
 | `fromOssie(document, options?)`                                              | `ImportResult`           | deprecated: use `loadFromOssie` and `serialize`                                |
 | `fromOwl(document, options?)`                                                | `ImportResult`           | deprecated: use `loadFromOwl` and `serialize`                                  |
 
-The loaders, `loadFromOssie`, `loadFromOwl` and `loadFromNeo4jOntology`, take the document to
+The loaders, `loadFromOssie`, `loadFromOwl`, `loadFromNeo4jOntology` and `loadFromShacl`, take the document to
 import, then an options object like the generators, such as `{ schema_id: "https://example.org/x" }`.
 Their options are in `model/converter` too, except `format` and `full_uris`, which only shape the
 text of the schema: pass those to `view.serialize()`. Each returns a `LoadResult` like

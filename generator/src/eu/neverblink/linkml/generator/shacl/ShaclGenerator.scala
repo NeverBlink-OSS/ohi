@@ -743,7 +743,7 @@ class ShaclGenerator(using sv: SchemaView) extends RdfGeneratorBase[ShaclGenerat
 object ShaclGenerator {
 
   /** Classes that hold any value. */
-  private val anyValue: Set[Iri] = Set(Rdfs.Resource, Owl.Thing, Rdfs.Literal)
+  private[shacl] val anyValue: Set[Iri] = Set(Rdfs.Resource, Owl.Thing, Rdfs.Literal)
 
   /** The implied cardinality of a `required` / single-valued slot. */
   private val one: Option[Int] = new Some(1)

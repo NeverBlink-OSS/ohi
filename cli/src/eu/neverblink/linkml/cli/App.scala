@@ -29,6 +29,7 @@ class App protected[cli] (
   override def commands: Seq[Command[?]] = Seq(
     Validate,
     Shacl,
+    FromShacl,
     JsonSchema,
     Scala,
     Rdfs,

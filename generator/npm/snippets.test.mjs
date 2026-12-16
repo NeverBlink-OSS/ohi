@@ -67,6 +67,17 @@ import { LinkML } from "@neverblink/linkml";
   if (!output) throw new Error("from_owl gave nothing");
 }
 
+// from_shacl
+{
+  const { view, report } = LinkML.loadFromShacl(
+    readFileSync("prov-o.shacl.ttl", "utf8"),
+    { schema_id: "https://example.org/prov" },
+  );
+  if (!view) throw new Error(JSON.stringify(report));
+  const output = view.serialize();
+  if (!output) throw new Error("from_shacl gave nothing");
+}
+
 // graphql
 {
   const yaml = readFileSync("prov-o.linkml.yaml", "utf8");

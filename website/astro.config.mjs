@@ -29,7 +29,7 @@ const sidebar = [
       'tree-root-as',
     ],
   },
-  { label: 'Importers', items: ['importers', 'importers/owl', 'importers/ossie', 'importers/neo4j-ontology'] },
+  { label: 'Importers', items: ['importers', 'importers/owl', 'importers/ossie', 'importers/neo4j-ontology', 'importers/shacl'] },
   { label: 'Using ohi LinkML', items: ['python-bindings', 'rust-bindings', 'verifying-downloads'] },
   {
     label: 'Reference',

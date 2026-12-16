@@ -38,6 +38,7 @@ class AppSpec extends AnyWordSpec, Matchers {
     ("linkml from ossie", FromOssie, "Convert an Apache Ossie ontology"),
     ("linkml from neo4j-ontology", FromNeo4jOntology, "Convert a Neo4j ontology model"),
     ("linkml from owl", FromOwl, "Convert an OWL ontology or RDFS vocabulary"),
+    ("linkml from shacl", FromShacl, "Convert SHACL shapes"),
   )
   private val generateAliases = engineCommands.collect {
     case (name, _, _) if name.startsWith("linkml to ") =>

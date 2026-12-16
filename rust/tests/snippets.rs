@@ -116,6 +116,21 @@ mod examples {
     }
 
     #[test]
+    fn from_shacl() -> Result<(), Box<dyn std::error::Error>> {
+        in_examples();
+        use ohi_linkml::{load_shacl, ShaclImporterOptions};
+
+        let document = std::fs::read_to_string("prov-o.shacl.ttl")?;
+        let schema = load_shacl(&document, &ShaclImporterOptions {
+            schema_id: Some("https://example.org/prov".to_owned()),
+            ..Default::default()
+        })?;
+        let output = schema.serialize(&Default::default())?;
+        assert!(!output.is_empty());
+        Ok(())
+    }
+
+    #[test]
     fn graphql() -> Result<(), Box<dyn std::error::Error>> {
         in_examples();
         use ohi_linkml::{load_file, GraphQlGeneratorOptions, PruningMode};

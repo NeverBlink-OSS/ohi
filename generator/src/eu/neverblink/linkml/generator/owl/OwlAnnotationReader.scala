@@ -21,7 +21,7 @@ import scala.runtime.IntRef
   * @param isOntology
   *   Whether an IRI is the ontology's own.
   */
-private[owl] final class OwlAnnotationReader(
+private[generator] final class OwlAnnotationReader(
     annotationsOf: collection.Map[String, collection.Seq[Annotation]],
     ontologyAnnotations: Seq[Annotation],
     config: OwlImportConfig,
@@ -401,7 +401,7 @@ private[owl] final class OwlAnnotationReader(
     }
 }
 
-private[owl] object OwlAnnotationReader {
+private[generator] object OwlAnnotationReader {
 
   /** The metaslots of a term, and its other annotations. */
   type Documentation = (metadata: Metadata, annotations: Map[String, LinkmlAnnotation])

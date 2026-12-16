@@ -2662,6 +2662,7 @@ pub enum SchemaOutputOptionsOrSubtype {
     OssieImporterOptions(OssieImporterOptions),
     OwlImporterOptions(OwlImporterOptions),
     SerializeOptions(SerializeOptions),
+    ShaclImporterOptions(ShaclImporterOptions),
 }
 
 impl From<Neo4jOntologyImporterOptions> for SchemaOutputOptionsOrSubtype {
@@ -2682,6 +2683,11 @@ impl From<OwlImporterOptions> for SchemaOutputOptionsOrSubtype {
 impl From<SerializeOptions> for SchemaOutputOptionsOrSubtype {
     fn from(x: SerializeOptions) -> Self {
         Self::SerializeOptions(x)
+    }
+}
+impl From<ShaclImporterOptions> for SchemaOutputOptionsOrSubtype {
+    fn from(x: ShaclImporterOptions) -> Self {
+        Self::ShaclImporterOptions(x)
     }
 }
 
@@ -2765,6 +2771,57 @@ impl Default for ShaclGeneratorOptions {
             format: RdfFormat::Ttl,
             only_classes_from_root_schema: false,
             open: false,
+        }
+    }
+}
+
+/// Options of the SHACL importer.
+#[derive(Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize)]
+pub struct ShaclImporterOptions {
+    /// The serialization of the schema.
+    #[serde(default = "ShaclImporterOptions::default_format")]
+    pub format: JsonOutputFormat,
+    /// Whether to write URIs in full, instead of compacting them to CURIEs with the schema's prefixes.
+    #[serde(default = "ShaclImporterOptions::default_full_uris")]
+    pub full_uris: bool,
+    /// The RDF syntax of the shapes. Turtle also reads N-Triples.
+    #[serde(default = "ShaclImporterOptions::default_input_format")]
+    pub input_format: RdfFormat,
+    /// The `id` of the schema. The default is the IRI of the `owl:Ontology` in the shapes graph, or else the IRI with its `sh:declare` prefixes. Without either, it is the namespace of most of its classes and properties.
+    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub schema_id: Option<String>
+}
+
+impl ShaclImporterOptions {
+    /// A `ShaclImporterOptions` with the given required fields, and the optional ones set to `None`.
+    pub fn new(format: JsonOutputFormat, full_uris: bool, input_format: RdfFormat) -> Self {
+        ShaclImporterOptions { format, full_uris, input_format, schema_id: None }
+    }
+}
+
+impl ShaclImporterOptions {
+    fn default_format() -> JsonOutputFormat {
+        JsonOutputFormat::Yaml
+    }
+
+    fn default_full_uris() -> bool {
+        false
+    }
+
+    fn default_input_format() -> RdfFormat {
+        RdfFormat::Ttl
+    }
+}
+
+impl Default for ShaclImporterOptions {
+    fn default() -> Self {
+        ShaclImporterOptions {
+            format: JsonOutputFormat::Yaml,
+            full_uris: false,
+            input_format: RdfFormat::Ttl,
+            schema_id: None,
         }
     }
 }

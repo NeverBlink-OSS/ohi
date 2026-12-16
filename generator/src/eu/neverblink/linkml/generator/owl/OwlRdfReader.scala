@@ -1,6 +1,7 @@
 package eu.neverblink.linkml.generator.owl
 
 import eu.neverblink.linkml.generator.owl.Axiom.*
+import eu.neverblink.linkml.generator.util.PrefixDeclarations
 import eu.neverblink.linkml.rdf.*
 import eu.neverblink.linkml.runtime.FastUtils.*
 
@@ -344,7 +345,7 @@ object OwlRdfReader {
           case Shacl.declare =>
             t.obj match {
               case declaration: AnyBlankNode =>
-                val prefix = prefixDeclaration(declaration)
+                val prefix = PrefixDeclarations.read(graph, declaration)
                 if (prefix ne null) {
                   graph.use(i)
                   prefixes.addOne(prefix)
@@ -361,27 +362,6 @@ object OwlRdfReader {
         annotations = annotations.result(),
         prefixes = prefixes.result(),
       )
-    }
-
-    /** The prefix and namespace of an `sh:declare` node, or `null` if it lacks one of them. */
-    private def prefixDeclaration(node: AnyBlankNode): (String, String) = {
-      val indices = graph.about(node)
-      var prefix: String = null
-      var namespace: String = null
-      indices.foreach { i =>
-        val t = triples(i)
-        t.obj match {
-          case l: Literal =>
-            if ((prefix eq null) && t.pred == shaclPrefix) prefix = l.value
-            else if ((namespace eq null) && t.pred == Shacl.namespace) namespace = l.value
-          case _ =>
-        }
-      }
-      if ((prefix eq null) || (namespace eq null)) null
-      else {
-        graph.useAll(indices)
-        (prefix, namespace)
-      }
     }
 
     private def readEntity(subject: Iri, indices: Graph.Indices): Unit = {

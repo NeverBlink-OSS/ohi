@@ -649,6 +649,106 @@
       ]
     },
     {
+      "name": "from_shacl",
+      "kind": "importer",
+      "page": "importers/shacl",
+      "playground": "https://linkml.ohi.dev/playground/?ohi=w3c/prov-o@2013&input=shacl",
+      "description": "Read SHACL shapes, as Turtle or N-Triples, and produce the LinkML schema they describe. The opposite of `shacl`.",
+      "snippets": [
+        {
+          "sdk": "Cli",
+          "label": "CLI",
+          "lang": "shell",
+          "code": "ohi get w3c/prov-o --format shacl-turtle\nohi linkml from shacl --schema-id https://example.org/prov \\\n  --to prov.yaml prov-o.shacl.ttl"
+        },
+        {
+          "sdk": "Python",
+          "label": "Python",
+          "lang": "python",
+          "code": "from pathlib import Path\n\nimport ohi_linkml\n\nwith ohi_linkml.load_shacl(\n    Path(\"prov-o.shacl.ttl\").read_text(),\n    schema_id=\"https://example.org/prov\",\n) as schema:\n    output = schema.serialize()"
+        },
+        {
+          "sdk": "JavaScript",
+          "label": "JavaScript",
+          "lang": "js",
+          "code": "import { readFileSync } from \"node:fs\";\nimport { LinkML } from \"@neverblink/linkml\";\n\nconst { view, report } = LinkML.loadFromShacl(\n  readFileSync(\"prov-o.shacl.ttl\", \"utf8\"),\n  { schema_id: \"https://example.org/prov\" },\n);\nif (!view) throw new Error(JSON.stringify(report));\nconst output = view.serialize();"
+        },
+        {
+          "sdk": "Rust",
+          "label": "Rust",
+          "lang": "rust",
+          "code": "use ohi_linkml::{load_shacl, ShaclImporterOptions};\n\nlet document = std::fs::read_to_string(\"prov-o.shacl.ttl\")?;\nlet schema = load_shacl(&document, &ShaclImporterOptions {\n    schema_id: Some(\"https://example.org/prov\".to_owned()),\n    ..Default::default()\n})?;\nlet output = schema.serialize(&Default::default())?;"
+        },
+        {
+          "sdk": "C",
+          "label": "C",
+          "lang": "c",
+          "code": "#include <stddef.h>\n#include \"ohi_linkml.h\"\n\n/* document is the text of prov-o.shacl.ttl. */\nchar *not_imported = NULL, *report = NULL, *error = NULL;\nlong long schema = linkml_load_shacl(\n    document,\n    \"{\\\"schema_id\\\": \\\"https://example.org/prov\\\"}\",\n    &not_imported,\n    &report,\n    &error\n);\nchar *output = linkml_serialize(schema, NULL, &error);\nlinkml_free(output);\nlinkml_free(not_imported);\nlinkml_free(report);\nlinkml_free(error);\nlinkml_close(schema);"
+        },
+        {
+          "sdk": "Scala",
+          "label": "Scala",
+          "lang": "scala",
+          "code": "import eu.neverblink.linkml.generator.options.ShaclImporterOptions\nimport eu.neverblink.linkml.generator.shacl.ShaclImporter\n\nimport java.nio.file.{Files, Path}\n\nval schema = ShaclImporter().serializeFromString(\n  Files.readString(Path.of(\"prov-o.shacl.ttl\")),\n  ShaclImporterOptions(schemaId = Some(\"https://example.org/prov\")),\n)"
+        }
+      ],
+      "options": [
+        {
+          "name": "format",
+          "type": {
+            "kind": "enum",
+            "name": "JsonOutputFormat",
+            "collection": null
+          },
+          "required": false,
+          "default": "yaml",
+          "description": "The serialization of the schema.",
+          "cli": "--format",
+          "scala": "format"
+        },
+        {
+          "name": "full_uris",
+          "type": {
+            "kind": "type",
+            "name": "boolean",
+            "collection": null
+          },
+          "required": false,
+          "default": "false",
+          "description": "Whether to write URIs in full, instead of compacting them to CURIEs with the schema's prefixes.",
+          "cli": "--full-uris",
+          "scala": "fullUris"
+        },
+        {
+          "name": "input_format",
+          "type": {
+            "kind": "enum",
+            "name": "RdfFormat",
+            "collection": null
+          },
+          "required": false,
+          "default": "ttl",
+          "description": "The RDF syntax of the shapes. Turtle also reads N-Triples.",
+          "cli": "--input-format",
+          "scala": "inputFormat"
+        },
+        {
+          "name": "schema_id",
+          "type": {
+            "kind": "type",
+            "name": "string",
+            "collection": null
+          },
+          "required": false,
+          "default": null,
+          "description": "The `id` of the schema. The default is the IRI of the `owl:Ontology` in the shapes graph, or else the IRI with its `sh:declare` prefixes. Without either, it is the namespace of most of its classes and properties.",
+          "cli": "--schema-id",
+          "scala": "schemaId"
+        }
+      ],
+      "classes": []
+    },
+    {
       "name": "graphql",
       "kind": "generator",
       "page": "generators/graphql",
