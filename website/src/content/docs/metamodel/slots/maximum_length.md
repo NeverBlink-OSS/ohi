@@ -11,7 +11,7 @@ the string value must contain at most this many characters (Unicode code-points)
 - **URI:** `linkml:maximum_length` (`https://w3id.org/linkml/maximum_length`)
 - **Range:** [integer](../../types/integer/)
 - **Cardinality:** 0..1
-- **Minimum value:** `0 `
+- **Minimum value:** `0`
 
 ## Where you can use it
 

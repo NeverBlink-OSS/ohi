@@ -201,6 +201,20 @@ mod examples {
     }
 
     #[test]
+    fn okf() -> Result<(), Box<dyn std::error::Error>> {
+        in_examples();
+        use ohi_linkml::{load_file, OkfGeneratorOptions};
+
+        let schema = load_file("prov-o.linkml.yaml", &Default::default())?;
+        let files = schema.okf(&OkfGeneratorOptions {
+            bundle_root: false,
+            ..Default::default()
+        })?;
+        assert!(!files.is_empty());
+        Ok(())
+    }
+
+    #[test]
     fn ossie() -> Result<(), Box<dyn std::error::Error>> {
         in_examples();
         use ohi_linkml::{

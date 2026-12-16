@@ -25,6 +25,7 @@ pub use crate::options::JsonSchemaGeneratorOptions;
 pub use crate::options::LinkMlGeneratorOptions;
 pub use crate::options::Neo4jOntologyGeneratorOptions;
 pub use crate::options::Neo4jOntologyImporterOptions;
+pub use crate::options::OkfGeneratorOptions;
 pub use crate::options::OssieGeneratorOptions;
 pub use crate::options::OssieImporterOptions;
 pub use crate::options::OssieVersion;
@@ -107,6 +108,12 @@ impl Schema {
     /// `represents_relationship` become relationships with properties.
     pub fn neo4j_ontology(&self, options: &Neo4jOntologyGeneratorOptions) -> Result<String> {
         self.document("linkml_neo4j_ontology", options)
+    }
+
+    /// Generate an Open Knowledge Format (OKF) bundle that describes the schema to agents. The
+    /// files are `index.md` plus a concept for each class and enum, such as `classes/<name>.md`.
+    pub fn okf(&self, options: &OkfGeneratorOptions) -> Result<BTreeMap<String, String>> {
+        self.json("linkml_okf", options)
     }
 
     /// Generate an Apache Ossie ontology, serialized as YAML or JSON. Classes become entity types,

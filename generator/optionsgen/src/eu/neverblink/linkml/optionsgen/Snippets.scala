@@ -52,6 +52,7 @@ object Snippets {
     "pydantic" -> "prov_o.py",
     "er_diagram" -> "prov-o.mmd",
     "docs" -> "prov-o.md",
+    "okf" -> "ontology/",
     "ossie" -> "prov-o.ossie.json",
     "neo4j_ontology" -> "prov-o.neo4j.json",
     "owl" -> "prov-o.owl.ttl",

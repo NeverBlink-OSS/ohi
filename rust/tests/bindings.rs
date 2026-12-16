@@ -532,6 +532,10 @@ fn every_other_generator() {
         .docs(&Default::default())
         .unwrap()
         .contains_key("index.md"));
+    assert!(loaded
+        .okf(&Default::default())
+        .unwrap()
+        .contains_key("classes/person.md"));
     let stats = loaded.stats(&Default::default()).unwrap();
     assert_eq!(2, stats["elements"]["classes"]["count"]);
 }

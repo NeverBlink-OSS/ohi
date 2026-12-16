@@ -114,12 +114,13 @@ ohi linkml to json-schema --to out/schema.json schema.yaml
 ```
 
 Generators: `json-schema`, `shacl`, `rdfs`, `jsonld-context`, `owl`, `frictionless`, `scala`, `linkml`, `graphql`,
-`typescript`, `pydantic`, `java`, `rust`, `er-diagram`, `docs`, `translation`, `ossie`, `neo4j-ontology`, `stats`. Omit `--to` for stdout; `--format ttl` gives prefixed Turtle from the RDF ones
+`typescript`, `pydantic`, `java`, `rust`, `er-diagram`, `docs`, `okf`, `translation`, `ossie`, `neo4j-ontology`, `stats`. Omit `--to` for stdout; `--format ttl` gives prefixed Turtle from the RDF ones
 instead of N-Triples; `--open` on `json-schema`/`shacl` allows undeclared properties. `scala`, `java` and
 `frictionless` write several files, so point their `--to` at a directory. `rust` writes a Cargo crate
 when `--to` is a directory, or one file when it is a `.rs` file or stdout. `docs` writes Markdown
 documentation: a page per class, slot, enum and type when `--to` is a directory, or one document
-when it is a `.md` file or stdout. For flags run
+when it is a `.md` file or stdout. `okf` writes an [Open Knowledge Format](https://okf.md/) bundle
+for agents: `index.md` plus a concept per class and enum. For flags run
 `ohi linkml to <generator> --help` — do not guess.
 
 `to er-diagram` draws the model as a

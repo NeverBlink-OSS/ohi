@@ -1,6 +1,7 @@
 // Generated text in the output editor: one document, an error, or a generator's files behind tabs.
 import type { Target } from "../catalog/types.js";
 import { setOutput, type OutputLang } from "../lib/editor.js";
+import { byPath } from "../lib/paths.js";
 import { stepLang } from "../state.js";
 import { outputView } from "./output-editor.js";
 import { activate, type OutputView } from "./panel.js";
@@ -30,7 +31,7 @@ const activeFile: Record<string, string | null> = {};
 
 export function showFiles(target: Target, dict: Record<string, string>): void {
   activate(textView);
-  const names = Object.keys(dict);
+  const names = Object.keys(dict).sort(byPath);
   let active = activeFile[target.id] ?? null;
   if (!active || !names.includes(active)) active = names[0] ?? null;
   activeFile[target.id] = active;

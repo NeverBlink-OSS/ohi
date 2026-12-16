@@ -91,6 +91,7 @@ char *linkml_java(long long handle, const char *options, char **error);
 char *linkml_rust(long long handle, const char *options, char **error);
 char *linkml_frictionless(long long handle, const char *options, char **error);
 char *linkml_docs(long long handle, const char *options, char **error);
+char *linkml_okf(long long handle, const char *options, char **error);
 
 /* Generators that also say what they could not express. Like the generator without
  * "_with_warnings", and on success *warnings gets a JSON array of GeneratorWarning

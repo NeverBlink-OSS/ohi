@@ -65,6 +65,7 @@ const frictionlessRoot: Record<string, string> = view.frictionless({
   tree_root: "Person",
   skip_classes_without_identifier: true,
 });
+const okf: Record<string, string> = view.okf({ bundle_root: false, pruning_mode: "skip" });
 const erDiagram: string = view.erDiagram();
 const erDiagramFull: string = view.erDiagram({ pruning_mode: "skip", optional_marker: false });
 const stats: SchemaStats = view.stats();
@@ -154,6 +155,7 @@ void [
   rust,
   frictionless,
   frictionlessRoot,
+  okf,
   erDiagram,
   erDiagramFull,
   stats,

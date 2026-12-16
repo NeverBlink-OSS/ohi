@@ -12,6 +12,7 @@ import eu.neverblink.linkml.generator.rust.RustGenerator
 import eu.neverblink.linkml.generator.jsonldcontext.{JsonLdContextDocument, JsonLdContextGenerator}
 import eu.neverblink.linkml.generator.jsonschema.JsonSchemaGenerator
 import eu.neverblink.linkml.generator.linkml.LinkMlGenerator
+import eu.neverblink.linkml.generator.okf.OkfGenerator
 import eu.neverblink.linkml.generator.neo4j.Neo4jOntologyGenerator
 import eu.neverblink.linkml.generator.ossie.OssieGenerator
 import eu.neverblink.linkml.generator.owl.OwlGenerator
@@ -564,6 +565,31 @@ object Docs extends SplitGenerate[DocsOptions] {
       SchemaView,
   ): Iterable[(String, String)] =
     DocsGenerator().generateFiles(options.generator.toOptions).map(_.toTuple)
+}
+
+// Open Knowledge Format
+
+@HelpMessage(
+  "Generate an Open Knowledge Format (OKF) bundle\n" +
+    "The bundle is index.md plus one concept per class and enum, in the classes/ and enums/ " +
+    "folders. By default it is a bundle of its own. With --bundle-root=false it can be a folder " +
+    "of a larger bundle.",
+)
+@ArgsName("<input-file>")
+final case class OkfOptions(
+    @Recurse
+    common: GenerateOptions,
+    @Recurse
+    generator: OkfCliOptions = OkfCliOptions(),
+) extends HasGenerateOptions
+
+object Okf extends ManyFilesGenerate[OkfOptions] {
+  override protected def generatorName: String = "okf"
+
+  override protected[cli] def generate(options: OkfOptions)(using
+      SchemaView,
+  ): Iterable[(String, String)] =
+    OkfGenerator().generateFiles(options.generator.toOptions).map(_.toTuple)
 }
 
 // Schema statistics

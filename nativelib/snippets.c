@@ -242,6 +242,18 @@ static void neo4j_ontology(void) {
     linkml_close(schema);
 }
 
+static void okf(void) {
+    char *report = NULL, *error = NULL;
+    long long schema =
+        linkml_load_file("prov-o.linkml.yaml", NULL, &report, &error);
+    char *files = linkml_okf(schema, "{\"bundle_root\": false}", &error);
+    check("okf", files, error);
+    linkml_free(files);
+    linkml_free(report);
+    linkml_free(error);
+    linkml_close(schema);
+}
+
 static void ossie(void) {
     char *report = NULL, *error = NULL;
     long long schema =
@@ -407,6 +419,7 @@ int main(void) {
     jsonld_context();
     linkml();
     neo4j_ontology();
+    okf();
     ossie();
     owl();
     pydantic();

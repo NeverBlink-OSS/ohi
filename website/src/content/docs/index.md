@@ -28,6 +28,7 @@ To install the CLI, see the [install guide](https://ohi.dev/docs/getting-started
 - [Rust](/docs/generators/rust/): a Rust crate for your data, with optional Python bindings.
 - [Ossie generator](/docs/generators/ossie/) and [Ossie importer](/docs/importers/ossie/): how LinkML and Apache Ossie map to each other.
 - [Neo4j ontology generator](/docs/generators/neo4j-ontology/) and [Neo4j ontology importer](/docs/importers/neo4j-ontology/): how LinkML and Neo4j's Ontology Graph Specification map to each other.
+- [OKF](/docs/generators/okf/): the schema as an Open Knowledge Format bundle for agents.
 
 ## Using ohi LinkML
 
