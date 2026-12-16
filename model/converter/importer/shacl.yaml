@@ -1,0 +1,36 @@
+id: https://linkml.ohi.dev/model/converter/importer/shacl
+name: shacl-importer
+prefixes:
+  converter: https://linkml.ohi.dev/model/converter#
+default_prefix: converter
+imports:
+  - ../shared
+
+classes:
+  ShaclImporterOptions:
+    description: Options of the SHACL importer.
+    mixins: [SchemaOutputOptions]
+    slots:
+      - schema_id
+    slot_usage:
+      schema_id:
+        examples:
+          - value: https://example.org/prov
+        description: >-
+          The `id` of the schema. The default is the IRI of the `owl:Ontology` in the shapes graph,
+          or else the IRI with its `sh:declare` prefixes. Without either, it is the namespace of
+          most of its classes and properties.
+    attributes:
+      input_format:
+        range: RdfFormat
+        required: true
+        ifabsent: RdfFormat(ttl)
+        description: The RDF syntax of the shapes. Turtle also reads N-Triples.
+
+functions:
+  from_shacl:
+    description: >-
+      Read SHACL shapes, as Turtle or N-Triples, and produce the LinkML schema they describe. The
+      opposite of `shacl`.
+    parameters: ShaclImporterOptions
+    returns: ImportResult

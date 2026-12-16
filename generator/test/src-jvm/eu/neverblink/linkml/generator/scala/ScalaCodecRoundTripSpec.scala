@@ -54,6 +54,7 @@ class ScalaCodecRoundTripSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec 
     val constraints = "Not checked: constraints on values, such as ranges, patterns and lengths"
     val numberAsString = "Not checked: a number where a string is expected is read as a string"
     val itemCount = "Not checked: the number of items in a list"
+    val allowedStrings = "Not checked: the string values that a slot or type allows"
     Map(
       "cardinalityExplicit" -> "exactlyTwoTooFew" -> itemCount,
       "cardinalityExplicit" -> "exactlyTwoTooMany" -> itemCount,
@@ -70,6 +71,11 @@ class ScalaCodecRoundTripSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec 
       "typeDerivation" -> "negativeCount" -> constraints,
       "unionOf" -> "badPattern" -> constraints,
       "unionOf" -> "negative" -> constraints,
+      "equalsStringIn" -> "colorNotInList" -> allowedStrings,
+      "equalsStringIn" -> "homepageNotInList" -> allowedStrings,
+      "equalsStringIn" -> "kindNotEqualsString" -> allowedStrings,
+      "equalsStringIn" -> "statusNotInTypeList" -> allowedStrings,
+      "equalsStringIn" -> "tagNotInList" -> allowedStrings,
       "typeDerivation" -> "numericPayload" -> numberAsString,
       "typeDesignator" -> "stringWithInt" -> numberAsString,
     )

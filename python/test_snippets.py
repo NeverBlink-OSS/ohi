@@ -94,6 +94,18 @@ class DocSnippetsTest(unittest.TestCase):
             output = schema.serialize()
         self.assertTrue(output)
 
+    def test_from_shacl(self) -> None:
+        from pathlib import Path
+
+        import ohi_linkml
+
+        with ohi_linkml.load_shacl(
+            Path("prov-o.shacl.ttl").read_text(),
+            schema_id="https://example.org/prov",
+        ) as schema:
+            output = schema.serialize()
+        self.assertTrue(output)
+
     def test_graphql(self) -> None:
         import ohi_linkml
 
@@ -135,6 +147,13 @@ class DocSnippetsTest(unittest.TestCase):
         with ohi_linkml.load_file("prov-o.linkml.yaml") as schema:
             output = schema.neo4j_ontology(format="json")
         self.assertTrue(output)
+
+    def test_okf(self) -> None:
+        import ohi_linkml
+
+        with ohi_linkml.load_file("prov-o.linkml.yaml") as schema:
+            files = schema.okf(bundle_root=False)
+        self.assertTrue(files)
 
     def test_ossie(self) -> None:
         import ohi_linkml

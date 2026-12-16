@@ -19,11 +19,14 @@ import scala.collection.mutable
   *   Whether all pages are sections of one document, which changes how they link to each other
   * @param linkStyle
   *   How pages that are files of their own link to each other
+  * @param pageKinds
+  *   The kinds of element that get pages. The others are named without a link.
   */
 final class DocsSite private[docs] (
     pruning: Pruning,
     singleFile: Boolean,
     linkStyle: DocsLinkStyle,
+    pageKinds: Set[DocsSite.PageKind] = DocsSite.PageKind.values.toSet,
 )(using
     sv: SchemaView,
 ) {
@@ -195,7 +198,7 @@ final class DocsSite private[docs] (
   }
 
   /** The page about the documented element whose URI is [[uri]], in full. */
-  private[docs] def pageAtUri(uri: String): Option[Page] = pagesByUri.get(uri)
+  private[generator] def pageAtUri(uri: String): Option[Page] = pagesByUri.get(uri)
 
   private lazy val pagesByUri: Map[String, Page] = {
     val pages = Map.newBuilder[String, Page]
@@ -323,7 +326,7 @@ final class DocsSite private[docs] (
   ): Map[String, Page] = {
     val taken = mutable.HashSet.empty[String]
     val pages = Map.newBuilder[String, Page]
-    elements.foreach { el =>
+    if (pageKinds(kind)) elements.foreach { el =>
       val base = stemOf(el)
       var stem = base
       var n = 2

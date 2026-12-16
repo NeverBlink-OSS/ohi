@@ -3,7 +3,7 @@
 import type { LoadResult } from "../linkml";
 import type { Importer, OptionValues } from "./types.js";
 import { converterOptions } from "./options.js";
-import { EXAMPLE_NEO4J, EXAMPLE_OSSIE, EXAMPLE_OWL } from "./examples.js";
+import { EXAMPLE_NEO4J, EXAMPLE_OSSIE, EXAMPLE_OWL, EXAMPLE_SHACL } from "./examples.js";
 
 export const IMPORTERS: Importer[] = [
   {
@@ -30,8 +30,7 @@ export const IMPORTERS: Importer[] = [
     reverses: ["neo4jOntology"],
     lang: (o) => (o.format === "json" ? "json" : "yaml"),
     example: EXAMPLE_NEO4J,
-    // ohi.dev has no Neo4j files, so the load dialog offers no search.
-    ohiFormats: [],
+    ohiFormats: [{ format: "neo4j-yaml", label: "Neo4j", name: "Neo4j ontology (YAML)" }],
     options: [
       { key: "schema_id", type: "text", label: "Schema id", placeholder: "https://… (optional)" },
       { key: "full_uris", type: "checkbox", label: "Full URIs", title: "Write URIs in full, instead of as CURIEs" },
@@ -74,6 +73,23 @@ export const IMPORTERS: Importer[] = [
       const warnings = loaded.notImported?.warnings ?? [];
       return warnings.map((w) => `# Not imported: ${w}\n`).join("") + schema;
     },
+  },
+  {
+    id: "shacl",
+    label: "SHACL",
+    docs: "importers/shacl/",
+    inputLabel: "SHACL shapes (Turtle)",
+    reverses: ["shacl"],
+    inputLang: "turtle",
+    lang: (o) => (o.format === "json" ? "json" : "yaml"),
+    example: EXAMPLE_SHACL,
+    ohiFormats: [{ format: "shacl-turtle", label: "SHACL", name: "SHACL (Turtle)" }],
+    options: [
+      { key: "schema_id", type: "text", label: "Schema id", placeholder: "https://… (optional)" },
+      { key: "full_uris", type: "checkbox", label: "Full URIs", title: "Write URIs in full, instead of as CURIEs" },
+      { key: "format", type: "select", label: "Format", choices: ["yaml", "json"], default: "yaml" },
+    ],
+    call: (api, input, o) => serialized(api.loadFromShacl(input, converterOptions(forLoading(o))), o),
   },
 ];
 

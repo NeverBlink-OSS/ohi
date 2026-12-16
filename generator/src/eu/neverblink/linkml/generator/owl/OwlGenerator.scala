@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.owl
 
+import eu.neverblink.linkml.generator.util.PrefixDeclarations
 import eu.neverblink.linkml.generator.options.{
   OwlGeneratorOptions,
   OwlMetadataProfile,
@@ -30,7 +31,7 @@ class OwlGenerator(using sv: SchemaView) extends RdfGeneratorBase[OwlGeneratorOp
 
   /** Builds the ontology without writing it as RDF. */
   def ontology(options: OwlGeneratorOptions = defaultOptions): Ontology =
-    new Build(options).ontology
+    Build(options).ontology
 
   override def generate(sink: RdfSink, options: OwlGeneratorOptions = defaultOptions): Unit =
     OwlRdfWriter(sink).write(ontology(options))
@@ -205,7 +206,7 @@ object OwlGenerator {
       }
       // The ontology always has prefixes, which are written with these SHACL terms.
       use(Shacl.declare.value)
-      use(shaclPrefix.value)
+      use(PrefixDeclarations.shPrefix.value)
       use(Shacl.namespace.value)
       // Never declare RDF, RDFS, OWL or XSD terms. An annotation like `rdf:type voaf:Vocabulary`
       // is just written back as plain RDF. Declaring adds to `axioms`, so it is done after the
@@ -574,12 +575,23 @@ object OwlGenerator {
         }
       }
       val text = firstOf(sources, _.equalsString)
-      var value: Value = if (text ne null) valueOf(s, text) else null
+      var value: Value = if (text ne null) valueOf(s, "equals_string", text) else null
       if (value eq null) {
         val n = firstCardinality(sources, _.equalsNumber)
         if (n != noCardinality) value = Literal(n.toString, XmlSchema.integer)
       }
       if (value ne null) state(ClassExpr.HasValue(p, value))
+      if (!annotation) {
+        val oneOf = oneOfFor(s, kind)
+        if (oneOf ne null) {
+          oneOf match {
+            case o: ClassExpr.OneOf =>
+              o.individuals.foreach(i => add(Declaration(EntityKind.NamedIndividual, i)))
+            case _ =>
+          }
+          state(ClassExpr.AllValuesFrom(p, oneOf))
+        }
+      }
 
       // `has_member`, plus any under `all_of`. The importer writes a class that needs values of
       // several kinds that way.
@@ -629,19 +641,44 @@ object OwlGenerator {
       noCardinality
     }
 
-    /** The value that `equals_string` means for the slot's range, or `null` if it is not a
-      * permissible value of the slot's enum.
+    /** The values of the `equals_string_in` of the slot, or else of its type, as a range for a
+      * property of `kind`. `null` if there are none, or if they don't suit `kind`, such as texts in
+      * a language.
+      */
+    private def oneOfFor(s: SlotView, kind: EntityKind): Filler = {
+      val range = s.derivedRange.resolve.orNullFast
+      val texts = range match {
+        case tv: TypeView =>
+          if (tv.runtimeType eq LocalizedTextType) Nil
+          else combineNonEmpty(s.slot.equalsStringIn, tv.derivedType.equalsStringIn)
+        case _ => s.slot.equalsStringIn
+      }
+      if (texts.isEmpty) null
+      else {
+        val values = texts.map(valueOf(s, "equals_string_in", _))
+        kind match {
+          case EntityKind.ObjectProperty if values.forall(_.isInstanceOf[Iri]) =>
+            ClassExpr.OneOf(values.map(_.asInstanceOf[Iri].value))
+          case EntityKind.DataProperty if values.forall(_.isInstanceOf[Literal]) =>
+            DataRange.OneOf(values.map(_.asInstanceOf[Literal]))
+          case _ => null
+        }
+      }
+    }
+
+    /** The value that `equals_string` or `equals_string_in` means for the slot's range, or `null`
+      * if it is not a permissible value of the slot's enum.
       *
       * @throws SchemaConversionException
       *   if the value should be an IRI but isn't a URI
       */
-    private def valueOf(s: SlotView, text: String): Value = {
+    private def valueOf(s: SlotView, metaslot: String, text: String): Value = {
       def iri: Value = {
         val uri = s.uriValueOrNull(text)
         if (uri ne null) Iri(uri)
         else
           throw SchemaConversionException(
-            s"The equals_string value '$text' of slot '${s.name}' isn't a valid URI or CURIE",
+            s"The $metaslot value '$text' of slot '${s.name}' isn't a valid URI or CURIE",
           )
       }
       s.derivedRange.resolve.orNullFast match {
@@ -1169,8 +1206,10 @@ object OwlGenerator {
         // The text goes in `skos:notation`. The importer falls back to the local name, so the
         // notation is only written when they differ. This keeps it off IRIs that are also
         // classes, which Schema.org has.
+        // scalafix:off PermissibleValueName, the value itself
         if (OwlImportNames.localName(pvIri) != pv.text) {
           add(AnnotationAssertion(pvIri, Annotation.text(skosNotation, pv.text)))
+          // scalafix:on PermissibleValueName
         }
         annotate(pvIri, pv)
         valuesBuilder.addOne(pvIri)

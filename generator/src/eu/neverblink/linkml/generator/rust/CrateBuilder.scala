@@ -127,7 +127,9 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
     if !RustGenerator.definesEnum(e) then TypeAlias(RustRenamer.enumName(e), "String")
     else {
       val values = unique(e._enum.permissibleValues.values.toSeq.map { pv =>
+        // scalafix:off PermissibleValueName, the value itself
         RustRenamer.permissibleValueName(e, pv) -> pv.text
+        // scalafix:on PermissibleValueName
       })
       val descriptions = values.zip(e._enum.permissibleValues.values).flatMap { case ((v, _), pv) =>
         docText(pv).map(v -> _)
@@ -313,7 +315,9 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
       val enumValue = sv.enums.get(name).flatMap { ev =>
         rustEnum(ev) match {
           case e: RustEnum if range.tpe == e.name =>
+            // scalafix:off PermissibleValueName, the value itself
             slot.ifAbsent(ev).flatMap(pv => e.values.find(_._2 == pv.text))
+              // scalafix:on PermissibleValueName
               .map((variant, _) => s"${e.name}::$variant")
           case _ => None
         }

@@ -28,9 +28,9 @@ class JsonUtilSpec extends AnyWordSpec, Matchers {
 }
 
 object JsonUtilSpec {
-  case class Wrapper(v: String) derives LinkmlYamlCodec
+  final case class Wrapper(v: String) derives LinkmlYamlCodec
 
-  @flatten case class Flat(v: String)
+  @flatten final case class Flat(v: String)
 
-  case class Holder(flat: Flat, uri: Uri, ref: Reference[Wrapper]) derives LinkmlYamlCodec
+  final case class Holder(flat: Flat, uri: Uri, ref: Reference[Wrapper]) derives LinkmlYamlCodec
 }

@@ -139,7 +139,7 @@ final class TurtleWriter(out: CharSink, maxDepth: Int = TurtleWriter.DefaultMaxD
     */
   private def innermostList(what: String): Int = {
     val list = innermostListOrNone
-    if (list < 0) throw new IllegalStateException(s"Cannot call $what without beginList")
+    if (list < 0) throw IllegalStateException(s"Cannot call $what without beginList")
     list
   }
 
@@ -167,7 +167,7 @@ final class TurtleWriter(out: CharSink, maxDepth: Int = TurtleWriter.DefaultMaxD
     if (frame < 0) {
       subj match {
         case node: InlineBlankNode =>
-          throw new IllegalStateException(
+          throw IllegalStateException(
             s"Inline blank node _:${node.id} is not open. Its triples " +
               "must directly follow the triple that references it, with no other subject in between.",
           )
@@ -254,7 +254,7 @@ final class TurtleWriter(out: CharSink, maxDepth: Int = TurtleWriter.DefaultMaxD
 
   private def requireNotStarted(what: String): Unit =
     if (wroteDirectives)
-      throw new IllegalStateException(
+      throw IllegalStateException(
         s"Cannot declare a $what after the first triple: Turtle directives come first",
       )
 
@@ -278,7 +278,7 @@ final class TurtleWriter(out: CharSink, maxDepth: Int = TurtleWriter.DefaultMaxD
     }
     var f = frames(depth)
     if (f == null) {
-      f = new Frame
+      f = Frame()
       frames(depth) = f
     }
     f.subj = subj
@@ -296,7 +296,7 @@ final class TurtleWriter(out: CharSink, maxDepth: Int = TurtleWriter.DefaultMaxD
       depth -= 1
       val f = frames(depth)
       if (f.isList)
-        throw new IllegalStateException("A list is still open: call endList before moving on")
+        throw IllegalStateException("A list is still open: call endList before moving on")
       // A frame that never took a predicate holds nothing, so `[` and `]` collapse to `[]`.
       if (f.pred != null) newlineIndent(depth)
       out.appendAscii(']')
@@ -336,7 +336,7 @@ final class TurtleWriter(out: CharSink, maxDepth: Int = TurtleWriter.DefaultMaxD
     writeResource(node)
     if (deferred == null) {
       deferredOut = new StringSink
-      deferred = new TurtleWriter(deferredOut, maxDepth)
+      deferred = TurtleWriter(deferredOut, maxDepth)
       deferred.wroteDirectives = true
       deferred.shortenNamespaces = shortenNamespaces
       deferred.shortenPrefixes = shortenPrefixes
@@ -359,7 +359,7 @@ final class TurtleWriter(out: CharSink, maxDepth: Int = TurtleWriter.DefaultMaxD
   private def writeObject(obj: Node): Unit = obj match {
     case inline: InlineBlankNode =>
       if (openFrame(inline) >= 0)
-        throw new IllegalStateException(
+        throw IllegalStateException(
           s"Inline blank node _:${inline.id} is referenced twice: it may have only one reference",
         )
       // `depth` counts the statement's subject, so it is the depth the node would be written at

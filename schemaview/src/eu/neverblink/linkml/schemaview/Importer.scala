@@ -180,7 +180,7 @@ object Importer {
         } else if (segment.nonEmpty && segment != ".") segments += segment
         i = j + 1
       }
-      val sb = new java.lang.StringBuilder(uri.length).append(prefix)
+      val sb = java.lang.StringBuilder(uri.length).append(prefix)
       var k = 0
       while (k < segments.length) {
         if (k > 0) sb.append(sep)
@@ -267,7 +267,7 @@ object Importer {
 trait StringImporter extends Importer {
   final override def readSchema(path: String): Either[ImportFailure, SchemaDefinition] = {
     // Only `text` holds the text, so it can be freed once parsed
-    val text = new StringImporter.Once(() => read(path))
+    val text = StringImporter.Once(() => read(path))
     Importer.readText(path)(text.load()) match {
       case Right(_) => decodeSchema(text, path)
       case err => err.asInstanceOf[Either[ImportFailure, SchemaDefinition]]

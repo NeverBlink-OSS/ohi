@@ -43,7 +43,7 @@ object Stringify:
 
   /** A multivalued slot renders as its elements joined with [[separator]], in document order. */
   given seqStringify[T](using element: Stringify[T]): Stringify[Seq[T]] = values => {
-    val sb = new java.lang.StringBuilder
+    val sb = java.lang.StringBuilder()
     var first = true
     values.foreach { v =>
       if (!first) sb.append(separator)
@@ -75,7 +75,7 @@ object Stringify:
 def stringify[T](value: T)(using s: Stringify[T]): String = s.stringify(value)
 
 private object StringifyImpl:
-  def make[T: Type](using Quotes): Expr[Stringify[T]] = new StringifyImpl().make[T]
+  def make[T: Type](using Quotes): Expr[Stringify[T]] = StringifyImpl().make[T]
 
 private class StringifyImpl(using Quotes) extends MacroUtils:
   import quotes.reflect.*

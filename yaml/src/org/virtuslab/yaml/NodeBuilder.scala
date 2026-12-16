@@ -13,9 +13,9 @@ final class NodeBuilder extends NodeSink {
   private val open = new mutable.ArrayBuffer[NodeBuilder.Open](8)
   private var done: Node = null
 
-  override def mappingStart(): Unit = open.addOne(new NodeBuilder.OpenMapping)
+  override def mappingStart(): Unit = open.addOne(NodeBuilder.OpenMapping())
 
-  override def sequenceStart(): Unit = open.addOne(new NodeBuilder.OpenSequence)
+  override def sequenceStart(): Unit = open.addOne(NodeBuilder.OpenSequence())
 
   override def mappingEnd(): Unit = end()
 
@@ -27,7 +27,7 @@ final class NodeBuilder extends NodeSink {
 
   /** The node of the events so far, which must make one whole node. */
   def result(): Node = {
-    if ((done eq null) || open.nonEmpty) throw new IllegalStateException("No whole node")
+    if ((done eq null) || open.nonEmpty) throw IllegalStateException("No whole node")
     done
   }
 

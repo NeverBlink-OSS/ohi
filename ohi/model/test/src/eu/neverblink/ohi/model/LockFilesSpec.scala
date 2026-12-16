@@ -108,7 +108,7 @@ class LockFilesSpec extends AnyWordSpec, Matchers {
       withDirectory { root =>
         val path = root.resolve("chosen.json")
         Files.write(path, previous)
-        val primary = new IOException("open failed")
+        val primary = IOException("open failed")
         val failure = intercept[LockException] {
           LockFiles.write(
             path,
@@ -130,7 +130,7 @@ class LockFilesSpec extends AnyWordSpec, Matchers {
         withDirectory { root =>
           val path = root.resolve("chosen.json")
           Files.write(path, previous)
-          val primary = new IOException(s"$phase failed")
+          val primary = IOException(s"$phase failed")
           var closed = false
           val failure = intercept[LockException] {
             LockFiles.write(
@@ -167,7 +167,7 @@ class LockFilesSpec extends AnyWordSpec, Matchers {
       withDirectory { root =>
         val path = root.resolve("chosen.json")
         Files.write(path, previous)
-        val primary = new AtomicMoveNotSupportedException("stage", path.toString, "unsupported")
+        val primary = AtomicMoveNotSupportedException("stage", path.toString, "unsupported")
         val failure = intercept[LockException] {
           LockFiles.write(
             path,
@@ -198,9 +198,9 @@ class LockFilesSpec extends AnyWordSpec, Matchers {
       withDirectory { root =>
         val path = root.resolve("chosen.json")
         Files.write(path, previous)
-        val primary = new IOException("write failed")
-        val closing = new IOException("close failed")
-        val cleanup = new IOException("delete failed")
+        val primary = IOException("write failed")
+        val closing = IOException("close failed")
+        val cleanup = IOException("delete failed")
         var retained: Option[Path] = None
         val failure = intercept[LockException] {
           LockFiles.write(

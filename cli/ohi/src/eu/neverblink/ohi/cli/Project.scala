@@ -1,5 +1,6 @@
 package eu.neverblink.ohi.cli
 
+import java.util.Locale
 import eu.neverblink.ohi.catalog.VersionTag
 import eu.neverblink.ohi.model.generated.*
 import eu.neverblink.ohi.model.{LockException, LockFiles, LockJson}
@@ -214,7 +215,7 @@ private[cli] final class Project(
           operation = LockOperation.Read,
           path = Some(lockPath.toString),
           message =
-            s"Lock '$lockPath' requires format version 2 for ${operation.toString.toLowerCase}. " +
+            s"Lock '$lockPath' requires format version 2 for ${operation.toString.toLowerCase(Locale.ROOT)}. " +
               s"Rebuild it with '$lockCommand' when ohi.yaml exists, or regenerate it with its originating application.",
         ),
       )

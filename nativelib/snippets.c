@@ -150,6 +150,27 @@ static void from_owl(void) {
     free(document);
 }
 
+static void from_shacl(void) {
+    char *document = read_file("prov-o.shacl.ttl");
+    /* document is the text of prov-o.shacl.ttl. */
+    char *not_imported = NULL, *report = NULL, *error = NULL;
+    long long schema = linkml_load_shacl(
+        document,
+        "{\"schema_id\": \"https://example.org/prov\"}",
+        &not_imported,
+        &report,
+        &error
+    );
+    char *output = linkml_serialize(schema, NULL, &error);
+    check("from_shacl", output, error);
+    linkml_free(output);
+    linkml_free(not_imported);
+    linkml_free(report);
+    linkml_free(error);
+    linkml_close(schema);
+    free(document);
+}
+
 static void graphql(void) {
     char *report = NULL, *error = NULL;
     long long schema =
@@ -237,6 +258,18 @@ static void neo4j_ontology(void) {
     );
     check("neo4j_ontology", output, error);
     linkml_free(output);
+    linkml_free(report);
+    linkml_free(error);
+    linkml_close(schema);
+}
+
+static void okf(void) {
+    char *report = NULL, *error = NULL;
+    long long schema =
+        linkml_load_file("prov-o.linkml.yaml", NULL, &report, &error);
+    char *files = linkml_okf(schema, "{\"bundle_root\": false}", &error);
+    check("okf", files, error);
+    linkml_free(files);
     linkml_free(report);
     linkml_free(error);
     linkml_close(schema);
@@ -401,12 +434,14 @@ int main(void) {
     from_neo4j_ontology();
     from_ossie();
     from_owl();
+    from_shacl();
     graphql();
     java();
     json_schema();
     jsonld_context();
     linkml();
     neo4j_ontology();
+    okf();
     ossie();
     owl();
     pydantic();

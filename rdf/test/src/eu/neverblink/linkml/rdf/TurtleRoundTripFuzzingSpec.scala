@@ -22,7 +22,7 @@ class TurtleRoundTripFuzzingSpec extends AnyWordSpec, Matchers, ScalaCheckProper
       write: RdfSink => Unit,
       maxDepth: Int = TurtleWriter.DefaultMaxDepth,
   ): Seq[Triple] = {
-    val out = new ByteArrayOutputStream
+    val out = ByteArrayOutputStream()
     val sink = new Utf8ByteSink(out)
     val writer = new TurtleWriter(sink, maxDepth)
     prefixes.zipWithIndex.foreach((name, i) => writer.namespace(s"p$i", name))
@@ -31,7 +31,7 @@ class TurtleRoundTripFuzzingSpec extends AnyWordSpec, Matchers, ScalaCheckProper
     sink.flush()
 
     val collected = new CollectingRdfSink
-    TurtleParser.parse(new ByteArrayInputStream(out.toByteArray), collected, None, bufferSize)
+    TurtleParser.parse(ByteArrayInputStream(out.toByteArray), collected, None, bufferSize)
     collected.triples
   }
 

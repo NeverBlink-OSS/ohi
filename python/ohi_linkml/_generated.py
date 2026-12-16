@@ -28,6 +28,7 @@ DOCUMENT_FUNCTIONS = (
     "linkml_jsonld_context",
     "linkml_linkml",
     "linkml_neo4j_ontology",
+    "linkml_okf",
     "linkml_ossie",
     "linkml_owl",
     "linkml_pydantic",
@@ -57,6 +58,7 @@ LOAD_FUNCTIONS = (
     "linkml_load_neo4j_ontology",
     "linkml_load_ossie",
     "linkml_load_owl",
+    "linkml_load_shacl",
 )
 
 
@@ -336,6 +338,36 @@ class Generators:
         return self._document(
             "linkml_neo4j_ontology",
             format=format,
+        )
+
+    def okf(
+        self,
+        *,
+        bundle_root: bool = True,
+        metadata_language: str = "en",
+        pruning_mode: Literal["tree_root", "schema", "skip"] = "schema",
+        tree_root: str | None = None,
+    ) -> dict[str, str]:
+        """Generate an Open Knowledge Format (OKF) bundle that describes the schema to agents.
+        The files are `index.md` plus a concept for each class and enum, such as
+        `classes/<name>.md`.
+
+        :param bundle_root: Whether the output is a bundle of its own, so `index.md` has front
+            matter with `okf_version` and the schema's title, description and license. Turn it
+            off to use the output as a folder of a larger bundle, such as `ontology/`, as only
+            the `index.md` at the root of a bundle can have front matter.
+        :param metadata_language: The language of the titles and descriptions in the output, for
+            schemas with text in more than one language.
+        :param pruning_mode: The elements of the schema to include in the output.
+        :param tree_root: The class to use as the tree root, instead of the class with
+            `tree_root: true` in the schema. Only for the `tree_root` pruning mode.
+        """
+        return self._json(
+            "linkml_okf",
+            bundle_root=bundle_root,
+            metadata_language=metadata_language,
+            pruning_mode=pruning_mode,
+            tree_root=tree_root,
         )
 
     def ossie(
@@ -826,6 +858,30 @@ def load_owl(
         "schemas": schemas,
     }
     return _load("linkml_load_owl", document, options)
+
+
+def load_shacl(
+    document: str,
+    *,
+    input_format: Literal["ttl", "nt"] = "ttl",
+    schema_id: str | None = None,
+) -> Schema:
+    """Read SHACL shapes, as Turtle or N-Triples, and produce the LinkML schema they describe.
+    The opposite of `shacl`. :attr:`Schema.not_imported` says what could not be imported.
+
+    :param document: The document to import.
+    :param input_format: The RDF syntax of the shapes. Turtle also reads N-Triples.
+    :param schema_id: The `id` of the schema. The default is the IRI of the `owl:Ontology` in
+        the shapes graph, or else the IRI with its `sh:declare` prefixes. Without either, it is
+        the namespace of most of its classes and properties.
+    :raises SchemaConversionError: if the document can't be imported as a schema.
+    :raises SchemaLoadError: if fatal problems stopped the schema from loading.
+    """
+    options = {
+        "input_format": input_format,
+        "schema_id": schema_id,
+    }
+    return _load("linkml_load_shacl", document, options)
 
 
 def _load(function: str, document: str, options: dict[str, Any]) -> Schema:

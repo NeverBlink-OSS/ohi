@@ -8,7 +8,7 @@ import java.io.PrintStream
 /** The launcher entry point.
   */
 object Main {
-  def main(args: Array[String]): Unit = new App().main(args)
+  def main(args: Array[String]): Unit = App().main(args)
 }
 
 class App protected[cli] (
@@ -29,6 +29,7 @@ class App protected[cli] (
   override def commands: Seq[Command[?]] = Seq(
     Validate,
     Shacl,
+    FromShacl,
     JsonSchema,
     Scala,
     Rdfs,
@@ -42,6 +43,7 @@ class App protected[cli] (
     Rust,
     ErDiagram,
     Docs,
+    Okf,
     Translation,
     Stats,
     Ossie,

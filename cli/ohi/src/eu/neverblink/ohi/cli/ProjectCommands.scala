@@ -1,5 +1,6 @@
 package eu.neverblink.ohi.cli
 
+import java.util.Locale
 import caseapp.*
 import caseapp.core.Error
 import eu.neverblink.ohi.catalog.{CatalogClient, CatalogException}
@@ -20,7 +21,7 @@ abstract class ProjectCommand[T <: ProjectOptions: {Parser, Help}] extends OhiCo
   protected def inputCount: Range.Inclusive
   protected def directory(options: T, inputs: Seq[String]): String
   protected def execute(options: T, inputs: Seq[String], project: Project): ProjectResult
-  override protected def commandName: String = operation.toString.toLowerCase
+  override protected def commandName: String = operation.toString.toLowerCase(Locale.ROOT)
 
   override final def names: List[List[String]] = List(List(commandName))
 

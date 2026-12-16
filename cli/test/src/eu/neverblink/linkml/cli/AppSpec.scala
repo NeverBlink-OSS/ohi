@@ -15,13 +15,13 @@ class AppSpec extends AnyWordSpec, Matchers {
   }
 
   private def runApp(args: List[String]): (String, String, Int) = {
-    val out = new ByteArrayOutputStream()
-    val err = new ByteArrayOutputStream()
+    val out = ByteArrayOutputStream()
+    val err = ByteArrayOutputStream()
     val exitCode = try {
       App(
         testMode = true,
-        outStream = new PrintStream(out, true, "UTF-8"),
-        errStream = new PrintStream(err, true, "UTF-8"),
+        outStream = PrintStream(out, true, "UTF-8"),
+        errStream = PrintStream(err, true, "UTF-8"),
       ).main(args.toArray)
       0
     } catch {

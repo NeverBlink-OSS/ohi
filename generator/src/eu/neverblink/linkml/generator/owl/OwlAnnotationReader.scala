@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.owl
 
+import java.util.Locale
 import eu.neverblink.linkml.generator.options.OwlImportConfig
 import eu.neverblink.linkml.generator.owl.config.OwlImportConfigs.metadataSources
 import eu.neverblink.linkml.metamodel.Annotation as LinkmlAnnotation
@@ -20,7 +21,7 @@ import scala.runtime.IntRef
   * @param isOntology
   *   Whether an IRI is the ontology's own.
   */
-private[owl] final class OwlAnnotationReader(
+private[generator] final class OwlAnnotationReader(
     annotationsOf: collection.Map[String, collection.Seq[Annotation]],
     ontologyAnnotations: Seq[Annotation],
     config: OwlImportConfig,
@@ -95,7 +96,7 @@ private[owl] final class OwlAnnotationReader(
         a.value match {
           case l: LanguageLiteral =>
             texts += 1
-            counts.getOrElseUpdate(l.language.toLowerCase, IntRef.create(0)).elem += 1
+            counts.getOrElseUpdate(l.language.toLowerCase(Locale.ROOT), IntRef.create(0)).elem += 1
           case l: Literal => if (l.datatype == XmlSchema.string) texts += 1
           case _ =>
         }
@@ -118,7 +119,7 @@ private[owl] final class OwlAnnotationReader(
 
   private def plainInLanguage(a: Annotation): Annotation = a.value match {
     case l: LanguageLiteral =>
-      if ((languageTag ne null) && languageTag == l.language.toLowerCase)
+      if ((languageTag ne null) && languageTag == l.language.toLowerCase(Locale.ROOT))
         a.copy(value = Literal(l.value))
       else a
     case _ => a
@@ -136,7 +137,7 @@ private[owl] final class OwlAnnotationReader(
     val seen = mutable.HashSet.empty[String]
     values.forall { a =>
       val language = languageOf(a.value)
-      (language ne null) && seen.add(language.toLowerCase)
+      (language ne null) && seen.add(language.toLowerCase(Locale.ROOT))
     }
   }
 
@@ -185,7 +186,7 @@ private[owl] final class OwlAnnotationReader(
   ): Metadata = {
     annotations.foreach(a => remaining.addOne(plainInLanguage(a)))
     val annotationCount = remaining.length
-    val taken = new java.util.BitSet(annotationCount)
+    val taken = java.util.BitSet(annotationCount)
     val fieldValues = mutable.ArrayBuffer.empty[String | LocalizedText | UriOrCurie]
     val textsFromAllProperties = mutable.ArrayBuffer.empty[Annotation]
     val matches = mutable.ArrayBuffer.empty[Annotation]
@@ -387,7 +388,7 @@ private[owl] final class OwlAnnotationReader(
           val value =
             if (texts.length == 1) yamlString(texts.head)
             else {
-              val sb = new java.lang.StringBuilder
+              val sb = java.lang.StringBuilder()
               texts.foreach(t => sb.append("- ").append(yamlString(t).value))
               LinkmlAny(sb.toString)
             }
@@ -400,7 +401,7 @@ private[owl] final class OwlAnnotationReader(
     }
 }
 
-private[owl] object OwlAnnotationReader {
+private[generator] object OwlAnnotationReader {
 
   /** The metaslots of a term, and its other annotations. */
   type Documentation = (metadata: Metadata, annotations: Map[String, LinkmlAnnotation])

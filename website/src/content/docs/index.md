@@ -22,12 +22,14 @@ To install the CLI, see the [install guide](https://ohi.dev/docs/getting-started
 
 - [All generators](/docs/generators/) and [all importers](/docs/importers/).
 - [OWL generator](/docs/generators/owl/) and [OWL importer](/docs/importers/owl/).
+- [SHACL generator](/docs/generators/shacl/) and [SHACL importer](/docs/importers/shacl/).
 - [Pydantic](/docs/generators/pydantic/): Python classes for your data.
 - [TypeScript](/docs/generators/typescript/): TypeScript types for your data.
 - [Java](/docs/generators/java/): Java classes for your data.
 - [Rust](/docs/generators/rust/): a Rust crate for your data, with optional Python bindings.
 - [Ossie generator](/docs/generators/ossie/) and [Ossie importer](/docs/importers/ossie/): how LinkML and Apache Ossie map to each other.
 - [Neo4j ontology generator](/docs/generators/neo4j-ontology/) and [Neo4j ontology importer](/docs/importers/neo4j-ontology/): how LinkML and Neo4j's Ontology Graph Specification map to each other.
+- [OKF](/docs/generators/okf/): the schema as an Open Knowledge Format bundle for agents.
 
 ## Using ohi LinkML
 

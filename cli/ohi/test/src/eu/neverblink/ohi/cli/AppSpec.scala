@@ -32,11 +32,13 @@ class AppSpec extends AnyWordSpec, Matchers {
     ("linkml to neo4j-ontology", Neo4jOntology, "Generate a Neo4j ontology model"),
     ("linkml to er-diagram", ErDiagram, "Generate a Mermaid entity relationship diagram"),
     ("linkml to docs", Docs, "Generate Markdown documentation"),
+    ("linkml to okf", Okf, "Generate an Open Knowledge Format (OKF) bundle"),
     ("linkml to translation", Translation, "Generate translation dictionaries"),
     ("linkml to stats", Stats, "Generate statistics about the schema"),
     ("linkml from ossie", FromOssie, "Convert an Apache Ossie ontology"),
     ("linkml from neo4j-ontology", FromNeo4jOntology, "Convert a Neo4j ontology model"),
     ("linkml from owl", FromOwl, "Convert an OWL ontology or RDFS vocabulary"),
+    ("linkml from shacl", FromShacl, "Convert SHACL shapes"),
   )
   private val generateAliases = engineCommands.collect {
     case (name, _, _) if name.startsWith("linkml to ") =>
@@ -49,10 +51,10 @@ class AppSpec extends AnyWordSpec, Matchers {
       args: List[String],
       command: OhiApp => BaseCommand[?] = _.version,
   ): (String, String, Int) = {
-    val rootOut = new ByteArrayOutputStream()
-    val rootErr = new ByteArrayOutputStream()
-    val out = new PrintStream(rootOut, true, "UTF-8")
-    val err = new PrintStream(rootErr, true, "UTF-8")
+    val rootOut = ByteArrayOutputStream()
+    val rootErr = ByteArrayOutputStream()
+    val out = PrintStream(rootOut, true, "UTF-8")
+    val err = PrintStream(rootErr, true, "UTF-8")
     try {
       val app = new OhiApp(testMode = true, outStream = out, errStream = err)
       // Entry-point diagnostics and leaf commands use separate streams.

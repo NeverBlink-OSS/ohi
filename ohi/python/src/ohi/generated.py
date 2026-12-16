@@ -100,6 +100,8 @@ class Format(str, Enum):
     """SHACL shapes in Turtle syntax."""
     neo4j_yaml = "neo4j-yaml"
     """Neo4j ontology model in YAML syntax."""
+    okf_zip = "okf-zip"
+    """Open Knowledge Format (OKF) bundle in a zip archive."""
 
 
 class LockErrorCode(str, Enum):

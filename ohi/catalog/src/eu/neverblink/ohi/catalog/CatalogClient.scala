@@ -172,7 +172,7 @@ final class CatalogClient(config: CatalogConfig = CatalogConfig()) {
   }
 
   private def transportUri(value: String): URI = {
-    val uri = new URI(value)
+    val uri = URI(value)
     require(
       (Option(uri.getScheme).exists(s =>
         s.equalsIgnoreCase("http") || s.equalsIgnoreCase("https"),
@@ -233,7 +233,7 @@ final class CatalogClient(config: CatalogConfig = CatalogConfig()) {
       http.setReadTimeout(timeoutMs)
       http.setRequestProperty("Accept-Encoding", "identity")
       val responseCode = http.getResponseCode
-      if (responseCode < 0) throw new IOException("server returned no valid HTTP status")
+      if (responseCode < 0) throw IOException("server returned no valid HTTP status")
       status = Some(responseCode)
       if (status.get != 200) {
         // Once received, an HTTP failure takes precedence over an unreadable error body.
@@ -295,7 +295,7 @@ final class CatalogClient(config: CatalogConfig = CatalogConfig()) {
     val bytes = stream.readAllBytes()
     // HttpURLConnection can return early EOF without detecting an incomplete fixed-length body.
     if (bytes.length.toLong < http.getContentLengthLong) {
-      throw new EOFException("response ended before its declared Content-Length")
+      throw EOFException("response ended before its declared Content-Length")
     }
     bytes
   }

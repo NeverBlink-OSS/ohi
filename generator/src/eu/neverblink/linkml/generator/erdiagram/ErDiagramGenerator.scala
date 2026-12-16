@@ -123,7 +123,7 @@ final case class ErDiagram(entities: Seq[ErEntity], relationships: Seq[ErRelatio
   /** Write the diagram as Mermaid. */
   def writeTo(sink: CharSink): Unit = {
     sink.append("erDiagram\n")
-    val body = new ErBody(sink)
+    val body = ErBody(sink)
     entities.foreach(_.writeTo(body))
     // A blank line separates the two groups, but only when there are two groups to separate.
     if entities.nonEmpty && relationships.nonEmpty then body.startBlankLine()
@@ -266,7 +266,7 @@ enum ErCardinality(val fromGlyph: String, val toGlyph: String):
   * @param label
   *   The slot's name, escaped by quoting when written
   */
-case class ErRelationship(
+final case class ErRelationship(
     from: String,
     to: String,
     fromCardinality: ErCardinality,

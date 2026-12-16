@@ -302,6 +302,7 @@ pub mod slots {
     pub type tree_root = String;
     pub type warnings = Vec<String>;
     pub type annotations = bool;
+    pub type bundle_root = bool;
     pub type classes = NameStyle;
     pub type config = OwlImportConfig;
     pub type content = String;
@@ -1511,6 +1512,7 @@ pub enum MetadataLanguageOptionsOrSubtype {
     GraphQlGeneratorOptions(GraphQlGeneratorOptions),
     JavaGeneratorOptions(JavaGeneratorOptions),
     JsonSchemaGeneratorOptions(JsonSchemaGeneratorOptions),
+    OkfGeneratorOptions(OkfGeneratorOptions),
     OssieGeneratorOptions(OssieGeneratorOptions),
     PydanticGeneratorOptions(PydanticGeneratorOptions),
     RustGeneratorOptions(RustGeneratorOptions),
@@ -1541,6 +1543,11 @@ impl From<JavaGeneratorOptions> for MetadataLanguageOptionsOrSubtype {
 impl From<JsonSchemaGeneratorOptions> for MetadataLanguageOptionsOrSubtype {
     fn from(x: JsonSchemaGeneratorOptions) -> Self {
         Self::JsonSchemaGeneratorOptions(x)
+    }
+}
+impl From<OkfGeneratorOptions> for MetadataLanguageOptionsOrSubtype {
+    fn from(x: OkfGeneratorOptions) -> Self {
+        Self::OkfGeneratorOptions(x)
     }
 }
 impl From<OssieGeneratorOptions> for MetadataLanguageOptionsOrSubtype {
@@ -1830,6 +1837,57 @@ impl NotImported {
     /// A `NotImported` with the given required fields, and the optional ones set to `None`.
     pub fn new(report: Any, warnings: Vec<String>) -> Self {
         NotImported { report, warnings }
+    }
+}
+
+/// Options of the Open Knowledge Format (OKF) generator.
+#[derive(Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize)]
+pub struct OkfGeneratorOptions {
+    /// Whether the output is a bundle of its own, so `index.md` has front matter with `okf_version` and the schema's title, description and license. Turn it off to use the output as a folder of a larger bundle, such as `ontology/`, as only the `index.md` at the root of a bundle can have front matter.
+    #[serde(default = "OkfGeneratorOptions::default_bundle_root")]
+    pub bundle_root: bool,
+    /// The language of the titles and descriptions in the output, for schemas with text in more than one language.
+    #[serde(default = "OkfGeneratorOptions::default_metadata_language")]
+    pub metadata_language: String,
+    /// The elements of the schema to include in the output.
+    #[serde(default = "OkfGeneratorOptions::default_pruning_mode")]
+    pub pruning_mode: PruningMode,
+    /// The class to use as the tree root, instead of the class with `tree_root: true` in the schema. Only for the `tree_root` pruning mode.
+    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tree_root: Option<String>
+}
+
+impl OkfGeneratorOptions {
+    /// A `OkfGeneratorOptions` with the given required fields, and the optional ones set to `None`.
+    pub fn new(bundle_root: bool, metadata_language: String, pruning_mode: PruningMode) -> Self {
+        OkfGeneratorOptions { bundle_root, metadata_language, pruning_mode, tree_root: None }
+    }
+}
+
+impl OkfGeneratorOptions {
+    fn default_bundle_root() -> bool {
+        true
+    }
+
+    fn default_metadata_language() -> String {
+        "en".to_owned()
+    }
+
+    fn default_pruning_mode() -> PruningMode {
+        PruningMode::Schema
+    }
+}
+
+impl Default for OkfGeneratorOptions {
+    fn default() -> Self {
+        OkfGeneratorOptions {
+            bundle_root: true,
+            metadata_language: "en".to_owned(),
+            pruning_mode: PruningMode::Schema,
+            tree_root: None,
+        }
     }
 }
 
@@ -2206,6 +2264,7 @@ pub enum PruningOptionsOrSubtype {
     GraphQlGeneratorOptions(GraphQlGeneratorOptions),
     JavaGeneratorOptions(JavaGeneratorOptions),
     LinkMlGeneratorOptions(LinkMlGeneratorOptions),
+    OkfGeneratorOptions(OkfGeneratorOptions),
     OssieGeneratorOptions(OssieGeneratorOptions),
     PydanticGeneratorOptions(PydanticGeneratorOptions),
     StatsGeneratorOptions(StatsGeneratorOptions),
@@ -2240,6 +2299,11 @@ impl From<JavaGeneratorOptions> for PruningOptionsOrSubtype {
 impl From<LinkMlGeneratorOptions> for PruningOptionsOrSubtype {
     fn from(x: LinkMlGeneratorOptions) -> Self {
         Self::LinkMlGeneratorOptions(x)
+    }
+}
+impl From<OkfGeneratorOptions> for PruningOptionsOrSubtype {
+    fn from(x: OkfGeneratorOptions) -> Self {
+        Self::OkfGeneratorOptions(x)
     }
 }
 impl From<OssieGeneratorOptions> for PruningOptionsOrSubtype {
@@ -2598,6 +2662,7 @@ pub enum SchemaOutputOptionsOrSubtype {
     OssieImporterOptions(OssieImporterOptions),
     OwlImporterOptions(OwlImporterOptions),
     SerializeOptions(SerializeOptions),
+    ShaclImporterOptions(ShaclImporterOptions),
 }
 
 impl From<Neo4jOntologyImporterOptions> for SchemaOutputOptionsOrSubtype {
@@ -2618,6 +2683,11 @@ impl From<OwlImporterOptions> for SchemaOutputOptionsOrSubtype {
 impl From<SerializeOptions> for SchemaOutputOptionsOrSubtype {
     fn from(x: SerializeOptions) -> Self {
         Self::SerializeOptions(x)
+    }
+}
+impl From<ShaclImporterOptions> for SchemaOutputOptionsOrSubtype {
+    fn from(x: ShaclImporterOptions) -> Self {
+        Self::ShaclImporterOptions(x)
     }
 }
 
@@ -2701,6 +2771,57 @@ impl Default for ShaclGeneratorOptions {
             format: RdfFormat::Ttl,
             only_classes_from_root_schema: false,
             open: false,
+        }
+    }
+}
+
+/// Options of the SHACL importer.
+#[derive(Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize)]
+pub struct ShaclImporterOptions {
+    /// The serialization of the schema.
+    #[serde(default = "ShaclImporterOptions::default_format")]
+    pub format: JsonOutputFormat,
+    /// Whether to write URIs in full, instead of compacting them to CURIEs with the schema's prefixes.
+    #[serde(default = "ShaclImporterOptions::default_full_uris")]
+    pub full_uris: bool,
+    /// The RDF syntax of the shapes. Turtle also reads N-Triples.
+    #[serde(default = "ShaclImporterOptions::default_input_format")]
+    pub input_format: RdfFormat,
+    /// The `id` of the schema. The default is the IRI of the `owl:Ontology` in the shapes graph, or else the IRI with its `sh:declare` prefixes. Without either, it is the namespace of most of its classes and properties.
+    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub schema_id: Option<String>
+}
+
+impl ShaclImporterOptions {
+    /// A `ShaclImporterOptions` with the given required fields, and the optional ones set to `None`.
+    pub fn new(format: JsonOutputFormat, full_uris: bool, input_format: RdfFormat) -> Self {
+        ShaclImporterOptions { format, full_uris, input_format, schema_id: None }
+    }
+}
+
+impl ShaclImporterOptions {
+    fn default_format() -> JsonOutputFormat {
+        JsonOutputFormat::Yaml
+    }
+
+    fn default_full_uris() -> bool {
+        false
+    }
+
+    fn default_input_format() -> RdfFormat {
+        RdfFormat::Ttl
+    }
+}
+
+impl Default for ShaclImporterOptions {
+    fn default() -> Self {
+        ShaclImporterOptions {
+            format: JsonOutputFormat::Yaml,
+            full_uris: false,
+            input_format: RdfFormat::Ttl,
+            schema_id: None,
         }
     }
 }

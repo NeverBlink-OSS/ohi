@@ -46,7 +46,9 @@ class TranslationGenerator(using sv: SchemaView)
       sv.slotDefinitions.values.map(el => el.name -> renamer.slotName(el)).toMap,
       sv.enums.values.map { el =>
         el.name -> el.derivedValues.map { pvv =>
+          // scalafix:off PermissibleValueName, the value itself, which the name translates
           pvv.pv.text -> renamer.permissibleValueName(el, pvv.pv)
+          // scalafix:on PermissibleValueName
         }.toMap
       }.toMap,
       sv.functions.values.map(el => el.name -> renamer.functionName(el)).toMap,

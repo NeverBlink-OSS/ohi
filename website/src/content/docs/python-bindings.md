@@ -46,7 +46,7 @@ A schema is parsed once and reused across generators, the same way the [JavaScri
 | `load_file(path, imports=None)` | The schema and its imports are on disk. Behaves like the CLI. `imports` maps a location to YAML text, for schemas to read from memory instead of from disk. |
 | `load_string(schema, imports=None, base_dir=None)` | You have the schema as text. `imports` maps filename to YAML text. With `base_dir`, the schema's relative imports are joined to it, and the schemas that are not in `imports` are read from disk. |
 | `load_path(path, imports)` | Same, but the root is read *through* the map by its own path, so imports that reference the root back resolve to it instead of loading a second copy. |
-| `load_ossie(document)`, `load_owl(document)`, `load_neo4j_ontology(document)` | You have an existing ontology. See [Converting to LinkML](#converting-to-linkml). |
+| `load_ossie(document)`, `load_owl(document)`, `load_neo4j_ontology(document)`, `load_shacl(document)` | You have an existing ontology. See [Converting to LinkML](#converting-to-linkml). |
 
 Keys of the `imports` map are import paths as seen from the root schema. With `load_file` and with
 `base_dir`, they are locations instead, as in an import map: a relative one is relative to the
@@ -89,6 +89,7 @@ schema.java(package=None, pruning_mode="skip", tree_root=None, open=False, stric
 schema.rust(crate_name=None, serde=False, pyo3=False, stubgen=True, handwritten_lib=False, expand_subproperty_of=True)
 schema.er_diagram(pruning_mode="schema", tree_root=None, optional_marker=True)
 schema.docs(pruning_mode="schema", tree_root=None, metadata_language="en", single_file=False)
+schema.okf(pruning_mode="schema", tree_root=None, metadata_language="en", bundle_root=True)
 schema.ossie(pruning_mode="skip", tree_root=None, format="yaml")
 schema.neo4j_ontology(format="yaml")
 schema.neo4j_ontology_with_warnings(format="yaml")
@@ -112,13 +113,14 @@ pretty-printed, or `"nt"` for N-Triples. For `linkml()`, `ossie()` and `neo4j_on
 
 ### Converting to LinkML
 
-There are importers for Apache Ossie (incubating) ontologies, OWL ontologies and Neo4j ontology
-models. Each loads the schema that the ontology describes:
+There are importers for Apache Ossie (incubating) ontologies, OWL ontologies, Neo4j ontology
+models and SHACL shapes. Each loads the schema that the document describes:
 
 ```python
 ohi_linkml.load_ossie(document, schema_id=None)
 ohi_linkml.load_owl(document, config=None, input_format="ttl", schema_id=None, schemas=None)
 ohi_linkml.load_neo4j_ontology(document, schema_id=None)
+ohi_linkml.load_shacl(document, input_format="ttl", schema_id=None)
 ```
 
 ```python
@@ -188,13 +190,13 @@ The library is compiled with [Scala Native](https://scala-native.org/), and expo
 ```c
 char* linkml_shacl      (long long handle, const char* opts, char** err);
 char* linkml_json_schema(long long handle, const char* opts, char** err);
-/* rdfs, jsonld_context, owl, linkml, frictionless, graphql, typescript, pydantic, java, rust, er_diagram, docs, ossie, neo4j_ontology, scala, stats, lint - same shape */
+/* rdfs, jsonld_context, owl, linkml, frictionless, graphql, typescript, pydantic, java, rust, er_diagram, docs, okf, ossie, neo4j_ontology, scala, stats, lint - same shape */
 char* linkml_jsonld_context_with_warnings(long long handle, const char* opts, char** warnings, char** err);
 /* neo4j_ontology_with_warnings - same shape */
 
 long long linkml_load_file(const char* path, const char* opts, char** report, char** err);
 long long linkml_load_owl (const char* doc, const char* opts, char** not_imported, char** report, char** err);
-/* load_ossie, load_neo4j_ontology - same shape */
+/* load_ossie, load_neo4j_ontology, load_shacl - same shape */
 char*     linkml_serialize(long long handle, const char* opts, char** err);
 void      linkml_close    (long long handle);
 void      linkml_free     (char*);

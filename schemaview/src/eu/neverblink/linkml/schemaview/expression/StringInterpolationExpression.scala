@@ -46,7 +46,7 @@ object StringInterpolationExpression:
 
     /** The path as written in the schema, e.g. `address.city`. */
     def pathString: String = {
-      val sb = new java.lang.StringBuilder
+      val sb = java.lang.StringBuilder()
       var first = true
       path.foreach { a =>
         if (!first) sb.append('.')

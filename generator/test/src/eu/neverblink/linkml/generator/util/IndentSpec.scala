@@ -138,9 +138,9 @@ class IndentSpec extends AnyWordSpec, Matchers {
 }
 
 object IndentSpec {
-  case class NonPrintableClass()
+  final case class NonPrintableClass()
 
-  case class PrintableClass(name: String, value: String) extends Printable:
+  final case class PrintableClass(name: String, value: String) extends Printable:
     override def print: String =
       indent"""
         |some code {

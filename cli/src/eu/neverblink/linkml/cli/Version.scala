@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.cli
 
+import java.util.Locale
 import caseapp.*
 import eu.neverblink.linkml.generator.util.JsonUtil
 import eu.neverblink.linkml.schemaview.buildinfo.CurrentBuild
@@ -35,7 +36,7 @@ class VersionCommand(displayName: String)
   )
 
   override def run(options: VersionOptions, remainingArgs: RemainingArgs): Unit =
-    options.format.toLowerCase match {
+    options.format.toLowerCase(Locale.ROOT) match {
       case "json" => printLine(JsonUtil.yamlToJson(CurrentBuild.node()))
       case "terminal" => printTerminal()
       case other => err(s"Unknown format '$other'. Supported formats: terminal|json.")

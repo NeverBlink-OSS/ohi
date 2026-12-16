@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.owl
 
+import java.util.Locale
 import eu.neverblink.linkml.generator.options.{
   NameStyle,
   OwlImportConfig,
@@ -11,6 +12,7 @@ import eu.neverblink.linkml.generator.{ImportWarnings, SchemaImporter}
 import eu.neverblink.linkml.generator.SchemaImporter.Result
 import eu.neverblink.linkml.generator.importwarnings.*
 import eu.neverblink.linkml.generator.util.RelationshipClass
+import eu.neverblink.linkml.generator.util.Datatypes.{builtInTypes, derivedTypes}
 import eu.neverblink.linkml.generator.owl.Axiom.*
 import eu.neverblink.linkml.generator.owl.ClassExpr.Bound
 import eu.neverblink.linkml.generator.owl.OwlAnnotationReader.Documentation
@@ -164,7 +166,7 @@ object OwlImporter {
 
   /** A LinkML pattern that matches exactly one of the values. */
   private def alternationOf(values: Seq[Literal | LanguageLiteral]): String = {
-    val sb = new java.lang.StringBuilder("^(")
+    val sb = java.lang.StringBuilder("^(")
     var first = true
     values.foreach { v =>
       if (!first) sb.append('|')
@@ -189,66 +191,6 @@ object OwlImporter {
   private def literalType(v: Literal | LanguageLiteral): String = v match {
     case l: Literal => l.datatype.value
     case _: LanguageLiteral => Rdf.langString.value
-  }
-
-  private val builtInTypes: Map[String, String] = Map(
-    XmlSchema.string.value -> "string",
-    XmlSchema.integer.value -> "integer",
-    XmlSchema.boolean.value -> "boolean",
-    XmlSchema.float.value -> "float",
-    XmlSchema.double.value -> "double",
-    XmlSchema.decimal.value -> "decimal",
-    XmlSchema.time.value -> "time",
-    XmlSchema.date.value -> "date",
-    XmlSchema.dateTime.value -> "datetime",
-    Rdf.langString.value -> "langstring",
-    Rdf.get("PlainLiteral").value -> "langstring",
-    XmlSchema.get("NCName").value -> "ncname",
-  )
-
-  /** Other XSD datatypes become types of their own, based on these LinkML types. */
-  private val derivedTypes: Map[String, String] = {
-    val types = Map.newBuilder[String, String]
-    Array(
-      "int",
-      "long",
-      "short",
-      "byte",
-      "nonNegativeInteger",
-      "positiveInteger",
-      "nonPositiveInteger",
-      "negativeInteger",
-      "unsignedLong",
-      "unsignedInt",
-      "unsignedShort",
-      "unsignedByte",
-    ).foreach(local => types.addOne(XmlSchema.get(local).value -> "integer"))
-    Array(
-      "normalizedString",
-      "token",
-      "language",
-      "Name",
-      "NMTOKEN",
-      "duration",
-      "dayTimeDuration",
-      "yearMonthDuration",
-      "gYear",
-      "gYearMonth",
-      "gMonth",
-      "gDay",
-      "gMonthDay",
-      "hexBinary",
-      "base64Binary",
-      // Not `uri`: a LinkML `uri` is an IRI in RDF, not an `xsd:anyURI` literal.
-      "anyURI",
-    ).foreach(local => types.addOne(XmlSchema.get(local).value -> "string"))
-    types.addOne(XmlSchema.get("dateTimeStamp").value -> "datetime")
-    types.addOne(Rdf.get("XMLLiteral").value -> "string")
-    types.addOne(Rdf.get("HTML").value -> "string")
-    types.addOne(Rdf.get("JSON").value -> "string")
-    types.addOne(Owl.get("real").value -> "decimal")
-    types.addOne(Owl.get("rational").value -> "decimal")
-    types.result()
   }
 
   private def isStandardVocabulary(iri: String): Boolean =
@@ -384,7 +326,7 @@ object OwlImporter {
         val info = propertyKinds.getOrElse(p, null)
         if (info ne null) info.kind = kind
         else {
-          propertyKinds.update(p, new PropertyInfo(kind))
+          propertyKinds.update(p, PropertyInfo(kind))
           order.addOne(p)
         }
       }
@@ -1366,7 +1308,7 @@ object OwlImporter {
       }
       entriesOf(chains, p).foreach { a =>
         take(a)
-        val chain = new java.lang.StringBuilder
+        val chain = java.lang.StringBuilder()
         a.chain.foreach { r =>
           if (chain.length > 0) chain.append(" o ")
           chain.append(render(ClassExpr.Named(r.iri)))
@@ -2072,7 +2014,7 @@ object OwlImporter {
       }
     }
 
-    private val onEachMember = new java.util.IdentityHashMap[DisjointClasses, java.lang.Boolean]
+    private val onEachMember = java.util.IdentityHashMap[DisjointClasses, java.lang.Boolean]()
 
     /** The classes each property is attached to through `rdfs:domain`. */
     private lazy val domainClassesOf: mutable.HashMap[String, mutable.ArrayBuffer[String]] = {
@@ -2207,7 +2149,7 @@ object OwlImporter {
     private def defaultMeaning(e: String, text: String): String =
       Uri.synthetic(
         defaultNamespace,
-        Case.baseToPascal(Case.base(names(e))) + "." + Case.base(text).toUpperCase,
+        Case.baseToPascal(Case.base(names(e))) + "." + Case.base(text).toUpperCase(Locale.ROOT),
       ).original
 
     private lazy val enums: mutable.ArrayBuffer[EnumDefinition] = {

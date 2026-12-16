@@ -752,6 +752,11 @@ class GeneratorTest(unittest.TestCase):
         self.assertIn("schemas/person.json", files)
         self.assertNotIn("schemas/animal.json", files)
 
+    def test_okf(self):
+        files = self.schema.okf()
+        self.assertIn('okf_version: "0.3"', files["index.md"])
+        self.assertIn('type: "LinkML Class"', files["classes/person.md"])
+
     def test_graphql(self):
         self.assertIn("type Person", self.schema.graphql())
 

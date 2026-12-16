@@ -10,8 +10,10 @@ import eu.neverblink.linkml.runtime.*
   */
 @typeDesignator(
   "issue_type",
+  typeDesignator.Member(classOf[ConflictingEqualsString], "ConflictingEqualsString"),
   typeDesignator.Member(classOf[EmptyName], "EmptyName"),
   typeDesignator.Member(classOf[InvalidEqualsString], "InvalidEqualsString"),
+  typeDesignator.Member(classOf[InvalidEqualsStringIn], "InvalidEqualsStringIn"),
   typeDesignator.Member(classOf[InvalidKeyOrIdSlotType], "InvalidKeyOrIdSlotType"),
   typeDesignator.Member(classOf[MultipleKeyOrIdSlots], "MultipleKeyOrIdSlots"),
   typeDesignator.Member(classOf[MultipleTreeRoots], "MultipleTreeRoots"),
@@ -19,6 +21,7 @@ import eu.neverblink.linkml.runtime.*
   typeDesignator.Member(classOf[NonUniqueName], "NonUniqueName"),
   typeDesignator.Member(classOf[UndefinedPrefix], "UndefinedPrefix"),
   typeDesignator.Member(classOf[UnrelatedSlotRange], "UnrelatedSlotRange"),
+  typeDesignator.Member(classOf[WiderEqualsStringIn], "WiderEqualsStringIn"),
   typeDesignator.Member(classOf[WiderSlotCardinality], "WiderSlotCardinality"),
 )
 abstract class SchemaError extends SchemaIssue {

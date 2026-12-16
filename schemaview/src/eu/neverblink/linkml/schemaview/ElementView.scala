@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.schemaview
 
+import java.util.Locale
 import eu.neverblink.linkml
 import eu.neverblink.linkml.metamodel.*
 import eu.neverblink.linkml.runtime.*
@@ -603,7 +604,7 @@ final case class ClassView(cls: ClassDefinition, definingSchema: SchemaDefinitio
       // Classes that merge the same changes into the slot share it, such as a class and a parent
       // it inherits the slot from
       val key =
-        new ClassView.DerivedSlotKey(name, source, fromAttributes, changes.getOrElseFast(Nil))
+        ClassView.DerivedSlotKey(name, source, fromAttributes, changes.getOrElseFast(Nil))
       sv.derivedSlots.getOrElseUpdate(
         key, {
           // Use empty slot base here to avoid an extra allocation
@@ -964,7 +965,7 @@ final case class PermissibleValueView(pv: PermissibleValue, enumView: EnumView) 
     */
   def modelUri: Uri = Uri.synthetic(
     enumView.defaultPrefixUri,
-    enumView.canonicalName + "." + Case.base(pv.text).toUpperCase,
+    enumView.canonicalName + "." + Case.base(pv.text).toUpperCase(Locale.ROOT),
   )
 
   /** @see
@@ -1074,9 +1075,7 @@ final case class TypeView(_type: TypeDefinition, definingSchema: SchemaDefinitio
           structuredPattern =
             combineOption(derived.structuredPattern, parent.structuredPattern, combineFallback),
           equalsString = combineOption(derived.equalsString, parent.equalsString, combineFallback),
-          equalsStringIn =
-            if derived.equalsStringIn.nonEmpty then derived.equalsStringIn
-            else parent.equalsStringIn,
+          equalsStringIn = combineNonEmpty(derived.equalsStringIn, parent.equalsStringIn),
           equalsNumber = combineOption(derived.equalsNumber, parent.equalsNumber, combineFallback),
           minimumValue = combineOption(derived.minimumValue, parent.minimumValue, combineMin),
           maximumValue = combineOption(derived.maximumValue, parent.maximumValue, combineMax),

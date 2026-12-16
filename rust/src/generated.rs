@@ -25,6 +25,7 @@ pub use crate::options::JsonSchemaGeneratorOptions;
 pub use crate::options::LinkMlGeneratorOptions;
 pub use crate::options::Neo4jOntologyGeneratorOptions;
 pub use crate::options::Neo4jOntologyImporterOptions;
+pub use crate::options::OkfGeneratorOptions;
 pub use crate::options::OssieGeneratorOptions;
 pub use crate::options::OssieImporterOptions;
 pub use crate::options::OssieVersion;
@@ -44,6 +45,7 @@ pub use crate::options::ScalaErrorHandling;
 pub use crate::options::ScalaGeneratorOptions;
 pub use crate::options::SerializeOptions;
 pub use crate::options::ShaclGeneratorOptions;
+pub use crate::options::ShaclImporterOptions;
 pub use crate::options::StatsGeneratorOptions;
 pub use crate::options::TranslationGeneratorOptions;
 pub use crate::options::TypeScriptErrorHandling;
@@ -107,6 +109,12 @@ impl Schema {
     /// `represents_relationship` become relationships with properties.
     pub fn neo4j_ontology(&self, options: &Neo4jOntologyGeneratorOptions) -> Result<String> {
         self.document("linkml_neo4j_ontology", options)
+    }
+
+    /// Generate an Open Knowledge Format (OKF) bundle that describes the schema to agents. The
+    /// files are `index.md` plus a concept for each class and enum, such as `classes/<name>.md`.
+    pub fn okf(&self, options: &OkfGeneratorOptions) -> Result<BTreeMap<String, String>> {
+        self.json("linkml_okf", options)
     }
 
     /// Generate an Apache Ossie ontology, serialized as YAML or JSON. Classes become entity types,
@@ -226,4 +234,14 @@ pub fn load_ossie(document: &str, options: &OssieImporterOptions) -> Result<Sche
 /// them to [`Schema::serialize`].
 pub fn load_owl(document: &str, options: &OwlImporterOptions) -> Result<Schema> {
     crate::load_imported("linkml_load_owl", document, options, TEXT_OPTIONS)
+}
+
+/// Read SHACL shapes, as Turtle or N-Triples, and produce the LinkML schema they describe. The
+/// opposite of `shacl`.
+///
+/// Loads the schema it describes. [`Schema::not_imported`] says what could not be imported. The
+/// options `format` and `full_uris` only shape the text of a schema, so they are ignored here: pass
+/// them to [`Schema::serialize`].
+pub fn load_shacl(document: &str, options: &ShaclImporterOptions) -> Result<Schema> {
+    crate::load_imported("linkml_load_shacl", document, options, TEXT_OPTIONS)
 }

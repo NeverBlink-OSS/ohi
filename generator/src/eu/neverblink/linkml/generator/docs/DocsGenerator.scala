@@ -2,6 +2,7 @@ package eu.neverblink.linkml.generator.docs
 
 import eu.neverblink.linkml.generator.options.{
   DocsGeneratorOptions,
+  DocsLinkStyle,
   DocsPageTitle,
   DocsSlotLayout,
   PydanticGeneratorOptions,
@@ -131,7 +132,7 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
       if ((last ne null) && last._1 == key) (last._2, last._3)
       else {
         val site = new DocsSite(key.pruning, singleFile = false, key.linkStyle)
-        val writer = new PageWriter(site, key)
+        val writer = PageWriter(site, key)
         prepared = (key, site, writer)
         (site, writer)
       }
@@ -144,7 +145,7 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
 
   private def pageFiles(options: DocsGeneratorOptions): Seq[(path: String, content: String)] = {
     val site = new DocsSite(options.pruning, singleFile = false, options.linkStyle)
-    val writer = new PageWriter(site, options)
+    val writer = PageWriter(site, options)
     val files = Seq.newBuilder[(path: String, content: String)]
     files.addOne((path = "index.md", content = writer.indexPage))
     def addPages(elements: Seq[ElementView[?, ?]]): Unit =
@@ -170,7 +171,7 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
   override protected def writeChars(sink: CharSink, options: DocsGeneratorOptions): Unit = {
     val site = new DocsSite(options.pruning, singleFile = true, options.linkStyle)
     // One document has a heading for each page, and no front matter
-    val writer = new PageWriter(site, options.copy(pageTitle = DocsPageTitle.Heading))
+    val writer = PageWriter(site, options.copy(pageTitle = DocsPageTitle.Heading))
     sink.append(GeneratedHeader.html)
     writer.index(new Markdown(sink, 0))
     val md = new Markdown(sink, 1)
@@ -190,8 +191,45 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
     addSections(site.subsets)
   }
 
-  /** Writes the pages of one [[DocsSite]]. */
-  private final class PageWriter(site: DocsSite, options: DocsGeneratorOptions) {
+  /** The index and the pages of the classes and enums, as concepts of an OKF bundle, without the
+    * generated header. Slots have no pages, so class pages show the URI, constraints and metadata
+    * of each slot. The index lists the pages and the prefixes of the CURIEs on them. Names in code
+    * and rules are left out.
+    *
+    * @param options
+    *   What to document. The link style and `single_file` don't count.
+    */
+  private[generator] def conceptPages(
+      options: DocsGeneratorOptions,
+  ): (
+      site: DocsSite,
+      index: String,
+      pages: Seq[(el: ElementView[?, ?], page: Page, body: String)],
+  ) = {
+    val site = new DocsSite(
+      options.pruning,
+      singleFile = false,
+      DocsLinkStyle.File,
+      Set(DocsSite.PageKind.classes, DocsSite.PageKind.enums),
+    )
+    val writer = PageWriter(site, options, concepts = true)
+    val pages = (site.classes ++ site.enums).map { el =>
+      val page = site.pageOf(el).get
+      (el = el, page = page, body = writer.elementPage(el, page))
+    }
+    (site = site, index = writer.indexPage, pages = pages)
+  }
+
+  /** Writes the pages of one [[DocsSite]].
+    *
+    * @param concepts
+    *   Whether the pages are concepts of an OKF bundle, as in [[conceptPages]]
+    */
+  private final class PageWriter(
+      site: DocsSite,
+      options: DocsGeneratorOptions,
+      concepts: Boolean = false,
+  ) {
     private given MetadataLanguage = MetadataLanguage(options.metadataLanguage)
 
     private val treeRoot: Option[ClassView] = sv.treeRoot
@@ -211,8 +249,8 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
     def elementPage(el: ElementView[?, ?], page: Page): String =
       render(elementTitle(el, page))(element(_, el, page))
 
-    /** One page as a string: the front matter, if there is one, then the generated header, then
-      * what [[write]] writes.
+    /** One page as a string: the front matter, if there is one, then the generated header, unless
+      * the page is a concept, then what [[write]] writes.
       */
     private def render(title: String)(write: Markdown => Unit): String = {
       val sink = new StringSink
@@ -221,7 +259,7 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
         yamlString(sink, title)
         sink.append("\n---\n\n")
       }
-      sink.append(GeneratedHeader.html)
+      if (!concepts) sink.append(GeneratedHeader.html)
       write(new Markdown(sink, 0))
       sink.result
     }
@@ -273,16 +311,24 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
       }
       md.endList()
 
-      elementTable(md, "Classes", "Class", site.classes) { cv =>
-        if (cv.cls.`abstract`) " (abstract)" else if (cv.cls.mixin) " (mixin)" else ""
+      if (concepts) {
+        // The entries of an OKF index are list items
+        elementList(md, "Classes", site.classes)
+        elementList(md, "Enums", site.enums)
+        prefixTable(md)
+      } else {
+        elementTable(md, "Classes", "Class", site.classes)(classSuffix)
+        elementTable(md, "Slots", "Slot", site.slots)(_ => "")
+        elementTable(md, "Enums", "Enum", site.enums)(_ => "")
+        elementTable(md, "Types", "Type", site.types)(_ => "")
+        elementTable(md, "Functions", "Function", site.functions)(_ => "")
+        elementTable(md, "Subsets", "Subset", site.subsets)(_ => "")
+        indexSections(md, site)
       }
-      elementTable(md, "Slots", "Slot", site.slots)(_ => "")
-      elementTable(md, "Enums", "Enum", site.enums)(_ => "")
-      elementTable(md, "Types", "Type", site.types)(_ => "")
-      elementTable(md, "Functions", "Function", site.functions)(_ => "")
-      elementTable(md, "Subsets", "Subset", site.subsets)(_ => "")
-      indexSections(md, site)
     }
+
+    private def classSuffix(cv: ClassView): String =
+      if (cv.cls.`abstract`) " (abstract)" else if (cv.cls.mixin) " (mixin)" else ""
 
     /** A table of [[elements]] with their descriptions, under its own heading. */
     private def elementTable[V <: ElementView[?, ?]](
@@ -302,6 +348,41 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
           md.nextCell()
           summary(md, meta(el), from)
           md.endRow()
+        }
+        md.endList()
+      }
+
+    /** A table of the prefixes of the CURIEs on the pages written so far, and on this one. */
+    private def prefixTable(md: Markdown): Unit =
+      if (usedPrefixes.nonEmpty) {
+        md.heading(2, "Prefixes")
+        md.paragraph("The CURIEs on these pages, like `prefix:name`, use these prefixes.")
+        md.tableHeader("Prefix", "Namespace")
+        usedPrefixes.foreach { (prefix, namespace) =>
+          md.startRow()
+          md.code(prefix)
+          md.nextCell()
+          md.code(namespace)
+          md.endRow()
+        }
+        md.endList()
+      }
+
+    /** A list of links to the pages of [[elements]], each with its summary, under its own heading.
+      */
+    private def elementList(md: Markdown, title: String, elements: Seq[ElementView[?, ?]]): Unit =
+      if (elements.nonEmpty) {
+        md.heading(2, title)
+        elements.foreach { el =>
+          md.startNestedItem(0)
+          link(md, el, None)
+          el match {
+            case cv: ClassView => md.append(classSuffix(cv))
+            case _ =>
+          }
+          if (meta(el).description.localized.isDefined) md.append(" - ")
+          summary(md, meta(el), None)
+          md.endItem()
         }
         md.endList()
       }
@@ -337,7 +418,7 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
       if (cls.mixin) md.item("Mixin", "yes, so other classes can add its slots with `mixins`")
       if (treeRoot.exists(_ eq cv)) md.item("Tree root", "yes")
       // Rules are conditions on several slots at once, which need more than a line each
-      if (cls.rules.nonEmpty) {
+      if (cls.rules.nonEmpty && !concepts) {
         md.startItem("Rules")
         md.number(cls.rules.size)
         md.append(", not shown here. See the schema.")
@@ -634,7 +715,9 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
         md.tableHeader("Value", "Meaning", "Description")
         values.foreach { pv =>
           md.startRow()
+          // scalafix:off PermissibleValueName, the value itself
           md.code(pv.text)
+          // scalafix:on PermissibleValueName
           pv.alias.foreachFast { a =>
             md.append(" (")
             md.code(a)
@@ -757,9 +840,11 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
         md.endItem()
       }
       t.base.foreachFast(b => codeItem(md, "Base", b))
+      t.equalsString.foreachFast(v => codeItem(md, "Equals", v))
+      codesItem(md, "Equals one of", t.equalsStringIn)
       t.pattern.foreachFast(p => codeItem(md, "Pattern", p))
-      t.minimumValue.foreachFast(v => codeItem(md, "Minimum value", v.value))
-      t.maximumValue.foreachFast(v => codeItem(md, "Maximum value", v.value))
+      t.minimumValue.foreachFast(v => codeItem(md, "Minimum value", v.value.trim))
+      t.maximumValue.foreachFast(v => codeItem(md, "Maximum value", v.value.trim))
       t.minimumLength.foreachFast(n => numberItem(md, "Minimum length", n))
       t.maximumLength.foreachFast(n => numberItem(md, "Maximum length", n))
       metadataItems(md, tv, from)
@@ -885,9 +970,10 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
       if (slot.inlinedAsList) md.item("Inlined", "yes, as a list")
       else if (slot.inlined) md.item("Inlined", "yes")
       slot.equalsString.foreachFast(v => codeItem(md, "Equals", v))
+      codesItem(md, "Equals one of", slot.equalsStringIn)
       slot.pattern.foreachFast(p => codeItem(md, "Pattern", p))
-      slot.minimumValue.foreachFast(v => codeItem(md, "Minimum value", v.value))
-      slot.maximumValue.foreachFast(v => codeItem(md, "Maximum value", v.value))
+      slot.minimumValue.foreachFast(v => codeItem(md, "Minimum value", v.value.trim))
+      slot.maximumValue.foreachFast(v => codeItem(md, "Maximum value", v.value.trim))
       slot.minimumLength.foreachFast(n => numberItem(md, "Minimum length", n))
       slot.maximumLength.foreachFast(n => numberItem(md, "Maximum length", n))
       slot.ifabsent.foreachFast(v => codeItem(md, "Default", v))
@@ -921,7 +1007,7 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
         joined(md, m.aliases)(a => md.text(a.localized))
         md.endItem()
       }
-      val names = codeNames(el)
+      val names = if (concepts) Nil else codeNames(el)
       if (names.exists(_._2 != name)) {
         md.startItem("Names in code")
         // Targets that give the same name are listed together, like `PersonName` (Scala, Python).
@@ -1009,11 +1095,51 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
       if (el.definingSchema ne sv.root) codeItem(md, "Defined in", el.definingSchema.name)
     }
 
+    /** The prefixes of the CURIEs written so far, with their namespaces. */
+    private val usedPrefixes = mutable.TreeMap.empty[String, String]
+
+    /** [[uri]] as a CURIE, or null if no prefix of [[prefixes]] gives one. The prefix is recorded
+      * in [[usedPrefixes]].
+      */
+    private def compact(uri: String, prefixes: PrefixMap): String = {
+      val curie = prefixes.compactOrNull(uri)
+      if (curie ne null) {
+        val prefix = curie.substring(0, curie.indexOf(':'))
+        usedPrefixes.getOrElseUpdate(prefix, prefixes.namespaceOrNull(prefix))
+      }
+      curie
+    }
+
+    /** A URI or CURIE as code, shown as a CURIE when it has a known prefix.
+      *
+      * The URI is not linked, because it often doesn't resolve.
+      */
+    private def uri(md: Markdown, u: UriOrCurie, prefixes: PrefixMap): Unit = {
+      val compacted = compact(u.original, prefixes)
+      md.code(if (compacted ne null) compacted else u.original)
+    }
+
+    /** Like [[uri]], but linked to the full URI when that is a web address. Only for slots that
+      * point to a page, such as `see_also`.
+      */
+    private def linkedUri(md: Markdown, u: UriOrCurie, prefixes: PrefixMap): Unit = {
+      val uri = u.original
+      val compacted = compact(uri, prefixes)
+      val curie = if (compacted ne null) compacted else uri
+      if (isLinkable(uri)) {
+        md.append('[')
+        md.code(curie)
+        md.append("](")
+        md.append(uri)
+        md.append(')')
+      } else md.code(curie)
+    }
+
     /** The list item with the URI of [[el]]. */
     private def uriItem(md: Markdown, el: ElementView[?, ?]): Unit = {
       md.startItem("URI")
       val full = el.uri.original
-      val compacted = el.definingPrefixes.compactOrNull(full)
+      val compacted = compact(full, el.definingPrefixes)
       if (compacted ne null) {
         md.code(compacted)
         md.append(" (")
@@ -1193,7 +1319,74 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
         md.append("\n\n    ")
         md.oneLine(localLinks(d, from))
       }
-      md.endItem()
+      if (concepts && page.isEmpty) slotFacts(md, av, from)
+      else md.endItem()
+    }
+
+    /** The URI, constraints and metadata of the slot [[av]], which has no page of its own, as a
+      * list in its list item. Ends the item.
+      */
+    private def slotFacts(md: Markdown, av: AttributeView, from: Option[Page]): Unit = {
+      val slot = av.slotView.slot
+      given prefixes: PrefixMap = av.slotView.definingPrefixes
+      def fact(label: String)(write: => Unit): Unit = {
+        md.startNestedItem(1)
+        md.append("**")
+        md.append(label)
+        md.append(":** ")
+        write
+        md.endItem()
+      }
+      md.append("\n\n")
+      fact("URI") {
+        val full = av.slotView.uri.original
+        val compacted = compact(full, prefixes)
+        md.code(if (compacted ne null) compacted else full)
+      }
+      slot.deprecated.localized.foreachFast(d =>
+        fact("Deprecated")(md.oneLine(localLinks(d, from))),
+      )
+      if (slot.aliases.nonEmpty)
+        fact("Other names")(joined(md, slot.aliases)(a => md.text(a.localized)))
+      if (slot.recommended) fact("Recommended")(md.append("yes"))
+      val unit = av match {
+        case t: TypeAttributeView =>
+          t.equalsString.foldFast {
+            if (t.equalsStringIn.nonEmpty)
+              fact("Equals one of")(joined(md, t.equalsStringIn)(md.code))
+          }(v => fact("Equals")(md.code(v)))
+          t.pattern.foreachFast(p => fact("Pattern")(md.code(p.linkml)))
+          t.minimumValue.foreachFast(v => fact("Minimum value")(md.code(v.value.trim)))
+          t.maximumValue.foreachFast(v => fact("Maximum value")(md.code(v.value.trim)))
+          t.minimumLength.foreachFast(n => fact("Minimum length")(md.number(n)))
+          t.maximumLength.foreachFast(n => fact("Maximum length")(md.number(n)))
+          t.unit
+        case _ => slot.unit
+      }
+      unit
+        .flatMap(u => u.symbol.orElse(u.ucumCode).orElse(u.abbreviation).orElse(u.descriptiveName))
+        .foreachFast(u => fact("Unit")(md.code(u)))
+      slot.ifabsent.foreachFast(v => fact("Default")(md.code(v)))
+      def mappings(label: String, uris: Seq[UriOrCurie]): Unit =
+        if (uris.nonEmpty) fact(label)(joined(md, uris)(u => uri(md, u, prefixes)))
+      mappings("Exact mappings", slot.exactMappings)
+      mappings("Close mappings", slot.closeMappings)
+      mappings("Related mappings", slot.relatedMappings)
+      mappings("Narrow mappings", slot.narrowMappings)
+      mappings("Broad mappings", slot.broadMappings)
+      if (slot.seeAlso.nonEmpty)
+        fact("See also")(joined(md, slot.seeAlso)(linkedUri(md, _, prefixes)))
+      val examples = slot.examples.filter(_.value.isDefined)
+      if (examples.nonEmpty) fact("Examples") {
+        joined(md, examples) { example =>
+          md.code(example.value.get)
+          example.valueDescription.localized.foreachFast { d =>
+            md.append(" (")
+            md.oneLine(d)
+            md.append(')')
+          }
+        }
+      }
     }
 
     /** The name of a slot of [[cv]], linked to the slot's page if it is a documented top-level
@@ -1274,7 +1467,7 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
 object DocsGenerator {
 
   /** [[text]] as a YAML string in double quotes, for front matter. */
-  private def yamlString(sink: CharSink, text: String): Unit = {
+  private[generator] def yamlString(sink: CharSink, text: String): Unit = {
     sink.append('"')
     text.foreach {
       case '"' => sink.append("\\\"")
@@ -1360,6 +1553,14 @@ object DocsGenerator {
     md.endItem()
   }
 
+  /** A list item with a bold label and [[values]] as code, if there are any. */
+  private def codesItem(md: Markdown, label: String, values: Seq[String]): Unit =
+    if (values.nonEmpty) {
+      md.startItem(label)
+      joined(md, values)(md.code)
+      md.endItem()
+    }
+
   /** [[items]] written with [[write]], separated by commas. */
   private def joined[V](md: Markdown, items: Iterable[V])(write: V => Unit): Unit = {
     var first = true
@@ -1368,31 +1569,6 @@ object DocsGenerator {
       write(item)
       first = false
     }
-  }
-
-  /** A URI or CURIE as code, shown as a CURIE when it has a known prefix.
-    *
-    * The URI is not linked, because it often doesn't resolve.
-    */
-  private def uri(md: Markdown, u: UriOrCurie, prefixes: PrefixMap): Unit = {
-    val compacted = prefixes.compactOrNull(u.original)
-    md.code(if (compacted ne null) compacted else u.original)
-  }
-
-  /** Like [[uri]], but linked to the full URI when that is a web address. Only for slots that point
-    * to a page, such as `see_also`.
-    */
-  private def linkedUri(md: Markdown, u: UriOrCurie, prefixes: PrefixMap): Unit = {
-    val uri = u.original
-    val compacted = prefixes.compactOrNull(uri)
-    val curie = if (compacted ne null) compacted else uri
-    if (isLinkable(uri)) {
-      md.append('[')
-      md.code(curie)
-      md.append("](")
-      md.append(uri)
-      md.append(')')
-    } else md.code(curie)
   }
 
   /** Whether [[uri]] is a web address that can be the target of a Markdown link as it is. */

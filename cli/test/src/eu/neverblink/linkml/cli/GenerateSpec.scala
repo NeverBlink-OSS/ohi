@@ -43,6 +43,7 @@ class GenerateSpec extends AnyWordSpec, Matchers {
     (Rust, "rust", Seq("pub struct Root {", "pub name: Option<String>")),
     (ErDiagram, "er-diagram", Seq("erDiagram", "Root {", "string? name")),
     (Docs, "docs", Seq("Class: Root", "- **name** · [string](")),
+    (Okf, "okf", Seq("type: \"LinkML Class\"", "- **name** · `string`")),
     (Translation, "translation", Seq("\"Root\": \"root\"")),
     (Ossie, "ossie", Seq("concept: Root", "type: EntityType", "name: name")),
     (Neo4jOntology, "neo4j-ontology", Seq("label: Root", "type: STRING")),

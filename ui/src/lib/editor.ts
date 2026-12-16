@@ -26,6 +26,7 @@ import { java, scala } from "@codemirror/legacy-modes/mode/clike";
 import { typescript } from "@codemirror/legacy-modes/mode/javascript";
 import { python } from "@codemirror/legacy-modes/mode/python";
 import { rust } from "@codemirror/legacy-modes/mode/rust";
+import { markdown } from "./markdown-mode.js";
 import { tags as t } from "@lezer/highlight";
 
 export type OutputLang =
@@ -38,6 +39,7 @@ export type OutputLang =
   | "typescript"
   | "python"
   | "rust"
+  | "markdown"
   | "text";
 
 // Minimal GraphQL SDL mode
@@ -105,6 +107,7 @@ const LANGS: Record<OutputLang, unknown[]> = {
   typescript: [StreamLanguage.define(typescript)],
   python: [StreamLanguage.define(python)],
   rust: [StreamLanguage.define(rust)],
+  markdown: [StreamLanguage.define(markdown)],
   text: [],
 };
 
@@ -120,6 +123,14 @@ const highlight = HighlightStyle.define([
   { tag: t.operator, color: "var(--text-secondary)" },
   { tag: [t.meta, t.annotation], color: "var(--orange)" }, // @directives (GraphQL), @prefix (Turtle)
   { tag: t.variableName, color: "var(--text)" },
+  { tag: t.heading, color: "var(--blue)", fontWeight: "bold" },
+  { tag: t.strong, fontWeight: "bold" },
+  { tag: t.emphasis, fontStyle: "italic" },
+  { tag: t.link, color: "var(--cyan)" },
+  { tag: t.url, color: "var(--text-muted)" },
+  { tag: t.monospace, color: "var(--success)" },
+  { tag: t.quote, color: "var(--text-secondary)", fontStyle: "italic" },
+  { tag: t.list, color: "var(--purple)" },
 ]);
 
 const appTheme = EditorView.theme({

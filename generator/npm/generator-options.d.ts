@@ -267,6 +267,27 @@ export interface NotImported {
   warnings: string[];
 }
 
+/** Options of the Open Knowledge Format (OKF) generator. */
+export interface OkfGeneratorOptions {
+  /**
+   * Whether the output is a bundle of its own, so `index.md` has front matter with `okf_version` and the schema's title, description and license. Turn it off to use the output as a folder of a larger bundle, such as `ontology/`, as only the `index.md` at the root of a bundle can have front matter.
+   * @defaultValue true
+   */
+  bundle_root?: boolean;
+  /**
+   * The language of the titles and descriptions in the output, for schemas with text in more than one language.
+   * @defaultValue "en"
+   */
+  metadata_language?: string;
+  /**
+   * The elements of the schema to include in the output.
+   * @defaultValue "schema"
+   */
+  pruning_mode?: PruningMode;
+  /** The class to use as the tree root, instead of the class with `tree_root: true` in the schema. Only for the `tree_root` pruning mode. */
+  tree_root?: string;
+}
+
 /** Options of the Apache Ossie generator. */
 export interface OssieGeneratorOptions {
   /**
@@ -657,6 +678,9 @@ export interface GeneratorFunctions {
 
   /** Generate a Neo4j Ontology Graph Specification model, serialized as YAML or JSON. Classes become nodes, slots become properties and relationships, and classes with `represents_relationship` become relationships with properties. */
   neo4jOntology(params?: Neo4jOntologyGeneratorOptions): string;
+
+  /** Generate an Open Knowledge Format (OKF) bundle that describes the schema to agents. The files are `index.md` plus a concept for each class and enum, such as `classes/<name>.md`. */
+  okf(params?: OkfGeneratorOptions): Files;
 
   /** Generate an Apache Ossie ontology, serialized as YAML or JSON. Classes become entity types, enums and named types become value types, and slots become relationships. */
   ossie(params?: OssieGeneratorOptions): string;

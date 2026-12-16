@@ -67,6 +67,17 @@ import { LinkML } from "@neverblink/linkml";
   if (!output) throw new Error("from_owl gave nothing");
 }
 
+// from_shacl
+{
+  const { view, report } = LinkML.loadFromShacl(
+    readFileSync("prov-o.shacl.ttl", "utf8"),
+    { schema_id: "https://example.org/prov" },
+  );
+  if (!view) throw new Error(JSON.stringify(report));
+  const output = view.serialize();
+  if (!output) throw new Error("from_shacl gave nothing");
+}
+
 // graphql
 {
   const yaml = readFileSync("prov-o.linkml.yaml", "utf8");
@@ -119,6 +130,15 @@ import { LinkML } from "@neverblink/linkml";
   if (!view) throw new Error(JSON.stringify(report));
   const output = view.neo4jOntology({ format: "json" });
   if (!output) throw new Error("neo4j_ontology gave nothing");
+}
+
+// okf
+{
+  const yaml = readFileSync("prov-o.linkml.yaml", "utf8");
+  const { view, report } = LinkML.loadFromString(yaml, {});
+  if (!view) throw new Error(JSON.stringify(report));
+  const files = view.okf({ bundle_root: false });
+  if (!files) throw new Error("okf gave nothing");
 }
 
 // ossie

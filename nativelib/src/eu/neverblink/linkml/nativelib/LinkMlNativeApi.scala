@@ -2,6 +2,7 @@ package eu.neverblink.linkml.nativelib
 
 import eu.neverblink.linkml.generator.erdiagram.ErDiagramGenerator
 import eu.neverblink.linkml.generator.docs.DocsGenerator
+import eu.neverblink.linkml.generator.okf.OkfGenerator
 import eu.neverblink.linkml.generator.frictionless.FrictionlessGenerator
 import eu.neverblink.linkml.generator.graphql.GraphQlGenerator
 import eu.neverblink.linkml.generator.jsonschema.JsonSchemaGenerator
@@ -16,7 +17,7 @@ import eu.neverblink.linkml.generator.rdfs.RdfsGenerator
 import eu.neverblink.linkml.generator.scala.ScalaGenerator
 import eu.neverblink.linkml.generator.javagen.JavaGenerator
 import eu.neverblink.linkml.generator.rust.RustGenerator
-import eu.neverblink.linkml.generator.shacl.ShaclGenerator
+import eu.neverblink.linkml.generator.shacl.{ShaclGenerator, ShaclImporter}
 import eu.neverblink.linkml.generator.stats.StatsGenerator
 import eu.neverblink.linkml.generator.translation.TranslationGenerator
 import eu.neverblink.linkml.generator.SchemaImporter
@@ -77,9 +78,9 @@ object LinkMlNativeApi {
     */
   final val abiVersion: Int = 7
 
-  private val schemas = new ConcurrentHashMap[_root_.java.lang.Long, SchemaView]()
+  private val schemas = ConcurrentHashMap[_root_.java.lang.Long, SchemaView]()
 
-  private val handleSeq = new AtomicLong(0L)
+  private val handleSeq = AtomicLong(0L)
 
   /** A loaded schema: the handle to use for it, and the validation report from loading it. For a
     * schema an importer made, also what it could not import, as a `NotImported` in JSON.
@@ -153,6 +154,10 @@ object LinkMlNativeApi {
   /** Import a Neo4j Ontology Graph Specification model and load the LinkML schema it describes. */
   def loadNeo4jOntology(model: String, optionsJson: String): Loaded =
     loadImported(Neo4jOntologyImporter(), model, Options.loadNeo4jOntology(optionsJson))
+
+  /** Import SHACL shapes, in Turtle or N-Triples, and load the LinkML schema they describe. */
+  def loadShacl(shapes: String, optionsJson: String): Loaded =
+    loadImported(ShaclImporter(), shapes, Options.loadShacl(optionsJson))
 
   /** The schema as it was loaded, without its imports merged in, as YAML or JSON depending on the
     * `format` option.
@@ -342,6 +347,14 @@ object LinkMlNativeApi {
     writeFiles(DocsGenerator().generateFiles(Options.docs(optionsJson)).map(_.toTuple), out)
   }
 
+  /** An Open Knowledge Format bundle, as a filename-to-content JSON object: `index.md` plus a
+    * concept for each class and enum.
+    */
+  def okf(handle: Long, optionsJson: String, out: OutputStream): Unit = {
+    given SchemaView = view(handle)
+    writeFiles(OkfGenerator().generateFiles(Options.okf(optionsJson)).map(_.toTuple), out)
+  }
+
   /** Statistics about the schema, as a `SchemaStats` in JSON. */
   def stats(handle: Long, optionsJson: String, out: OutputStream): Unit = {
     given SchemaView = view(handle)
@@ -430,9 +443,9 @@ object LinkMlNativeApi {
         // Lint straight away, so the report covers errors and warnings too, not just the fatals that
         // would have blocked loading.
         val issues = SchemaValidator(using sv).lintProblems
-        new Loaded(handle, report(issues, runId, inferMessages), notImported)
+        Loaded(handle, report(issues, runId, inferMessages), notImported)
       case Left(fatals) =>
-        new Loaded(0L, report(fatals, runId, inferMessages), notImported)
+        Loaded(0L, report(fatals, runId, inferMessages), notImported)
     }
 
   private def view(handle: Long): SchemaView = {

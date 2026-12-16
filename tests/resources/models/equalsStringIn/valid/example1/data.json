@@ -1,0 +1,7 @@
+{
+  "color": "red",
+  "status": "active",
+  "kind": "fixed",
+  "tags": ["a", "b"],
+  "homepage": "https://example.org/a"
+}

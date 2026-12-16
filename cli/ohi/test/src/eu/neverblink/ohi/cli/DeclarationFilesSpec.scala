@@ -62,8 +62,8 @@ class DeclarationFilesSpec extends AnyWordSpec, Matchers {
     "retain the primary failure and partial path when writing and cleanup fail" in {
       withDirectory { root =>
         val path = root.resolve("ohi.yaml")
-        val primary = new IOException("write failed")
-        val cleanup = new IOException("delete failed")
+        val primary = IOException("write failed")
+        val cleanup = IOException("delete failed")
         val failure = intercept[ProjectException] {
           DeclarationFiles.create(
             path,
@@ -95,7 +95,7 @@ class DeclarationFilesSpec extends AnyWordSpec, Matchers {
       withDirectory { root =>
         val path = root.resolve("ohi.yaml")
         Files.write(path, previous)
-        val primary = new AtomicMoveNotSupportedException("stage", path.toString, "unsupported")
+        val primary = AtomicMoveNotSupportedException("stage", path.toString, "unsupported")
         val failure = intercept[ProjectException] {
           DeclarationFiles.write(
             path,
@@ -124,7 +124,7 @@ class DeclarationFilesSpec extends AnyWordSpec, Matchers {
       withDirectory { root =>
         val path = root.resolve("ohi.yaml")
         Files.write(path, previous)
-        val primary = new IOException("write failed")
+        val primary = IOException("write failed")
         val failure = intercept[ProjectException] {
           DeclarationFiles.write(
             path,

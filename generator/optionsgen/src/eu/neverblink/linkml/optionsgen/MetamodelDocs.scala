@@ -22,7 +22,7 @@ object MetamodelDocs {
       // Astro serves each page as a folder
       linkStyle = DocsLinkStyle.Folder,
     )
-    Generator().generateFiles(options).map(f => (path = f.path, content = sidebarLabel(f.content)))
+    Generator().generateFiles(options).map(f => (path = f.path, content = frontMatter(f.content)))
   }
 
   /** What schema authors call the metaclasses they write most. The metaclasses have no titles. */
@@ -44,9 +44,12 @@ object MetamodelDocs {
     override protected def classLabel(cv: ClassView): Option[String] = labels.get(cv.name)
   }
 
-  /** The sidebar groups pages by kind, so their labels there leave out the kind, like "Slot: " in
-    * the title "Slot: range".
+  /** For each element page, like "Slot: range": a sidebar label without the kind ("range"), and
+    * `noindex`, as these pages say little on their own.
     */
-  private def sidebarLabel(content: String): String =
-    """(?m)^title: "(\w+): (.*)"$""".r.replaceFirstIn(content, "$0\nsidebar:\n  label: \"$2\"")
+  private def frontMatter(content: String): String =
+    """(?m)^title: "(\w+): (.*)"$""".r.replaceFirstIn(
+      content,
+      "$0\nsidebar:\n  label: \"$2\"\nhead:\n  - tag: meta\n    attrs:\n      name: robots\n      content: noindex, follow",
+    )
 }

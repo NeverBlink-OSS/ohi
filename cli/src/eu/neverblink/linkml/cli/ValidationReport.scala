@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.cli
 
+import java.util.Locale
 import eu.neverblink.linkml.generator.util.JsonUtil
 import org.virtuslab.yaml.Node
 import eu.neverblink.linkml.schemaview.SchemaIssues
@@ -37,7 +38,7 @@ object ValidationReport {
     case Json
 
   object Format:
-    def parse(s: String): Option[Format] = s.toLowerCase match
+    def parse(s: String): Option[Format] = s.toLowerCase(Locale.ROOT) match
       case "terminal" => Some(Terminal)
       case "plain" => Some(Plain)
       case "json" => Some(Json)
@@ -175,7 +176,7 @@ object ValidationReport {
 
   private def renderTerminal(inputName: String, issues: Seq[Issue]): String =
     import Ansi.*
-    val sb = new java.lang.StringBuilder
+    val sb = java.lang.StringBuilder()
     sb.append(s"${dim}Validating $inputName$reset\n\n")
     if issues.isEmpty then sb.append(s"$green$bold✔ Schema is valid.$reset") // ✔
     else

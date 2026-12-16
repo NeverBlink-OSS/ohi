@@ -37,7 +37,7 @@ class JsonLdContextGenerator(using sv: SchemaView)
   def generate(
       options: JsonLdContextGeneratorOptions = defaultOptions,
   ): JsonLdContextDocument =
-    new JsonLdContextBuilder(options).document
+    JsonLdContextBuilder(options).document
 
   def writeWithWarnings(
       out: java.io.OutputStream,

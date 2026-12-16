@@ -1,0 +1,34 @@
+id: https://linkml.ohi.dev/model/converter/generator/okf
+name: okf-generator
+prefixes:
+  converter: https://linkml.ohi.dev/model/converter#
+default_prefix: converter
+imports:
+  - ../shared
+
+classes:
+  OkfGeneratorOptions:
+    description: Options of the Open Knowledge Format (OKF) generator.
+    mixins: [PruningOptions, MetadataLanguageOptions]
+    slot_usage:
+      pruning_mode:
+        ifabsent: PruningMode(schema)
+    attributes:
+      bundle_root:
+        examples:
+          - value: false
+        range: boolean
+        required: true
+        ifabsent: 'true'
+        description: >-
+          Whether the output is a bundle of its own, so `index.md` has front matter with
+          `okf_version` and the schema's title, description and license. Turn it off to use the output as a folder of a larger bundle, such as
+          `ontology/`, as only the `index.md` at the root of a bundle can have front matter.
+
+functions:
+  okf:
+    description: >-
+      Generate an Open Knowledge Format (OKF) bundle that describes the schema to agents. The
+      files are `index.md` plus a concept for each class and enum, such as `classes/<name>.md`.
+    parameters: OkfGeneratorOptions
+    returns: Files

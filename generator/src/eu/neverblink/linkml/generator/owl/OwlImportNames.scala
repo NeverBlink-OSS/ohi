@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.owl
 
+import java.util.Locale
 import eu.neverblink.linkml.generator.importwarnings.{ImportWarning, RenamedTerm}
 import eu.neverblink.linkml.generator.owl.config.OwlImportConfigs.{prefixMap, renameMap}
 import eu.neverblink.linkml.generator.options.{NameStyle, OwlImportConfig}
@@ -29,7 +30,7 @@ import scala.runtime.IntRef
   * @param allTerms
   *   Every IRI that may need a prefix.
   */
-private[owl] final class OwlImportNames(
+private[generator] final class OwlImportNames(
     ontology: Ontology,
     config: OwlImportConfig,
     ownTerms: collection.Seq[String],
@@ -362,7 +363,7 @@ private[owl] final class OwlImportNames(
     }
 }
 
-private[owl] object OwlImportNames {
+private[generator] object OwlImportNames {
 
   /** Kinds of element for naming. Classes, enums and types share a namespace. */
   enum NameGroup:
@@ -503,7 +504,7 @@ private[owl] object OwlImportNames {
 
   /** Applies a name style. Characters that some generator can't handle become underscores. */
   def styled(raw: String, style: NameStyle): String = {
-    val sb = new java.lang.StringBuilder(raw.length)
+    val sb = java.lang.StringBuilder(raw.length)
     var i = 0
     while (i < raw.length) {
       val c = raw.charAt(i)
@@ -516,7 +517,7 @@ private[owl] object OwlImportNames {
       case NameStyle.Keep => base
       case NameStyle.Snake => snake(base)
       case NameStyle.Pascal => Case.baseToPascal(Case.base(base))
-      case NameStyle.UpperSnake => snake(base).toUpperCase
+      case NameStyle.UpperSnake => snake(base).toUpperCase(Locale.ROOT)
     }
   }
 
@@ -524,7 +525,7 @@ private[owl] object OwlImportNames {
     * stay with their word, so `sha1sum` and `d3fend` don't change.
     */
   def snake(name: String): String = {
-    val sb = new java.lang.StringBuilder(name.length + 4)
+    val sb = java.lang.StringBuilder(name.length + 4)
     var i = 0
     while (i < name.length) {
       val c = name.charAt(i)
@@ -565,7 +566,7 @@ private[owl] object OwlImportNames {
       end = start - 1
     }
     if (segment eq null) segment = "ns"
-    val sb = new java.lang.StringBuilder(segment.length)
+    val sb = java.lang.StringBuilder(segment.length)
     var i = 0
     while (i < segment.length && segment.charAt(i) != '.') {
       val c = segment.charAt(i)

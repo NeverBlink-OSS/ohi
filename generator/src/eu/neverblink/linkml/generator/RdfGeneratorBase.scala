@@ -70,7 +70,7 @@ abstract class RdfGeneratorBase[O <: RdfOptions] extends DocumentGenerator[O] {
   ): Unit = {
     val root = sv.root
     // use tree-map for sorting prefixes in an alphabetic order
-    val namespaces = new java.util.TreeMap[String, String]
+    val namespaces = java.util.TreeMap[String, String]()
     // add placeholder value for the default prefix
     root.defaultPrefix.foreachFast(namespaces.putIfAbsent(_, ""))
     // add placeholder values for allowed prefixes

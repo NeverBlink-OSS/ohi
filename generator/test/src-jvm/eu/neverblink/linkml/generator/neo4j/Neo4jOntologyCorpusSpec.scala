@@ -1,9 +1,9 @@
 package eu.neverblink.linkml.generator.neo4j
 
+import eu.neverblink.linkml.generator.BenchmarkCorpus
 import eu.neverblink.linkml.generator.options.Neo4jOntologyGeneratorOptions
 import eu.neverblink.linkml.generator.owl.OwlCorpusSpec
 import eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}
-import eu.neverblink.linkml.tests.TestEnvironment
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
 
@@ -72,13 +72,8 @@ object Neo4jOntologyCorpusSpec {
   )
 
   /** The `neo4j` folder of linkml-benchmark-schemas. */
-  private val corpus: Option[os.Path] =
-    Option(System.getenv("LINKML_NEO4J_CORPUS")).filter(_.nonEmpty).map(os.Path(_, os.pwd))
+  private val corpus = BenchmarkCorpus("`neo4j` folder", "model.yaml", "LINKML_NEO4J_CORPUS")
 
   /** The YAML of a model. Cancels the test if the corpus is missing, and fails it in CI. */
-  def text(name: String): String =
-    corpus.map(_ / name / "model.yaml").filter(os.exists).map(os.read(_)).getOrElse {
-      val hint = "Set LINKML_NEO4J_CORPUS to the `neo4j` folder of linkml-benchmark-schemas"
-      TestEnvironment.missing(s"$name is missing. $hint")
-    }
+  def text(name: String): String = corpus.text(name)
 }

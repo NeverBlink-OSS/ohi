@@ -399,7 +399,8 @@ class ShaclGenerator(using sv: SchemaView) extends RdfGeneratorBase[ShaclGenerat
     emitBooleanSlots(slot, range, subject, check)
   }
 
-  /** Emit the value constraints of an attribute: `pattern`, `minimum_value` and `maximum_value`.
+  /** Emit the value constraints of an attribute: `pattern`, `minimum_value`, `maximum_value`,
+    * `equals_string` and `equals_string_in`.
     *
     * @param attributeView
     *   The attribute to generate triples for
@@ -420,6 +421,20 @@ class ShaclGenerator(using sv: SchemaView) extends RdfGeneratorBase[ShaclGenerat
       }
       typeAttribute.maximumLength.foreachFast { n =>
         sink.triple(subject, Shacl.maxLength, Literal(n.toString, XmlSchema.integer))
+      }
+      // A text in a language is a different literal, so `sh:in` can't list it
+      val allowed = typeAttribute.allowedStrings
+      if (allowed.nonEmpty && (typeAttribute.typeView.runtimeType ne LocalizedTextType)) {
+        val values = typeAttribute.subjectType match {
+          case SubjectType.implicitPrefix(namespace) => allowed.map(v => Iri(namespace + v))
+          case SubjectType.base =>
+            val datatype = Iri(typeAttribute.typeView.uriStr)
+            allowed.map(v => Literal(v, datatype))
+          case _ =>
+            // `InvalidEqualsString` reports a value that isn't a URI
+            allowed.flatMap(v => Option(typeAttribute.slotView.uriValueOrNull(v)).map(Iri(_)))
+        }
+        sink.list(subject, Shacl.in, values)
       }
       // Bounds (min / max values) only make sense for ordered literal ranges.
       if (typeAttribute.implicitPrefix.isEmpty)
@@ -592,7 +607,7 @@ class ShaclGenerator(using sv: SchemaView) extends RdfGeneratorBase[ShaclGenerat
     sv.classes.values.foreach(c => taken.add(c.uriStr))
     sv.slotDefinitions.values.foreach(s => taken.add(s.uriStr))
     // Names of the classes that are parents of other classes, including in imported schemas.
-    val parentNames = new java.util.HashSet[String]
+    val parentNames = java.util.HashSet[String]()
     sv.classes.values.foreach(_.parents.foreach(p => parentNames.add(p.name)))
     // In declaration order: the class's own slots, then its ancestors'. The type designator gets
     // no PropertyShape: in RDF, the class of an instance is its `rdf:type`, which closed shapes
@@ -728,7 +743,7 @@ class ShaclGenerator(using sv: SchemaView) extends RdfGeneratorBase[ShaclGenerat
 object ShaclGenerator {
 
   /** Classes that hold any value. */
-  private val anyValue: Set[Iri] = Set(Rdfs.Resource, Owl.Thing, Rdfs.Literal)
+  private[shacl] val anyValue: Set[Iri] = Set(Rdfs.Resource, Owl.Thing, Rdfs.Literal)
 
   /** The implied cardinality of a `required` / single-valued slot. */
   private val one: Option[Int] = new Some(1)

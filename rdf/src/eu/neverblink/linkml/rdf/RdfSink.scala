@@ -58,7 +58,7 @@ trait RdfSink {
     *   The predicate that links `subj` to the list
     */
   def beginList(subj: Resource, pred: Iri): Unit =
-    openLists.addOne(new RdfSink.OpenList(subj, pred))
+    openLists.addOne(RdfSink.OpenList(subj, pred))
 
   /** Add a member to the innermost list that is not ended yet. See [[beginList]].
     *

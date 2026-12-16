@@ -144,6 +144,24 @@ class DocSnippetsSpec extends AnyWordSpec {
     }
   }
 
+  "the from_shacl examples" should {
+    "run on the command line" in {
+      ohiLinkml("from shacl --schema-id https://example.org/prov --to prov.yaml prov-o.shacl.ttl")
+    }
+    "run in Scala" in {
+      import eu.neverblink.linkml.generator.options.ShaclImporterOptions
+      import eu.neverblink.linkml.generator.shacl.ShaclImporter
+
+      import java.nio.file.{Files, Path}
+
+      val schema = ShaclImporter().serializeFromString(
+        Files.readString(Path.of("prov-o.shacl.ttl")),
+        ShaclImporterOptions(schemaId = Some("https://example.org/prov")),
+      )
+      assert(schema.nonEmpty)
+    }
+  }
+
   "the graphql examples" should {
     "run on the command line" in {
       ohiLinkml("to graphql --pruning-mode schema --to prov-o.graphql prov-o.linkml.yaml")
@@ -249,6 +267,24 @@ class DocSnippetsSpec extends AnyWordSpec {
         Neo4jOntologyGeneratorOptions(format = JsonOutputFormat.Json),
       )
       assert(output.nonEmpty)
+    }
+  }
+
+  "the okf examples" should {
+    "run on the command line" in {
+      ohiLinkml("to okf --bundle-root=false --to ontology/ prov-o.linkml.yaml")
+    }
+    "run in Scala" in {
+      import eu.neverblink.linkml.generator.options.OkfGeneratorOptions
+      import eu.neverblink.linkml.generator.okf.OkfGenerator
+      import eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}
+
+      val loaded = SchemaView.loadSchemaViewFromUri("prov-o.linkml.yaml")
+      given SchemaView = SchemaIssues.orThrow(loaded)
+      val files = OkfGenerator().generateFiles(
+        OkfGeneratorOptions(bundleRoot = false),
+      )
+      assert(files.nonEmpty)
     }
   }
 

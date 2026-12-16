@@ -16,14 +16,14 @@ object CollectionForm {
     * @param value
     *   Name of the field that should be used as a dict value.
     */
-  case class SimpleDict(key: String, value: String) extends DictForm
+  final case class SimpleDict(key: String, value: String) extends DictForm
 
   /** Signifies that a class may be inlined as a CompactDict.
     *
     * @param key
     *   Name of the field that should be used as a dict key.
     */
-  case class CompactDict(key: String) extends DictForm
+  final case class CompactDict(key: String) extends DictForm
 
   /** Signifies that a class must be inlined as a list. */
   case object ListOnly extends CollectionForm

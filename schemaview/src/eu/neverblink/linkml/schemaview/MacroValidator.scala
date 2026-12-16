@@ -431,7 +431,7 @@ private object MacroValidator {
 
 private object ReferenceValidatorImpl {
   def make[T: Type](using Quotes): Expr[MacroValidator[T]] =
-    new ReferenceValidatorImpl().make[T]
+    ReferenceValidatorImpl().make[T]
 }
 
 private class ReferenceValidatorImpl(using Quotes) extends MacroUtils {

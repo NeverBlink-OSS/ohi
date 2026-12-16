@@ -37,6 +37,7 @@ object Snippets {
     "from_owl" -> (format = "owl-turtle", file = "prov-o.ttl"),
     "from_ossie" -> (format = "ossie-yaml", file = "prov-o.ossie.yaml"),
     "from_neo4j_ontology" -> (format = "neo4j-yaml", file = "prov-o.neo4j.yaml"),
+    "from_shacl" -> (format = "shacl-turtle", file = "prov-o.shacl.ttl"),
   )
 
   /** Where the command line example writes. Stdout for the converters not here. */
@@ -52,6 +53,7 @@ object Snippets {
     "pydantic" -> "prov_o.py",
     "er_diagram" -> "prov-o.mmd",
     "docs" -> "prov-o.md",
+    "okf" -> "ontology/",
     "ossie" -> "prov-o.ossie.json",
     "neo4j_ontology" -> "prov-o.neo4j.json",
     "owl" -> "prov-o.owl.ttl",
@@ -60,6 +62,7 @@ object Snippets {
     "from_owl" -> "prov.yaml",
     "from_ossie" -> "prov.yaml",
     "from_neo4j_ontology" -> "prov.yaml",
+    "from_shacl" -> "prov.yaml",
   )
 
   /** Packages that differ from the options name. */

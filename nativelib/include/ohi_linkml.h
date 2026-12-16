@@ -91,6 +91,7 @@ char *linkml_java(long long handle, const char *options, char **error);
 char *linkml_rust(long long handle, const char *options, char **error);
 char *linkml_frictionless(long long handle, const char *options, char **error);
 char *linkml_docs(long long handle, const char *options, char **error);
+char *linkml_okf(long long handle, const char *options, char **error);
 
 /* Generators that also say what they could not express. Like the generator without
  * "_with_warnings", and on success *warnings gets a JSON array of GeneratorWarning
@@ -120,6 +121,8 @@ long long linkml_load_owl(const char *ontology, const char *options, char **not_
                           char **report, char **error);
 long long linkml_load_neo4j_ontology(const char *model, const char *options, char **not_imported,
                                      char **report, char **error);
+long long linkml_load_shacl(const char *shapes, const char *options, char **not_imported,
+                            char **report, char **error);
 
 /* Release anything the library returned. NULL-safe. */
 void linkml_free(char *buffer);

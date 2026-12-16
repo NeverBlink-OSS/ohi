@@ -19,14 +19,14 @@ class NTriplesRoundTripFuzzingSpec extends AnyWordSpec, Matchers, ScalaCheckProp
   "NTriplesParser" should {
     "read back exactly what NTriplesWriter writes, through any buffer size" in {
       forAll(Gen.listOf(triple), Gen.choose(16, 256)) { (triples, bufferSize) =>
-        val out = new ByteArrayOutputStream
+        val out = ByteArrayOutputStream()
         val sink = new Utf8ByteSink(out)
         val writer = new NTriplesWriter(sink)
         triples.foreach(t => writer.triple(t.subj, t.pred, t.obj))
         sink.flush()
 
         val collected = new CollectingRdfSink
-        NTriplesParser.parse(new ByteArrayInputStream(out.toByteArray), collected, bufferSize)
+        NTriplesParser.parse(ByteArrayInputStream(out.toByteArray), collected, bufferSize)
         collected.triples shouldBe triples
       }
     }

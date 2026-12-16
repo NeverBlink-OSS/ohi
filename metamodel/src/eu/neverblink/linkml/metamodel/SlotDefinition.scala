@@ -630,7 +630,7 @@ final case class SlotDefinition(
       combineOption(this.equalsExpression, other.equalsExpression, combineFallback)
     val combinedEqualsNumber = combineOption(this.equalsNumber, other.equalsNumber, combineFallback)
     val combinedEqualsString = combineOption(this.equalsString, other.equalsString, combineFallback)
-    val combinedEqualsStringIn = combineSeq(this.equalsStringIn, other.equalsStringIn)
+    val combinedEqualsStringIn = combineNonEmpty(this.equalsStringIn, other.equalsStringIn)
     val combinedExactCardinality =
       combineOption(this.exactCardinality, other.exactCardinality, combineFallback)
     val combinedExtensions = combineMap(this.extensions, other.extensions)
@@ -986,7 +986,7 @@ final case class SlotDefinition(
       combineOption(this.equalsExpression, other.equalsExpression, combineFallback)
     val combinedEqualsNumber = combineOption(this.equalsNumber, other.equalsNumber, combineFallback)
     val combinedEqualsString = combineOption(this.equalsString, other.equalsString, combineFallback)
-    val combinedEqualsStringIn = combineSeq(this.equalsStringIn, other.equalsStringIn)
+    val combinedEqualsStringIn = combineNonEmpty(this.equalsStringIn, other.equalsStringIn)
     val combinedExactCardinality =
       combineOption(this.exactCardinality, other.exactCardinality, combineFallback)
     val combinedIfabsent = combineOption(this.ifabsent, other.ifabsent, combineFallback)

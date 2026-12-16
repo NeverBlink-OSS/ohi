@@ -7,6 +7,7 @@
 // `./mill ui.site` and `./mill ui.serve` build it as part of the whole site.
 import fs from 'node:fs';
 import { defineConfig } from 'astro/config';
+import sitemap from '@astrojs/sitemap';
 import starlight from '@astrojs/starlight';
 import starlightLinksValidator from 'starlight-links-validator';
 import starlightLlmsTxt from 'starlight-llms-txt';
@@ -21,7 +22,7 @@ const sidebar = [
     items: [
       'generators',
       { label: 'Schemas', items: ['generators/json-schema', 'generators/graphql', 'generators/frictionless', 'generators/shacl', 'generators/jsonld-context'] },
-      { label: 'Ontologies', items: ['generators/owl', 'generators/rdfs', 'generators/ossie', 'generators/neo4j-ontology'] },
+      { label: 'Ontologies', items: ['generators/owl', 'generators/rdfs', 'generators/ossie', 'generators/neo4j-ontology', 'generators/okf'] },
       { label: 'Code', items: ['generators/pydantic', 'generators/typescript', 'generators/java', 'generators/rust', 'generators/scala'] },
       { label: 'Docs', items: ['generators/docs', 'generators/er-diagram'] },
       { label: 'Schema tools', items: ['generators/linkml', 'generators/stats', 'generators/translation'] },
@@ -29,12 +30,13 @@ const sidebar = [
       'tree-root-as',
     ],
   },
-  { label: 'Importers', items: ['importers', 'importers/owl', 'importers/ossie', 'importers/neo4j-ontology'] },
+  { label: 'Importers', items: ['importers', 'importers/owl', 'importers/ossie', 'importers/neo4j-ontology', 'importers/shacl'] },
   { label: 'Using ohi LinkML', items: ['python-bindings', 'rust-bindings', 'verifying-downloads'] },
   {
     label: 'Reference',
     items: [
       'implementation-differences',
+      // Only shown in full on the metamodel pages, see src/routeData.ts
       {
         label: 'Metamodel reference',
         collapsed: true,
@@ -108,6 +110,8 @@ export default defineConfig({
   },
   integrations: [
     playgroundAssets,
+    // Replaces Starlight's own sitemap, to leave out the noindex metamodel element pages
+    sitemap({ filter: (page) => !/\/docs\/metamodel\/./.test(page) }),
     starlight({
       title: 'ohi LinkML',
       description: 'Documentation for ohi LinkML, a LinkML implementation for the JVM, browsers, Python and native code.',
@@ -132,6 +136,7 @@ export default defineConfig({
       ],
       editLink: { baseUrl: `${repoUrl}/edit/main/website/` },
       sidebar,
+      routeMiddleware: './src/routeData.ts',
       plugins: [
         starlightLinksValidator({
           // The generated metamodel pages link to each other with relative links, which the

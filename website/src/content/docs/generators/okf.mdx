@@ -1,0 +1,76 @@
+---
+title: Open Knowledge Format (OKF)
+description: The OKF generator, which writes a LinkML schema as an Open Knowledge Format bundle that agents can read.
+head:
+  - tag: title
+    content: 'Generate OKF from LinkML | ohi LinkML'
+---
+
+import { Options, Usage } from '../../../components/converter';
+
+The OKF generator writes a LinkML schema as an [Open Knowledge Format](https://okf.md/) (OKF)
+bundle: Markdown files with YAML front matter, which agents read to learn about a domain. It
+follows OKF version 0.3.
+
+This is most useful for a schema that models a domain (an ontology), with descriptions of its classes, slots and
+enums. A schema that only describes the shape of some data gives a less useful bundle.
+
+## Usage
+
+<Usage name="okf" />
+
+With `--to` set to a folder, such as `--to ontology`, it writes:
+
+```
+ontology/
+  index.md          the schema, and a list of its classes and enums
+  classes/<name>.md one concept per class
+  enums/<name>.md   one concept per enum
+```
+
+Without `--to`, it writes all files to stdout, one after another. The other SDKs return the files
+as a map from file name to content.
+
+## A whole bundle, or a folder in a larger bundle
+
+By default, the output is a bundle of its own. Its `index.md` starts with front matter that has
+`okf_version`, the schema's title, the first paragraph of its description, and its `license`.
+
+The output can also be used as one folder in a larger OKF bundle, such as `ontology/` next to the
+folders with your other knowledge. OKF allows front matter only in the `index.md` at the root of
+a bundle, so turn off `bundle_root` (`--bundle-root=false`) to skip it.
+
+The bundle doesn't include the LinkML schema. To add it, copy it into the folder after generating.
+
+## Options
+
+<Options name="okf" />
+
+## What is included in the files
+
+Each concept has front matter with:
+
+- `type`: `LinkML Class` or `LinkML Enum`,
+- `resource`: its URI, such as its `class_uri`,
+- `title`: the element's name,
+- `description`: the first paragraph of its description, on one line,
+- `tags`: the subsets it is in, and its `keywords`,
+- `status: deprecated` if it is deprecated, and `superseded_by` with the path to the concept in its
+  `deprecated_element_has_exact_replacement`, if it has one,
+- `generated`: `ohi-linkml/<version>`, the generator and its version. OKF uses this form of actor
+  for tools, and `process:` for processes such as a nightly job.
+- `sources`: the schema, with its ID, its title, and its `last_updated_on` as `last_modified`.
+
+The body is the page that the [documentation generator](/docs/generators/docs/) writes for the
+element, with links between the concepts, but without the
+names in code and the number of `rules`. Slots and types do not get their own files, so each
+class lists its slots with their range, cardinality and description, and under them:
+
+- their URI,
+- their constraints, such as `pattern`, `minimum_value`, `equals_string` or `unit`, with those of
+  their type,
+- their default, other names, mappings, `see_also` and examples, and whether they are deprecated.
+
+`index.md` has the schema's title, description, ID, version and license, then a list of the
+classes and a list of the enums, each with a link to its concept and its description. Last is a
+table of the prefixes of the CURIEs on the pages, like `schema:` in `schema:Person`.

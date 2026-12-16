@@ -1,6 +1,7 @@
 package eu.neverblink.linkml.js
 
 import eu.neverblink.linkml.generator.docs.DocsGenerator
+import eu.neverblink.linkml.generator.okf.OkfGenerator
 import eu.neverblink.linkml.generator.erdiagram.ErDiagramGenerator
 import eu.neverblink.linkml.generator.graphql.GraphQlGenerator
 import eu.neverblink.linkml.generator.jsonschema.JsonSchemaGenerator
@@ -12,7 +13,7 @@ import eu.neverblink.linkml.generator.owl.{OwlGenerator, OwlImporter}
 import eu.neverblink.linkml.generator.scala.ScalaGenerator
 import eu.neverblink.linkml.generator.javagen.JavaGenerator
 import eu.neverblink.linkml.generator.rust.RustGenerator
-import eu.neverblink.linkml.generator.shacl.ShaclGenerator
+import eu.neverblink.linkml.generator.shacl.{ShaclGenerator, ShaclImporter}
 import eu.neverblink.linkml.generator.stats.StatsGenerator
 import eu.neverblink.linkml.generator.jsonldcontext.JsonLdContextGenerator
 import eu.neverblink.linkml.generator.rdfs.RdfsGenerator
@@ -101,6 +102,10 @@ final class SchemaViewJs private[js] (private[js] val underlying: SchemaView) {
 
   // Kept, so that writing one page at a time with `only_file` prepares the pages only once
   private lazy val docsGenerator = DocsGenerator()
+
+  def okf(params: Params = js.undefined): js.Dictionary[String] =
+    OkfGenerator().generateFiles(decode[OkfGeneratorOptions](params))
+      .map(_.toTuple).toMap.toJSDictionary
 
   def ossie(params: Params = js.undefined): String =
     LinkMlJsApi.converting(OssieGenerator().serialize(decode[OssieGeneratorOptions](params)))
@@ -196,7 +201,7 @@ final class LoadResult private[js] (
 object LinkMlJsApi {
   import SchemaViewJs.*
 
-  private case class JsImporter(map: js.Dictionary[String]) extends StringImporter {
+  private final case class JsImporter(map: js.Dictionary[String]) extends StringImporter {
     private val lookup = Importer.normalizedMap(map)
 
     override def read(path: String): String =
@@ -322,9 +327,9 @@ object LinkMlJsApi {
     loaded match {
       case Right(sv) =>
         val issues = SchemaValidator(using sv).lintProblems
-        new LoadResult(new SchemaViewJs(sv), reportJson(issues, runId, inferMessages))
+        LoadResult(SchemaViewJs(sv), reportJson(issues, runId, inferMessages))
       case Left(problems) =>
-        new LoadResult(js.undefined, reportJson(problems, runId, inferMessages))
+        LoadResult(js.undefined, reportJson(problems, runId, inferMessages))
     }
 
   /** Serialize issues as a `SchemaValidationReport`, as a plain JS object. */
@@ -376,6 +381,9 @@ object LinkMlJsApi {
   def loadFromNeo4jOntology(document: String, params: Params = js.undefined): LoadResult =
     loadImported(Neo4jOntologyImporter(), document, params)
 
+  def loadFromShacl(document: String, params: Params = js.undefined): LoadResult =
+    loadImported(ShaclImporter(), document, params)
+
   private def loadImported[O <: SchemaOutputOptions: LinkmlYamlDecoder](
       importer: SchemaImporter[O],
       document: String,
@@ -397,7 +405,7 @@ object LinkMlJsApi {
     )
     val loaded =
       loadResult(importer.load(result.schema, options), runId = None, inferMessages = true)
-    new LoadResult(loaded.view, loaded.report, notImported)
+    LoadResult(loaded.view, loaded.report, notImported)
   }
 
   private def imported[O <: SchemaOutputOptions: LinkmlYamlDecoder](

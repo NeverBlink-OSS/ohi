@@ -46,7 +46,7 @@ export const TARGETS: Target[] = [
     id: "docs",
     label: "Documentation",
     docs: "generators/docs/",
-    lang: "text",
+    lang: "markdown",
     view: "page",
     options: [
       // Defaults to `skip`: documentation is for the whole model, imported schemas included.
@@ -184,6 +184,19 @@ export const TARGETS: Target[] = [
     ],
     warns: true,
     call: (_, v, o) => v.neo4jOntologyWithWarnings(converterOptions(o)),
+  },
+  {
+    id: "okf",
+    label: "OKF",
+    docs: "generators/okf/",
+    lang: "markdown",
+    options: [
+      { key: "pruning_mode", type: "select", label: "Pruning", choices: ["tree_root", "schema", "skip"], default: "schema" },
+      TREE_ROOT,
+      { key: "bundle_root", type: "checkbox", label: "Bundle root", default: true, title: "Write okf_version and the schema's title in index.md. Turn it off for a folder of a larger bundle" },
+      { key: "metadata_language", type: "text", label: "Language", placeholder: "en", title: "Language of titles and descriptions given in more than one language" },
+    ],
+    call: (_, v, o) => v.okf(converterOptions(o)),
   },
   {
     id: "owl",

@@ -83,7 +83,7 @@ final class SchemaValidator(using sv: SchemaView) {
     val clashes = Vector.newBuilder[SchemaFatal]
     val schemas = sv.schemas
     schemas.foreach {
-      val seen = new util.HashMap[Uri, SchemaDefinition](schemas.size << 1, 0.5f)
+      val seen = util.HashMap[Uri, SchemaDefinition](schemas.size << 1, 0.5f)
       s1 =>
         val s2 = seen.putIfAbsent(s1.id, s1)
         if ((s2 ne null) && !s2.equals(s1)) { // TODO LNK-154 Robust file system importing
@@ -113,7 +113,7 @@ final class SchemaValidator(using sv: SchemaView) {
         issues.addOne(
           new CyclicReference(
             cycle = {
-              val sb = new java.lang.StringBuilder
+              val sb = java.lang.StringBuilder()
               var first = true
               cycle.foreach { e =>
                 if (!first) sb.append(" -> ")
@@ -196,7 +196,7 @@ final class SchemaValidator(using sv: SchemaView) {
     val schemaId = sv.root.id
     // For each metamodel class, the recommended slots and the indexes of their fields in its case
     // class, found from the first element of the class
-    val fieldsOfType = new util.HashMap[String, Array[(slotName: String, index: Int)]]
+    val fieldsOfType = util.HashMap[String, Array[(slotName: String, index: Int)]]()
 
     def recommendedFields(elementType: String): Array[(slotName: String, index: Int)] = {
       var fields = fieldsOfType.get(elementType)
@@ -394,28 +394,77 @@ final class SchemaValidator(using sv: SchemaView) {
     errors.result()
   }
 
-  /** Errors for an `equals_string` of a slot in a class that isn't a valid URI or CURIE, when the
-    * range of the slot is a URI type or a class. The OWL generator writes such a value as an IRI,
-    * with [[SlotView.uriValueOrNull]]. A slot with range `Any` may hold text, so any value is
-    * accepted there.
+  /** Errors for an `equals_string` or `equals_string_in` value of a slot in a class that isn't a
+    * valid URI or CURIE, when the range of the slot is a URI type or a class. The OWL generator
+    * writes such a value as an IRI, with [[SlotView.uriValueOrNull]]. A slot with range `Any` may
+    * hold text, so any value is accepted there.
     */
   private lazy val invalidEqualsStrings: Seq[SchemaError] = {
     val errors = Seq.newBuilder[SchemaError]
     sv.classes.values.foreach { cv =>
       cv.derivedAttributes.values.foreach { s =>
-        s.slot.equalsString.foreachFast { text =>
+        val equalsString = s.slot.equalsString
+        val equalsStringIn = s.slot.equalsStringIn
+        if (equalsString.isDefined || equalsStringIn.nonEmpty) {
           val isIri = s.derivedRange.resolve.orNullFast match {
             case tv: TypeView => tv.isIri
             case cv: ClassView => !cv.isAny
             case _ => false
           }
-          if (isIri && (s.uriValueOrNull(text) eq null)) {
+          def check(metaslot: String, text: String): Unit =
+            if (isIri && (s.uriValueOrNull(text) eq null)) {
+              errors.addOne(
+                new InvalidEqualsString(
+                  location = locationOf(cv),
+                  className = cv.cls.name,
+                  slotName = s.slot.name,
+                  metaslot = metaslot,
+                  value = text,
+                ),
+              )
+            }
+          equalsString.foreachFast(check("equals_string", _))
+          equalsStringIn.foreach(check("equals_string_in", _))
+        }
+      }
+    }
+    errors.result()
+  }
+
+  /** Errors for an `equals_string_in` of a slot in a class whose range doesn't hold strings, and
+    * for an `equals_string` that isn't in the slot's `equals_string_in`. Both lists include those
+    * of the slot's type.
+    */
+  private lazy val invalidEqualsStringIns: Seq[SchemaError] = {
+    val errors = Seq.newBuilder[SchemaError]
+    sv.classes.values.foreach { cv =>
+      cv.attributeViews.values.foreach { a =>
+        val slot = a.slotView.slot
+        val (equalsString, equalsStringIn, range) = a match {
+          case t: TypeAttributeView =>
+            val holds = holdsStrings(t.typeView.runtimeType)
+            (t.equalsString, t.equalsStringIn, if (holds) null else t.typeView.name)
+          case _: AnyView => (slot.equalsString, slot.equalsStringIn, null)
+          case _ =>
+            (slot.equalsString, slot.equalsStringIn, a.slotView.allowedRanges.mkString("' or '"))
+        }
+        if (equalsStringIn.nonEmpty) {
+          if (range ne null) {
             errors.addOne(
-              new InvalidEqualsString(
+              new InvalidEqualsStringIn(
                 location = locationOf(cv),
                 className = cv.cls.name,
-                slotName = s.slot.name,
-                value = text,
+                slotName = slot.name,
+                slotRange = range,
+              ),
+            )
+          } else if (equalsString.exists(!equalsStringIn.contains(_))) {
+            errors.addOne(
+              new ConflictingEqualsString(
+                location = locationOf(cv),
+                className = cv.cls.name,
+                slotName = slot.name,
+                value = equalsString.get,
               ),
             )
           }
@@ -423,6 +472,14 @@ final class SchemaValidator(using sv: SchemaView) {
       }
     }
     errors.result()
+  }
+
+  /** Whether values of the type are strings. An unknown type may be one. */
+  private def holdsStrings(runtimeType: RuntimeType): Boolean = runtimeType match {
+    case StringType | NcNameType | UriType | CurieType | UriOrCurieType | LocalizedTextType |
+        AnyType | UnknownType =>
+      true
+    case _ => false
   }
 
   /** Errors for classes, types, and enums that have non-unique names
@@ -438,7 +495,7 @@ final class SchemaValidator(using sv: SchemaView) {
   private lazy val nonUniqueNames: Seq[SchemaError] = {
     val errors = Seq.newBuilder[SchemaError]
     val enumNames =
-      new util.HashMap[String, String](sv.schemas.foldLeft(0)(_ + _.enums.size) << 1, 0.5f)
+      util.HashMap[String, String](sv.schemas.foldLeft(0)(_ + _.enums.size) << 1, 0.5f)
     sv.schemas.foreach(s =>
       s.enums.foreach { (enumName, _) =>
         val renamed = Case.base(enumName)
@@ -455,7 +512,7 @@ final class SchemaValidator(using sv: SchemaView) {
       },
     )
     val typeNames =
-      new util.HashMap[String, String](sv.schemas.foldLeft(0)(_ + _.types.size) << 1, 0.5f)
+      util.HashMap[String, String](sv.schemas.foldLeft(0)(_ + _.types.size) << 1, 0.5f)
     sv.schemas.foreach(s =>
       s.types.foreach { (typeName, _) =>
         val renamed = Case.base(typeName)
@@ -485,7 +542,7 @@ final class SchemaValidator(using sv: SchemaView) {
       },
     )
     val classNames =
-      new util.HashMap[String, String](sv.schemas.foldLeft(0)(_ + _.classes.size) << 1, 0.5f)
+      util.HashMap[String, String](sv.schemas.foldLeft(0)(_ + _.classes.size) << 1, 0.5f)
     sv.schemas.foreach(s =>
       s.classes.foreach { (className, _) =>
         val renamed = Case.base(className)
@@ -536,7 +593,7 @@ final class SchemaValidator(using sv: SchemaView) {
       },
     )
     val slotNames =
-      new util.HashMap[String, String](
+      util.HashMap[String, String](
         sv.schemas.foldLeft(0)(_ + _.slotDefinitions.size) << 1,
         0.5f,
       )
@@ -556,7 +613,7 @@ final class SchemaValidator(using sv: SchemaView) {
       },
     )
     val subsetNames =
-      new util.HashMap[String, String](sv.schemas.foldLeft(0)(_ + _.subsets.size) << 1, 0.5f)
+      util.HashMap[String, String](sv.schemas.foldLeft(0)(_ + _.subsets.size) << 1, 0.5f)
     sv.schemas.foreach(s =>
       s.subsets.foreach { (subsetName, _) =>
         val renamed = Case.base(subsetName)
@@ -592,7 +649,7 @@ final class SchemaValidator(using sv: SchemaView) {
     }
     // A class's slots include those of its ancestors, so a clash is reported only once. Clashes
     // between two global slots are reported above.
-    val reportedSlots = new util.HashSet[Set[String]]
+    val reportedSlots = util.HashSet[Set[String]]()
     sv.sortedClasses.foreach { cls =>
       clashes(cls.derivedAttributes.keys) { (name, renamed, all) =>
         if (!all.forall(sv.slotDefinitions.contains) && reportedSlots.add(all.toSet))
@@ -607,7 +664,7 @@ final class SchemaValidator(using sv: SchemaView) {
       }
     }
     // Likewise, an enum's values include those of the enums it inherits from.
-    val reportedValues = new util.HashSet[Set[String]]
+    val reportedValues = util.HashSet[Set[String]]()
     sv.enums.values.foreach { enumView =>
       clashes(enumView.derivedValues.map(_.pv.text)) { (text, renamed, all) =>
         if (reportedValues.add(all.toSet))
@@ -652,7 +709,7 @@ final class SchemaValidator(using sv: SchemaView) {
       // Most classes have no `slot_usage`, and need no set of the slot names that apply to them.
       if (cls.cls.slotUsage.nonEmpty) {
         // Collect all slot names that are applicable to this class definition.
-        val applicableSlotNames = new util.HashSet[String]
+        val applicableSlotNames = util.HashSet[String]()
         cls.ancestorsWithSelf.foreach { anc =>
           val keys = anc.cls.attributes.keysIterator
           while (keys.hasNext) applicableSlotNames.add(keys.next())
@@ -682,8 +739,9 @@ final class SchemaValidator(using sv: SchemaView) {
   }
 
   /** Report each slot of a class in the root schema that doesn't narrow what a parent gives the
-    * slot: its range is not derived from the parent's range, or it allows more values or requires
-    * fewer values. Each slot gets at most one issue of each kind, with the first such parent.
+    * slot: its range is not derived from the parent's range, it allows more values or requires
+    * fewer values, or its `equals_string_in` has values that the parent's doesn't. Each slot gets
+    * at most one issue of each kind, with the first such parent.
     */
   private lazy val widenedInheritedSlots: Seq[SchemaError] = {
     val errors = Vector.newBuilder[SchemaError]
@@ -732,6 +790,7 @@ final class SchemaValidator(using sv: SchemaView) {
           var location: IssueLocation = null
           var rangeReported = false
           var cardinalityReported = false
+          var valuesReported = false
           parents.foreach { parent =>
             val inherited = parent.derivedAttributes.getOrElse(name, null)
             // A slot that no class changes is the same object in the class and the parent
@@ -764,6 +823,23 @@ final class SchemaValidator(using sv: SchemaView) {
                     parentCardinality = cardinality(inherited.slot, exactFirst),
                   ),
                 )
+              }
+              val parentValues = inherited.slot.equalsStringIn
+              if (!valuesReported && parentValues.nonEmpty) {
+                val wider = own.slot.equalsStringIn.filterNot(parentValues.contains)
+                if (wider.nonEmpty) {
+                  valuesReported = true
+                  if (location eq null) location = slotLocation(className, cls, name, schemaId)
+                  errors.addOne(
+                    new WiderEqualsStringIn(
+                      location = location,
+                      className = className,
+                      slotName = name,
+                      values = wider,
+                      parentName = parent.name,
+                    ),
+                  )
+                }
               }
             }
           }
@@ -969,6 +1045,7 @@ final class SchemaValidator(using sv: SchemaView) {
       nonUniqueNames ++
       unknownPrefixes ++
       invalidEqualsStrings ++
+      invalidEqualsStringIns ++
       widenedInheritedSlots ++
       namingIssues.collect { case e: SchemaError => e }
 
@@ -1028,7 +1105,7 @@ object SchemaValidator {
     */
   private lazy val recommendedSlots: util.HashMap[String, Seq[String]] = {
     val meta = SchemaIssues.orThrow(SchemaView.loadSchemaViewFromUri("linkml:meta"))
-    val slots = new util.HashMap[String, Seq[String]]
+    val slots = util.HashMap[String, Seq[String]]()
     meta.classes.values.foreach { cv =>
       val names = Vector.newBuilder[String]
       cv.derivedAttributes.values.foreach { s =>
@@ -1118,7 +1195,7 @@ object SchemaValidator {
       key: E => String,
       next: E => Iterable[E],
   ): Seq[Seq[E]] = {
-    val unsorted = new CycleFinder[E](key, next, elements.size)
+    val unsorted = CycleFinder[E](key, next, elements.size)
     elements.foreach(unsorted)
     if (!unsorted.foundCycles) Nil
     else {
@@ -1127,7 +1204,7 @@ object SchemaValidator {
         sorted,
         (x: AnyRef, y: AnyRef) => key(x.asInstanceOf[E]).compareTo(key(y.asInstanceOf[E])),
       )
-      val finder = new CycleFinder[E](key, next, sorted.length)
+      val finder = CycleFinder[E](key, next, sorted.length)
       var i = 0
       while (i < sorted.length) {
         finder(sorted(i).asInstanceOf[E])
@@ -1148,7 +1225,7 @@ object SchemaValidator {
     def foundCycles: Boolean = foundCycle
     private val path = new mutable.ArrayBuffer[E]
     // Key of each visited element -> its index in `path` while it is there, `done` after that
-    private val states = new util.HashMap[String, Integer](size << 1, 0.5f)
+    private val states = util.HashMap[String, Integer](size << 1, 0.5f)
     private val done = Integer.valueOf(-1)
 
     def apply(e: E): Unit = {

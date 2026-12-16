@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.owl
 
+import eu.neverblink.linkml.generator.util.PrefixDeclarations
 import eu.neverblink.linkml.generator.owl.Axiom.*
 import eu.neverblink.linkml.rdf.*
 
@@ -75,7 +76,7 @@ final class OwlRdfWriter(sink: RdfSink) {
     ontology.prefixes.foreach { p =>
       val declaration = inlineNode()
       sink.triple(subject, Shacl.declare, declaration)
-      sink.triple(declaration, shaclPrefix, Literal(p._1))
+      sink.triple(declaration, PrefixDeclarations.shPrefix, Literal(p._1))
       sink.triple(declaration, Shacl.namespace, Literal(p._2, XmlSchema.anyURI))
     }
   }
