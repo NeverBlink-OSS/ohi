@@ -8,7 +8,7 @@ import java.nio.file.Path
 import scala.util.control.NonFatal
 
 private[cli] object HubArtifactPath {
-  case class Identity(baseUrl: String, namespace: String, name: String, version: String)
+  final case class Identity(baseUrl: String, namespace: String, name: String, version: String)
 
   /** Parses the Hub publication route without decoding identity segments. Invalid URLs throw
     * [[CliFileException]].

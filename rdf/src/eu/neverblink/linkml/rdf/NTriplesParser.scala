@@ -17,10 +17,10 @@ object NTriplesParser {
 
   /** Parse UTF-8 N-Triples from `in`, which is read to the end but not closed. */
   def parse(in: InputStream, sink: RdfSink, bufferSize: Int = DefaultBufferSize): Unit =
-    new NTriplesParser(in, sink, bufferSize).run()
+    NTriplesParser(in, sink, bufferSize).run()
 
   def parse(document: String, sink: RdfSink): Unit =
-    parse(new ByteArrayInputStream(document.getBytes(UTF_8)), sink)
+    parse(ByteArrayInputStream(document.getBytes(UTF_8)), sink)
 }
 
 final class NTriplesParser private (in: InputStream, sink: RdfSink, bufferSize: Int)

@@ -34,7 +34,7 @@ object LinkMlCApi {
     * so every module finishes.
     */
   private def warmUpSystemProperties(): Unit = {
-    val _ = new ThreadLocal[AnyRef]().get()
+    val _ = ThreadLocal[AnyRef]().get()
   }
 
   @exported("linkml_abi_version")

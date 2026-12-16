@@ -18,7 +18,7 @@ class NTriplesW3cSpec extends W3cRoundTripSpec(RDFFormat.NTRIPLES) {
     "written to a string" ->
       RdfUtils.toNTriples(sink => triples.foreach(t => sink.triple(t.subj, t.pred, t.obj))),
     "written to a byte sink" -> {
-      val out = new ByteArrayOutputStream
+      val out = ByteArrayOutputStream()
       val sink = new Utf8ByteSink(out, bufferSize = 17)
       val writer = new NTriplesWriter(sink)
       triples.foreach(t => writer.triple(t.subj, t.pred, t.obj))

@@ -271,9 +271,9 @@ class ErDiagramMermaidSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
 private object ErDiagramMermaidSpec {
 
   /** One entity as Mermaid understood it. */
-  case class Attribute(dataType: String, name: String, keys: Seq[String])
-  case class Entity(name: String, attributes: Seq[Attribute])
-  case class Relationship(
+  final case class Attribute(dataType: String, name: String, keys: Seq[String])
+  final case class Entity(name: String, attributes: Seq[Attribute])
+  final case class Relationship(
       from: String,
       to: String,
       label: String,
@@ -285,7 +285,7 @@ private object ErDiagramMermaidSpec {
   /** One line of `validate.mjs` output. The defaults matter: a line reporting a parse failure
     * carries nothing but the name and the error.
     */
-  case class Parsed(
+  final case class Parsed(
       name: String,
       ok: Boolean,
       error: Option[String] = None,

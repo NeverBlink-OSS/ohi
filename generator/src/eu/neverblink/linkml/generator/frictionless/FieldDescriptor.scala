@@ -35,7 +35,7 @@ package eu.neverblink.linkml.generator.frictionless
   * @param groupChar
   *   A string whose value is used to group digits within the number.
   */
-case class FieldDescriptor(
+final case class FieldDescriptor(
     name: String,
     `type`: String = "string",
     description: Option[String] = None,

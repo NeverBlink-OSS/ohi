@@ -16,7 +16,7 @@ trait CharSink {
 
 /** A [[CharSink]] backed by a growable string buffer. */
 final class StringSink extends CharSink {
-  private val sb = new java.lang.StringBuilder
+  private val sb = java.lang.StringBuilder()
 
   def append(c: Char): Unit = sb.append(c)
   def append(s: String): Unit = sb.append(s)

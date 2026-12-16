@@ -37,7 +37,7 @@ class RdfsGenerator(using sv: SchemaView) extends RdfGeneratorBase[RdfsGenerator
   )(metadataOf: D => CommonMetadata): Unit = {
     // Text without a language is in the element's language, or the schema's.
     def language(cm: CommonMetadata) = cm.inLanguage.orElseFast(sv.root.inLanguage)
-    val titles = new java.util.HashSet[(LocalizedText, Option[String])]
+    val titles = java.util.HashSet[(LocalizedText, Option[String])]()
     definitions.foreach { d =>
       val cm = metadataOf(d)
       cm.title.foreachFast { t =>
@@ -45,7 +45,7 @@ class RdfsGenerator(using sv: SchemaView) extends RdfGeneratorBase[RdfsGenerator
         if (titles.add((t, l))) langStringProperty(sink, subject, Rdfs.label, t, l)
       }
     }
-    val descriptions = new java.util.HashSet[(LocalizedText, Option[String])]
+    val descriptions = java.util.HashSet[(LocalizedText, Option[String])]()
     definitions.foreach { d =>
       val cm = metadataOf(d)
       cm.description.foreachFast { t =>
@@ -53,7 +53,7 @@ class RdfsGenerator(using sv: SchemaView) extends RdfGeneratorBase[RdfsGenerator
         if (descriptions.add((t, l))) langStringProperty(sink, subject, Rdfs.comment, t, l)
       }
     }
-    val links = new java.util.HashSet[String]
+    val links = java.util.HashSet[String]()
     definitions.foreach { d =>
       metadataOf(d).seeAlso.foreach { x =>
         val uri = x.original

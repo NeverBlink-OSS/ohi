@@ -8,7 +8,7 @@ import java.io.PrintStream
 /** The launcher entry point.
   */
 object Main {
-  def main(args: Array[String]): Unit = new App().main(args)
+  def main(args: Array[String]): Unit = App().main(args)
 }
 
 class App protected[cli] (

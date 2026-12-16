@@ -63,7 +63,7 @@ object SchemaIssues {
       verbose: Boolean,
       showLevel: Boolean,
   ): String = {
-    val sb = new java.lang.StringBuilder
+    val sb = java.lang.StringBuilder()
     val it = problems.iterator
     var shown = 0
     while (shown < maxProblems && it.hasNext) {

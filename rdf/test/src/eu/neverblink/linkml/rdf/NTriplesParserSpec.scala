@@ -18,7 +18,7 @@ class NTriplesParserSpec extends AnyWordSpec, Matchers {
 
   private def parseBytes(bytes: Array[Byte], bufferSize: Int): Seq[Triple] = {
     val sink = new CollectingRdfSink
-    NTriplesParser.parse(new ByteArrayInputStream(bytes), sink, bufferSize)
+    NTriplesParser.parse(ByteArrayInputStream(bytes), sink, bufferSize)
     sink.triples
   }
 

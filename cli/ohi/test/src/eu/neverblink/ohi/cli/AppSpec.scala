@@ -49,10 +49,10 @@ class AppSpec extends AnyWordSpec, Matchers {
       args: List[String],
       command: OhiApp => BaseCommand[?] = _.version,
   ): (String, String, Int) = {
-    val rootOut = new ByteArrayOutputStream()
-    val rootErr = new ByteArrayOutputStream()
-    val out = new PrintStream(rootOut, true, "UTF-8")
-    val err = new PrintStream(rootErr, true, "UTF-8")
+    val rootOut = ByteArrayOutputStream()
+    val rootErr = ByteArrayOutputStream()
+    val out = PrintStream(rootOut, true, "UTF-8")
+    val err = PrintStream(rootErr, true, "UTF-8")
     try {
       val app = new OhiApp(testMode = true, outStream = out, errStream = err)
       // Entry-point diagnostics and leaf commands use separate streams.

@@ -376,7 +376,7 @@ trait MacroUtils(using val quotes: Quotes) {
             val mappedName = namedValueOpt(named, tpe) match
               case Some(name1) => name1
               case _ => name
-            new FieldInfo(
+            FieldInfo(
               symbol,
               mappedName,
               getterOrField,
@@ -388,7 +388,7 @@ trait MacroUtils(using val quotes: Quotes) {
             )
         }
 
-      new ClassInfo(
+      ClassInfo(
         tpe,
         tpeTypeArgs,
         primaryConstructor,
@@ -640,7 +640,7 @@ trait MacroUtils(using val quotes: Quotes) {
                 "implementation.",
             )
           }
-          new TypeDesignatorInfo(slot, members)
+          TypeDesignatorInfo(slot, members)
       },
     )
 

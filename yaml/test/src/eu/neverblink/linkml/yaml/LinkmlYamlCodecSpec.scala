@@ -190,15 +190,18 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
         roundTrip[StringFirst]("ex:abc", "ex:abc\n")
         codec.encode(Curie("ex:abc")).asYaml shouldBe "ex:abc\n"
       }
-      case class MyClass(a: UriFirst, b: StringFirst) derives LinkmlYamlCodec
+      final case class MyClass(a: UriFirst, b: StringFirst) derives LinkmlYamlCodec
 
       roundTrip(MyClass(Uri("ex:abc"), "ex:abc"), "a: ex:abc\nb: ex:abc\n")
     }
     "decode and encode case classes with fields of union types" in {
       type Count = Int
       type Choice = Boolean | Count
-      case class MyClass(a: Choice, b: Option[String | Int] = None, c: Seq[Int | String] = Seq())
-          derives LinkmlYamlCodec
+      final case class MyClass(
+          a: Choice,
+          b: Option[String | Int] = None,
+          c: Seq[Int | String] = Seq(),
+      ) derives LinkmlYamlCodec
 
       roundTrip(MyClass(true, Some(1), Seq("x", 2)), "a: true\nb: 1\nc:\n  - x\n  - 2\n")
       roundTrip(MyClass(7, Some("y")), "a: 7\nb: y\n")
@@ -332,7 +335,7 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
         override def hashCode(): Int = 31 * (31 * a.hashCode + b.hashCode) + c.hashCode
       }
 
-      roundTrip(new MyClass("ABC", 123, true), "a: ABC\nb: 123\nc: true\n")
+      roundTrip(MyClass("ABC", 123, true), "a: ABC\nb: 123\nc: true\n")
       decodeError[MyClass](
         "a: ABC\nb: 123\n",
         """Expected required field 'c' of 'MyClass' at 1:0 but got:
@@ -341,7 +344,7 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       )
     }
     "decode and encode case classes" in {
-      case class MyClass(a: String, b: Int, c: Boolean) derives LinkmlYamlCodec
+      final case class MyClass(a: String, b: Int, c: Boolean) derives LinkmlYamlCodec
 
       roundTrip(MyClass("ABC", 123, true), "a: ABC\nb: 123\nc: true\n")
       decodeError[MyClass](
@@ -352,9 +355,9 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       )
     }
     "decode block scalars with an indentation indicator in nested case classes" in {
-      case class Slot(description: String, range: String) derives LinkmlYamlCodec
-      case class Slots(x: Slot, y: Slot) derives LinkmlYamlCodec
-      case class MyClass(a: Slots, b: Int) derives LinkmlYamlCodec
+      final case class Slot(description: String, range: String) derives LinkmlYamlCodec
+      final case class Slots(x: Slot, y: Slot) derives LinkmlYamlCodec
+      final case class MyClass(a: Slots, b: Int) derives LinkmlYamlCodec
 
       // The indentation indicator is relative to the indentation of the parent node.
       def check(header: String, content: String, description: String): Unit =
@@ -381,11 +384,11 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       check("|1", "      first\n       second", " first\n  second\n")
       check("|2 # comment", "        two leading spaces", "  two leading spaces\n")
       // At the top level, the indentation indicator is counted from column 0.
-      case class TopLevel(a: String, b: Int) derives LinkmlYamlCodec
+      final case class TopLevel(a: String, b: Int) derives LinkmlYamlCodec
       decode[TopLevel]("a: |1\n  one leading space\nb: 1\n", TopLevel(" one leading space\n", 1))
     }
     "reject unknown and non-string fields of case classes by default" in {
-      case class MyClass(@named("x") a: String, b: Option[Int] = None) derives LinkmlYamlCodec
+      final case class MyClass(@named("x") a: String, b: Option[Int] = None) derives LinkmlYamlCodec
 
       decodeError[MyClass](
         "x: ABC\ny: 123\n",
@@ -419,11 +422,11 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       )
     }
     "ignore unknown and non-string fields of classes annotated with @extraSlotsAllowed" in {
-      @extraSlotsAllowed case class Open(y: Int)
+      @extraSlotsAllowed final case class Open(y: Int)
 
-      case class Closed(y: Int)
+      final case class Closed(y: Int)
 
-      case class MyClass(
+      final case class MyClass(
           @named("x") a: String,
           o: Option[Open] = None,
           c: Option[Closed] = None,
@@ -441,11 +444,11 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       )
     }
     "allow unknown fields of all classes when the macro flag says so" in {
-      @extraSlotsAllowed case class Open(y: Int)
+      @extraSlotsAllowed final case class Open(y: Int)
 
-      case class Closed(y: Int)
+      final case class Closed(y: Int)
 
-      case class MyClass(o: Option[Open] = None, c: Option[Closed] = None)
+      final case class MyClass(o: Option[Open] = None, c: Option[Closed] = None)
 
       decode[MyClass](
         "c:\n  y: 1\n  z: 2\n  3: 4\nq: 5\n",
@@ -462,11 +465,11 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       )
     }
     "reject unknown fields of nested and dictionary-inlined classes by default" in {
-      case class Entry(@id k: String, @value v: Int, c: Option[String] = None)
+      final case class Entry(@id k: String, @value v: Int, c: Option[String] = None)
 
-      case class Inner(y: Int)
+      final case class Inner(y: Int)
 
-      case class MyClass(
+      final case class MyClass(
           @simpleDict d: Map[String, Entry] = Map.empty,
           i: Option[Inner] = None,
       ) derives LinkmlYamlCodec
@@ -495,10 +498,10 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       )
     }
     "decode and encode case classes with private constructor" in {
-      case class MyClass private (a: String, b: Int, c: Boolean) derives LinkmlYamlCodec
+      final case class MyClass private (a: String, b: Int, c: Boolean) derives LinkmlYamlCodec
 
       object MyClass {
-        def make(a: String, b: Int, c: Boolean): MyClass = new MyClass(a, b, c)
+        def make(a: String, b: Int, c: Boolean): MyClass = MyClass(a, b, c)
       }
 
       roundTrip(MyClass.make("ABC", 123, true), "a: ABC\nb: 123\nc: true\n")
@@ -510,7 +513,7 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       )
     }
     "decode and encode case classes with renamed fields" in {
-      case class MyClass(@named("x") a: String, @named("y") b: Int, @named("z") c: Boolean)
+      final case class MyClass(@named("x") a: String, @named("y") b: Int, @named("z") c: Boolean)
           derives LinkmlYamlCodec
 
       roundTrip(MyClass("ABC", 123, true), "x: ABC\ny: 123\nz: true\n")
@@ -522,7 +525,7 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       )
     }
     "decode and encode case classes with default values" in {
-      case class MyClass(
+      final case class MyClass(
           a: Option[String] = None,
           b: Seq[Int] = Nil,
           c: Map[String, Boolean] = Map.empty,
@@ -543,7 +546,7 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       )
     }
     "encode default values of fields annotated with @serializeDefault" in {
-      case class MyClass(
+      final case class MyClass(
           a: Option[String] = Some("ifabsent"),
           @serializeDefault b: Option[String] = Some("ifabsent"),
           @serializeDefault c: Int = 42,
@@ -578,7 +581,7 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       )
     }
     "reject missing, null or empty values of fields annotated with @required" in {
-      case class MyClass(
+      final case class MyClass(
           @required a: Option[String] = None,
           @required b: Seq[Int] = Nil,
           c: Option[String] = None,
@@ -605,13 +608,13 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       )
     }
     "not use the compact form for classes with a @serializeDefault field" in {
-      case class DictEntry(
+      final case class DictEntry(
           @id k: String,
           @value v: Int,
           @serializeDefault e: Boolean = true,
       )
 
-      case class MyClass(@simpleDict d: Map[String, DictEntry], x: Option[Int] = None)
+      final case class MyClass(@simpleDict d: Map[String, DictEntry], x: Option[Int] = None)
           derives LinkmlYamlCodec
 
       // Without '@serializeDefault' on 'e' this would collapse to the compact form below
@@ -632,14 +635,14 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       )
     }
     "use the compact form only when the other fields hold their defaults" in {
-      case class DictEntry(
+      final case class DictEntry(
           @id k: String,
           @value v: Int,
           p: Option[String] = None,
           @simpleDict c: Map[String, DictEntry] = Map.empty,
       )
 
-      case class MyClass(@simpleDict d: Map[String, DictEntry], x: Option[Int] = None)
+      final case class MyClass(@simpleDict d: Map[String, DictEntry], x: Option[Int] = None)
           derives LinkmlYamlCodec
 
       roundTrip(
@@ -668,7 +671,7 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       )
     }
     "decode and encode recursive case classes" in {
-      case class MyClass(v: Int, n: Option[MyClass] = None) derives LinkmlYamlCodec
+      final case class MyClass(v: Int, n: Option[MyClass] = None) derives LinkmlYamlCodec
 
       roundTrip(
         MyClass(1, Some(MyClass(2, Some(MyClass(3, None))))),
@@ -682,12 +685,12 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       )
     }
     "decode and encode case classes with simple dictionaries" in {
-      case class SimpleDictEntry(
+      final case class SimpleDictEntry(
           @value v: Int,
           @id k: String,
       ) // no need to derive LinkmlYamlCodec directly
 
-      case class MyClass(@simpleDict d: Map[String, SimpleDictEntry], x: Option[Int] = None)
+      final case class MyClass(@simpleDict d: Map[String, SimpleDictEntry], x: Option[Int] = None)
           derives LinkmlYamlCodec
 
       roundTrip(
@@ -714,10 +717,10 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       )
     }
     "not use the SimpleDict form for dictionaries with a collection value" in {
-      case class SeqEntry(@id k: String, @value v: Seq[String])
-      case class MapEntry(@id k: String, @value v: Map[String, String])
+      final case class SeqEntry(@id k: String, @value v: Seq[String])
+      final case class MapEntry(@id k: String, @value v: Map[String, String])
 
-      case class MyClass(
+      final case class MyClass(
           @simpleDict s: Map[String, SeqEntry] = Map(),
           @simpleDict m: Map[String, MapEntry] = Map(),
           x: Option[Int] = None,
@@ -755,9 +758,9 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       )
     }
     "decode and encode case classes with compact dictionaries" in {
-      case class DictEntry(@id k: String, v: Int, e: Boolean)
+      final case class DictEntry(@id k: String, v: Int, e: Boolean)
 
-      case class MyClass(@compactDict d: Map[String, DictEntry], x: Option[Int] = None)
+      final case class MyClass(@compactDict d: Map[String, DictEntry], x: Option[Int] = None)
           derives LinkmlYamlCodec
 
       roundTrip(
@@ -778,12 +781,12 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       )
     }
     "decode and encode compact dictionaries of classes with an '@value' field as maps only" in {
-      case class Entry(@id k: String, @value v: String, c: Option[String] = None)
+      final case class Entry(@id k: String, @value v: String, c: Option[String] = None)
 
-      @flatten case class CompactDict(@compactDict entries: Map[String, Entry])
+      @flatten final case class CompactDict(@compactDict entries: Map[String, Entry])
           derives LinkmlYamlCodec
 
-      @flatten case class SimpleDict(@simpleDict entries: Map[String, Entry])
+      @flatten final case class SimpleDict(@simpleDict entries: Map[String, Entry])
           derives LinkmlYamlCodec
 
       roundTrip(
@@ -802,12 +805,12 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       )
     }
     "decode and encode case classes with expanded dictionaries" in {
-      case class DictEntry(@id k: String)(
+      final case class DictEntry(@id k: String)(
           val v: Int,
           val e: Boolean,
       ) // equals, hashCode, and toString will be generated with usage of 'k' field only
 
-      case class MyClass(@expandedDict d: Map[String, DictEntry], x: Option[Int] = None)
+      final case class MyClass(@expandedDict d: Map[String, DictEntry], x: Option[Int] = None)
           derives LinkmlYamlCodec
 
       roundTrip(
@@ -852,9 +855,9 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
 
     "decode and encode polymorphic classes via a type designator" in {
       abstract class Shape { def kind: String }
-      case class Circle(@serializeDefault kind: String = "Circle", radius: Int) extends Shape
-      case class Square(@serializeDefault kind: String = "Square", side: Int) extends Shape
-      case class Blob(@serializeDefault kind: String = "Blob") extends Shape
+      final case class Circle(@serializeDefault kind: String = "Circle", radius: Int) extends Shape
+      final case class Square(@serializeDefault kind: String = "Square", side: Int) extends Shape
+      final case class Blob(@serializeDefault kind: String = "Blob") extends Shape
 
       val circleCodec: LinkmlYamlCodec[Circle] = LinkmlYamlCodec.derived
       val squareCodec: LinkmlYamlCodec[Square] = LinkmlYamlCodec.derived
@@ -1057,7 +1060,7 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
           else falseNode
       }
 
-      case class MyClass(a: String, b: Int, c: Boolean) derives LinkmlYamlCodec
+      final case class MyClass(a: String, b: Int, c: Boolean) derives LinkmlYamlCodec
 
       roundTrip(MyClass("ABC", 123, true), "a: ABC\nb: 123\nc: 1\n")
       roundTrip(MyClass("ABC", 123, false), "a: ABC\nb: 123\nc: 0\n")
@@ -1069,7 +1072,7 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       )
     }
     "decode and encode case classes with one field as maps" in {
-      case class MyClass(v: String) derives LinkmlYamlCodec
+      final case class MyClass(v: String) derives LinkmlYamlCodec
 
       roundTrip(MyClass("abc"), "v: abc\n")
       decodeError[MyClass](
@@ -1080,9 +1083,9 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       )
     }
     "decode and encode case classes with one field annotated with '@flatten' as values" in {
-      @flatten case class Inner(v: String)
+      @flatten final case class Inner(v: String)
 
-      case class MyClass(a: Inner, b: Option[Inner] = None, c: Seq[Inner] = Seq())
+      final case class MyClass(a: Inner, b: Option[Inner] = None, c: Seq[Inner] = Seq())
           derives LinkmlYamlCodec
 
       roundTrip(
@@ -1091,7 +1094,7 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       )
     }
     "decode and encode generic case classes with one field annotated with '@flatten' as scalar nodes" in {
-      @flatten case class MyClass[A](v: A)
+      @flatten final case class MyClass[A](v: A)
 
       implicit val codec: LinkmlYamlCodec[MyClass[Int]] = LinkmlYamlCodec.derived
       roundTrip(MyClass(1), "1\n")
@@ -1109,7 +1112,7 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       )
     }
     "decode and encode case classes generic case classes using implicit values for types used in fields" in {
-      case class MyClass[A, B, C](a: A, b: B, c: C) derives LinkmlYamlCodec
+      final case class MyClass[A, B, C](a: A, b: B, c: C) derives LinkmlYamlCodec
 
       implicit val codec1: LinkmlYamlCodec[String] = LinkmlYamlCodec.derived
       implicit val codec2: LinkmlYamlCodec[Int] = LinkmlYamlCodec.derived
@@ -1127,12 +1130,12 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
     }
 
     "decode simpleDict as a compactDict (fallback) " in {
-      case class Annotable(
+      final case class Annotable(
           @simpleDict
           annotations: Map[String, Annotation],
           x: Option[String] = None,
       )
-      case class Annotation(
+      final case class Annotation(
           @id
           tag: String,
           @value
@@ -1164,9 +1167,9 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
     }
 
     "not use the collapsed form for a simple dictionary value that is a map at runtime" in {
-      case class Entry(@id k: String, @value v: LinkmlAny)
+      final case class Entry(@id k: String, @value v: LinkmlAny)
 
-      case class MyClass(@simpleDict d: Map[String, Entry], x: Option[Int] = None)
+      final case class MyClass(@simpleDict d: Map[String, Entry], x: Option[Int] = None)
           derives LinkmlYamlCodec
 
       // 'LinkmlAny' is not statically a collection, so whether the collapsed form is safe can
@@ -1187,8 +1190,8 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
     }
 
     "read back Any text that has --- in it" in {
-      case class Holder(v: LinkmlAny) derives LinkmlYamlCodec
-      case class Outer(h: Holder) derives LinkmlYamlCodec
+      final case class Holder(v: LinkmlAny) derives LinkmlYamlCodec
+      final case class Outer(h: Holder) derives LinkmlYamlCodec
 
       roundTrip(
         Outer(Holder(LinkmlAny("has -----BEGIN CERTIFICATE----- in it\n"))),
@@ -1197,12 +1200,12 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
     }
 
     "reject an id field that disagrees with the enclosing dict key" in {
-      case class Annotable(
+      final case class Annotable(
           @simpleDict
           annotations: Map[String, Annotation],
           x: Option[String] = None,
       )
-      case class Annotation(@id tag: String, @value value: String)
+      final case class Annotation(@id tag: String, @value value: String)
 
       implicit val codec: LinkmlYamlCodec[Annotable] = LinkmlYamlCodec.derived
 
@@ -1217,12 +1220,12 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
     }
 
     "decode nested mixed simple/compact Dicts" in {
-      case class Annotable(
+      final case class Annotable(
           @simpleDict
           annotations: Map[String, Annotation],
           x: Option[String] = None,
       )
-      case class Annotation(
+      final case class Annotation(
           @id
           tag: String,
           @value
@@ -1255,12 +1258,12 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
     }
 
     "decode nested mixed simple/compact Dicts with UriOrCurie key" in {
-      case class Annotable(
+      final case class Annotable(
           @simpleDict
           annotations: Map[String, Annotation],
           x: Option[String] = None,
       )
-      case class Annotation(
+      final case class Annotation(
           @id
           tag: UriOrCurie,
           @value
@@ -1293,9 +1296,9 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
     }
 
     "decode Dicts with Uri and Curie keys" in {
-      case class UriEntry(@id id: Uri, @value value: String)
-      case class CurieEntry(@id id: Curie, value: String, x: Option[String] = None)
-      case class Root(
+      final case class UriEntry(@id id: Uri, @value value: String)
+      final case class CurieEntry(@id id: Curie, value: String, x: Option[String] = None)
+      final case class Root(
           @simpleDict
           uris: Map[String, UriEntry],
           @compactDict
@@ -1320,7 +1323,7 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
     }
 
     "support LocalizedText" when {
-      case class LocTest(
+      final case class LocTest(
           field: LocalizedText,
           x: Option[String] = None,
       )
@@ -1388,7 +1391,7 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
 
     "handle YAML 1.2 document markers" in {
       {
-        case class MyClass(a: String, b: Int) derives LinkmlYamlCodec
+        final case class MyClass(a: String, b: Int) derives LinkmlYamlCodec
 
         val value = MyClass("x", 1)
         // An optional document start marker, with or without a trailing space or comment
@@ -1513,7 +1516,7 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
     val ex = "ex" -> "http://example.org/"
 
     "expand CURIEs with prefixes given by the caller, and compact URIs back" in {
-      case class Thing(blep: UriOrCurie) derives LinkmlYamlCodec
+      final case class Thing(blep: UriOrCurie) derives LinkmlYamlCodec
 
       val codec = summon[LinkmlYamlCodec[Thing]]
       val prefixes = PrefixMap(overrides = Seq(ex))
@@ -1527,7 +1530,7 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
         "blep: http://example.org/blip\n"
     }
     "read a value with an unknown prefix as a URI if it is a valid one" in {
-      case class Thing(blep: UriOrCurie) derives LinkmlYamlCodec
+      final case class Thing(blep: UriOrCurie) derives LinkmlYamlCodec
 
       val codec = summon[LinkmlYamlCodec[Thing]]
       val prefixes = PrefixMap(defaults = Seq(ex))
@@ -1540,7 +1543,7 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
         "blep: other:blip\n"
     }
     "read xsd:string as the URI xsd:string when xsd is not declared" in {
-      case class Thing(blep: UriOrCurie) derives LinkmlYamlCodec
+      final case class Thing(blep: UriOrCurie) derives LinkmlYamlCodec
 
       val codec = summon[LinkmlYamlCodec[Thing]]
       val node = parseYaml("blep: xsd:string").toOption.get
@@ -1551,7 +1554,7 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
         Thing(Uri("http://www.w3.org/2001/XMLSchema#string"))
     }
     "expand a value that looks like a URI when its scheme is declared as a prefix" in {
-      case class Thing(blep: UriOrCurie) derives LinkmlYamlCodec
+      final case class Thing(blep: UriOrCurie) derives LinkmlYamlCodec
 
       val codec = summon[LinkmlYamlCodec[Thing]]
       val node = parseYaml("blep: http://example.org/blip").toOption.get
@@ -1562,7 +1565,7 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
         Thing(Uri("http://example.org/blip"))
     }
     "not expand or compact fields of type Uri or Curie" in {
-      case class Thing(uri: Uri, curie: Curie) derives LinkmlYamlCodec
+      final case class Thing(uri: Uri, curie: Curie) derives LinkmlYamlCodec
 
       val codec = summon[LinkmlYamlCodec[Thing]]
       val prefixes = PrefixMap(defaults = Seq(ex))
@@ -1572,8 +1575,8 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       codec.encode(thing, prefixes = prefixes).asYaml shouldBe yaml
     }
     "expand keys of type UriOrCurie" in {
-      case class Item(@id id: UriOrCurie, @value label: String) derives LinkmlYamlCodec
-      case class Items(@simpleDict items: Map[UriOrCurie, Item]) derives LinkmlYamlCodec
+      final case class Item(@id id: UriOrCurie, @value label: String) derives LinkmlYamlCodec
+      final case class Items(@simpleDict items: Map[UriOrCurie, Item]) derives LinkmlYamlCodec
 
       val codec = summon[LinkmlYamlCodec[Items]]
       val prefixes = PrefixMap(defaults = Seq(ex))
@@ -1611,14 +1614,15 @@ object LinkmlYamlCodecSpec {
   )
   abstract class Figure { def kind: String }
 
-  case class Disc(@serializeDefault kind: String = "Disc", radius: Int) extends Figure
+  final case class Disc(@serializeDefault kind: String = "Disc", radius: Int) extends Figure
 
-  case class Box(@serializeDefault kind: String = "https://example.org/Box", side: Int)
+  final case class Box(@serializeDefault kind: String = "https://example.org/Box", side: Int)
       extends Figure
 
-  case class Group(@serializeDefault kind: String = "Group", figures: Seq[Figure]) extends Figure
+  final case class Group(@serializeDefault kind: String = "Group", figures: Seq[Figure])
+      extends Figure
 
-  case class Blot(@serializeDefault kind: String = "Blot") extends Figure
+  final case class Blot(@serializeDefault kind: String = "Blot") extends Figure
 
   @typeDesignator(
     "type",
@@ -1627,12 +1631,15 @@ object LinkmlYamlCodecSpec {
   )
   trait Item
 
-  case class Note(@serializeDefault `type`: String = "Note", text: String) extends Item
+  final case class Note(@serializeDefault `type`: String = "Note", text: String) extends Item
 
-  case class Tagged(@serializeDefault `type`: String = "Tagged", text: String, tags: Seq[String])
-      extends Item
+  final case class Tagged(
+      @serializeDefault `type`: String = "Tagged",
+      text: String,
+      tags: Seq[String],
+  ) extends Item
 
-  case class Holder(items: Seq[Item])
+  final case class Holder(items: Seq[Item])
 
   @typeDesignator("kind", typeDesignator.Member(classOf[Disc], "Disc"))
   abstract class NotASubclass
@@ -1644,9 +1651,9 @@ object LinkmlYamlCodecSpec {
   )
   abstract class DuplicateValue
 
-  case class DuplicateValueA(kind: String) extends DuplicateValue
+  final case class DuplicateValueA(kind: String) extends DuplicateValue
 
-  case class DuplicateValueB(kind: String) extends DuplicateValue
+  final case class DuplicateValueB(kind: String) extends DuplicateValue
 
   @typeDesignator("kind")
   abstract class NoMembers
@@ -1661,5 +1668,5 @@ object LinkmlYamlCodecSpec {
   @typeDesignator("kind", typeDesignator.Member(classOf[Ring], Uri(ringUri)))
   abstract class NotALiteralUri
 
-  case class Ring(kind: String) extends NotALiteralUri
+  final case class Ring(kind: String) extends NotALiteralUri
 }

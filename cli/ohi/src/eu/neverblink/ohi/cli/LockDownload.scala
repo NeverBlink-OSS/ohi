@@ -21,8 +21,8 @@ import scala.util.Using
 import scala.util.control.NonFatal
 
 private[cli] object LockDownload {
-  private case class PlannedFile(url: String, relative: Path, sha256: String)
-  private case class PreparedFile(file: PlannedFile, path: Path, verified: Boolean)
+  private final case class PlannedFile(url: String, relative: Path, sha256: String)
+  private final case class PreparedFile(file: PlannedFile, path: Path, verified: Boolean)
 
   final class Plan private[LockDownload] (
       private[LockDownload] val files: Vector[PreparedFile],
@@ -56,7 +56,7 @@ private[cli] object LockDownload {
       inspect(file, directory, actualNames)
     }
     if managed then prepared.headOption.foreach(entry => ignoreExists(entry.file, directory))
-    new Plan(prepared, directory, managed)
+    Plan(prepared, directory, managed)
   }
 
   /** Creates `*` plus a newline for a nonempty managed plan, preserving an existing regular ignore
@@ -108,7 +108,7 @@ private[cli] object LockDownload {
       completed
     } catch {
       case cause: (CatalogException | CliFileException) =>
-        throw new InstallationException(cause, completed)
+        throw InstallationException(cause, completed)
     }
   }
 
@@ -216,7 +216,7 @@ private[cli] object LockDownload {
 
   private def sha256(path: Path): String = {
     val digest = MessageDigest.getInstance("SHA-256")
-    Using.resource(new DigestInputStream(Files.newInputStream(path, NOFOLLOW_LINKS), digest)) {
+    Using.resource(DigestInputStream(Files.newInputStream(path, NOFOLLOW_LINKS), digest)) {
       _.transferTo(OutputStream.nullOutputStream())
     }
     HexFormat.of().formatHex(digest.digest())

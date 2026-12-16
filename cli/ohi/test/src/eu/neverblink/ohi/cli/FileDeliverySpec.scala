@@ -239,7 +239,7 @@ class FileDeliverySpec extends AnyWordSpec, Matchers {
 
     "report target creation failure without attempting to delete an unowned file" in {
       withDirectory { root =>
-        val primary = new IOException("Cannot open target")
+        val primary = IOException("Cannot open target")
         val failure = intercept[CliFileException] {
           FileDelivery.save(
             url,
@@ -260,7 +260,7 @@ class FileDeliverySpec extends AnyWordSpec, Matchers {
 
     "close and remove its own new file after a write failure without reporting success" in {
       withDirectory { root =>
-        val primary = new IOException("write failed")
+        val primary = IOException("write failed")
         var closed = false
         val failure = intercept[CliFileException] {
           FileDelivery.save(
@@ -293,7 +293,7 @@ class FileDeliverySpec extends AnyWordSpec, Matchers {
 
     "close and remove its own new file after a close failure without reporting success" in {
       withDirectory { root =>
-        val primary = new IOException("close failed")
+        val primary = IOException("close failed")
         var closed = false
         val failure = intercept[CliFileException] {
           FileDelivery.save(
@@ -326,9 +326,9 @@ class FileDeliverySpec extends AnyWordSpec, Matchers {
 
     "retain the primary write failure and partial path when closing and deletion also fail" in {
       withDirectory { root =>
-        val primary = new IOException("Write failed")
-        val closing = new IOException("Close failed")
-        val cleanup = new IOException("Delete failed")
+        val primary = IOException("Write failed")
+        val closing = IOException("Close failed")
+        val cleanup = IOException("Delete failed")
         val failure = intercept[CliFileException] {
           FileDelivery.save(
             url,

@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.cli
 
+import java.util.Locale
 import caseapp.*
 import eu.neverblink.linkml.schemaview.SchemaView
 import eu.neverblink.linkml.runtime.FastUtils.*
@@ -147,5 +148,5 @@ abstract class SplitGenerate[T <: HasGenerateOptions: {Parser, Help}] extends Ge
   /** Whether `--to` corresponds to a directory.
     */
   private[cli] final def writesDirectory(to: Option[String]): Boolean =
-    to.exists(!_.toLowerCase.endsWith(singleFileExtension))
+    to.exists(!_.toLowerCase(Locale.ROOT).endsWith(singleFileExtension))
 }

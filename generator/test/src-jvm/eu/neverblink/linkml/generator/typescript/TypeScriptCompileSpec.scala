@@ -95,7 +95,7 @@ class TypeScriptCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
   )
 
   /** Generated files of one model, by file name relative to the output directory. */
-  private case class Generated(
+  private final case class Generated(
       model: Try[String],
       modelFile: String,
       modelLines: Int,

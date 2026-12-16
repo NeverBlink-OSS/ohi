@@ -21,7 +21,7 @@ class NodeYamlSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyChecks {
 
     "write the same bytes as asYaml to a stream" in {
       forAll(node(4), minSuccessful(200)) { n =>
-        val out = new ByteArrayOutputStream()
+        val out = ByteArrayOutputStream()
         NodeYaml.write(n, out)
         out.toByteArray shouldBe n.asYaml.getBytes(UTF_8)
       }

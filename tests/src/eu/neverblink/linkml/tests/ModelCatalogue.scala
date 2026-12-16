@@ -25,7 +25,7 @@ object ModelCatalogue extends ModelCatalogueEntries {
     *   Additional RDF data containing instances referenced in [[turtle]]. Instance validation
     *   should be run with this added in.
     */
-  case class InstanceInFormats private (
+  final case class InstanceInFormats private (
       name: String,
       json: Option[String],
       turtle: Option[String],
@@ -94,7 +94,7 @@ object ModelCatalogue extends ModelCatalogueEntries {
     * @param invalidInstances
     *   Invalid instances of the `tree_root` class of the model in different formats
     */
-  case class Entry private (
+  final case class Entry private (
       path: String,
       id: String,
       model: SchemaView,

@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.erdiagram
 
+import java.util.Locale
 import eu.neverblink.linkml.generator.util.Renamer
 import eu.neverblink.linkml.metamodel.{PermissibleValue, SlotDefinition}
 import eu.neverblink.linkml.schemaview.{Case, ClassView, EnumView, FunctionView, SlotView, TypeView}
@@ -18,7 +19,7 @@ trait ErDiagramRenamer extends Renamer {
     "LR",
   )
 
-  private val keyKeywords = ErKey.values.map(_.toString.toLowerCase).toSet
+  private val keyKeywords = ErKey.values.map(_.toString.toLowerCase(Locale.ROOT)).toSet
 
   /** Mermaid's lexer is case-insensitive, so these cannot be unquoted entity names. `u` is included
     * because `u` directly before a connector lexes as `MD_PARENT`. `end` and `subgraph` are still
@@ -35,7 +36,7 @@ trait ErDiagramRenamer extends Renamer {
 
   override def className(el: ClassView): String =
     val str = Case.baseToPascal(el.baseName)
-    val lower = str.toLowerCase
+    val lower = str.toLowerCase(Locale.ROOT)
     if str.isEmpty then "_"
     else if str.head.isDigit || reservedEntities.contains(lower) then "\"" + str + "\""
     else if reserved.contains(lower) then "_" + str

@@ -131,7 +131,7 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
       if ((last ne null) && last._1 == key) (last._2, last._3)
       else {
         val site = new DocsSite(key.pruning, singleFile = false, key.linkStyle)
-        val writer = new PageWriter(site, key)
+        val writer = PageWriter(site, key)
         prepared = (key, site, writer)
         (site, writer)
       }
@@ -144,7 +144,7 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
 
   private def pageFiles(options: DocsGeneratorOptions): Seq[(path: String, content: String)] = {
     val site = new DocsSite(options.pruning, singleFile = false, options.linkStyle)
-    val writer = new PageWriter(site, options)
+    val writer = PageWriter(site, options)
     val files = Seq.newBuilder[(path: String, content: String)]
     files.addOne((path = "index.md", content = writer.indexPage))
     def addPages(elements: Seq[ElementView[?, ?]]): Unit =
@@ -170,7 +170,7 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
   override protected def writeChars(sink: CharSink, options: DocsGeneratorOptions): Unit = {
     val site = new DocsSite(options.pruning, singleFile = true, options.linkStyle)
     // One document has a heading for each page, and no front matter
-    val writer = new PageWriter(site, options.copy(pageTitle = DocsPageTitle.Heading))
+    val writer = PageWriter(site, options.copy(pageTitle = DocsPageTitle.Heading))
     sink.append(GeneratedHeader.html)
     writer.index(new Markdown(sink, 0))
     val md = new Markdown(sink, 1)
@@ -634,7 +634,9 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
         md.tableHeader("Value", "Meaning", "Description")
         values.foreach { pv =>
           md.startRow()
+          // scalafix:off PermissibleValueName, the value itself
           md.code(pv.text)
+          // scalafix:on PermissibleValueName
           pv.alias.foreachFast { a =>
             md.append(" (")
             md.code(a)

@@ -11,7 +11,7 @@ import java.nio.charset.StandardCharsets.UTF_8
 object NodeYaml {
 
   def write(yaml: Node): String = {
-    val out = new StringWriter
+    val out = StringWriter()
     // Most nodes written to a string are small, such as annotation values
     val writer = new YamlWriter(out, 256)
     writer.node(yaml)
@@ -20,20 +20,20 @@ object NodeYaml {
   }
 
   /** Writes `yaml` as UTF-8 to `out`. */
-  def write(yaml: Node, out: OutputStream): Unit = write(yaml, new OutputStreamWriter(out, UTF_8))
+  def write(yaml: Node, out: OutputStream): Unit = write(yaml, OutputStreamWriter(out, UTF_8))
 
   def write(yaml: Node, out: Writer): Unit = writeEvents(out)(_.node(yaml))
 
   /** Writes the events that `emit` gives, as [[write]] would their node. */
   def writeEvents(emit: NodeSink => Unit): String = {
-    val out = new StringWriter
+    val out = StringWriter()
     writeEvents(out)(emit)
     out.toString
   }
 
   /** Writes the events that `emit` gives as UTF-8 to `out`. */
   def writeEvents(out: OutputStream)(emit: NodeSink => Unit): Unit =
-    writeEvents(new OutputStreamWriter(out, UTF_8))(emit)
+    writeEvents(OutputStreamWriter(out, UTF_8))(emit)
 
   def writeEvents(out: Writer)(emit: NodeSink => Unit): Unit = {
     val writer = new YamlWriter(out)

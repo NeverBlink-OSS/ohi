@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.neo4j
 
+import java.util.Locale
 import eu.neverblink.linkml.generator.WarningGenerator
 import eu.neverblink.linkml.generator.options.{
   GeneratedDocument,
@@ -25,7 +26,7 @@ class Neo4jOntologyGenerator(using sv: SchemaView)
   override protected def defaultOptions: Neo4jOntologyGeneratorOptions =
     Neo4jOntologyGeneratorOptions()
 
-  def generate(): Neo4jOntologyDocument = new Neo4jOntologyBuilder().document
+  def generate(): Neo4jOntologyDocument = Neo4jOntologyBuilder().document
 
   private def text(model: Neo4jOntology, options: Neo4jOntologyGeneratorOptions): String =
     JsonUtil.writeEvents(options.format)(Neo4jOntology.codec.write(model, _))
@@ -57,7 +58,7 @@ object Neo4jOntologyGenerator {
 
   def kebab(name: String): String = Case.base(name).replace('_', '-')
 
-  def upperSnake(name: String): String = Case.base(name).toUpperCase
+  def upperSnake(name: String): String = Case.base(name).toUpperCase(Locale.ROOT)
 
   private[neo4j] def neo4jType(rt: RuntimeType): String = rt match {
     case _: IntegerType.type => "INTEGER"
@@ -228,7 +229,9 @@ private final class Neo4jOntologyBuilder(using sv: SchemaView) {
         useType(t.typeView)
         (neo4jType(t.typeView.runtimeType), t.typeView.name, Nil)
       case e: EnumAttributeView =>
+        // scalafix:off PermissibleValueName, the values of the property
         val values = e.enumView.derivedValues.map(_.pv.text)
+        // scalafix:on PermissibleValueName
         if values.isEmpty then emptyEnums += e.enumView.name
         ("STRING", e.enumView.name, values)
       case _ => ("ANY", "Any", Nil)
@@ -363,7 +366,9 @@ private final class Neo4jOntologyBuilder(using sv: SchemaView) {
     val (types, predicateRange) = shape.predicate match {
       case Some(e: EnumAttributeView) =>
         (
+          // scalafix:off PermissibleValueName, relationships are named by the value
           e.enumView.derivedValues.map(v => upperSnake(v.pv.text) -> Some(v.pv.text)),
+          // scalafix:on PermissibleValueName
           Some(e.enumView.name),
         )
       case _ => (Seq(upperSnake(cv.name) -> None), None)

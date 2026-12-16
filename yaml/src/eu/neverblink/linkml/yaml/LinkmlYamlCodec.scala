@@ -45,7 +45,7 @@ trait LinkmlYamlEncoder[T] {
 abstract class LinkmlYamlCodec[T] extends LinkmlYamlDecoder[T], LinkmlYamlEncoder[T]
 
 object LinkmlYamlCodec {
-  def decodeError(msg: String, node: Node): Nothing = throw new DecodeError(
+  def decodeError(msg: String, node: Node): Nothing = throw DecodeError(
     node.pos.foldFast(s"Expected $msg but got:\n$node") { pos =>
       s"Expected $msg at ${pos.start.line}:${pos.start.column} but got:\n${pos.errorMsg}"
     },
@@ -186,14 +186,14 @@ object LinkmlYamlCodec {
       entries: Seq[TypeDesignatorEntry[T]],
   ): LinkmlYamlCodec[T] = new LinkmlYamlCodec[T] {
     private val byValue = {
-      val m = new java.util.HashMap[String, LinkmlYamlCodec[? <: T]](entries.size << 2, 0.5f)
+      val m = java.util.HashMap[String, LinkmlYamlCodec[? <: T]](entries.size << 2, 0.5f)
       for (e <- entries; v <- e.designatorValue +: e.aliases) {
         require(m.put(v, e.codec) eq null, s"Duplicate type designator value '$v'")
       }
       m
     }
     private val byClass = {
-      val m = new java.util.HashMap[Class[?], LinkmlYamlCodec[? <: T]](entries.size << 1, 0.5f)
+      val m = java.util.HashMap[Class[?], LinkmlYamlCodec[? <: T]](entries.size << 1, 0.5f)
       entries.foreach { e =>
         require(m.put(e.cls, e.codec) eq null, s"Duplicate type designator class '${e.cls}'")
       }
@@ -290,7 +290,7 @@ object LinkmlYamlCodec {
   inline def derivedEncoder[T]: LinkmlYamlEncoder[T] = ${ LinkmlYamlCodecImpl.makeEncoder }
 
   def getFields(n: Node.MappingNode): java.util.HashMap[String, Node] = {
-    val m = new java.util.HashMap[String, Node](n.mappings.size << 1, 0.5f)
+    val m = java.util.HashMap[String, Node](n.mappings.size << 1, 0.5f)
     n.mappings.foreachEntry { (k, v) =>
       k match {
         case s: Node.ScalarNode if Tag.str eq s.tag => m.put(s.value, v)
@@ -301,7 +301,7 @@ object LinkmlYamlCodec {
   }
 
   def getKnownFields(n: Node.MappingNode, tpeName: String): java.util.HashMap[String, Node] = {
-    val m = new java.util.HashMap[String, Node](n.mappings.size << 1, 0.5f)
+    val m = java.util.HashMap[String, Node](n.mappings.size << 1, 0.5f)
     n.mappings.foreachEntry { (k, v) =>
       k match {
         case s: Node.ScalarNode if Tag.str eq s.tag => m.put(s.value, v)
@@ -420,13 +420,13 @@ object LinkmlYamlCodec {
 
 private object LinkmlYamlCodecImpl {
   def make[T: Type](extraSlotsAllowed: Expr[Boolean])(using Quotes): Expr[LinkmlYamlCodec[T]] =
-    new LinkmlYamlCodecImpl(extraSlotsAllowed.valueOrAbort).make[T]
+    LinkmlYamlCodecImpl(extraSlotsAllowed.valueOrAbort).make[T]
 
   def makeDecoder[T: Type](using Quotes): Expr[LinkmlYamlDecoder[T]] =
-    new LinkmlYamlCodecImpl(false).makeDecoder[T]
+    LinkmlYamlCodecImpl(false).makeDecoder[T]
 
   def makeEncoder[T: Type](using Quotes): Expr[LinkmlYamlEncoder[T]] =
-    new LinkmlYamlCodecImpl(false).makeEncoder[T]
+    LinkmlYamlCodecImpl(false).makeEncoder[T]
 }
 
 /** @param extraSlotsAllowed
@@ -951,7 +951,7 @@ private class LinkmlYamlCodecImpl(extraSlotsAllowed: Boolean)(using Quotes) exte
     if (valueName eq null) genWrite[T](fieldInfo.resolvedTpe, x, out, skipId, prefixes)
     else
       '{
-        val bare = new LinkmlYamlCodec.BareValues($out, ${ Expr(valueName) })
+        val bare = LinkmlYamlCodec.BareValues($out, ${ Expr(valueName) })
         ${ genWrite[T](fieldInfo.resolvedTpe, x, 'bare, skipId, prefixes) }
       }
   }
@@ -1411,7 +1411,7 @@ private class LinkmlYamlCodecImpl(extraSlotsAllowed: Boolean)(using Quotes) exte
             sym,
             new Some('{
               {
-                val m = new java.util.HashMap[String, T]
+                val m = java.util.HashMap[String, T]()
                 ${
                   Block(
                     {
@@ -1451,7 +1451,7 @@ private class LinkmlYamlCodecImpl(extraSlotsAllowed: Boolean)(using Quotes) exte
             sym,
             new Some('{
               {
-                val m = new java.util.HashMap[T, String]
+                val m = java.util.HashMap[T, String]()
                 ${
                   Block(
                     {

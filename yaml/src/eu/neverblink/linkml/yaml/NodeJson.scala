@@ -25,15 +25,17 @@ object NodeJson {
     writeToStream((), out, WriterConfig.withIndentionStep(2))(using emitting(emit))
 
   private def emitting(emit: NodeSink => Unit): JsonValueCodec[Unit] = new JsonValueCodec[Unit] {
-    override def decodeValue(in: JsonReader, default: Unit): Unit = ???
+    override def decodeValue(in: JsonReader, default: Unit): Unit =
+      throw UnsupportedOperationException("This codec only encodes")
 
-    override def encodeValue(x: Unit, out: JsonWriter): Unit = emit(new JsonSink(out))
+    override def encodeValue(x: Unit, out: JsonWriter): Unit = emit(JsonSink(out))
 
     override def nullValue: Unit = ()
   }
 
   private implicit val nodeCodec: JsonValueCodec[Node] = new JsonValueCodec[Node] {
-    override def decodeValue(in: JsonReader, default: Node): Node = ???
+    override def decodeValue(in: JsonReader, default: Node): Node =
+      throw UnsupportedOperationException("This codec only encodes")
 
     override def encodeValue(x: Node, out: JsonWriter): Unit = x match {
       case s: Node.ScalarNode => writeScalar(s.value, s.tag, out)
@@ -53,7 +55,8 @@ object NodeJson {
         out.writeArrayEnd()
     }
 
-    override def nullValue: Node = ???
+    override def nullValue: Node =
+      throw UnsupportedOperationException("This codec only encodes")
   }
 
   private def writeScalar(value: String, tag: Tag, out: JsonWriter): Unit =

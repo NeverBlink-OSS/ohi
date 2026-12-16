@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.schemaview
 
+import java.util.Locale
 import java.lang
 
 object Case {
@@ -106,7 +107,7 @@ object Case {
     * `toLowerCase`.
     */
   def baseToScreamingSnake(input: String): String =
-    input.toUpperCase()
+    input.toUpperCase(Locale.ROOT)
 
   /** Convert a base_name to a PascalCase name. Outputs a LinkML variant of PascalCase that can be
     * round-tripped back to the base form via [[base]].

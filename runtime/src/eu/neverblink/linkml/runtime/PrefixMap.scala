@@ -110,7 +110,7 @@ object PrefixMap {
     new Array[java.util.Map.Entry[String, String]](0)
 
   /** A map with no prefixes. Decoding and encoding with it keep values as they are written. */
-  val empty: PrefixMap = new PrefixMap(new java.util.HashMap[String, String], noEntries, null)
+  val empty: PrefixMap = new PrefixMap(java.util.HashMap[String, String](), noEntries, null)
 
   /** Create a map with overrides and defaults.
     *
@@ -127,10 +127,10 @@ object PrefixMap {
       defaultNamespace: Option[String] = None,
   ): PrefixMap = {
     // The prefixes are read once here, so later changes to the given collections don't matter
-    val namespaces = new java.util.HashMap[String, String]
+    val namespaces = java.util.HashMap[String, String]()
     // The namespaces that have a prefix, and their entries in the order they were found
-    val seenNamespaces = new java.util.HashSet[String]
-    val entries = new java.util.ArrayList[java.util.Map.Entry[String, String]]
+    val seenNamespaces = java.util.HashSet[String]()
+    val entries = java.util.ArrayList[java.util.Map.Entry[String, String]]()
     // The places are read in the order of precedence, so the first namespace of a prefix is used
     def addAll(ps: Iterable[(String, String)]): Unit = ps.foreach { e =>
       val p = e._1

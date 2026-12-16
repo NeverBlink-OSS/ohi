@@ -18,9 +18,9 @@ private[rdf] abstract class RdfParserBase(bufferSize: Int) {
 
   private var lastLanguage = ""
 
-  private val iris = new java.util.HashMap[String, Iri]
+  private val iris = java.util.HashMap[String, Iri]()
 
-  private val blankNodes = new java.util.HashMap[String, BlankNode]
+  private val blankNodes = java.util.HashMap[String, BlankNode]()
 
   /** The [[BlankNode]] labelled `label`, the same object for every occurrence of it. */
   protected final def labelledBlankNode(label: String): BlankNode =

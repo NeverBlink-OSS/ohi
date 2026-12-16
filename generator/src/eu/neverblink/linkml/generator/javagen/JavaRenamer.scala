@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.javagen
 
+import java.util.Locale
 import eu.neverblink.linkml.generator.jsonschema.JsonRenamer
 import eu.neverblink.linkml.generator.util.Renamer
 import eu.neverblink.linkml.schemaview.{
@@ -179,13 +180,13 @@ object JavaRenamer extends JavaRenamer {
   def identifier(baseName: String): String =
     unreserved(Renamer.validStart(Case.baseToPascal(baseName), "__"))
 
-  private lazy val lowerTypeNames = typeNames.map(_.toLowerCase)
+  private lazy val lowerTypeNames = typeNames.map(_.toLowerCase(Locale.ROOT))
 
   /** A type name that the generated files already use gets an underscore at the end. Names are
     * compared ignoring case, as macOS and Windows compare file names.
     */
   def unreserved(name: String): String =
-    if lowerTypeNames(name.toLowerCase) then name.concat("_") else name
+    if lowerTypeNames(name.toLowerCase(Locale.ROOT)) then name.concat("_") else name
 
   /** The Java name of a field with the given JSON key: the key in `camelCase`. A leading digit gets
     * an underscore in front, and a keyword or a name that the classes already use gets one at the

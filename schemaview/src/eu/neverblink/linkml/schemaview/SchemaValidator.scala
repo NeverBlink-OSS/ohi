@@ -83,7 +83,7 @@ final class SchemaValidator(using sv: SchemaView) {
     val clashes = Vector.newBuilder[SchemaFatal]
     val schemas = sv.schemas
     schemas.foreach {
-      val seen = new util.HashMap[Uri, SchemaDefinition](schemas.size << 1, 0.5f)
+      val seen = util.HashMap[Uri, SchemaDefinition](schemas.size << 1, 0.5f)
       s1 =>
         val s2 = seen.putIfAbsent(s1.id, s1)
         if ((s2 ne null) && !s2.equals(s1)) { // TODO LNK-154 Robust file system importing
@@ -113,7 +113,7 @@ final class SchemaValidator(using sv: SchemaView) {
         issues.addOne(
           new CyclicReference(
             cycle = {
-              val sb = new java.lang.StringBuilder
+              val sb = java.lang.StringBuilder()
               var first = true
               cycle.foreach { e =>
                 if (!first) sb.append(" -> ")
@@ -196,7 +196,7 @@ final class SchemaValidator(using sv: SchemaView) {
     val schemaId = sv.root.id
     // For each metamodel class, the recommended slots and the indexes of their fields in its case
     // class, found from the first element of the class
-    val fieldsOfType = new util.HashMap[String, Array[(slotName: String, index: Int)]]
+    val fieldsOfType = util.HashMap[String, Array[(slotName: String, index: Int)]]()
 
     def recommendedFields(elementType: String): Array[(slotName: String, index: Int)] = {
       var fields = fieldsOfType.get(elementType)
@@ -495,7 +495,7 @@ final class SchemaValidator(using sv: SchemaView) {
   private lazy val nonUniqueNames: Seq[SchemaError] = {
     val errors = Seq.newBuilder[SchemaError]
     val enumNames =
-      new util.HashMap[String, String](sv.schemas.foldLeft(0)(_ + _.enums.size) << 1, 0.5f)
+      util.HashMap[String, String](sv.schemas.foldLeft(0)(_ + _.enums.size) << 1, 0.5f)
     sv.schemas.foreach(s =>
       s.enums.foreach { (enumName, _) =>
         val renamed = Case.base(enumName)
@@ -512,7 +512,7 @@ final class SchemaValidator(using sv: SchemaView) {
       },
     )
     val typeNames =
-      new util.HashMap[String, String](sv.schemas.foldLeft(0)(_ + _.types.size) << 1, 0.5f)
+      util.HashMap[String, String](sv.schemas.foldLeft(0)(_ + _.types.size) << 1, 0.5f)
     sv.schemas.foreach(s =>
       s.types.foreach { (typeName, _) =>
         val renamed = Case.base(typeName)
@@ -542,7 +542,7 @@ final class SchemaValidator(using sv: SchemaView) {
       },
     )
     val classNames =
-      new util.HashMap[String, String](sv.schemas.foldLeft(0)(_ + _.classes.size) << 1, 0.5f)
+      util.HashMap[String, String](sv.schemas.foldLeft(0)(_ + _.classes.size) << 1, 0.5f)
     sv.schemas.foreach(s =>
       s.classes.foreach { (className, _) =>
         val renamed = Case.base(className)
@@ -593,7 +593,7 @@ final class SchemaValidator(using sv: SchemaView) {
       },
     )
     val slotNames =
-      new util.HashMap[String, String](
+      util.HashMap[String, String](
         sv.schemas.foldLeft(0)(_ + _.slotDefinitions.size) << 1,
         0.5f,
       )
@@ -613,7 +613,7 @@ final class SchemaValidator(using sv: SchemaView) {
       },
     )
     val subsetNames =
-      new util.HashMap[String, String](sv.schemas.foldLeft(0)(_ + _.subsets.size) << 1, 0.5f)
+      util.HashMap[String, String](sv.schemas.foldLeft(0)(_ + _.subsets.size) << 1, 0.5f)
     sv.schemas.foreach(s =>
       s.subsets.foreach { (subsetName, _) =>
         val renamed = Case.base(subsetName)
@@ -649,7 +649,7 @@ final class SchemaValidator(using sv: SchemaView) {
     }
     // A class's slots include those of its ancestors, so a clash is reported only once. Clashes
     // between two global slots are reported above.
-    val reportedSlots = new util.HashSet[Set[String]]
+    val reportedSlots = util.HashSet[Set[String]]()
     sv.sortedClasses.foreach { cls =>
       clashes(cls.derivedAttributes.keys) { (name, renamed, all) =>
         if (!all.forall(sv.slotDefinitions.contains) && reportedSlots.add(all.toSet))
@@ -664,7 +664,7 @@ final class SchemaValidator(using sv: SchemaView) {
       }
     }
     // Likewise, an enum's values include those of the enums it inherits from.
-    val reportedValues = new util.HashSet[Set[String]]
+    val reportedValues = util.HashSet[Set[String]]()
     sv.enums.values.foreach { enumView =>
       clashes(enumView.derivedValues.map(_.pv.text)) { (text, renamed, all) =>
         if (reportedValues.add(all.toSet))
@@ -709,7 +709,7 @@ final class SchemaValidator(using sv: SchemaView) {
       // Most classes have no `slot_usage`, and need no set of the slot names that apply to them.
       if (cls.cls.slotUsage.nonEmpty) {
         // Collect all slot names that are applicable to this class definition.
-        val applicableSlotNames = new util.HashSet[String]
+        val applicableSlotNames = util.HashSet[String]()
         cls.ancestorsWithSelf.foreach { anc =>
           val keys = anc.cls.attributes.keysIterator
           while (keys.hasNext) applicableSlotNames.add(keys.next())
@@ -1105,7 +1105,7 @@ object SchemaValidator {
     */
   private lazy val recommendedSlots: util.HashMap[String, Seq[String]] = {
     val meta = SchemaIssues.orThrow(SchemaView.loadSchemaViewFromUri("linkml:meta"))
-    val slots = new util.HashMap[String, Seq[String]]
+    val slots = util.HashMap[String, Seq[String]]()
     meta.classes.values.foreach { cv =>
       val names = Vector.newBuilder[String]
       cv.derivedAttributes.values.foreach { s =>
@@ -1195,7 +1195,7 @@ object SchemaValidator {
       key: E => String,
       next: E => Iterable[E],
   ): Seq[Seq[E]] = {
-    val unsorted = new CycleFinder[E](key, next, elements.size)
+    val unsorted = CycleFinder[E](key, next, elements.size)
     elements.foreach(unsorted)
     if (!unsorted.foundCycles) Nil
     else {
@@ -1204,7 +1204,7 @@ object SchemaValidator {
         sorted,
         (x: AnyRef, y: AnyRef) => key(x.asInstanceOf[E]).compareTo(key(y.asInstanceOf[E])),
       )
-      val finder = new CycleFinder[E](key, next, sorted.length)
+      val finder = CycleFinder[E](key, next, sorted.length)
       var i = 0
       while (i < sorted.length) {
         finder(sorted(i).asInstanceOf[E])
@@ -1225,7 +1225,7 @@ object SchemaValidator {
     def foundCycles: Boolean = foundCycle
     private val path = new mutable.ArrayBuffer[E]
     // Key of each visited element -> its index in `path` while it is there, `done` after that
-    private val states = new util.HashMap[String, Integer](size << 1, 0.5f)
+    private val states = util.HashMap[String, Integer](size << 1, 0.5f)
     private val done = Integer.valueOf(-1)
 
     def apply(e: E): Unit = {

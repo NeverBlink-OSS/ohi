@@ -23,8 +23,8 @@ class FastUtilsSpec extends AnyWordSpec, Matchers {
   private def check[T](expected: T, expectedArgCalls: Int)(
       run: (Calls, Calls) => T,
   ): Unit = {
-    val receiver = new Calls
-    val arg = new Calls
+    val receiver = Calls()
+    val arg = Calls()
     run(receiver, arg) shouldBe expected
     receiver.count shouldBe 1
     arg.count shouldBe expectedArgCalls

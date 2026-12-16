@@ -22,7 +22,7 @@ class Utf8ByteSinkSpec extends AnyWordSpec, Matchers {
     written(bufferSize)(sink => s.foreach(sink.append))
 
   private def written(bufferSize: Int)(write: Utf8ByteSink => Unit): Array[Byte] = {
-    val out = new ByteArrayOutputStream
+    val out = ByteArrayOutputStream()
     val sink = new Utf8ByteSink(out, bufferSize)
     write(sink)
     sink.flush()
@@ -83,7 +83,7 @@ class Utf8ByteSinkSpec extends AnyWordSpec, Matchers {
     }
 
     "join a pair handed over in two separate append(String) calls" in {
-      val out = new ByteArrayOutputStream
+      val out = ByteArrayOutputStream()
       val sink = new Utf8ByteSink(out)
       sink.append("x\ud83c")
       sink.append("\udfb8y")
@@ -126,7 +126,7 @@ class Utf8ByteSinkSpec extends AnyWordSpec, Matchers {
     }
 
     "interleave with the checked methods" in {
-      val out = new ByteArrayOutputStream
+      val out = ByteArrayOutputStream()
       val sink = new Utf8ByteSink(out)
       sink.appendAscii('<')
       sink.append("caf" + cp(0xe9))

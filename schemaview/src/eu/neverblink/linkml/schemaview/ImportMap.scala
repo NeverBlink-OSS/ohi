@@ -142,11 +142,11 @@ object ImportMap {
     */
   def apply(entries: Map[String, String]): Either[SchemaImportError, ImportMap] = {
     // Lookup key (without the extension for exact keys) -> (key as written, target)
-    val exact = new java.util.HashMap[String, (String, String)]
-    val prefixes = new java.util.HashMap[String, (String, String)]
+    val exact = java.util.HashMap[String, (String, String)]()
+    val prefixes = java.util.HashMap[String, (String, String)]()
     // CURIE key (without the extension, and without the colon for prefix keys) -> (key, target)
-    val curies = new java.util.HashMap[String, (String, String)]
-    val curiePrefixes = new java.util.HashMap[String, (String, String)]
+    val curies = java.util.HashMap[String, (String, String)]()
+    val curiePrefixes = java.util.HashMap[String, (String, String)]()
     val it = entries.iterator
     while (it.hasNext) {
       val entry = it.next()
@@ -479,5 +479,5 @@ object ImportMapImporter {
       underlying: Importer,
   ): Either[SchemaImportError, Importer] =
     if (entries.isEmpty) new Right(underlying)
-    else ImportMap(entries).map(new ImportMapImporter(_, underlying))
+    else ImportMap(entries).map(ImportMapImporter(_, underlying))
 }

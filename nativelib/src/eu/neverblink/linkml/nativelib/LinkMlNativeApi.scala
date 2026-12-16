@@ -77,9 +77,9 @@ object LinkMlNativeApi {
     */
   final val abiVersion: Int = 7
 
-  private val schemas = new ConcurrentHashMap[_root_.java.lang.Long, SchemaView]()
+  private val schemas = ConcurrentHashMap[_root_.java.lang.Long, SchemaView]()
 
-  private val handleSeq = new AtomicLong(0L)
+  private val handleSeq = AtomicLong(0L)
 
   /** A loaded schema: the handle to use for it, and the validation report from loading it. For a
     * schema an importer made, also what it could not import, as a `NotImported` in JSON.
@@ -430,9 +430,9 @@ object LinkMlNativeApi {
         // Lint straight away, so the report covers errors and warnings too, not just the fatals that
         // would have blocked loading.
         val issues = SchemaValidator(using sv).lintProblems
-        new Loaded(handle, report(issues, runId, inferMessages), notImported)
+        Loaded(handle, report(issues, runId, inferMessages), notImported)
       case Left(fatals) =>
-        new Loaded(0L, report(fatals, runId, inferMessages), notImported)
+        Loaded(0L, report(fatals, runId, inferMessages), notImported)
     }
 
   private def view(handle: Long): SchemaView = {
