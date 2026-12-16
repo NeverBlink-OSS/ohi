@@ -81,7 +81,8 @@ private[cli] object CatalogOutput {
         section("Versions")
         val latestHits = releases.filter(hit => latest.contains(hit.baseUrl.original))
         // The chain starts at the latest version, so the latest release stays in the input
-        val ordered = ReleaseOrder.newestFirst(releases, latestHits.headOption.map(ReleaseOrder.original))
+        val ordered =
+          ReleaseOrder.newestFirst(releases, latestHits.headOption.map(ReleaseOrder.original))
         val entries = latestHits ++ ordered.filterNot(latestHits.contains)
         if entries.isEmpty then output += "  None"
         entries.take(10).foreach { hit =>

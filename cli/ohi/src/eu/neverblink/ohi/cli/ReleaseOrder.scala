@@ -23,7 +23,8 @@ private[cli] object ReleaseOrder {
     */
   def newestFirst(releases: Seq[SearchHit], latest: Option[String] = None): Seq[SearchHit] = {
     val byPublished = Ordering.by[SearchHit, String](_.publishedAt.value).reverse
-    val groups = releases.groupBy(original).view.mapValues(_.sortBy(identity)(using byPublished)).toMap
+    val groups =
+      releases.groupBy(original).view.mapValues(_.sortBy(identity)(using byPublished)).toMap
     val originals = releases.map(original).distinct
     // The version each version follows, from its newest release that gives previous. A revision
     // should have the same previous as the release it revises, but nothing here relies on it.
@@ -37,7 +38,8 @@ private[cli] object ReleaseOrder {
     var start = latest.filter(left.contains)
     while left.nonEmpty do {
       // A version that no other version follows starts a chain
-      val heads = left.filterNot(version => left.exists(other => follows.get(other).contains(version)))
+      val heads =
+        left.filterNot(version => left.exists(other => follows.get(other).contains(version)))
       val head = start.getOrElse((if heads.nonEmpty then heads else left).maxBy(newest))
       start = None
       var next = Option(head)

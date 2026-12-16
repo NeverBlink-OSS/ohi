@@ -35,7 +35,10 @@ class ReleaseOrderSpec extends AnyWordSpec, Matchers {
 
   "ReleaseOrder.newestFirst" should {
     "follow previous, not the labels" in {
-      versions(Seq(release("10.0"), release("2.0", previous = Some("10.0")))) shouldBe Seq("2.0", "10.0")
+      versions(Seq(release("10.0"), release("2.0", previous = Some("10.0")))) shouldBe Seq(
+        "2.0",
+        "10.0",
+      )
     }
 
     "keep the revisions of a version together, the newest published first" in {

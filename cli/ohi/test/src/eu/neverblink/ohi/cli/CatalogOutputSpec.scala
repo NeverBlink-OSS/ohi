@@ -311,7 +311,7 @@ class CatalogOutputSpec extends AnyWordSpec, Matchers {
     "list 10 versions after the release URL, then the count of the rest" in {
       // Each version follows the one before, so 12 is the latest
       val releases = (1 to 12).map(version =>
-        release(version.toString, Option.when(version > 1)((version - 1).toString))
+        release(version.toString, Option.when(version > 1)((version - 1).toString)),
       )
       val output = CatalogOutput.publication(
         base,
