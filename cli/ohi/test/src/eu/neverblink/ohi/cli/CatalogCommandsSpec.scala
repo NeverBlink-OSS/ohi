@@ -188,9 +188,15 @@ class CatalogCommandsSpec extends AnyWordSpec, Matchers {
       "request_params":{"per_page":$perPage},"search_cutoff":false}"""
 
   // A search hit for an example/z release, or a look-alike with another name.
-  private def zHit(base: String, version: String, name: String = "z"): String =
+  private def zHit(
+      base: String,
+      version: String,
+      name: String = "z",
+      previous: Option[String] = None,
+  ): String =
     s"""{"document":{"base_url":"$base/files/packages/example/$name/$version/",
       "namespace":"example","name":"$name","version":"$version","title":"Z sensors",
+      ${previous.fold("")(label => s"\"previous\":\"$label\",")}
       "description":"Sensor measurements","formats":["owl-turtle"],"licenses":[],
       "published_at":"2026-10-01T00:00:00Z",
       "keywords":[],"authors":[{"name":"Example author"}],"publishers":[{"name":"Example publisher"}],
@@ -198,18 +204,19 @@ class CatalogCommandsSpec extends AnyWordSpec, Matchers {
 
   // The latest search returns example/z@3. The release search returns example/z@2.0 at `hub`, a
   // look-alike example/Z@5, then example/z@1, @10 and @3. The hits share one date. Their order
-  // stands for the server's order.
+  // stands for the server's order. By `previous`, the versions follow each other as 1, 10, 2.0, 3,
+  // which is not their label order.
   private def withVersions(check: (String, ConcurrentLinkedQueue[String]) => Unit): Unit =
     withServerResponses { base =>
       val latest = inspectionPublication(base)
       latest("base_url") = s"$base/files/packages/example/z/3/"
       latest("version") = "3"
       val releases = Seq(
-        zHit(base, "2.0"),
+        zHit(base, "2.0", previous = Some("10")),
         zHit(base, "5", name = "Z"),
         zHit(base, "1"),
-        zHit(base, "10"),
-        zHit(base, "3"),
+        zHit(base, "10", previous = Some("1")),
+        zHit(base, "3", previous = Some("2.0")),
       )
       request =>
         URI(request).getPath match {
@@ -541,7 +548,7 @@ class CatalogCommandsSpec extends AnyWordSpec, Matchers {
       }
     }
 
-    "list versions with the latest version first, then the other releases of the ontology by descending version" in {
+    "list versions with the latest version first, then the other releases of the ontology along previous" in {
       withVersions { (base, requests) =>
         val (out, err, code) = inspectReference(base, "example/z@2.0")
         withClue(err) { code shouldBe 0 }
@@ -549,8 +556,8 @@ class CatalogCommandsSpec extends AnyWordSpec, Matchers {
           s"  URL: $base$hub\n\n" +
             "Versions\n" +
             "  - example/z@3 (latest)\n" +
-            "  - example/z@10\n" +
             "  - example/z@2.0\n" +
+            "  - example/z@10\n" +
             "  - example/z@1\n\n" +
             "Files\n",
         )
@@ -580,8 +587,8 @@ class CatalogCommandsSpec extends AnyWordSpec, Matchers {
           s"  URL: $base/files/packages/example/z/3/\n\n" +
             "Versions\n" +
             "  - example/z@3 (latest)\n" +
-            "  - example/z@10\n" +
             "  - example/z@2.0\n" +
+            "  - example/z@10\n" +
             "  - example/z@1\n\n" +
             "Files\n",
         )
