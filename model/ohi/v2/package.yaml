@@ -21,6 +21,7 @@ classes:
       - namespace
       - name
       - version
+      - previous
       - title
       - description
       - licenses
@@ -88,17 +89,6 @@ classes:
         multivalued: true
         notes:
           - Immutable api.ohi.dev link
-      previous:
-        description: base_url of the publication of the version this one follows. The publisher sets
-          it to order the versions. Versions are ordered by it, not by their labels.
-        comments:
-          - Absent on an ontology's first version and on publications from before the Hub recorded
-            it.
-          - A revision usually has the previous of the version it revises. A different one moves its
-            version in the order. The newest release of a version that has previous counts.
-          - Two versions can follow the same one. This happens when a version is added between
-            published ones and the one after it is not revised yet.
-        range: uri
       provenance:
         description: Provenance information about this Publication, if it has any
         range: Provenance

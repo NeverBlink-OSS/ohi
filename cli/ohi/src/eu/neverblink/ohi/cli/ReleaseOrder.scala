@@ -23,8 +23,8 @@ private[cli] object ReleaseOrder {
     val byPublished = Ordering.by[SearchHit, String](_.publishedAt.value).reverse
     val groups = releases.groupBy(original).view.mapValues(_.sortBy(identity)(using byPublished)).toMap
     val originals = releases.map(original).distinct
-    // The version each version follows, from its newest release that gives previous. So a
-    // revision can move its version in the chain.
+    // The version each version follows, from its newest release that gives previous. A revision
+    // should have the same previous as the release it revises, but nothing here relies on it.
     val follows = originals
       .flatMap(version => groups(version).flatMap(_.previous).headOption.map(version -> _))
       .toMap

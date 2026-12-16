@@ -39,6 +39,16 @@ slots:
     range: string
     required: true
     pattern: ^[\s\S]*\S
+  previous:
+    description: The previous version of this package. Used for ordering versions. As a version label
+      such as 1.0.0, not revision.
+    comments:
+    - Left out on the package's first version.
+    - It names a version, not one release of it, so clients usually take that version's latest
+      revision. It is never a revision.
+    - A revision has the same previous as the release it revises.
+    - There is no guarantee that two versions don't follow the same one.
+    range: string
   title:
     description: Display title of the ontology.
     range: string
