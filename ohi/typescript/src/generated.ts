@@ -252,6 +252,8 @@ export interface Publication {
   original_sources: string[];
   /** Optional abbreviation for namespace_iri, without whitespace or a colon. Requires namespace_iri. This constraint does not certify prefix syntax for every ontology language. */
   preferred_prefix?: string;
+  /** The previous version of this package. Used for ordering versions. As a version label such as 1.0.0, not revision. */
+  previous?: string;
   /** Provenance information about this Publication, if it has any */
   provenance?: Provenance;
   /** Papers that introduce or describe the ontology. */
@@ -329,6 +331,8 @@ export interface SearchHit {
   original_sources: string[];
   /** The version first published. For a revision, the original_version of its revision, otherwise the version itself. Filtering on it finds a release and all its revisions. */
   original_version?: string;
+  /** The previous version of this package. Used for ordering versions. As a version label such as 1.0.0, not revision. */
+  previous?: string;
   /** Papers that introduce or describe the ontology. */
   publications?: Citation[];
   /** First successful Hub publication time for this immutable release. Backend emits UTC date-time text with Z. Consumers accept timezone-bearing RFC 3339 text. Fixed for the lifetime of this publication. Not an upstream release date. */

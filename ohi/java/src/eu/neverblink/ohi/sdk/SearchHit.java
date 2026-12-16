@@ -42,6 +42,7 @@ import java.util.Objects;
     "native_element_count",
     "original_sources",
     "original_version",
+    "previous",
     "publications",
     "published_at",
     "publishers",
@@ -99,6 +100,9 @@ public class SearchHit {
 
     @JsonProperty("original_version")
     private String originalVersion;
+
+    @JsonProperty("previous")
+    private String previous;
 
     @JsonProperty("publications")
     private List<Citation> publications;
@@ -281,6 +285,17 @@ public class SearchHit {
         this.originalVersion = originalVersion;
     }
 
+    /**
+     * The previous version of this package. Used for ordering versions. As a version label such as 1.0.0, not revision.
+     */
+    public String getPrevious() {
+        return previous;
+    }
+
+    public void setPrevious(String previous) {
+        this.previous = previous;
+    }
+
     /** Papers that introduce or describe the ontology. */
     public List<Citation> getPublications() {
         return publications;
@@ -389,6 +404,7 @@ public class SearchHit {
             && Objects.equals(nativeElementCount, other.nativeElementCount)
             && Objects.equals(originalSources, other.originalSources)
             && Objects.equals(originalVersion, other.originalVersion)
+            && Objects.equals(previous, other.previous)
             && Objects.equals(publications, other.publications)
             && Objects.equals(publishedAt, other.publishedAt)
             && Objects.equals(publishers, other.publishers)
@@ -402,7 +418,7 @@ public class SearchHit {
 
     @Override
     public int hashCode() {
-        return Objects.hash(authors, baseUrl, contributors, description, domains, elementCount, formats, hubVersion, keywords, licenses, maintainers, name, namespace, nativeElementCount, originalSources, originalVersion, publications, publishedAt, publishers, qualityAssessmentSha256, qualityScore, revisionId, title, version, extraProperties);
+        return Objects.hash(authors, baseUrl, contributors, description, domains, elementCount, formats, hubVersion, keywords, licenses, maintainers, name, namespace, nativeElementCount, originalSources, originalVersion, previous, publications, publishedAt, publishers, qualityAssessmentSha256, qualityScore, revisionId, title, version, extraProperties);
     }
 
     @Override
@@ -424,6 +440,7 @@ public class SearchHit {
             + ", nativeElementCount=" + getNativeElementCount()
             + ", originalSources=" + getOriginalSources()
             + ", originalVersion=" + getOriginalVersion()
+            + ", previous=" + getPrevious()
             + ", publications=" + getPublications()
             + ", publishedAt=" + getPublishedAt()
             + ", publishers=" + getPublishers()
@@ -456,6 +473,7 @@ public class SearchHit {
             @JsonProperty("native_element_count") Long nativeElementCount,
             @JsonProperty(value = "original_sources", required = true) @JsonSetter(contentNulls = Nulls.FAIL) List<String> originalSources,
             @JsonProperty("original_version") String originalVersion,
+            @JsonProperty("previous") String previous,
             @JsonProperty("publications") @JsonSetter(contentNulls = Nulls.FAIL) List<Citation> publications,
             @JsonProperty(value = "published_at", required = true) Object publishedAt,
             @JsonProperty(value = "publishers", required = true) @JsonSetter(contentNulls = Nulls.FAIL) List<Agent> publishers,
@@ -481,6 +499,7 @@ public class SearchHit {
         json$item.setNativeElementCount(nativeElementCount);
         json$item.setOriginalSources(originalSources);
         json$item.setOriginalVersion(originalVersion);
+        json$item.setPrevious(previous);
         json$item.setPublications(publications);
         json$item.setPublishedAt(LinkMLJson.dateTime(publishedAt));
         json$item.setPublishers(publishers);
