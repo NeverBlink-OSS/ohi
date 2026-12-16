@@ -412,7 +412,8 @@ export type Format =
   | "linkml-yaml"
   | "ossie-yaml"
   | "shacl-turtle"
-  | "neo4j-yaml";
+  | "neo4j-yaml"
+  | "okf-zip";
 
 export type LockErrorCode =
   | "INVALID_LOCK"

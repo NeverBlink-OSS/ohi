@@ -62,4 +62,11 @@ object Format {
     *   From schema: https://ohi.neverblink.eu/contracts/publication-fields
     */
   @named("neo4j-yaml") case object Neo4jYaml extends Format
+
+  /** Open Knowledge Format (OKF) bundle in a zip archive.
+    *
+    * @see
+    *   From schema: https://ohi.neverblink.eu/contracts/publication-fields
+    */
+  @named("okf-zip") case object OkfZip extends Format
 }

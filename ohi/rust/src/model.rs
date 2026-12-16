@@ -486,6 +486,9 @@ pub enum Format {
     /// Neo4j ontology model in YAML syntax.
     #[serde(rename = "neo4j-yaml")]
     Neo4jYaml,
+    /// Open Knowledge Format (OKF) bundle in a zip archive.
+    #[serde(rename = "okf-zip")]
+    OkfZip,
 }
 
 impl core::fmt::Display for Format {
@@ -498,6 +501,7 @@ impl core::fmt::Display for Format {
             Format::OssieYaml => f.write_str("ossie-yaml"),
             Format::ShaclTurtle => f.write_str("shacl-turtle"),
             Format::Neo4jYaml => f.write_str("neo4j-yaml"),
+            Format::OkfZip => f.write_str("okf-zip"),
         }
     }
 }
