@@ -1,5 +1,7 @@
 ---
 title: "Slot: include_self"
+sidebar:
+  label: "include_self"
 head:
   - tag: meta
     attrs:

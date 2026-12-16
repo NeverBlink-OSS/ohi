@@ -1,5 +1,7 @@
 ---
 title: "Slot: typeof"
+sidebar:
+  label: "typeof"
 head:
   - tag: meta
     attrs:

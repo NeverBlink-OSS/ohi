@@ -1,5 +1,7 @@
 ---
 title: "Slot: is_grouping_slot"
+sidebar:
+  label: "is_grouping_slot"
 head:
   - tag: meta
     attrs:

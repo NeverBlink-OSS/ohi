@@ -1,5 +1,7 @@
 ---
 title: "Slot: abstract"
+sidebar:
+  label: "abstract"
 head:
   - tag: meta
     attrs:

@@ -1,5 +1,7 @@
 ---
 title: "Slot: ucum_code"
+sidebar:
+  label: "ucum_code"
 head:
   - tag: meta
     attrs:

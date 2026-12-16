@@ -1,5 +1,7 @@
 ---
 title: "Slot: emit_prefixes"
+sidebar:
+  label: "emit_prefixes"
 head:
   - tag: meta
     attrs:

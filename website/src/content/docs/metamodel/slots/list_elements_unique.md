@@ -1,5 +1,7 @@
 ---
 title: "Slot: list_elements_unique"
+sidebar:
+  label: "list_elements_unique"
 head:
   - tag: meta
     attrs:

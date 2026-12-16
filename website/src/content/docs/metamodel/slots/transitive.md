@@ -1,5 +1,7 @@
 ---
 title: "Slot: transitive"
+sidebar:
+  label: "transitive"
 head:
   - tag: meta
     attrs:

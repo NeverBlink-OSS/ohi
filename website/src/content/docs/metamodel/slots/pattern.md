@@ -1,5 +1,7 @@
 ---
 title: "Slot: pattern"
+sidebar:
+  label: "pattern"
 head:
   - tag: meta
     attrs:

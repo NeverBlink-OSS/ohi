@@ -1,5 +1,7 @@
 ---
 title: "Slot: deprecated"
+sidebar:
+  label: "deprecated"
 head:
   - tag: meta
     attrs:

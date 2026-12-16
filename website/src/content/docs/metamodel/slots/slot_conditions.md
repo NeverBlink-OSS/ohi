@@ -1,5 +1,7 @@
 ---
 title: "Slot: slot_conditions"
+sidebar:
+  label: "slot_conditions"
 head:
   - tag: meta
     attrs:

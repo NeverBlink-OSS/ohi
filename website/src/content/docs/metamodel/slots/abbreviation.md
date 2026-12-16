@@ -1,5 +1,7 @@
 ---
 title: "Slot: abbreviation"
+sidebar:
+  label: "abbreviation"
 head:
   - tag: meta
     attrs:

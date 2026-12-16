@@ -1,5 +1,7 @@
 ---
 title: "Slot: shared"
+sidebar:
+  label: "shared"
 head:
   - tag: meta
     attrs:

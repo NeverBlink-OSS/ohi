@@ -1,5 +1,7 @@
 ---
 title: "Slot: elseconditions"
+sidebar:
+  label: "elseconditions"
 head:
   - tag: meta
     attrs:

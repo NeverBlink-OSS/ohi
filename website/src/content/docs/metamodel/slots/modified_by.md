@@ -1,5 +1,7 @@
 ---
 title: "Slot: modified_by"
+sidebar:
+  label: "modified_by"
 head:
   - tag: meta
     attrs:

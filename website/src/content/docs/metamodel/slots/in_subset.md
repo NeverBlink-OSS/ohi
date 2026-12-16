@@ -1,5 +1,7 @@
 ---
 title: "Slot: in_subset"
+sidebar:
+  label: "in_subset"
 head:
   - tag: meta
     attrs:

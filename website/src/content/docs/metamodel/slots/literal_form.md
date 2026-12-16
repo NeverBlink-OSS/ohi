@@ -1,5 +1,7 @@
 ---
 title: "Slot: literal_form"
+sidebar:
+  label: "literal_form"
 head:
   - tag: meta
     attrs:

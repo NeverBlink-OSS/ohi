@@ -1,5 +1,7 @@
 ---
 title: "Slot: enum_uri"
+sidebar:
+  label: "enum_uri"
 head:
   - tag: meta
     attrs:

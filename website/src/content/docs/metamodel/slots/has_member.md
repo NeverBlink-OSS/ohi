@@ -1,5 +1,7 @@
 ---
 title: "Slot: has_member"
+sidebar:
+  label: "has_member"
 head:
   - tag: meta
     attrs:

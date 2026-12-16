@@ -1,5 +1,7 @@
 ---
 title: "Slot: related_mappings"
+sidebar:
+  label: "related_mappings"
 head:
   - tag: meta
     attrs:

@@ -1,5 +1,7 @@
 ---
 title: "Slot: classification_rules"
+sidebar:
+  label: "classification_rules"
 head:
   - tag: meta
     attrs:

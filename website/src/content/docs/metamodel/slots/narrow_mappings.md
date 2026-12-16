@@ -1,5 +1,7 @@
 ---
 title: "Slot: narrow_mappings"
+sidebar:
+  label: "narrow_mappings"
 head:
   - tag: meta
     attrs:

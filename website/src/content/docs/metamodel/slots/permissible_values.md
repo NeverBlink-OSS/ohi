@@ -1,5 +1,7 @@
 ---
 title: "Slot: permissible_values"
+sidebar:
+  label: "permissible_values"
 head:
   - tag: meta
     attrs:

@@ -1,5 +1,7 @@
 ---
 title: "Enum: pv_formula_options"
+sidebar:
+  label: "pv_formula_options"
 head:
   - tag: meta
     attrs:

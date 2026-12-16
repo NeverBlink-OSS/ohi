@@ -1,5 +1,7 @@
 ---
 title: "Class: UnitOfMeasure"
+sidebar:
+  label: "UnitOfMeasure"
 head:
   - tag: meta
     attrs:

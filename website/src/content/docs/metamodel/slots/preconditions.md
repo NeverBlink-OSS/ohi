@@ -1,5 +1,7 @@
 ---
 title: "Slot: preconditions"
+sidebar:
+  label: "preconditions"
 head:
   - tag: meta
     attrs:

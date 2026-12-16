@@ -1,5 +1,7 @@
 ---
 title: "Slot: subclass_of"
+sidebar:
+  label: "subclass_of"
 head:
   - tag: meta
     attrs:

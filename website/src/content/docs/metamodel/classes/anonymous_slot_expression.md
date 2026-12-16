@@ -1,5 +1,7 @@
 ---
 title: "Class: anonymous_slot_expression"
+sidebar:
+  label: "anonymous_slot_expression"
 head:
   - tag: meta
     attrs:

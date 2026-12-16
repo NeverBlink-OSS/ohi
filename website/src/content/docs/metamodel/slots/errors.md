@@ -1,5 +1,7 @@
 ---
 title: "Slot: errors"
+sidebar:
+  label: "errors"
 head:
   - tag: meta
     attrs:

@@ -1,5 +1,7 @@
 ---
 title: "Slot: traverse"
+sidebar:
+  label: "traverse"
 head:
   - tag: meta
     attrs:

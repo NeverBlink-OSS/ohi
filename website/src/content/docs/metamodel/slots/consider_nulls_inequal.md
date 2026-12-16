@@ -1,5 +1,7 @@
 ---
 title: "Slot: consider_nulls_inequal"
+sidebar:
+  label: "consider_nulls_inequal"
 head:
   - tag: meta
     attrs:

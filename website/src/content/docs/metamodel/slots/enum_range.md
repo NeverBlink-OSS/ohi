@@ -1,5 +1,7 @@
 ---
 title: "Slot: enum_range"
+sidebar:
+  label: "enum_range"
 head:
   - tag: meta
     attrs:

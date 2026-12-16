@@ -1,5 +1,7 @@
 ---
 title: "Slot: role"
+sidebar:
+  label: "role"
 head:
   - tag: meta
     attrs:

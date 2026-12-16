@@ -1,5 +1,7 @@
 ---
 title: "Slot: metamodel_version"
+sidebar:
+  label: "metamodel_version"
 head:
   - tag: meta
     attrs:

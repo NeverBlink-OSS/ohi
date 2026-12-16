@@ -1,5 +1,7 @@
 ---
 title: "Class: slot_expression"
+sidebar:
+  label: "slot_expression"
 head:
   - tag: meta
     attrs:

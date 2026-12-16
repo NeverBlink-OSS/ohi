@@ -1,5 +1,7 @@
 ---
 title: "Class: definition"
+sidebar:
+  label: "definition"
 head:
   - tag: meta
     attrs:

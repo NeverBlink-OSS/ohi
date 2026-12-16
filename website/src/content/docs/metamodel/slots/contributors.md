@@ -1,5 +1,7 @@
 ---
 title: "Slot: contributors"
+sidebar:
+  label: "contributors"
 head:
   - tag: meta
     attrs:

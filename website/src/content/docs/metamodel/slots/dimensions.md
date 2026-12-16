@@ -1,5 +1,7 @@
 ---
 title: "Slot: dimensions"
+sidebar:
+  label: "dimensions"
 head:
   - tag: meta
     attrs:

@@ -1,5 +1,7 @@
 ---
 title: "Slot: disjoint_with"
+sidebar:
+  label: "disjoint_with"
 head:
   - tag: meta
     attrs:

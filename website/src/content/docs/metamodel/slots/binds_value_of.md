@@ -1,5 +1,7 @@
 ---
 title: "Slot: binds_value_of"
+sidebar:
+  label: "binds_value_of"
 head:
   - tag: meta
     attrs:

@@ -1,5 +1,7 @@
 ---
 title: "Type: curie"
+sidebar:
+  label: "curie"
 head:
   - tag: meta
     attrs:

@@ -1,5 +1,7 @@
 ---
 title: "Type: langstring"
+sidebar:
+  label: "langstring"
 head:
   - tag: meta
     attrs:

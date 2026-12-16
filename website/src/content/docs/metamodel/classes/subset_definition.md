@@ -1,5 +1,7 @@
 ---
 title: "Class: subset_definition"
+sidebar:
+  label: "subset_definition"
 head:
   - tag: meta
     attrs:

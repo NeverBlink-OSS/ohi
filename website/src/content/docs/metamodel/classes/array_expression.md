@@ -1,5 +1,7 @@
 ---
 title: "Class: array_expression"
+sidebar:
+  label: "array_expression"
 head:
   - tag: meta
     attrs:

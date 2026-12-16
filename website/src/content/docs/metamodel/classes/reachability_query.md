@@ -1,5 +1,7 @@
 ---
 title: "Class: reachability_query"
+sidebar:
+  label: "reachability_query"
 head:
   - tag: meta
     attrs:

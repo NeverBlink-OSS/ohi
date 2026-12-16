@@ -1,5 +1,7 @@
 ---
 title: "Class: match_query"
+sidebar:
+  label: "match_query"
 head:
   - tag: meta
     attrs:

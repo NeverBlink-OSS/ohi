@@ -1,5 +1,7 @@
 ---
 title: "Slot: minimum_value"
+sidebar:
+  label: "minimum_value"
 head:
   - tag: meta
     attrs:

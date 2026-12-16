@@ -1,5 +1,7 @@
 ---
 title: "Slot: subproperty_of"
+sidebar:
+  label: "subproperty_of"
 head:
   - tag: meta
     attrs:

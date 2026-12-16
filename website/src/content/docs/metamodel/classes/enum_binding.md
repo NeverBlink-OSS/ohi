@@ -1,5 +1,7 @@
 ---
 title: "Class: enum_binding"
+sidebar:
+  label: "enum_binding"
 head:
   - tag: meta
     attrs:

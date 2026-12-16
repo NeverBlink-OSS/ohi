@@ -1,5 +1,7 @@
 ---
 title: "Class: class_rule"
+sidebar:
+  label: "class_rule"
 head:
   - tag: meta
     attrs:

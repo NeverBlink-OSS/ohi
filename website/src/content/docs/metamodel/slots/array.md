@@ -1,5 +1,7 @@
 ---
 title: "Slot: array"
+sidebar:
+  label: "array"
 head:
   - tag: meta
     attrs:

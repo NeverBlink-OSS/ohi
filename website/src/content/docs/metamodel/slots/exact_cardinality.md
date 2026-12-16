@@ -1,5 +1,7 @@
 ---
 title: "Slot: exact_cardinality"
+sidebar:
+  label: "exact_cardinality"
 head:
   - tag: meta
     attrs:

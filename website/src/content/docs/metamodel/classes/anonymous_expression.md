@@ -1,5 +1,7 @@
 ---
 title: "Class: anonymous_expression"
+sidebar:
+  label: "anonymous_expression"
 head:
   - tag: meta
     attrs:

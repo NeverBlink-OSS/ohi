@@ -1,5 +1,7 @@
 ---
 title: "Slot: conforms_to"
+sidebar:
+  label: "conforms_to"
 head:
   - tag: meta
     attrs:

@@ -1,5 +1,7 @@
 ---
 title: "Class: function_definition"
+sidebar:
+  label: "function_definition"
 head:
   - tag: meta
     attrs:

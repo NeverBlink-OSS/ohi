@@ -1,5 +1,7 @@
 ---
 title: "Class: extension"
+sidebar:
+  label: "extension"
 head:
   - tag: meta
     attrs:

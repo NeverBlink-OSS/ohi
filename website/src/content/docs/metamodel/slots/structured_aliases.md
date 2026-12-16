@@ -1,5 +1,7 @@
 ---
 title: "Slot: structured_aliases"
+sidebar:
+  label: "structured_aliases"
 head:
   - tag: meta
     attrs:

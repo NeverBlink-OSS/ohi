@@ -1,5 +1,7 @@
 ---
 title: "Slot: bindings"
+sidebar:
+  label: "bindings"
 head:
   - tag: meta
     attrs:

@@ -1,5 +1,7 @@
 ---
 title: "Slot: id_prefixes_are_closed"
+sidebar:
+  label: "id_prefixes_are_closed"
 head:
   - tag: meta
     attrs:

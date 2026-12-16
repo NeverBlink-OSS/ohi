@@ -1,5 +1,7 @@
 ---
 title: "Slot: owned_by"
+sidebar:
+  label: "owned_by"
 head:
   - tag: meta
     attrs:

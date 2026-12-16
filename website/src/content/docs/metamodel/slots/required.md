@@ -1,5 +1,7 @@
 ---
 title: "Slot: required"
+sidebar:
+  label: "required"
 head:
   - tag: meta
     attrs:

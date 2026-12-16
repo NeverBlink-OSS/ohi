@@ -1,5 +1,7 @@
 ---
 title: "Slot: maximum_length"
+sidebar:
+  label: "maximum_length"
 head:
   - tag: meta
     attrs:

@@ -1,5 +1,7 @@
 ---
 title: "Class: annotatable"
+sidebar:
+  label: "annotatable"
 head:
   - tag: meta
     attrs:

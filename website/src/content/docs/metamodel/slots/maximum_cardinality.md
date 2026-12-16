@@ -1,5 +1,7 @@
 ---
 title: "Slot: maximum_cardinality"
+sidebar:
+  label: "maximum_cardinality"
 head:
   - tag: meta
     attrs:

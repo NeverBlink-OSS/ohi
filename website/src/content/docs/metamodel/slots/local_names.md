@@ -1,5 +1,7 @@
 ---
 title: "Slot: local_names"
+sidebar:
+  label: "local_names"
 head:
   - tag: meta
     attrs:

@@ -1,5 +1,7 @@
 ---
 title: "Slot: extension_value"
+sidebar:
+  label: "extension_value"
 head:
   - tag: meta
     attrs:

@@ -1,5 +1,7 @@
 ---
 title: "Slot: string_serialization"
+sidebar:
+  label: "string_serialization"
 head:
   - tag: meta
     attrs:

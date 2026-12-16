@@ -1,5 +1,7 @@
 ---
 title: "Slot: status"
+sidebar:
+  label: "status"
 head:
   - tag: meta
     attrs:

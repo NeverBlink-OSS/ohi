@@ -1,5 +1,7 @@
 ---
 title: "Slot: readonly"
+sidebar:
+  label: "readonly"
 head:
   - tag: meta
     attrs:

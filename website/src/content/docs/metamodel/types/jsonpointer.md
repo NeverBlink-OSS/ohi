@@ -1,5 +1,7 @@
 ---
 title: "Type: jsonpointer"
+sidebar:
+  label: "jsonpointer"
 head:
   - tag: meta
     attrs:

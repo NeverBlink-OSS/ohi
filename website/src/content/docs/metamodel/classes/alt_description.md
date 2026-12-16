@@ -1,5 +1,7 @@
 ---
 title: "Class: alt_description"
+sidebar:
+  label: "alt_description"
 head:
   - tag: meta
     attrs:

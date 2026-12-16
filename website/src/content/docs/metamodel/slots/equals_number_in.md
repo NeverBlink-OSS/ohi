@@ -1,5 +1,7 @@
 ---
 title: "Slot: equals_number_in"
+sidebar:
+  label: "equals_number_in"
 head:
   - tag: meta
     attrs:

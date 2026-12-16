@@ -1,5 +1,7 @@
 ---
 title: "Class: slot_definition"
+sidebar:
+  label: "slot_definition"
 head:
   - tag: meta
     attrs:

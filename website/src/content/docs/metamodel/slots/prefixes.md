@@ -1,5 +1,7 @@
 ---
 title: "Slot: prefixes"
+sidebar:
+  label: "prefixes"
 head:
   - tag: meta
     attrs:

@@ -1,5 +1,7 @@
 ---
 title: "Subset: FunctionalProfile"
+sidebar:
+  label: "FunctionalProfile"
 head:
   - tag: meta
     attrs:

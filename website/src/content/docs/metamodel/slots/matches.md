@@ -1,5 +1,7 @@
 ---
 title: "Slot: matches"
+sidebar:
+  label: "matches"
 head:
   - tag: meta
     attrs:

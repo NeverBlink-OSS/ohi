@@ -1,5 +1,7 @@
 ---
 title: "Slot: inherits"
+sidebar:
+  label: "inherits"
 head:
   - tag: meta
     attrs:

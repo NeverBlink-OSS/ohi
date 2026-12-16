@@ -1,5 +1,7 @@
 ---
 title: "Slot: code_set_tag"
+sidebar:
+  label: "code_set_tag"
 head:
   - tag: meta
     attrs:

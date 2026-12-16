@@ -1,5 +1,7 @@
 ---
 title: "Class: extensible"
+sidebar:
+  label: "extensible"
 head:
   - tag: meta
     attrs:

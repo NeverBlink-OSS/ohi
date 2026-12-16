@@ -1,5 +1,7 @@
 ---
 title: "Slot: interpolated"
+sidebar:
+  label: "interpolated"
 head:
   - tag: meta
     attrs:

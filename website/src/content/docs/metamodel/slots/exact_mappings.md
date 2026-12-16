@@ -1,5 +1,7 @@
 ---
 title: "Slot: exact_mappings"
+sidebar:
+  label: "exact_mappings"
 head:
   - tag: meta
     attrs:

@@ -1,5 +1,7 @@
 ---
 title: "Slot: exact_number_dimensions"
+sidebar:
+  label: "exact_number_dimensions"
 head:
   - tag: meta
     attrs:

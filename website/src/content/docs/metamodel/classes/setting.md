@@ -1,5 +1,7 @@
 ---
 title: "Class: setting"
+sidebar:
+  label: "setting"
 head:
   - tag: meta
     attrs:

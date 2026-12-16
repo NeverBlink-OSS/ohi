@@ -1,5 +1,7 @@
 ---
 title: "Slot: rank"
+sidebar:
+  label: "rank"
 head:
   - tag: meta
     attrs:

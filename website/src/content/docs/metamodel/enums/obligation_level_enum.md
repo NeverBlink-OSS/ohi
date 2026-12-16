@@ -1,5 +1,7 @@
 ---
 title: "Enum: obligation_level_enum"
+sidebar:
+  label: "obligation_level_enum"
 head:
   - tag: meta
     attrs:

@@ -1,5 +1,7 @@
 ---
 title: "Class: dimension_expression"
+sidebar:
+  label: "dimension_expression"
 head:
   - tag: meta
     attrs:

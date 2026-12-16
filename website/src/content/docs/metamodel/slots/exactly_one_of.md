@@ -1,5 +1,7 @@
 ---
 title: "Slot: exactly_one_of"
+sidebar:
+  label: "exactly_one_of"
 head:
   - tag: meta
     attrs:

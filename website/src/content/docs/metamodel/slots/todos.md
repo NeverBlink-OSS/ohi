@@ -1,5 +1,7 @@
 ---
 title: "Slot: todos"
+sidebar:
+  label: "todos"
 head:
   - tag: meta
     attrs:

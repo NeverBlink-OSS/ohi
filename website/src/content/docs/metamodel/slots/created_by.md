@@ -1,5 +1,7 @@
 ---
 title: "Slot: created_by"
+sidebar:
+  label: "created_by"
 head:
   - tag: meta
     attrs:

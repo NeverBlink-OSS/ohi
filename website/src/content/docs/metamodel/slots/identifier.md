@@ -1,5 +1,7 @@
 ---
 title: "Slot: identifier"
+sidebar:
+  label: "identifier"
 head:
   - tag: meta
     attrs:

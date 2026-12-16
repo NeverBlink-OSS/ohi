@@ -1,5 +1,7 @@
 ---
 title: "Subset: ObjectOrientedProfile"
+sidebar:
+  label: "ObjectOrientedProfile"
 head:
   - tag: meta
     attrs:

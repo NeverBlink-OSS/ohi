@@ -36,9 +36,19 @@ const sidebar = [
     label: 'Reference',
     items: [
       'implementation-differences',
-      // Only the overview, which links to the page about each element. Listing all of them here
-      // would put hundreds of links on every page.
-      { label: 'Metamodel reference', slug: 'metamodel' },
+      // Only shown in full on the metamodel pages, see src/routeData.ts
+      {
+        label: 'Metamodel reference',
+        collapsed: true,
+        items: [
+          { label: 'Overview', slug: 'metamodel' },
+          ...['classes', 'slots', 'enums', 'types', 'subsets'].map((kind) => ({
+            label: kind[0].toUpperCase() + kind.slice(1),
+            collapsed: true,
+            items: [{ autogenerate: { directory: `metamodel/${kind}` } }],
+          })),
+        ],
+      },
       'benchmarks',
     ],
   },
@@ -58,7 +68,7 @@ const pages = fs
  */
 const entries = (items) => items.flatMap((item) => (item.items ? entries(item.items) : [item]));
 const inSidebar = new Set(['index', ...entries(sidebar)]);
-// The metamodel pages are generated, and the metamodel overview in the sidebar links to them
+// The metamodel pages are generated, and the sidebar lists their folders
 const missing = pages.filter((page) => !inSidebar.has(page) && !page.startsWith('metamodel'));
 if (missing.length > 0) {
   throw new Error(`Add these pages to the sidebar in website/astro.config.mjs: ${missing.join(', ')}`);
@@ -100,9 +110,7 @@ export default defineConfig({
   },
   integrations: [
     playgroundAssets,
-    // Starlight adds this sitemap itself unless it's already here. It's here to leave out the pages
-    // about single metamodel elements, which ask search engines not to list them (see
-    // generator/optionsgen/.../MetamodelDocs.scala). The metamodel overview stays in.
+    // Replaces Starlight's own sitemap, to leave out the noindex metamodel element pages
     sitemap({ filter: (page) => !/\/docs\/metamodel\/./.test(page) }),
     starlight({
       title: 'ohi LinkML',
@@ -128,6 +136,7 @@ export default defineConfig({
       ],
       editLink: { baseUrl: `${repoUrl}/edit/main/website/` },
       sidebar,
+      routeMiddleware: './src/routeData.ts',
       plugins: [
         starlightLinksValidator({
           // The generated metamodel pages link to each other with relative links, which the

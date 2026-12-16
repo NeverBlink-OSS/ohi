@@ -1,5 +1,7 @@
 ---
 title: "Slot: repr"
+sidebar:
+  label: "repr"
 head:
   - tag: meta
     attrs:

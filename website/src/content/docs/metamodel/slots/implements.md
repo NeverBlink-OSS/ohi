@@ -1,5 +1,7 @@
 ---
 title: "Slot: implements"
+sidebar:
+  label: "implements"
 head:
   - tag: meta
     attrs:

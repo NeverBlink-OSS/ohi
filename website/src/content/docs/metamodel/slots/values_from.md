@@ -1,5 +1,7 @@
 ---
 title: "Slot: values_from"
+sidebar:
+  label: "values_from"
 head:
   - tag: meta
     attrs:

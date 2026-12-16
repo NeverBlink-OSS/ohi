@@ -1,5 +1,7 @@
 ---
 title: "Slot: slot_names_unique"
+sidebar:
+  label: "slot_names_unique"
 head:
   - tag: meta
     attrs:

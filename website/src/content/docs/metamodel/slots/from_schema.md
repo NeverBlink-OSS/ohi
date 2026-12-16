@@ -1,5 +1,7 @@
 ---
 title: "Slot: from_schema"
+sidebar:
+  label: "from_schema"
 head:
   - tag: meta
     attrs:

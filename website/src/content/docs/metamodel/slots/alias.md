@@ -1,5 +1,7 @@
 ---
 title: "Slot: alias"
+sidebar:
+  label: "alias"
 head:
   - tag: meta
     attrs:

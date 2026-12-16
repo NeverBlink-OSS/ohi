@@ -1,5 +1,7 @@
 ---
 title: "Slot: relational_role"
+sidebar:
+  label: "relational_role"
 head:
   - tag: meta
     attrs:

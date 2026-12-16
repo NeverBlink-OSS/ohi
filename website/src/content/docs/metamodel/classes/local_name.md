@@ -1,5 +1,7 @@
 ---
 title: "Class: local_name"
+sidebar:
+  label: "local_name"
 head:
   - tag: meta
     attrs:

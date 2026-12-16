@@ -1,5 +1,7 @@
 ---
 title: "Slot: framework_key"
+sidebar:
+  label: "framework_key"
 head:
   - tag: meta
     attrs:

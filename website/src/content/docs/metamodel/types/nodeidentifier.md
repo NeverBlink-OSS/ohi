@@ -1,5 +1,7 @@
 ---
 title: "Type: nodeidentifier"
+sidebar:
+  label: "nodeidentifier"
 head:
   - tag: meta
     attrs:

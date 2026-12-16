@@ -1,5 +1,7 @@
 ---
 title: "Slot: ifabsent"
+sidebar:
+  label: "ifabsent"
 head:
   - tag: meta
     attrs:

@@ -1,5 +1,7 @@
 ---
 title: "Slot: categories"
+sidebar:
+  label: "categories"
 head:
   - tag: meta
     attrs:

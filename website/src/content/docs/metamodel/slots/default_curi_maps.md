@@ -1,5 +1,7 @@
 ---
 title: "Slot: default_curi_maps"
+sidebar:
+  label: "default_curi_maps"
 head:
   - tag: meta
     attrs:

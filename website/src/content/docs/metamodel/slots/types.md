@@ -1,5 +1,7 @@
 ---
 title: "Slot: types"
+sidebar:
+  label: "types"
 head:
   - tag: meta
     attrs:

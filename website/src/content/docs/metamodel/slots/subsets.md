@@ -1,5 +1,7 @@
 ---
 title: "Slot: subsets"
+sidebar:
+  label: "subsets"
 head:
   - tag: meta
     attrs:

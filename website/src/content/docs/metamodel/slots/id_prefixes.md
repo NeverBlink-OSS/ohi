@@ -1,5 +1,7 @@
 ---
 title: "Slot: id_prefixes"
+sidebar:
+  label: "id_prefixes"
 head:
   - tag: meta
     attrs:

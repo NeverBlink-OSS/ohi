@@ -1,5 +1,7 @@
 ---
 title: "Slot: mapped_type"
+sidebar:
+  label: "mapped_type"
 head:
   - tag: meta
     attrs:

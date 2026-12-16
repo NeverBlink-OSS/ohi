@@ -1,5 +1,7 @@
 ---
 title: "Type: integer"
+sidebar:
+  label: "integer"
 head:
   - tag: meta
     attrs:

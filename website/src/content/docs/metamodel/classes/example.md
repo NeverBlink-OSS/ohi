@@ -1,5 +1,7 @@
 ---
 title: "Class: example"
+sidebar:
+  label: "example"
 head:
   - tag: meta
     attrs:

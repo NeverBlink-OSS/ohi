@@ -1,5 +1,7 @@
 ---
 title: "Slot: pv_formula"
+sidebar:
+  label: "pv_formula"
 head:
   - tag: meta
     attrs:

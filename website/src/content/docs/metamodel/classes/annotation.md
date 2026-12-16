@@ -1,5 +1,7 @@
 ---
 title: "Class: annotation"
+sidebar:
+  label: "annotation"
 head:
   - tag: meta
     attrs:

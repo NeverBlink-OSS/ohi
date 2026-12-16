@@ -1,5 +1,7 @@
 ---
 title: "Slot: version"
+sidebar:
+  label: "version"
 head:
   - tag: meta
     attrs:

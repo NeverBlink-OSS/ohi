@@ -1,5 +1,7 @@
 ---
 title: "Slot: publisher"
+sidebar:
+  label: "publisher"
 head:
   - tag: meta
     attrs:

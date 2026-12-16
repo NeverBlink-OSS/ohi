@@ -1,5 +1,7 @@
 ---
 title: "Slot: has_quantity_kind"
+sidebar:
+  label: "has_quantity_kind"
 head:
   - tag: meta
     attrs:

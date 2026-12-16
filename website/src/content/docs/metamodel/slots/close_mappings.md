@@ -1,5 +1,7 @@
 ---
 title: "Slot: close_mappings"
+sidebar:
+  label: "close_mappings"
 head:
   - tag: meta
     attrs:

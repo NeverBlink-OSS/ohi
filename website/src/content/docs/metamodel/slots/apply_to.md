@@ -1,5 +1,7 @@
 ---
 title: "Slot: apply_to"
+sidebar:
+  label: "apply_to"
 head:
   - tag: meta
     attrs:

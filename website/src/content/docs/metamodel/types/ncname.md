@@ -1,5 +1,7 @@
 ---
 title: "Type: ncname"
+sidebar:
+  label: "ncname"
 head:
   - tag: meta
     attrs:

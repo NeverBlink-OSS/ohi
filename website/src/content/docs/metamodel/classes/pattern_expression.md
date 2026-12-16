@@ -1,5 +1,7 @@
 ---
 title: "Class: pattern_expression"
+sidebar:
+  label: "pattern_expression"
 head:
   - tag: meta
     attrs:

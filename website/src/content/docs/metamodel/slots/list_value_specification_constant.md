@@ -1,5 +1,7 @@
 ---
 title: "Slot: list_value_specification_constant"
+sidebar:
+  label: "list_value_specification_constant"
 head:
   - tag: meta
     attrs:

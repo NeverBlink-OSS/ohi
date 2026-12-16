@@ -1,5 +1,7 @@
 ---
 title: "Class: import_expression"
+sidebar:
+  label: "import_expression"
 head:
   - tag: meta
     attrs:

@@ -1,5 +1,7 @@
 ---
 title: "Slot: reversed"
+sidebar:
+  label: "reversed"
 head:
   - tag: meta
     attrs:

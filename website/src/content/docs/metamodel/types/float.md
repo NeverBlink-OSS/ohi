@@ -1,5 +1,7 @@
 ---
 title: "Type: float"
+sidebar:
+  label: "float"
 head:
   - tag: meta
     attrs:

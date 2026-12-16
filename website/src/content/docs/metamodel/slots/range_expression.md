@@ -1,5 +1,7 @@
 ---
 title: "Slot: range_expression"
+sidebar:
+  label: "range_expression"
 head:
   - tag: meta
     attrs:

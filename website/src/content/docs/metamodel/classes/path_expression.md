@@ -1,5 +1,7 @@
 ---
 title: "Class: path_expression"
+sidebar:
+  label: "path_expression"
 head:
   - tag: meta
     attrs:

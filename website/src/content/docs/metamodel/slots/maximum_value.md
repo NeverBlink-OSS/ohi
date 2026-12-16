@@ -1,5 +1,7 @@
 ---
 title: "Slot: maximum_value"
+sidebar:
+  label: "maximum_value"
 head:
   - tag: meta
     attrs:

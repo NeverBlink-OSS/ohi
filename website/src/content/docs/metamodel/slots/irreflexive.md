@@ -1,5 +1,7 @@
 ---
 title: "Slot: irreflexive"
+sidebar:
+  label: "irreflexive"
 head:
   - tag: meta
     attrs:

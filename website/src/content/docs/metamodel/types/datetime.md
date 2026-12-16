@@ -1,5 +1,7 @@
 ---
 title: "Type: datetime"
+sidebar:
+  label: "datetime"
 head:
   - tag: meta
     attrs:

@@ -1,5 +1,7 @@
 ---
 title: "Slot: inlined_as_list"
+sidebar:
+  label: "inlined_as_list"
 head:
   - tag: meta
     attrs:

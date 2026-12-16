@@ -1,5 +1,7 @@
 ---
 title: "Slot: relational_logical_characteristic"
+sidebar:
+  label: "relational_logical_characteristic"
 head:
   - tag: meta
     attrs:

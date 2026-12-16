@@ -1,5 +1,7 @@
 ---
 title: "Type: jsonpath"
+sidebar:
+  label: "jsonpath"
 head:
   - tag: meta
     attrs:

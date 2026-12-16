@@ -1,5 +1,7 @@
 ---
 title: "Class: permissible_value"
+sidebar:
+  label: "permissible_value"
 head:
   - tag: meta
     attrs:

@@ -1,5 +1,7 @@
 ---
 title: "Slot: alias_predicate"
+sidebar:
+  label: "alias_predicate"
 head:
   - tag: meta
     attrs:

@@ -1,5 +1,7 @@
 ---
 title: "Slot: path_rule"
+sidebar:
+  label: "path_rule"
 head:
   - tag: meta
     attrs:

@@ -1,5 +1,7 @@
 ---
 title: "Slot: notes"
+sidebar:
+  label: "notes"
 head:
   - tag: meta
     attrs:

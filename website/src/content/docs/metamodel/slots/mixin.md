@@ -1,5 +1,7 @@
 ---
 title: "Slot: mixin"
+sidebar:
+  label: "mixin"
 head:
   - tag: meta
     attrs:

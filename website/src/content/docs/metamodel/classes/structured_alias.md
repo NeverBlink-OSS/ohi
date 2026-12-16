@@ -1,5 +1,7 @@
 ---
 title: "Class: structured_alias"
+sidebar:
+  label: "structured_alias"
 head:
   - tag: meta
     attrs:

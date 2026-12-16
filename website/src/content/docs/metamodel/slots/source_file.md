@@ -1,5 +1,7 @@
 ---
 title: "Slot: source_file"
+sidebar:
+  label: "source_file"
 head:
   - tag: meta
     attrs:

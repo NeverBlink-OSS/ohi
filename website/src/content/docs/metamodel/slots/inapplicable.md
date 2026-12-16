@@ -1,5 +1,7 @@
 ---
 title: "Slot: inapplicable"
+sidebar:
+  label: "inapplicable"
 head:
   - tag: meta
     attrs:

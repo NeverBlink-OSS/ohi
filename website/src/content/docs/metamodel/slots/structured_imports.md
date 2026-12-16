@@ -1,5 +1,7 @@
 ---
 title: "Slot: structured_imports"
+sidebar:
+  label: "structured_imports"
 head:
   - tag: meta
     attrs:

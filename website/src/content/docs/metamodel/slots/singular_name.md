@@ -1,5 +1,7 @@
 ---
 title: "Slot: singular_name"
+sidebar:
+  label: "singular_name"
 head:
   - tag: meta
     attrs:

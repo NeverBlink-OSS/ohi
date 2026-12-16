@@ -1,5 +1,7 @@
 ---
 title: "Slot: see_also"
+sidebar:
+  label: "see_also"
 head:
   - tag: meta
     attrs:

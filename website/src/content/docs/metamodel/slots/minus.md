@@ -1,5 +1,7 @@
 ---
 title: "Slot: minus"
+sidebar:
+  label: "minus"
 head:
   - tag: meta
     attrs:

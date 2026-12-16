@@ -1,5 +1,7 @@
 ---
 title: "Slot: postconditions"
+sidebar:
+  label: "postconditions"
 head:
   - tag: meta
     attrs:

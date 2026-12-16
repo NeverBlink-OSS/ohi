@@ -1,5 +1,7 @@
 ---
 title: "Slot: setting_key"
+sidebar:
+  label: "setting_key"
 head:
   - tag: meta
     attrs:

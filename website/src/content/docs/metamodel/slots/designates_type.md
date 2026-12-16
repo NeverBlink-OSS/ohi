@@ -1,5 +1,7 @@
 ---
 title: "Slot: designates_type"
+sidebar:
+  label: "designates_type"
 head:
   - tag: meta
     attrs:

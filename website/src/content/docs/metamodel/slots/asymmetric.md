@@ -1,5 +1,7 @@
 ---
 title: "Slot: asymmetric"
+sidebar:
+  label: "asymmetric"
 head:
   - tag: meta
     attrs:

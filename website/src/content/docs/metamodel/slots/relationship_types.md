@@ -1,5 +1,7 @@
 ---
 title: "Slot: relationship_types"
+sidebar:
+  label: "relationship_types"
 head:
   - tag: meta
     attrs:

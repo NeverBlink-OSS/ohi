@@ -1,5 +1,7 @@
 ---
 title: "Type: objectidentifier"
+sidebar:
+  label: "objectidentifier"
 head:
   - tag: meta
     attrs:

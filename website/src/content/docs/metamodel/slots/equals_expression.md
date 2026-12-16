@@ -1,5 +1,7 @@
 ---
 title: "Slot: equals_expression"
+sidebar:
+  label: "equals_expression"
 head:
   - tag: meta
     attrs:

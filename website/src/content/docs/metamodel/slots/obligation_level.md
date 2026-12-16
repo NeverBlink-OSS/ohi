@@ -1,5 +1,7 @@
 ---
 title: "Slot: obligation_level"
+sidebar:
+  label: "obligation_level"
 head:
   - tag: meta
     attrs:

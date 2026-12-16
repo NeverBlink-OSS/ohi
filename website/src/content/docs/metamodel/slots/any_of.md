@@ -1,5 +1,7 @@
 ---
 title: "Slot: any_of"
+sidebar:
+  label: "any_of"
 head:
   - tag: meta
     attrs:

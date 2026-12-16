@@ -1,5 +1,7 @@
 ---
 title: "Slot: deactivated"
+sidebar:
+  label: "deactivated"
 head:
   - tag: meta
     attrs:

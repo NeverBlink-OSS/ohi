@@ -1,5 +1,7 @@
 ---
 title: "Slot: unit"
+sidebar:
+  label: "unit"
 head:
   - tag: meta
     attrs:

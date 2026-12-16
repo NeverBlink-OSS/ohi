@@ -1,5 +1,7 @@
 ---
 title: "Slot: children_are_mutually_disjoint"
+sidebar:
+  label: "children_are_mutually_disjoint"
 head:
   - tag: meta
     attrs:

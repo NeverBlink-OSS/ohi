@@ -1,5 +1,7 @@
 ---
 title: "Slot: minimum_length"
+sidebar:
+  label: "minimum_length"
 head:
   - tag: meta
     attrs:

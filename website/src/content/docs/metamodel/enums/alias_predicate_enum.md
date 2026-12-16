@@ -1,5 +1,7 @@
 ---
 title: "Enum: alias_predicate_enum"
+sidebar:
+  label: "alias_predicate_enum"
 head:
   - tag: meta
     attrs:

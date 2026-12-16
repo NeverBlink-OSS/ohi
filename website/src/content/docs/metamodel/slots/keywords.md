@@ -1,5 +1,7 @@
 ---
 title: "Slot: keywords"
+sidebar:
+  label: "keywords"
 head:
   - tag: meta
     attrs:

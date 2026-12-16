@@ -1,5 +1,7 @@
 ---
 title: "Slot: setting_value"
+sidebar:
+  label: "setting_value"
 head:
   - tag: meta
     attrs:

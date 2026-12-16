@@ -1,5 +1,7 @@
 ---
 title: "Type: sparqlpath"
+sidebar:
+  label: "sparqlpath"
 head:
   - tag: meta
     attrs:

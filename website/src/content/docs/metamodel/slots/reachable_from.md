@@ -1,5 +1,7 @@
 ---
 title: "Slot: reachable_from"
+sidebar:
+  label: "reachable_from"
 head:
   - tag: meta
     attrs:

@@ -1,5 +1,7 @@
 ---
 title: "Slot: code_set_version"
+sidebar:
+  label: "code_set_version"
 head:
   - tag: meta
     attrs:

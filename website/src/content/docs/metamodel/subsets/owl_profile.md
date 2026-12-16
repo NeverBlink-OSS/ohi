@@ -1,5 +1,7 @@
 ---
 title: "Subset: OwlProfile"
+sidebar:
+  label: "OwlProfile"
 head:
   - tag: meta
     attrs:

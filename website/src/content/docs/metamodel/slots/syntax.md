@@ -1,5 +1,7 @@
 ---
 title: "Slot: syntax"
+sidebar:
+  label: "syntax"
 head:
   - tag: meta
     attrs:

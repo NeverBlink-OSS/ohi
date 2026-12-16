@@ -1,5 +1,7 @@
 ---
 title: "Subset: MinimalSubset"
+sidebar:
+  label: "MinimalSubset"
 head:
   - tag: meta
     attrs:

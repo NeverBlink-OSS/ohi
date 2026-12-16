@@ -1,5 +1,7 @@
 ---
 title: "Slot: last_updated_on"
+sidebar:
+  label: "last_updated_on"
 head:
   - tag: meta
     attrs:

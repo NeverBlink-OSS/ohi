@@ -1,5 +1,7 @@
 ---
 title: "Slot: returns"
+sidebar:
+  label: "returns"
 head:
   - tag: meta
     attrs:

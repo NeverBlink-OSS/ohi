@@ -1,5 +1,7 @@
 ---
 title: "Slot: local_name_value"
+sidebar:
+  label: "local_name_value"
 head:
   - tag: meta
     attrs:

@@ -1,5 +1,7 @@
 ---
 title: "Subset: RelationalModelProfile"
+sidebar:
+  label: "RelationalModelProfile"
 head:
   - tag: meta
     attrs:

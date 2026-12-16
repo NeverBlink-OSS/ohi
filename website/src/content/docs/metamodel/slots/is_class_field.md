@@ -1,5 +1,7 @@
 ---
 title: "Slot: is_class_field"
+sidebar:
+  label: "is_class_field"
 head:
   - tag: meta
     attrs:

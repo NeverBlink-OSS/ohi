@@ -1,5 +1,7 @@
 ---
 title: "Slot: represents_relationship"
+sidebar:
+  label: "represents_relationship"
 head:
   - tag: meta
     attrs:

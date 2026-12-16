@@ -44,14 +44,12 @@ object MetamodelDocs {
     override protected def classLabel(cv: ClassView): Option[String] = labels.get(cv.name)
   }
 
-  /** Adds a robots tag to the front matter of each page about one element, like the page titled
-    * "Slot: range". It keeps search engines from listing the page, as each one says little on its
-    * own. They still follow its links. The overview page stays listed, and the sidebar links only
-    * to it (see website/astro.config.mjs).
+  /** For each element page, like "Slot: range": a sidebar label without the kind ("range"), and
+    * `noindex`, as these pages say little on their own.
     */
   private def frontMatter(content: String): String =
-    """(?m)^title: "\w+: .*"$""".r.replaceFirstIn(
+    """(?m)^title: "(\w+): (.*)"$""".r.replaceFirstIn(
       content,
-      "$0\nhead:\n  - tag: meta\n    attrs:\n      name: robots\n      content: noindex, follow",
+      "$0\nsidebar:\n  label: \"$2\"\nhead:\n  - tag: meta\n    attrs:\n      name: robots\n      content: noindex, follow",
     )
 }

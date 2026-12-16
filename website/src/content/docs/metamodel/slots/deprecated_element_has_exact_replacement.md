@@ -1,5 +1,7 @@
 ---
 title: "Slot: deprecated_element_has_exact_replacement"
+sidebar:
+  label: "deprecated_element_has_exact_replacement"
 head:
   - tag: meta
     attrs:

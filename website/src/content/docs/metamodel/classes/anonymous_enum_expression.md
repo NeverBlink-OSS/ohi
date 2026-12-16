@@ -1,5 +1,7 @@
 ---
 title: "Class: anonymous_enum_expression"
+sidebar:
+  label: "anonymous_enum_expression"
 head:
   - tag: meta
     attrs:

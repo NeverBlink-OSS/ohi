@@ -1,5 +1,7 @@
 ---
 title: "Slot: classes"
+sidebar:
+  label: "classes"
 head:
   - tag: meta
     attrs:

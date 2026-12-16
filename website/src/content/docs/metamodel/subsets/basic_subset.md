@@ -1,5 +1,7 @@
 ---
 title: "Subset: BasicSubset"
+sidebar:
+  label: "BasicSubset"
 head:
   - tag: meta
     attrs:

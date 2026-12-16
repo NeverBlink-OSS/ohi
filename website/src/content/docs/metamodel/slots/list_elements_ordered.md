@@ -1,5 +1,7 @@
 ---
 title: "Slot: list_elements_ordered"
+sidebar:
+  label: "list_elements_ordered"
 head:
   - tag: meta
     attrs:

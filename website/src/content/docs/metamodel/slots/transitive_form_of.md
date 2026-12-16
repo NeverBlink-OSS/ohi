@@ -1,5 +1,7 @@
 ---
 title: "Slot: transitive_form_of"
+sidebar:
+  label: "transitive_form_of"
 head:
   - tag: meta
     attrs:

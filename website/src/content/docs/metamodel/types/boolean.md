@@ -1,5 +1,7 @@
 ---
 title: "Type: boolean"
+sidebar:
+  label: "boolean"
 head:
   - tag: meta
     attrs:

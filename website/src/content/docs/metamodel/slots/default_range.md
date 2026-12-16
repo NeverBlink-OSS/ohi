@@ -1,5 +1,7 @@
 ---
 title: "Slot: default_range"
+sidebar:
+  label: "default_range"
 head:
   - tag: meta
     attrs:

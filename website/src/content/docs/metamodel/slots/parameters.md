@@ -1,5 +1,7 @@
 ---
 title: "Slot: parameters"
+sidebar:
+  label: "parameters"
 head:
   - tag: meta
     attrs:

@@ -1,5 +1,7 @@
 ---
 title: "Slot: rules"
+sidebar:
+  label: "rules"
 head:
   - tag: meta
     attrs:

@@ -1,5 +1,7 @@
 ---
 title: "Class: schema_definition"
+sidebar:
+  label: "schema_definition"
 head:
   - tag: meta
     attrs:

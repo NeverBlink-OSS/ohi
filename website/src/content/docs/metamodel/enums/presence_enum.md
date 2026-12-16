@@ -1,5 +1,7 @@
 ---
 title: "Enum: presence_enum"
+sidebar:
+  label: "presence_enum"
 head:
   - tag: meta
     attrs:

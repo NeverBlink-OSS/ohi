@@ -1,5 +1,7 @@
 ---
 title: "Slot: annotations"
+sidebar:
+  label: "annotations"
 head:
   - tag: meta
     attrs:

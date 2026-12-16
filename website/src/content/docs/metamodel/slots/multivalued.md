@@ -1,5 +1,7 @@
 ---
 title: "Slot: multivalued"
+sidebar:
+  label: "multivalued"
 head:
   - tag: meta
     attrs:

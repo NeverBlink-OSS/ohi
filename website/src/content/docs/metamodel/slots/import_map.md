@@ -1,5 +1,7 @@
 ---
 title: "Slot: import_map"
+sidebar:
+  label: "import_map"
 head:
   - tag: meta
     attrs:

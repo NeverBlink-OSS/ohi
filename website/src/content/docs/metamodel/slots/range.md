@@ -1,5 +1,7 @@
 ---
 title: "Slot: range"
+sidebar:
+  label: "range"
 head:
   - tag: meta
     attrs:

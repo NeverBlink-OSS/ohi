@@ -1,5 +1,7 @@
 ---
 title: "Slot: generation_date"
+sidebar:
+  label: "generation_date"
 head:
   - tag: meta
     attrs:

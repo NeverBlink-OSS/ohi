@@ -1,5 +1,7 @@
 ---
 title: "Slot: domain"
+sidebar:
+  label: "domain"
 head:
   - tag: meta
     attrs:

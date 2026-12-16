@@ -1,5 +1,7 @@
 ---
 title: "Slot: functions"
+sidebar:
+  label: "functions"
 head:
   - tag: meta
     attrs:

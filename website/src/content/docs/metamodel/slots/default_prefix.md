@@ -1,5 +1,7 @@
 ---
 title: "Slot: default_prefix"
+sidebar:
+  label: "default_prefix"
 head:
   - tag: meta
     attrs:

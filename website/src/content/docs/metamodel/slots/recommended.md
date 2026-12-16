@@ -1,5 +1,7 @@
 ---
 title: "Slot: recommended"
+sidebar:
+  label: "recommended"
 head:
   - tag: meta
     attrs:

@@ -1,5 +1,7 @@
 ---
 title: "Slot: inlined_as_simple_dict"
+sidebar:
+  label: "inlined_as_simple_dict"
 head:
   - tag: meta
     attrs:

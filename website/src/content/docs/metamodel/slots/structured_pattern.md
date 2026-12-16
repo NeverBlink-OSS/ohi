@@ -1,5 +1,7 @@
 ---
 title: "Slot: structured_pattern"
+sidebar:
+  label: "structured_pattern"
 head:
   - tag: meta
     attrs:

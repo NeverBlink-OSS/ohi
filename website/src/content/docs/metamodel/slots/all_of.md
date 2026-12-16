@@ -1,5 +1,7 @@
 ---
 title: "Slot: all_of"
+sidebar:
+  label: "all_of"
 head:
   - tag: meta
     attrs:

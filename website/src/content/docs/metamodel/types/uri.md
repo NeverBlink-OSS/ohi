@@ -1,5 +1,7 @@
 ---
 title: "Type: uri"
+sidebar:
+  label: "uri"
 head:
   - tag: meta
     attrs:

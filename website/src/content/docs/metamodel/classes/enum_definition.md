@@ -1,5 +1,7 @@
 ---
 title: "Class: enum_definition"
+sidebar:
+  label: "enum_definition"
 head:
   - tag: meta
     attrs:

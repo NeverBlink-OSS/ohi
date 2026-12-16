@@ -1,5 +1,7 @@
 ---
 title: "Subset: SpecificationSubset"
+sidebar:
+  label: "SpecificationSubset"
 head:
   - tag: meta
     attrs:

@@ -1,5 +1,7 @@
 ---
 title: "Enum: relational_role_enum"
+sidebar:
+  label: "relational_role_enum"
 head:
   - tag: meta
     attrs:

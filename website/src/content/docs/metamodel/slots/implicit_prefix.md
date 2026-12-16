@@ -1,5 +1,7 @@
 ---
 title: "Slot: implicit_prefix"
+sidebar:
+  label: "implicit_prefix"
 head:
   - tag: meta
     attrs:

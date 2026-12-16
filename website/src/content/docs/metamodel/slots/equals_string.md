@@ -1,5 +1,7 @@
 ---
 title: "Slot: equals_string"
+sidebar:
+  label: "equals_string"
 head:
   - tag: meta
     attrs:

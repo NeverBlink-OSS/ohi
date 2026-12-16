@@ -1,5 +1,7 @@
 ---
 title: "Class: type_definition"
+sidebar:
+  label: "type_definition"
 head:
   - tag: meta
     attrs:

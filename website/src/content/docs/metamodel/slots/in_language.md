@@ -1,5 +1,7 @@
 ---
 title: "Slot: in_language"
+sidebar:
+  label: "in_language"
 head:
   - tag: meta
     attrs:

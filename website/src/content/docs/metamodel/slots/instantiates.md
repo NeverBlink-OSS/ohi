@@ -1,5 +1,7 @@
 ---
 title: "Slot: instantiates"
+sidebar:
+  label: "instantiates"
 head:
   - tag: meta
     attrs:

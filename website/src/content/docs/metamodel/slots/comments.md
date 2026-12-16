@@ -1,5 +1,7 @@
 ---
 title: "Slot: comments"
+sidebar:
+  label: "comments"
 head:
   - tag: meta
     attrs:

@@ -1,5 +1,7 @@
 ---
 title: "Slot: iec61360code"
+sidebar:
+  label: "iec61360code"
 head:
   - tag: meta
     attrs:

@@ -1,5 +1,7 @@
 ---
 title: "Slot: symbol"
+sidebar:
+  label: "symbol"
 head:
   - tag: meta
     attrs:

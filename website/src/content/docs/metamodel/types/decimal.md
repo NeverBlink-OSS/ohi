@@ -1,5 +1,7 @@
 ---
 title: "Type: decimal"
+sidebar:
+  label: "decimal"
 head:
   - tag: meta
     attrs:

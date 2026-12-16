@@ -1,5 +1,7 @@
 ---
 title: "Slot: include"
+sidebar:
+  label: "include"
 head:
   - tag: meta
     attrs:

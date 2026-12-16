@@ -1,5 +1,7 @@
 ---
 title: "Slot: symmetric"
+sidebar:
+  label: "symmetric"
 head:
   - tag: meta
     attrs:

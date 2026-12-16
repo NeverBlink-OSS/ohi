@@ -1,5 +1,7 @@
 ---
 title: "Slot: tree_root"
+sidebar:
+  label: "tree_root"
 head:
   - tag: meta
     attrs:

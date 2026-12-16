@@ -1,5 +1,7 @@
 ---
 title: "Type: date_or_datetime"
+sidebar:
+  label: "date_or_datetime"
 head:
   - tag: meta
     attrs:

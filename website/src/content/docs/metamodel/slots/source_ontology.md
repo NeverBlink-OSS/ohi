@@ -1,5 +1,7 @@
 ---
 title: "Slot: source_ontology"
+sidebar:
+  label: "source_ontology"
 head:
   - tag: meta
     attrs:

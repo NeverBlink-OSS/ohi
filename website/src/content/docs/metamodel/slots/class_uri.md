@@ -1,5 +1,7 @@
 ---
 title: "Slot: class_uri"
+sidebar:
+  label: "class_uri"
 head:
   - tag: meta
     attrs:

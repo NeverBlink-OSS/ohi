@@ -1,5 +1,7 @@
 ---
 title: "Slot: enums"
+sidebar:
+  label: "enums"
 head:
   - tag: meta
     attrs:

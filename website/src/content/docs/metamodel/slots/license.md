@@ -1,5 +1,7 @@
 ---
 title: "Slot: license"
+sidebar:
+  label: "license"
 head:
   - tag: meta
     attrs:

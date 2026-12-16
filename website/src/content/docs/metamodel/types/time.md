@@ -1,5 +1,7 @@
 ---
 title: "Type: time"
+sidebar:
+  label: "time"
 head:
   - tag: meta
     attrs:

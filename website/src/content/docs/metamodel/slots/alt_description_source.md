@@ -1,5 +1,7 @@
 ---
 title: "Slot: alt_description_source"
+sidebar:
+  label: "alt_description_source"
 head:
   - tag: meta
     attrs:

@@ -1,5 +1,7 @@
 ---
 title: "Slot: union_of"
+sidebar:
+  label: "union_of"
 head:
   - tag: meta
     attrs:

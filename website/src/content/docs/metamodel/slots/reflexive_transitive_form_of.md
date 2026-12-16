@@ -1,5 +1,7 @@
 ---
 title: "Slot: reflexive_transitive_form_of"
+sidebar:
+  label: "reflexive_transitive_form_of"
 head:
   - tag: meta
     attrs:

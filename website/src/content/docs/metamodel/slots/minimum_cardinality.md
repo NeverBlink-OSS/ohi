@@ -1,5 +1,7 @@
 ---
 title: "Slot: minimum_cardinality"
+sidebar:
+  label: "minimum_cardinality"
 head:
   - tag: meta
     attrs:

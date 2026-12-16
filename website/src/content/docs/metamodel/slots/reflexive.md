@@ -1,5 +1,7 @@
 ---
 title: "Slot: reflexive"
+sidebar:
+  label: "reflexive"
 head:
   - tag: meta
     attrs:

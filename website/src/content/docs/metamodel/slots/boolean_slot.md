@@ -1,5 +1,7 @@
 ---
 title: "Slot: boolean_slot"
+sidebar:
+  label: "boolean_slot"
 head:
   - tag: meta
     attrs:

@@ -1,5 +1,7 @@
 ---
 title: "Slot: meaning"
+sidebar:
+  label: "meaning"
 head:
   - tag: meta
     attrs:

@@ -1,5 +1,7 @@
 ---
 title: "Slot: alias_contexts"
+sidebar:
+  label: "alias_contexts"
 head:
   - tag: meta
     attrs:

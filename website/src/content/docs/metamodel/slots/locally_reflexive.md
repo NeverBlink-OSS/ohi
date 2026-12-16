@@ -1,5 +1,7 @@
 ---
 title: "Slot: locally_reflexive"
+sidebar:
+  label: "locally_reflexive"
 head:
   - tag: meta
     attrs:

@@ -1,5 +1,7 @@
 ---
 title: "Class: common_metadata"
+sidebar:
+  label: "common_metadata"
 head:
   - tag: meta
     attrs:

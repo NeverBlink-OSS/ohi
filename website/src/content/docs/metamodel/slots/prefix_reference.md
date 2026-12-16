@@ -1,5 +1,7 @@
 ---
 title: "Slot: prefix_reference"
+sidebar:
+  label: "prefix_reference"
 head:
   - tag: meta
     attrs:

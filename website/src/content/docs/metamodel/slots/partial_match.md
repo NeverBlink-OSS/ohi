@@ -1,5 +1,7 @@
 ---
 title: "Slot: partial_match"
+sidebar:
+  label: "partial_match"
 head:
   - tag: meta
     attrs:

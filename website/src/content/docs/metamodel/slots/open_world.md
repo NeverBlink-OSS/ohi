@@ -1,5 +1,7 @@
 ---
 title: "Slot: open_world"
+sidebar:
+  label: "open_world"
 head:
   - tag: meta
     attrs:

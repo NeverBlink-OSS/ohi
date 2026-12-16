@@ -1,5 +1,7 @@
 ---
 title: "Slot: followed_by"
+sidebar:
+  label: "followed_by"
 head:
   - tag: meta
     attrs:

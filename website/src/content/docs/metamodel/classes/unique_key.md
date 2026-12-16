@@ -1,5 +1,7 @@
 ---
 title: "Class: unique_key"
+sidebar:
+  label: "unique_key"
 head:
   - tag: meta
     attrs:

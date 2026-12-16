@@ -1,5 +1,7 @@
 ---
 title: "Type: string"
+sidebar:
+  label: "string"
 head:
   - tag: meta
     attrs:

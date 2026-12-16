@@ -1,5 +1,7 @@
 ---
 title: "Slot: maximum_number_dimensions"
+sidebar:
+  label: "maximum_number_dimensions"
 head:
   - tag: meta
     attrs:

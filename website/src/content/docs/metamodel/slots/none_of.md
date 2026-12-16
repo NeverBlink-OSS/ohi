@@ -1,5 +1,7 @@
 ---
 title: "Slot: none_of"
+sidebar:
+  label: "none_of"
 head:
   - tag: meta
     attrs:

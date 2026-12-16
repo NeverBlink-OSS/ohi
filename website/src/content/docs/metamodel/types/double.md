@@ -1,5 +1,7 @@
 ---
 title: "Type: double"
+sidebar:
+  label: "double"
 head:
   - tag: meta
     attrs:

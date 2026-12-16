@@ -1,5 +1,7 @@
 ---
 title: "Slot: allowed"
+sidebar:
+  label: "allowed"
 head:
   - tag: meta
     attrs:

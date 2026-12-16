@@ -1,5 +1,7 @@
 ---
 title: "Slot: value_presence"
+sidebar:
+  label: "value_presence"
 head:
   - tag: meta
     attrs:

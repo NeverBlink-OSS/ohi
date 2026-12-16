@@ -1,5 +1,7 @@
 ---
 title: "Class: element"
+sidebar:
+  label: "element"
 head:
   - tag: meta
     attrs:

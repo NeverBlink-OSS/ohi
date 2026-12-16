@@ -1,5 +1,7 @@
 ---
 title: "Type: uriorcurie"
+sidebar:
+  label: "uriorcurie"
 head:
   - tag: meta
     attrs:

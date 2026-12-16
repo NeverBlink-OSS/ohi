@@ -1,5 +1,7 @@
 ---
 title: "Slot: unique_keys"
+sidebar:
+  label: "unique_keys"
 head:
   - tag: meta
     attrs:

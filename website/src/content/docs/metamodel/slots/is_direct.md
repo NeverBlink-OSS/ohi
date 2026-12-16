@@ -1,5 +1,7 @@
 ---
 title: "Slot: is_direct"
+sidebar:
+  label: "is_direct"
 head:
   - tag: meta
     attrs:

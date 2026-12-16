@@ -1,5 +1,7 @@
 ---
 title: "Class: type_mapping"
+sidebar:
+  label: "type_mapping"
 head:
   - tag: meta
     attrs:

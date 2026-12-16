@@ -1,5 +1,7 @@
 ---
 title: "Slot: inlined"
+sidebar:
+  label: "inlined"
 head:
   - tag: meta
     attrs:

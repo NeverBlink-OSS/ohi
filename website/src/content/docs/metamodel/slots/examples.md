@@ -1,5 +1,7 @@
 ---
 title: "Slot: examples"
+sidebar:
+  label: "examples"
 head:
   - tag: meta
     attrs:

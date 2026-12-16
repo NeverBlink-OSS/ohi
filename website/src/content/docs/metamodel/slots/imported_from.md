@@ -1,5 +1,7 @@
 ---
 title: "Slot: imported_from"
+sidebar:
+  label: "imported_from"
 head:
   - tag: meta
     attrs:

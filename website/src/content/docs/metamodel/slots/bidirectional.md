@@ -1,5 +1,7 @@
 ---
 title: "Slot: bidirectional"
+sidebar:
+  label: "bidirectional"
 head:
   - tag: meta
     attrs:

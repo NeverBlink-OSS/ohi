@@ -1,5 +1,7 @@
 ---
 title: "Class: class_expression"
+sidebar:
+  label: "class_expression"
 head:
   - tag: meta
     attrs:

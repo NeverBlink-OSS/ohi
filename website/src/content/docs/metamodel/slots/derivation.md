@@ -1,5 +1,7 @@
 ---
 title: "Slot: derivation"
+sidebar:
+  label: "derivation"
 head:
   - tag: meta
     attrs:

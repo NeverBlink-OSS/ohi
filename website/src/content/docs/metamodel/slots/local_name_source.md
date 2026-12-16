@@ -1,5 +1,7 @@
 ---
 title: "Slot: local_name_source"
+sidebar:
+  label: "local_name_source"
 head:
   - tag: meta
     attrs:

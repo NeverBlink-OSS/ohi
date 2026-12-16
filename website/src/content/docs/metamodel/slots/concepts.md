@@ -1,5 +1,7 @@
 ---
 title: "Slot: concepts"
+sidebar:
+  label: "concepts"
 head:
   - tag: meta
     attrs:

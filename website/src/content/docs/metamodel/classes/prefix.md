@@ -1,5 +1,7 @@
 ---
 title: "Class: prefix"
+sidebar:
+  label: "prefix"
 head:
   - tag: meta
     attrs:

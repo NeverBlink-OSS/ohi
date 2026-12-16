@@ -1,5 +1,7 @@
 ---
 title: "Slot: broad_mappings"
+sidebar:
+  label: "broad_mappings"
 head:
   - tag: meta
     attrs:
