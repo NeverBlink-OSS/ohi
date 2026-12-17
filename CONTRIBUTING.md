@@ -147,6 +147,12 @@ To regenerate one model, run these as separate commands:
 
 If you join them with `+`, mill can format the files before they are written.
 
+### Hiding generated files in pull requests
+
+Generated files are marked `linguist-generated` in [`.gitattributes`](.gitattributes), so GitHub collapses them in pull request diffs and leaves them out of the language stats. A file counts as generated when one of its first 15 lines is a comment saying "do not edit" (any case). The generated JSON files of the docs site are listed by name, as JSON has no comments.
+
+The "Generated sources" job in CI fails when a generated file is not marked, or when a hand-written file is. Some folders mix the two, like `ohi/java/src/`, so a new hand-written file there may need a `linguist-generated=false` line. To check a file, run `git check-attr linguist-generated -- <file>`.
+
 ### Adding a model
 
 1. Create a `package.mill` for the module, next to the module that uses the classes (like `generator/stats/package.mill`).
@@ -154,6 +160,7 @@ If you join them with `+`, mill can format the files before they are written.
 3. Add the `jvm` module, and `js` and `native` if the classes are needed there, with a dependency on `build.runtime` (or `build.yaml`, if hand-written codecs live next to the classes).
 4. Add the new module to the `moduleDeps` of the modules that use it.
 5. Run `./mill regenerate` and commit the generated classes.
+6. Mark the generated classes in `.gitattributes` (see [Hiding generated files in pull requests](#hiding-generated-files-in-pull-requests)).
 
 `./mill regenerate` and the CI check find the new module on their own.
 
