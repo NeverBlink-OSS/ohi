@@ -48,7 +48,7 @@ export function renderOptions(): void {
       for (const choice of opt.choices ?? []) {
         const o = document.createElement("option");
         o.value = choice;
-        o.textContent = choice;
+        o.textContent = opt.choiceLabel?.(choice) ?? choice;
         select.appendChild(o);
       }
       select.value = String(values[opt.key]);
