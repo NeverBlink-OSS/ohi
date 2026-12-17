@@ -22,35 +22,38 @@ class Neo4jOntologyCorpusSpec extends AnyWordSpec, Matchers {
       lazy val schema = SchemaIssues.orThrow(
         SchemaView.loadSchemaViewFromString(Neo4jOntologyImporter().serializeFromString(original)),
       )
-      lazy val back =
-        Neo4jOntologyGenerator(using schema).serialize(Neo4jOntologyGeneratorOptions())
       lazy val warnings = imported.report.warnings
-      lazy val (before, after) = Neo4jModels.compared(original, back, warnings)
 
       "be imported as a schema without problems" in {
         schema.validationProblems shouldBe empty
       }
 
-      "converted to LinkML and back" should {
-        def keep(part: Neo4jModels.Model => Any): Unit = {
-          val problems = OwlCorpusSpec.differences("model", part(before), part(after))
-          if problems.nonEmpty then fail(problems.take(10).mkString("\n"))
-        }
+      for version <- Neo4jOntologyIntegrationSpec.versions do {
+        lazy val back = Neo4jOntologyGenerator(using schema)
+          .serialize(Neo4jOntologyGeneratorOptions(specVersion = version))
+        lazy val (before, after) = Neo4jModels.compared(original, back, warnings)
 
-        "keep the nodes and their labels" in
-          keep(_.nodes.view.mapValues(n => (n.implied, n.optional)).toMap)
-        "keep the properties of the nodes" in keep(_.nodes.view.mapValues(_.properties).toMap)
-        "keep the constraints of the nodes" in keep(_.nodes.view.mapValues(_.constraints).toMap)
-        "keep the descriptions of the nodes" in keep(_.nodes.view.mapValues(_.about).toMap)
-        "keep the relationships and their ends" in keep(_.relationships.keySet)
-        "keep the counts at the ends" in
-          keep(_.relationships.view.mapValues(r => (r.fromCounts, r.toCounts)).toMap)
-        "keep the properties of the relationships" in
-          keep(_.relationships.view.mapValues(r => (r.properties, r.constraints)).toMap)
-        "keep the descriptions of the relationships" in
-          keep(_.relationships.view.mapValues(_.about).toMap)
-        "keep the name and description of the model" in keep(_.about)
-        "give a valid model" in { Neo4jModels.coreIssues(back) shouldBe empty }
+        s"converted to LinkML and back in ${Neo4jOntologyIntegrationSpec.ogsName(version)}" should {
+          def keep(part: Neo4jModels.Model => Any): Unit = {
+            val problems = OwlCorpusSpec.differences("model", part(before), part(after))
+            if problems.nonEmpty then fail(problems.take(10).mkString("\n"))
+          }
+
+          "keep the nodes and their labels" in
+            keep(_.nodes.view.mapValues(n => (n.implied, n.optional)).toMap)
+          "keep the properties of the nodes" in keep(_.nodes.view.mapValues(_.properties).toMap)
+          "keep the constraints of the nodes" in keep(_.nodes.view.mapValues(_.constraints).toMap)
+          "keep the descriptions of the nodes" in keep(_.nodes.view.mapValues(_.about).toMap)
+          "keep the relationships and their ends" in keep(_.relationships.keySet)
+          "keep the counts at the ends" in
+            keep(_.relationships.view.mapValues(r => (r.fromCounts, r.toCounts)).toMap)
+          "keep the properties of the relationships" in
+            keep(_.relationships.view.mapValues(r => (r.properties, r.constraints)).toMap)
+          "keep the descriptions of the relationships" in
+            keep(_.relationships.view.mapValues(_.about).toMap)
+          "keep the name and description of the model" in keep(_.about)
+          "give a valid model" in { Neo4jModels.coreIssues(back) shouldBe empty }
+        }
       }
     }
 }

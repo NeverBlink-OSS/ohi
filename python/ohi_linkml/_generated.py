@@ -328,16 +328,20 @@ class Generators:
         self,
         *,
         format: Literal["yaml", "json"] = "yaml",
+        spec_version: Literal["v1_1_0", "v3_0_0"] = "v3_0_0",
     ) -> str:
         """Generate a Neo4j Ontology Graph Specification model, serialized as YAML or JSON.
         Classes become nodes, slots become properties and relationships, and classes with
         `represents_relationship` become relationships with properties.
 
         :param format: The serialization of the output.
+        :param spec_version: The version of the Neo4j Ontology Graph Specification (OGS) to
+            write.
         """
         return self._document(
             "linkml_neo4j_ontology",
             format=format,
+            spec_version=spec_version,
         )
 
     def okf(
@@ -702,14 +706,18 @@ class Generators:
         self,
         *,
         format: Literal["yaml", "json"] = "yaml",
+        spec_version: Literal["v1_1_0", "v3_0_0"] = "v3_0_0",
     ) -> GeneratedDocument:
         """Like :meth:`neo4j_ontology`, and also returns what it could not express.
 
         :param format: The serialization of the output.
+        :param spec_version: The version of the Neo4j Ontology Graph Specification (OGS) to
+            write.
         """
         return self._document_with_warnings(
             "linkml_neo4j_ontology_with_warnings",
             format=format,
+            spec_version=spec_version,
         )
 
 

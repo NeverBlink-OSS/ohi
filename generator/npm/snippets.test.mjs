@@ -128,7 +128,9 @@ import { LinkML } from "@neverblink/linkml";
   const yaml = readFileSync("prov-o.linkml.yaml", "utf8");
   const { view, report } = LinkML.loadFromString(yaml, {});
   if (!view) throw new Error(JSON.stringify(report));
-  const output = view.neo4jOntology({ format: "json" });
+  const output = view.neo4jOntology(
+    { format: "json", spec_version: "v1_1_0" },
+  );
   if (!output) throw new Error("neo4j_ontology gave nothing");
 }
 

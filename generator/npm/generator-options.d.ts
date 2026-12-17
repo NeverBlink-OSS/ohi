@@ -257,6 +257,11 @@ export interface Neo4jOntologyGeneratorOptions {
    * @defaultValue "yaml"
    */
   format?: JsonOutputFormat;
+  /**
+   * The version of the Neo4j Ontology Graph Specification (OGS) to write.
+   * @defaultValue "v3_0_0"
+   */
+  spec_version?: Neo4jSpecVersion;
 }
 
 /** What an importer could not import, for a schema that was imported and loaded in one go. */
@@ -602,6 +607,11 @@ export type JavaStyle =
 export type JsonOutputFormat =
   | "yaml"
   | "json";
+
+/** A version of the Neo4j Ontology Graph Specification (OGS). */
+export type Neo4jSpecVersion =
+  | "v1_1_0"
+  | "v3_0_0";
 
 /** A version of the Ossie ontology spec. Both versions write `version: 0.3.0.dev0`, as the spec changed without a new version number. */
 export type OssieVersion =

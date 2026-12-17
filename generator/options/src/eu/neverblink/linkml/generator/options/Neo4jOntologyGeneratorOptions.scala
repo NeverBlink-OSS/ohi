@@ -9,12 +9,17 @@ import eu.neverblink.linkml.runtime.*
   *
   * @param format
   *   The serialization of the output.
+  * @param specVersion
+  *   The version of the Neo4j Ontology Graph Specification (OGS) to write.
   * @see
   *   From schema: https://linkml.ohi.dev/model/converter/generator/neo4j-ontology
   */
 final case class Neo4jOntologyGeneratorOptions(
     @serializeDefault
     format: JsonOutputFormat = JsonOutputFormat.Yaml,
+    @named("spec_version")
+    @serializeDefault
+    specVersion: Neo4jSpecVersion = Neo4jSpecVersion.V3_0_0,
 ) {
 
   /** Fill in the slots that have an `equals_expression` with their computed values, and check that

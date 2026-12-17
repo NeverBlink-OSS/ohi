@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.neo4j
 
+import eu.neverblink.linkml.generator.options.Neo4jSpecVersion
 import eu.neverblink.linkml.runtime.{PrefixMap, named, serializeDefault}
 import eu.neverblink.linkml.yaml.LinkmlYamlCodec
 import org.virtuslab.yaml.Node
@@ -23,14 +24,18 @@ final case class Labels(
     optional: Seq[String] = Nil,
 )
 
+/** @param tools
+  *   Since OGS 2.0.0.
+  */
 final case class Extensions(
     custom: Option[Node] = None,
     indexes: Option[Node] = None,
     display: Option[Node] = None,
+    tools: Option[Node] = None,
 )
 
 /** @param name
-  *   The key of the property in the database, if it isn't the property's id.
+  *   The key of the property in the database, if it isn't the property's id. Up to OGS 1.2.0.
   */
 final case class Property(
     @named("type")
@@ -97,6 +102,7 @@ final case class GraphModelExtensions(
     @named("data_source_mappings")
     dataSourceMappings: Option[Node] = None,
     custom: Option[Node] = None,
+    tools: Option[Node] = None,
 )
 
 /** @param schema
@@ -106,7 +112,7 @@ final case class GraphModelExtensions(
   */
 final case class Neo4jOntology(
     @serializeDefault
-    schema: String = Neo4jOntology.specUrl,
+    schema: String = Neo4jOntology.specUrl(Neo4jSpecVersion.V3_0_0),
     version: String,
     id: String,
     name: Option[String] = None,
@@ -117,8 +123,13 @@ final case class Neo4jOntology(
 )
 
 object Neo4jOntology {
-  val specVersion = "1.1.0"
-  val specUrl = s"https://neo4j.com/docs/ontology-graph-spec/$specVersion/schema.json"
+  def specUrl(version: Neo4jSpecVersion): String = {
+    val number = version match {
+      case Neo4jSpecVersion.V1_1_0 => "1.1.0"
+      case Neo4jSpecVersion.V3_0_0 => "3.0.0"
+    }
+    s"https://neo4j.com/docs/ontology-graph-spec/$number/schema.json"
+  }
 
   private given nodeCodec: LinkmlYamlCodec[Node] = new LinkmlYamlCodec[Node] {
     override def decode(node: Node, id: Option[Any], prefixes: PrefixMap): Node = node

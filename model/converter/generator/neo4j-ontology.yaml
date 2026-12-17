@@ -6,6 +6,18 @@ default_prefix: converter
 imports:
   - ../shared
 
+enums:
+  Neo4jSpecVersion:
+    description: A version of the Neo4j Ontology Graph Specification (OGS).
+    permissible_values:
+      v1_1_0:
+        description: >-
+          OGS 1.1.0. A property's key is the slot name, and its `name` is the slot's `alias`.
+      v3_0_0:
+        description: >-
+          OGS 3.0.0. A property's key is its name in the database: the slot's `alias` if it has
+          one, otherwise the slot name.
+
 classes:
   Neo4jOntologyGeneratorOptions:
     description: Options of the Neo4j ontology generator.
@@ -17,6 +29,13 @@ classes:
         required: true
         ifabsent: JsonOutputFormat(yaml)
         description: The serialization of the output.
+      spec_version:
+        examples:
+          - value: v1_1_0
+        range: Neo4jSpecVersion
+        required: true
+        ifabsent: Neo4jSpecVersion(v3_0_0)
+        description: The version of the Neo4j Ontology Graph Specification (OGS) to write.
 
 functions:
   neo4j_ontology:

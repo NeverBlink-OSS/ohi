@@ -358,6 +358,7 @@ pub mod slots {
     pub type skip_leaf_interfaces = bool;
     pub type slot_layout = DocsSlotLayout;
     pub type some_values_from = SomeValuesFrom;
+    pub type spec_version = Neo4jSpecVersion;
     pub type strict = bool;
     pub type style = JavaStyle;
     pub type target = String;
@@ -498,6 +499,27 @@ impl core::fmt::Display for NameStyle {
             NameStyle::Snake => f.write_str("snake"),
             NameStyle::Pascal => f.write_str("pascal"),
             NameStyle::UpperSnake => f.write_str("upper_snake"),
+        }
+    }
+}
+
+/// A version of the Neo4j Ontology Graph Specification (OGS).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize)]
+pub enum Neo4jSpecVersion {
+    /// OGS 1.1.0. A property's key is the slot name, and its `name` is the slot's `alias`.
+    #[serde(rename = "v1_1_0")]
+    V1_1_0,
+    /// OGS 3.0.0. A property's key is its name in the database: the slot's `alias` if it has one, otherwise the slot name.
+    #[serde(rename = "v3_0_0")]
+    V3_0_0,
+}
+
+impl core::fmt::Display for Neo4jSpecVersion {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Neo4jSpecVersion::V1_1_0 => f.write_str("v1_1_0"),
+            Neo4jSpecVersion::V3_0_0 => f.write_str("v3_0_0"),
         }
     }
 }
@@ -1755,13 +1777,16 @@ impl Default for Naming {
 pub struct Neo4jOntologyGeneratorOptions {
     /// The serialization of the output.
     #[serde(default = "Neo4jOntologyGeneratorOptions::default_format")]
-    pub format: JsonOutputFormat
+    pub format: JsonOutputFormat,
+    /// The version of the Neo4j Ontology Graph Specification (OGS) to write.
+    #[serde(default = "Neo4jOntologyGeneratorOptions::default_spec_version")]
+    pub spec_version: Neo4jSpecVersion
 }
 
 impl Neo4jOntologyGeneratorOptions {
     /// A `Neo4jOntologyGeneratorOptions` with the given required fields, and the optional ones set to `None`.
-    pub fn new(format: JsonOutputFormat) -> Self {
-        Neo4jOntologyGeneratorOptions { format }
+    pub fn new(format: JsonOutputFormat, spec_version: Neo4jSpecVersion) -> Self {
+        Neo4jOntologyGeneratorOptions { format, spec_version }
     }
 }
 
@@ -1769,12 +1794,17 @@ impl Neo4jOntologyGeneratorOptions {
     fn default_format() -> JsonOutputFormat {
         JsonOutputFormat::Yaml
     }
+
+    fn default_spec_version() -> Neo4jSpecVersion {
+        Neo4jSpecVersion::V3_0_0
+    }
 }
 
 impl Default for Neo4jOntologyGeneratorOptions {
     fn default() -> Self {
         Neo4jOntologyGeneratorOptions {
             format: JsonOutputFormat::Yaml,
+            spec_version: Neo4jSpecVersion::V3_0_0,
         }
     }
 }

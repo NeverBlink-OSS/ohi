@@ -145,7 +145,7 @@ class DocSnippetsTest(unittest.TestCase):
         import ohi_linkml
 
         with ohi_linkml.load_file("prov-o.linkml.yaml") as schema:
-            output = schema.neo4j_ontology(format="json")
+            output = schema.neo4j_ontology(format="json", spec_version="v1_1_0")
         self.assertTrue(output)
 
     def test_okf(self) -> None:

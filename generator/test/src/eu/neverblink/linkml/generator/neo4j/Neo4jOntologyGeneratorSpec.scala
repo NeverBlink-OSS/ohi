@@ -1,6 +1,10 @@
 package eu.neverblink.linkml.generator.neo4j
 
-import eu.neverblink.linkml.generator.options.{JsonOutputFormat, Neo4jOntologyGeneratorOptions}
+import eu.neverblink.linkml.generator.options.{
+  JsonOutputFormat,
+  Neo4jOntologyGeneratorOptions,
+  Neo4jSpecVersion,
+}
 import eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
@@ -300,8 +304,101 @@ class Neo4jOntologyGeneratorSpec extends AnyWordSpec, Matchers {
     "start with the version of the specification" in {
       given SchemaView = schemaOf(movieClasses)
       Neo4jOntologyGenerator().serialize(Neo4jOntologyGeneratorOptions()) should startWith(
-        "schema: https://neo4j.com/docs/ontology-graph-spec/1.1.0/schema.json",
+        "schema: https://neo4j.com/docs/ontology-graph-spec/3.0.0/schema.json",
       )
+      Neo4jOntologyGenerator().serialize(
+        Neo4jOntologyGeneratorOptions(specVersion = Neo4jSpecVersion.V1_1_0),
+      ) should startWith("schema: https://neo4j.com/docs/ontology-graph-spec/1.1.0/schema.json")
+    }
+  }
+
+  "a slot with an alias" should {
+    val classes = """
+      |  Person:
+      |    attributes:
+      |      first_name:
+      |        alias: firstName
+      |      last_name:
+      |        alias: lastName
+      |    unique_keys:
+      |      full_name:
+      |        unique_key_slots: [first_name, last_name]
+      |"""
+    def person(version: Neo4jSpecVersion) =
+      Neo4jOntologyGenerator(using schemaOf(classes)).generate(version).model.nodes("person")
+    def custom(p: Property) = LinkmlCustom.readFrom[PropertyCustom](p.extensions)
+
+    "have the slot name as its key in OGS 1.1.0, and the alias as its name" in {
+      val properties = person(Neo4jSpecVersion.V1_1_0).properties
+      properties.keySet shouldBe Set("first_name", "last_name")
+      properties("first_name").name shouldBe Some("firstName")
+      custom(properties("first_name")) shouldBe Some(PropertyCustom(slot = Some("first_name")))
+    }
+
+    "have the alias as its key in OGS 3.0.0, and the slot name in custom data" in {
+      val node = person(Neo4jSpecVersion.V3_0_0)
+      node.properties.keySet shouldBe Set("firstName", "lastName")
+      node.properties("firstName").name shouldBe None
+      custom(node.properties("firstName")) shouldBe Some(PropertyCustom(slot = Some("first_name")))
+      node.constraints shouldBe Map(
+        "full_name" -> Constraint(ConstraintType.UNIQUE, Seq("firstName", "lastName")),
+      )
+    }
+
+    "keep its name in OGS 3.0.0 when the alias is the name of another slot" in {
+      val document = Neo4jOntologyGenerator(using schemaOf("""
+        |  Person:
+        |    attributes:
+        |      name:
+        |      full_name:
+        |        alias: name
+        |""")).generate(Neo4jSpecVersion.V3_0_0)
+      document.model.nodes("person").properties.keySet shouldBe Set("name", "full_name")
+      document.warnings.flatMap(_.places) shouldBe Seq("Person.full_name")
+    }
+  }
+
+  "a multivalued slot of any type" should {
+    val classes = """
+      |  Thing:
+      |    attributes:
+      |      values:
+      |        range: Any
+      |        multivalued: true
+      |  Any:
+      |    class_uri: linkml:Any
+      |"""
+    def values(version: Neo4jSpecVersion) =
+      Neo4jOntologyGenerator(using schemaOf(classes)).generate(version).model.nodes("thing")
+        .properties("values")
+
+    "be LIST<ANY> in OGS 1.1.0 and ANY in OGS 3.0.0, with multivalued in custom data" in {
+      values(Neo4jSpecVersion.V1_1_0).propertyType shouldBe Some("LIST<ANY>")
+      values(Neo4jSpecVersion.V3_0_0).propertyType shouldBe Some("ANY")
+      for version <- Seq(Neo4jSpecVersion.V1_1_0, Neo4jSpecVersion.V3_0_0) do
+        LinkmlCustom.readFrom[PropertyCustom](values(version).extensions)
+          .map(_.multivalued) shouldBe Some(true)
+    }
+  }
+
+  "the OGS 1.1.0 and 3.0.0 output" should {
+    "be imported as the same schema" in {
+      val generator = Neo4jOntologyGenerator(using schemaOf(movieClasses + """
+        |  Thing:
+        |    attributes:
+        |      first_name:
+        |        alias: firstName
+        |      values:
+        |        range: Any
+        |        multivalued: true
+        |  Any:
+        |    class_uri: linkml:Any
+        |"""))
+      def imported(version: Neo4jSpecVersion) = Neo4jOntologyImporter().serializeFromString(
+        generator.serialize(Neo4jOntologyGeneratorOptions(specVersion = version)),
+      )
+      imported(Neo4jSpecVersion.V3_0_0) shouldBe imported(Neo4jSpecVersion.V1_1_0)
+      imported(Neo4jSpecVersion.V3_0_0) should include("alias: firstName")
     }
   }
 }

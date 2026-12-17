@@ -20,7 +20,7 @@ import { Description, Options, Usage } from '../../../components/converter';
 
 ## Mapping LinkML to Neo4j
 
-The generator writes [Neo4j Ontology Graph Specification](https://neo4j.com/docs/ontology-graph-spec/) 1.1.0 models. Schema fields without a Neo4j field go into `extensions.custom.linkml`, which the [Neo4j ontology importer](/docs/importers/neo4j-ontology/) reads back.
+The generator writes [Neo4j Ontology Graph Specification](https://neo4j.com/docs/ontology-graph-spec/) (OGS) 3.0.0 models by default, or OGS 1.1.0 models with `spec_version: v1_1_0`. Schema fields without a Neo4j field go into `extensions.custom.linkml`, which the [Neo4j ontology importer](/docs/importers/neo4j-ontology/) reads back.
 
 The [property graph modeling guide](/docs/property-graphs/) shows how to model a graph in LinkML for Neo4j and Ossie.
 
@@ -28,7 +28,7 @@ The [property graph modeling guide](/docs/property-graphs/) shows how to model a
 
 | LinkML                         | Neo4j field     |
 |--------------------------------|-----------------|
-| Always version 1.1.0           | `schema`        |
+| The `spec_version` option      | `schema`        |
 | `version`, or `1`              | `version`       |
 | `name`                         | `id`            |
 | `title`                        | `name`          |
@@ -55,8 +55,8 @@ Abstract classes and mixins get no node, only a label on their descendants' node
 
 | LinkML                                 | Neo4j field       |
 |----------------------------------------|-------------------|
-| Slot name                              | The property's id |
-| `alias`                                | `name`            |
+| Slot name                              | The property's key in OGS 1.1.0 |
+| `alias`                                | `name` in OGS 1.1.0, the property's key in OGS 3.0.0 |
 | Range, see [Types](#types); a list of it for a multivalued slot | `type` |
 | `identifier` or `key`                  | `key: true`       |
 | `required`                             | `must_exist: true` |
@@ -67,6 +67,8 @@ Abstract classes and mixins get no node, only a label on their descendants' node
 | `slot_uri`                             | `reference`       |
 
 `minimum_value`, `maximum_value`, list cardinalities and ranges such as `uri` go into custom data.
+
+In OGS 3.0.0, a property's key is its name in the database. So the key is the slot's `alias` if it has one, and the slot name goes into custom data. If the `alias` is the name of another slot, the key is the slot name instead, and the generator warns about it.
 
 ### Types
 
@@ -80,6 +82,8 @@ Abstract classes and mixins get no node, only a label on their descendants' node
 | `datetime`                                          | `ZONED DATETIME` |
 | `time`                                              | `LOCAL TIME`     |
 | `linkml:Any`                                        | `ANY`            |
+
+A multivalued `linkml:Any` slot is `LIST<ANY>` in OGS 1.1.0. OGS 3.0.0 has no `LIST<ANY>`, so there it is `ANY`, and custom data says it is multivalued.
 
 A named type gets the Neo4j type of its base, and its definition goes into custom data.
 
@@ -121,6 +125,7 @@ The command line prints warnings to stderr, and `neo4j_ontology_with_warnings` (
 - Relationship classes without a subject, not used by any class.
 - Slots with several types in `any_of`. They only get the first.
 - Slots with both classes and types in `any_of`. They become relationships to the classes.
+- In OGS 3.0.0, slots whose `alias` is the name of another slot. Their key is the slot name.
 
 ### Not mapped
 

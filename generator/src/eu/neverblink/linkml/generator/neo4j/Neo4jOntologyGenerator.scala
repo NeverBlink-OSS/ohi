@@ -6,6 +6,7 @@ import eu.neverblink.linkml.generator.options.{
   GeneratedDocument,
   GeneratorWarning,
   Neo4jOntologyGeneratorOptions,
+  Neo4jSpecVersion,
 }
 import eu.neverblink.linkml.generator.util.{JsonUtil, RelationshipClass}
 import eu.neverblink.linkml.metamodel.SlotDefinition
@@ -26,7 +27,8 @@ class Neo4jOntologyGenerator(using sv: SchemaView)
   override protected def defaultOptions: Neo4jOntologyGeneratorOptions =
     Neo4jOntologyGeneratorOptions()
 
-  def generate(): Neo4jOntologyDocument = Neo4jOntologyBuilder().document
+  def generate(version: Neo4jSpecVersion = Neo4jSpecVersion.V3_0_0): Neo4jOntologyDocument =
+    Neo4jOntologyBuilder(version).document
 
   private def text(model: Neo4jOntology, options: Neo4jOntologyGeneratorOptions): String =
     JsonUtil.writeEvents(options.format)(Neo4jOntology.codec.write(model, _))
@@ -35,19 +37,19 @@ class Neo4jOntologyGenerator(using sv: SchemaView)
     writeWithWarnings(out, options)
 
   override def serialize(options: Neo4jOntologyGeneratorOptions): String =
-    text(generate().model, options)
+    text(generate(options.specVersion).model, options)
 
   override def writeWithWarnings(
       out: OutputStream,
       options: Neo4jOntologyGeneratorOptions,
   ): Seq[GeneratorWarning] = {
-    val document = generate()
+    val document = generate(options.specVersion)
     JsonUtil.writeEvents(options.format, out)(Neo4jOntology.codec.write(document.model, _))
     document.warnings
   }
 
   override def serializeWithWarnings(options: Neo4jOntologyGeneratorOptions): GeneratedDocument = {
-    val document = generate()
+    val document = generate(options.specVersion)
     GeneratedDocument(text(document.model, options), document.warnings)
   }
 }
@@ -72,7 +74,7 @@ object Neo4jOntologyGenerator {
   }
 }
 
-private final class Neo4jOntologyBuilder(using sv: SchemaView) {
+private final class Neo4jOntologyBuilder(version: Neo4jSpecVersion)(using sv: SchemaView) {
   import Neo4jOntologyGenerator.*
 
   private val warnings = mutable.LinkedHashMap.empty[String, mutable.LinkedHashSet[String]]
@@ -124,6 +126,7 @@ private final class Neo4jOntologyBuilder(using sv: SchemaView) {
     edges.foreach(cv => relationships ++= classRelationships(cv))
     val unwritten = classes.filterNot(c => nodeIds.contains(c.name) || edgeNames(c.name))
     val model = Neo4jOntology(
+      schema = Neo4jOntology.specUrl(version),
       version = sv.root.version.getOrElse("1"),
       id = sv.root.name,
       name = sv.root.title.map(_.plain),
@@ -165,7 +168,7 @@ private final class Neo4jOntologyBuilder(using sv: SchemaView) {
       label = Option.when(implied.isEmpty)(cv.name),
       labels = Option.when(implied.nonEmpty)(Labels(identifier = Some(cv.name), implied = implied)),
       properties = properties(scalars),
-      constraints = uniqueKeys(cv),
+      constraints = uniqueKeys(cv, scalars),
       extensions = LinkmlCustom.extensions(classCustom(cv)),
       description = cv.cls.description.map(_.plain),
       aliases = cv.cls.aliases.map(_.plain),
@@ -180,14 +183,19 @@ private final class Neo4jOntologyBuilder(using sv: SchemaView) {
       case _ => false
     }
 
-  /** `unique_keys` of more than one slot. */
-  private def uniqueKeys(cv: ClassView): Map[String, Constraint] =
+  /** `unique_keys` of more than one slot, of the properties `avs`. */
+  private def uniqueKeys(cv: ClassView, avs: Seq[AttributeView]): Map[String, Constraint] = {
+    val keys = propertyKeys(avs)
     VectorMap.from(
       cv.ancestorsWithSelf.flatMap(_.cls.uniqueKeys).toSeq.distinctBy(_._1).collect {
         case (name, key) if key.uniqueKeySlots.sizeIs > 1 =>
-          name -> Constraint(ConstraintType.UNIQUE, key.uniqueKeySlots.map(_.value))
+          name -> Constraint(
+            ConstraintType.UNIQUE,
+            key.uniqueKeySlots.map(s => keys.getOrElse(s.value, s.value)),
+          )
       },
     )
+  }
 
   private def singleUniqueKey(av: AttributeView): Boolean =
     av.definingClassView.ancestorsWithSelf.exists(
@@ -218,10 +226,31 @@ private final class Neo4jOntologyBuilder(using sv: SchemaView) {
       maximumValue = tv._type.maximumValue.map(_.value.strip),
     )
 
-  private def properties(avs: Seq[AttributeView]): Map[String, Property] =
-    VectorMap.from(avs.map(av => av.slotView.name -> property(av)))
+  /** The key of each property by slot name. In OGS 3.0.0, the key is the name in the database. */
+  private def propertyKeys(avs: Seq[AttributeView]): Map[String, String] = version match {
+    case Neo4jSpecVersion.V1_1_0 => avs.map(av => av.slotView.name -> av.slotView.name).toMap
+    case Neo4jSpecVersion.V3_0_0 =>
+      val names = avs.map(_.slotView.name).toSet
+      val taken = mutable.Set.empty[String]
+      avs.map { av =>
+        val name = av.slotView.name
+        val key = av.slotView.slot.alias match {
+          case Some(alias) if alias != name && (names(alias) || taken(alias)) =>
+            warn("Alias is the name of another property, left out", place(av))
+            name
+          case alias => alias.getOrElse(name)
+        }
+        taken += key
+        name -> key
+      }.toMap
+  }
 
-  private def property(av: AttributeView): Property = {
+  private def properties(avs: Seq[AttributeView]): Map[String, Property] = {
+    val keys = propertyKeys(avs)
+    VectorMap.from(avs.map(av => keys(av.slotView.name) -> property(av, keys(av.slotView.name))))
+  }
+
+  private def property(av: AttributeView, key: String): Property = {
     val slot = av.slotView.slot
     val main = av.rangeAlternatives.headOption.getOrElse(av)
     val (single, range, oneOf) = main match {
@@ -240,14 +269,23 @@ private final class Neo4jOntologyBuilder(using sv: SchemaView) {
       warn("Several types or enums as range, only the first is used", place(av))
     val readBack = Neo4jTypes.linkmlTypes.get(single)
     val identifies = slot.identifier || slot.key
+    val name = version match {
+      case Neo4jSpecVersion.V1_1_0 => slot.alias.getOrElse(key)
+      case Neo4jSpecVersion.V3_0_0 => key
+    }
+    // OGS 3.0.0 has no `LIST<ANY>`
+    val anyList = slot.multivalued && single == "ANY"
+    val listType = version == Neo4jSpecVersion.V1_1_0 || !anyList
     Property(
-      propertyType = Some(if slot.multivalued then Neo4jTypes.list(single) else single),
+      propertyType = Some(if slot.multivalued && listType then Neo4jTypes.list(single) else single),
       mustExist = Option.when(slot.required && !identifies)(true),
       unique = Option.when(!identifies && singleUniqueKey(av))(true),
       key = Option.when(identifies)(true),
       extensions = LinkmlCustom.extensions(
         PropertyCustom(
+          slot = Option.when(slot.name != name)(slot.name),
           range = Option.unless(readBack.contains(range))(range),
+          multivalued = anyList,
           key = slot.key,
           pattern = slot.pattern.filter(_ => oneOf.nonEmpty),
           minimumValue = slot.minimumValue.map(_.value.strip),
@@ -257,7 +295,7 @@ private final class Neo4jOntologyBuilder(using sv: SchemaView) {
           relationalRole = slot.relationalRole.map(RelationshipClass.roleText),
         ),
       ),
-      name = slot.alias,
+      name = Option.when(version == Neo4jSpecVersion.V1_1_0)(slot.alias).flatten,
       description = slot.description.map(_.plain),
       aliases = slot.aliases.map(_.plain),
       reference = reference(av),
@@ -382,7 +420,8 @@ private final class Neo4jOntologyBuilder(using sv: SchemaView) {
         place(av),
       ),
     )
-    val props = properties(ownProperties.filter(isScalar))
+    val scalars = ownProperties.filter(isScalar)
+    val props = properties(scalars)
     val custom = RelationshipCustom(
       className = Some(cv.name),
       subject = shape.subject.map(_.slotView.name),
@@ -416,7 +455,7 @@ private final class Neo4jOntologyBuilder(using sv: SchemaView) {
         from = holderSlot.fold(end(from))(s => withCounts(end(from), counts(s))),
         to = end(to),
         properties = props,
-        constraints = uniqueKeys(cv),
+        constraints = uniqueKeys(cv, scalars),
         extensions = LinkmlCustom.extensions(
           custom.copy(
             value = value,

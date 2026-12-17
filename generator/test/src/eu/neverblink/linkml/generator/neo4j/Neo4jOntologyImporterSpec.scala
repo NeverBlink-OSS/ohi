@@ -1,6 +1,6 @@
 package eu.neverblink.linkml.generator.neo4j
 
-import eu.neverblink.linkml.generator.options.Neo4jOntologyGeneratorOptions
+import eu.neverblink.linkml.generator.options.{Neo4jOntologyGeneratorOptions, Neo4jSpecVersion}
 import eu.neverblink.linkml.metamodel.{RelationalRoleEnum, SchemaDefinition}
 import eu.neverblink.linkml.runtime.{Reference, SchemaConversionException}
 import eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}
@@ -166,6 +166,70 @@ class Neo4jOntologyImporterSpec extends AnyWordSpec, Matchers {
     }
   }
 
+  "models of other versions" should {
+    "use the name of a property as the slot name, up to OGS 1.2.0" in {
+      val schema = importOf(model("""
+        |nodes:
+        |  person:
+        |    label: Person
+        |    properties:
+        |      p0: {type: STRING, name: email}
+        |      p1: {type: STRING, name: phone}
+        |    constraints:
+        |      contact: {type: UNIQUE, properties: [p0, p1]}
+        |"""))
+      val person = schema.classes("Person")
+      person.attributes.keySet shouldBe Set("email", "phone")
+      person.attributes("email").alias shouldBe None
+      person.uniqueKeys("contact").uniqueKeySlots shouldBe Seq(
+        Reference("email"),
+        Reference("phone"),
+      )
+    }
+
+    "read LIST<ANY> as ANY, like OGS 3.0.0 does" in {
+      val schema = importOf(model("""
+        |nodes:
+        |  thing:
+        |    label: Thing
+        |    properties:
+        |      value: {type: LIST<ANY>}
+        |"""))
+      val value = schema.classes("Thing").attributes("value")
+      value.range shouldBe Some(Reference("Any"))
+      value.multivalued shouldBe false
+    }
+
+    "read LIST<UUID> from OGS 3.0.0 as a list of strings" in {
+      val schema = importOf(model("""
+        |nodes:
+        |  thing:
+        |    label: Thing
+        |    properties:
+        |      ids: {type: LIST<UUID>}
+        |"""))
+      val ids = schema.classes("Thing").attributes("ids")
+      ids.range shouldBe Some(Reference("string"))
+      ids.multivalued shouldBe true
+    }
+
+    "warn about tools, added in OGS 2.0.0" in {
+      val tool =
+        "{type: CANONICAL_READ_QUERY, name: All, description: All, query: MATCH (n) RETURN n}"
+      warningsOf(model(s"""
+        |nodes:
+        |  thing:
+        |    label: Thing
+        |    extensions:
+        |      tools:
+        |        all: $tool
+        |extensions:
+        |  tools:
+        |    all: $tool
+        |""")) shouldBe Seq("Extension, which is not read (2): test: tools; thing: tools")
+    }
+  }
+
   "warnings" should {
     "say what the importer leaves out" in {
       val warnings = warningsOf(model("""
@@ -267,7 +331,7 @@ object Neo4jOntologyImporterSpec {
       |""".stripMargin
 
   def model(body: String): String =
-    s"""schema: ${Neo4jOntology.specUrl}
+    s"""schema: ${Neo4jOntology.specUrl(Neo4jSpecVersion.V1_1_0)}
        |version: "1"
        |id: test
        |${body.stripMargin.stripPrefix("\n")}""".stripMargin

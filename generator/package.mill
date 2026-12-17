@@ -48,7 +48,7 @@ object `package` extends Module, NativeOptional {
         mvn"org.sangria-graphql::sangria:4.2.20",
         mvn"org.scala-lang::scala3-compiler:${v.scala}",
         mvn"io.github.edadma::markdown:${v.markdown}",
-        mvn"org.neo4j.spec.graph:ontology-graph-spec-java:0.14.4",
+        mvn"org.neo4j.spec.graph:ontology-graph-spec-java:3.0.1",
       )
 
       /** Fetch the linkml-benchmark-schemas datasets: the LinkML schemas in `benchmark_data` that
@@ -189,8 +189,8 @@ object `package` extends Module, NativeOptional {
         PathRef(Task.dest, quick = true)
       }
 
-      /** Tag `release/v0.14.2`, same as the library in [[mvnDeps]]. */
-      def neo4jSpecCommit = "e024e2d015b9c1e014f44f9b82dd8d89853bf0a5"
+      /** Tag `release/v3.0.1`, same as the library in [[mvnDeps]]. OGS 3.0.0. */
+      def neo4jSpecCommit = "f745e085e31dd786c14a93255a2c7b60adfe8a48"
 
       /** neo4j/ontology-graph-spec, for `Neo4jOntologyIntegrationSpec`. */
       def neo4jSpecRepo = Task(persistent = true) {

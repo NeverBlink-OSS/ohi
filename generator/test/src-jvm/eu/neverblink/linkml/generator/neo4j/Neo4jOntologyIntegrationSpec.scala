@@ -2,7 +2,11 @@ package eu.neverblink.linkml.generator.neo4j
 
 import com.networknt.schema.dialect.Dialects
 import com.networknt.schema.{InputFormat, Schema, SchemaRegistry}
-import eu.neverblink.linkml.generator.options.{JsonOutputFormat, Neo4jOntologyGeneratorOptions}
+import eu.neverblink.linkml.generator.options.{
+  JsonOutputFormat,
+  Neo4jOntologyGeneratorOptions,
+  Neo4jSpecVersion,
+}
 import eu.neverblink.linkml.generator.owl.OwlCorpusSpec
 import eu.neverblink.linkml.runtime.SchemaConversionException
 import eu.neverblink.linkml.schemaview.*
@@ -15,7 +19,9 @@ import java.nio.charset.StandardCharsets.UTF_8
 
 import scala.jdk.CollectionConverters.*
 
-/** Checks against the specification's JSON Schema, upstream library and conformance cases. */
+/** Checks against the specification's JSON Schemas, upstream library and conformance cases. The OGS
+  * 1.1.0 schema is vendored under `generator/test/resources/neo4j`.
+  */
 class Neo4jOntologyIntegrationSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
   import Neo4jOntologyIntegrationSpec.*
 
@@ -27,47 +33,57 @@ class Neo4jOntologyIntegrationSpec extends AnyWordSpec, Matchers, ModelCatalogue
     for entry <- ModelCatalogue.all :+ ModelCatalogue.kitchenSink do
       s"generate a model for '${entry.name}'" when {
         lazy val generator = Neo4jOntologyGenerator(using entry.model)
-        lazy val yaml = generator.serialize(Neo4jOntologyGeneratorOptions())
-        lazy val json =
-          generator.serialize(Neo4jOntologyGeneratorOptions(format = JsonOutputFormat.Json))
-        lazy val reimported = SchemaIssues.orThrow(
-          SchemaView.loadSchemaViewFromString(Neo4jOntologyImporter().serializeFromString(yaml)),
-        )
 
-        "the YAML output validates against the specification's JSON Schema" in {
-          validate(yaml, InputFormat.YAML) shouldBe empty
-        }
-
-        "the JSON output validates against the specification's JSON Schema" in {
-          validate(json, InputFormat.JSON) shouldBe empty
-        }
-
-        "the upstream library finds no problem with the output" in {
-          Neo4jModels.coreIssues(yaml) shouldBe empty
-        }
-
-        "the output comes back as a schema without new problems" in {
-          processSkip(entry.name, "reimport")
-          val before = entry.model.validationProblems.map(_.getClass).toSet
-          reimported.validationProblems.filterNot(p => before(p.getClass)) shouldBe empty
-        }
-
-        "a second trip through LinkML changes nothing" in {
-          processSkip(entry.name, "second-trip")
-          val twice =
-            Neo4jOntologyGenerator(using reimported).serialize(Neo4jOntologyGeneratorOptions())
-          Neo4jModels.longhand(twice) shouldBe Neo4jModels.longhand(yaml)
-        }
-
-        "the output comes back as the classes and slots it was written from" in {
-          processSkip(entry.name, "schema")
-          val warned = generator.generate().warnings.flatMap(_.places).toSet
-          val problems = OwlCorpusSpec.differences(
-            "schema",
-            schemaShape(entry.model, warned),
-            schemaShape(reimported, warned),
+        for version <- versions do {
+          val ogs = ogsName(version)
+          val options = Neo4jOntologyGeneratorOptions(specVersion = version)
+          lazy val yaml = generator.serialize(options)
+          lazy val json = generator.serialize(options.copy(format = JsonOutputFormat.Json))
+          lazy val reimported = SchemaIssues.orThrow(
+            SchemaView.loadSchemaViewFromString(Neo4jOntologyImporter().serializeFromString(yaml)),
           )
-          if problems.nonEmpty then fail(problems.take(10).mkString("\n"))
+
+          s"the YAML output validates against the JSON Schema of $ogs" in {
+            validate(yaml, InputFormat.YAML, version) shouldBe empty
+          }
+
+          s"the JSON output validates against the JSON Schema of $ogs" in {
+            validate(json, InputFormat.JSON, version) shouldBe empty
+          }
+
+          s"the upstream library finds no problem with the $ogs output" in {
+            Neo4jModels.coreIssues(yaml) shouldBe empty
+          }
+
+          s"the $ogs output comes back as a schema without new problems" in {
+            processSkip(entry.name, "reimport")
+            val before = entry.model.validationProblems.map(_.getClass).toSet
+            reimported.validationProblems.filterNot(p => before(p.getClass)) shouldBe empty
+          }
+
+          s"a second trip through LinkML changes nothing in the $ogs output" in {
+            processSkip(entry.name, "second-trip")
+            val twice = Neo4jOntologyGenerator(using reimported).serialize(options)
+            Neo4jModels.longhand(twice) shouldBe Neo4jModels.longhand(yaml)
+          }
+
+          s"the $ogs output comes back as the classes and slots it was written from" in {
+            processSkip(entry.name, "schema")
+            val warned = generator.generate(version).warnings.flatMap(_.places).toSet
+            val problems = OwlCorpusSpec.differences(
+              "schema",
+              schemaShape(entry.model, warned),
+              schemaShape(reimported, warned),
+            )
+            if problems.nonEmpty then fail(problems.take(10).mkString("\n"))
+          }
+        }
+
+        "the OGS 1.1.0 and 3.0.0 outputs come back as the same schema" in {
+          def imported(version: Neo4jSpecVersion) = Neo4jOntologyImporter().serializeFromString(
+            generator.serialize(Neo4jOntologyGeneratorOptions(specVersion = version)),
+          )
+          imported(Neo4jSpecVersion.V3_0_0) shouldBe imported(Neo4jSpecVersion.V1_1_0)
         }
       }
   }
@@ -83,7 +99,7 @@ class Neo4jOntologyIntegrationSpec extends AnyWordSpec, Matchers, ModelCatalogue
             }
         }
 
-        "come back as the same model" in {
+        "come back as the same model, in either version" in {
           val original = os.read(c / "model.yaml")
           val schema = SchemaIssues.orThrow(
             SchemaView.loadSchemaViewFromString(
@@ -92,10 +108,12 @@ class Neo4jOntologyIntegrationSpec extends AnyWordSpec, Matchers, ModelCatalogue
           )
           val warnings = Neo4jOntologyImporter()
             .importWithWarnings(ByteArrayInputStream(original.getBytes(UTF_8))).report.warnings
-          val back = Neo4jOntologyGenerator(using schema).serialize(Neo4jOntologyGeneratorOptions())
-          val (before, after) = Neo4jModels.compared(original, back, warnings)
-          val problems = OwlCorpusSpec.differences("model", before, after)
-          if problems.nonEmpty then fail(problems.take(10).mkString("\n"))
+          for version <- versions do
+            val back = Neo4jOntologyGenerator(using schema)
+              .serialize(Neo4jOntologyGeneratorOptions(specVersion = version))
+            val (before, after) = Neo4jModels.compared(original, back, warnings)
+            val problems = OwlCorpusSpec.differences(s"model in ${ogsName(version)}", before, after)
+            if problems.nonEmpty then fail(problems.take(10).mkString("\n"))
         }
       }
 
@@ -112,7 +130,9 @@ class Neo4jOntologyIntegrationSpec extends AnyWordSpec, Matchers, ModelCatalogue
 
 object Neo4jOntologyIntegrationSpec {
 
-  /** The neo4j/ontology-graph-spec checkout, set by Mill to `generator.jvm.test.neo4jSpecRepo`. */
+  /** The neo4j/ontology-graph-spec checkout at OGS 3.0.0, set by Mill to
+    * `generator.jvm.test.neo4jSpecRepo`.
+    */
   private lazy val specRepo: os.Path =
     Option(System.getenv("LINKML_NEO4J_SPEC_REPO")).filter(_.nonEmpty).map(os.Path(_, os.pwd))
       .filter(os.exists).getOrElse(
@@ -122,12 +142,35 @@ object Neo4jOntologyIntegrationSpec {
         ),
       )
 
-  private lazy val schema: Schema =
+  private lazy val schema1: Schema = {
+    val url = Option(getClass.getResource("/neo4j/ontology-graph-spec-1.1.0.schema.json"))
+      .getOrElse(sys.error("The vendored OGS 1.1.0 schema is not on the test classpath"))
+    SchemaRegistry.withDialect(Dialects.getDraft202012)
+      .getSchema(os.read(os.Path(java.nio.file.Paths.get(url.toURI))))
+  }
+
+  private lazy val schema3: Schema =
     SchemaRegistry.withDialect(Dialects.getDraft202012)
       .getSchema(os.read(specRepo / "ontology-graph-spec.schema.json"))
 
-  def validate(document: String, format: InputFormat): Set[String] =
+  val versions: Seq[Neo4jSpecVersion] = Seq(Neo4jSpecVersion.V1_1_0, Neo4jSpecVersion.V3_0_0)
+
+  def ogsName(version: Neo4jSpecVersion): String = version match {
+    case Neo4jSpecVersion.V1_1_0 => "OGS 1.1.0"
+    case Neo4jSpecVersion.V3_0_0 => "OGS 3.0.0"
+  }
+
+  def validate(
+      document: String,
+      format: InputFormat,
+      version: Neo4jSpecVersion,
+  ): Set[String] = {
+    val schema = version match {
+      case Neo4jSpecVersion.V1_1_0 => schema1
+      case Neo4jSpecVersion.V3_0_0 => schema3
+    }
     schema.validate(document, format).asScala.map(_.toString).toSet
+  }
 
   /** Conformance case folders. Listed at class init, so empty without a checkout. */
   private def casesIn(dir: os.SubPath): Seq[os.Path] =

@@ -204,12 +204,13 @@ mod examples {
     fn neo4j_ontology() -> Result<(), Box<dyn std::error::Error>> {
         in_examples();
         use ohi_linkml::{
-            load_file, JsonOutputFormat, Neo4jOntologyGeneratorOptions,
+            load_file, JsonOutputFormat, Neo4jOntologyGeneratorOptions, Neo4jSpecVersion,
         };
 
         let schema = load_file("prov-o.linkml.yaml", &Default::default())?;
         let output = schema.neo4j_ontology(&Neo4jOntologyGeneratorOptions {
             format: JsonOutputFormat::Json,
+            spec_version: Neo4jSpecVersion::V1_1_0,
         })?;
         assert!(!output.is_empty());
         Ok(())

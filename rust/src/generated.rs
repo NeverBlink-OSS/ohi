@@ -25,6 +25,7 @@ pub use crate::options::JsonSchemaGeneratorOptions;
 pub use crate::options::LinkMlGeneratorOptions;
 pub use crate::options::Neo4jOntologyGeneratorOptions;
 pub use crate::options::Neo4jOntologyImporterOptions;
+pub use crate::options::Neo4jSpecVersion;
 pub use crate::options::OkfGeneratorOptions;
 pub use crate::options::OssieGeneratorOptions;
 pub use crate::options::OssieImporterOptions;

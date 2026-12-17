@@ -63,6 +63,14 @@ object EnumParsers {
     ),
   )
 
+  given ArgParser[Neo4jSpecVersion] = parser(
+    "neo4j spec version",
+    Seq(
+      Neo4jSpecVersion.V1_1_0 -> Seq("v1_1_0"),
+      Neo4jSpecVersion.V3_0_0 -> Seq("v3_0_0"),
+    ),
+  )
+
   given ArgParser[OssieVersion] = parser(
     "ossie version",
     Seq(
