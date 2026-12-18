@@ -53,10 +53,8 @@ import scala.util.control.NonFatal
   * other styles. In short:
   *   - Classes become classes. One named parent becomes `is_a`, preferring one in the class's own
   *     namespace. The rest become `mixins`.
-  *   - Object and data properties become top-level slots. `rdfs:domain` adds the slot to a class,
-  *     and `rdfs:range` sets its range. Without them, `schema:domainIncludes` and
-  *     `schema:rangeIncludes` do the same. Restrictions add the slot too and narrow it with
-  *     `slot_usage`.
+  *   - Object and data properties become top-level slots. `rdfs:domain` adds the slot to a class.
+  *     Restrictions add it too and narrow it with `slot_usage`.
   *   - A class defined by `owl:oneOf`, or made of individuals, becomes an enum.
   *   - Datatypes become types, and datatype restrictions become their constraints.
   *   - Annotations become documentation metaslots, see [[config.OwlImportConfigs.defaultMetadata]].
@@ -1195,7 +1193,7 @@ object OwlImporter {
     }
 
     /** The range from `schema:rangeIncludes`, read like a union in `rdfs:range`, or `null`. The
-      * annotation stays, so the generated OWL keeps it.
+      * generated OWL has the annotation too.
       */
     private def includedRange(p: String): SlotRange = {
       val alternatives = included(p, rangeIncludes).map { iri =>

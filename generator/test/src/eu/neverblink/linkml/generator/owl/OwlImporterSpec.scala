@@ -381,7 +381,7 @@ class OwlImporterSpec extends AnyWordSpec, Matchers, OwlFixtures {
       s.classes("B").slots shouldBe Seq(Reference("p"))
     }
 
-    "give way to rdfs:domain" in {
+    "be ignored when there is an rdfs:domain" in {
       val s = importing(
         """@prefix schema: <http://schema.org/> .
           |:A a owl:Class .
@@ -431,7 +431,7 @@ class OwlImporterSpec extends AnyWordSpec, Matchers, OwlFixtures {
       s.slotDefinitions("p").range shouldBe Some(Reference("datetime"))
     }
 
-    "replace an rdfs:range that says nothing" in {
+    "replace an rdfs:range of rdfs:Resource" in {
       val s = importing(
         """@prefix schema: <http://schema.org/> .
           |:A a owl:Class .
@@ -459,7 +459,7 @@ class OwlImporterSpec extends AnyWordSpec, Matchers, OwlFixtures {
       s.slotDefinitions("p").anyOf shouldBe empty
     }
 
-    "give way to rdfs:range" in {
+    "be ignored when there is an rdfs:range" in {
       val s = importing(
         """@prefix schema: <http://schema.org/> .
           |:A a owl:Class .
