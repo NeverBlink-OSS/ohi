@@ -131,7 +131,7 @@ object OwlRdfSpec {
     imports = Seq("http://example.com/other"),
     annotations = Seq(
       Annotation.text("http://purl.org/dc/terms/title", "Example"),
-      Annotation.text(Rdfs.label.value, "Exemple", Some("fr")),
+      Annotation.text(Rdfs.label.value, "Exemple", Some("fr")), // codespell:ignore exemple
     ),
     prefixes = Seq("ex" -> ns),
   )
