@@ -12,6 +12,7 @@ import eu.neverblink.linkml.schemaview.{
 import eu.neverblink.linkml.rdf.RdfParseException
 import eu.neverblink.linkml.runtime.FastUtils.*
 import eu.neverblink.linkml.runtime.SchemaConversionException
+import eu.neverblink.linkml.validation.SchemaFatal
 
 import java.io.{ByteArrayOutputStream, OutputStream, PrintStream}
 import java.nio.file.{FileAlreadyExistsException, Files}
@@ -77,16 +78,12 @@ abstract class BaseCommand[T: {Parser, Help}] extends Command[T] {
     } { inputName =>
       SchemaView.loadSchemaViewFromUri(inputName, importer(importMapFile)) match {
         case Right(sv) => sv
-        case Left(problems) =>
-          val formatted = SchemaIssues.format(
-            problems.map(_.infer()),
-            maxProblems = 5,
-            verbose = true,
-            showLevel = false,
-          )
-          err("Cannot load schema: " + formatted)
+        case Left(problems) => err("Cannot load schema: " + formatProblems(problems))
       }
     }
+
+  protected final def formatProblems(problems: Seq[SchemaFatal]): String =
+    SchemaIssues.format(problems.map(_.infer()), maxProblems = 5, verbose = true, showLevel = false)
 
   /** Write to `file`, or to the command's stdout when there is none.
     *
