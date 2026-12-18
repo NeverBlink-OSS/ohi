@@ -2553,6 +2553,48 @@
       "classes": []
     }
   ],
+  "chain": {
+    "importer": "from_owl",
+    "generator": "shacl",
+    "snippets": [
+      {
+        "sdk": "Cli",
+        "label": "CLI",
+        "lang": "shell",
+        "code": "ohi get w3c/prov-o --format owl-turtle\nohi linkml from owl --schema-id https://example.org/prov prov-o.ttl \\\n  to shacl --open -o prov-o.shacl.ttl"
+      },
+      {
+        "sdk": "Python",
+        "label": "Python",
+        "lang": "python",
+        "code": "from pathlib import Path\n\nimport ohi_linkml\n\nwith ohi_linkml.load_owl(\n    Path(\"prov-o.ttl\").read_text(),\n    schema_id=\"https://example.org/prov\",\n) as schema:\n    output = schema.shacl(open=True)"
+      },
+      {
+        "sdk": "JavaScript",
+        "label": "JavaScript",
+        "lang": "js",
+        "code": "import { readFileSync } from \"node:fs\";\nimport { LinkML } from \"@neverblink/linkml\";\n\nconst { view, report } = LinkML.loadFromOwl(\n  readFileSync(\"prov-o.ttl\", \"utf8\"),\n  { schema_id: \"https://example.org/prov\" },\n);\nif (!view) throw new Error(JSON.stringify(report));\nconst output = view.shacl({ open: true });"
+      },
+      {
+        "sdk": "Rust",
+        "label": "Rust",
+        "lang": "rust",
+        "code": "use ohi_linkml::{load_owl, OwlImporterOptions, ShaclGeneratorOptions};\n\nlet document = std::fs::read_to_string(\"prov-o.ttl\")?;\nlet schema = load_owl(&document, &OwlImporterOptions {\n    schema_id: Some(\"https://example.org/prov\".to_owned()),\n    ..Default::default()\n})?;\nlet output = schema.shacl(&ShaclGeneratorOptions {\n    open: true,\n    ..Default::default()\n})?;"
+      },
+      {
+        "sdk": "C",
+        "label": "C",
+        "lang": "c",
+        "code": "#include <stddef.h>\n#include \"ohi_linkml.h\"\n\n/* document is the text of prov-o.ttl. */\nchar *not_imported = NULL, *report = NULL, *error = NULL;\nlong long schema = linkml_load_owl(\n    document,\n    \"{\\\"schema_id\\\": \\\"https://example.org/prov\\\"}\",\n    &not_imported,\n    &report,\n    &error\n);\nchar *output = linkml_shacl(schema, \"{\\\"open\\\": true}\", &error);\nlinkml_free(output);\nlinkml_free(not_imported);\nlinkml_free(report);\nlinkml_free(error);\nlinkml_close(schema);"
+      },
+      {
+        "sdk": "Scala",
+        "label": "Scala",
+        "lang": "scala",
+        "code": "import eu.neverblink.linkml.generator.options.*\nimport eu.neverblink.linkml.generator.owl.OwlImporter\nimport eu.neverblink.linkml.generator.shacl.ShaclGenerator\nimport eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}\n\nimport java.nio.file.{Files, Path}\n\nval options = OwlImporterOptions(schemaId = Some(\"https://example.org/prov\"))\nval importer = OwlImporter()\nval schema = importer.importSchemaFromString(\n  Files.readString(Path.of(\"prov-o.ttl\")),\n  options,\n)\ngiven SchemaView = SchemaIssues.orThrow(importer.load(schema, options))\nval output = ShaclGenerator().serialize(\n  ShaclGeneratorOptions(open = true),\n)"
+      }
+    ]
+  },
   "classes": {
     "OwlImportConfig": {
       "description": "Settings for the OWL importer.",

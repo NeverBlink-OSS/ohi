@@ -253,7 +253,8 @@ To import and generate in one command, add `to <generator>` after the input file
 ohi linkml from owl ontology.ttl --schema-id https://example.org/s to shacl -o shapes.ttl
 ```
 
-`-o` is short for `--to`.
+`-o` is short for `--to`. See [Chaining converters](https://linkml.ohi.dev/docs/chaining/) for what
+to check in the result.
 
 ## version
 
