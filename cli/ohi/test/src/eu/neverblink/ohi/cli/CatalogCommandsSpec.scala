@@ -1019,18 +1019,18 @@ class CatalogCommandsSpec extends AnyWordSpec, Matchers {
       }
     }
 
-    "summarize a single download and verification while preserving delivery JSON and exact bytes" in {
+    "print the file's path, and keep the delivery JSON and exact bytes" in {
       withDirectory { cwd =>
         withAcquisition() { (base, requests) =>
           val args = Seq(base + hub + "original", "--to", "restored")
           val first = runReference(cwd, base, "ConfiguredGet", args*)
-          first shouldBe (("Downloaded 1 ontology file to restored/.\n", "", 0))
+          first shouldBe (("Downloaded restored/example/z/2.0/z.owl.ttl\n", "", 0))
           os.read.bytes(
             cwd / "restored" / "example" / "z" / "2.0" / "z.owl.ttl",
           ).toSeq shouldBe binary.toSeq
           requests.clear()
           val repeated = runReference(cwd, base, "ConfiguredGet", args*)
-          repeated shouldBe (("Verified 1 existing ontology file in restored/.\n", "", 0))
+          repeated shouldBe (("Verified existing file restored/example/z/2.0/z.owl.ttl\n", "", 0))
           requests.asScala.toSeq shouldBe Seq(hub)
           requests.clear()
           val (out, err, code) = runReference(cwd, base, "ConfiguredGet", (args :+ "--json")*)
