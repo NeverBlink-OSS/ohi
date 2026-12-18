@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Installs the ohi CLI, or the linkml-scala CLI, from GitHub Releases.
+# Installs the ohi CLI, or the deprecated linkml-scala CLI, from GitHub Releases.
 #
 # Source it, so that the install directory lands on the PATH of the current shell:
 #
@@ -14,12 +14,13 @@
 # On Windows this needs a bash: Git Bash, MSYS2, Cygwin or WSL. For PowerShell, use
 # https://ohi.dev/install.ps1 instead.
 #
-# Select linkml-scala through the environment in either form:
+# linkml-scala is deprecated and will be removed in 0.20. `ohi linkml` runs the same commands.
+# Until then, select it through the environment in either form:
 #
 #   LINKML_SCALA_TOOL=linkml-scala . <(curl -sSfL https://ohi.dev/install.sh)
 #
 # Environment variables:
-#   LINKML_SCALA_TOOL              CLI to install: ohi (default) or linkml-scala.
+#   LINKML_SCALA_TOOL              CLI to install: ohi (default) or linkml-scala (deprecated).
 #   LINKML_SCALA_VERSION           Release tag to install, e.g. v0.12.0 (default: latest).
 #   LINKML_SCALA_INSTALL_DIR       Where to put the binary (default: $HOME/.local/bin).
 #   LINKML_SCALA_REQUIRE_CHECKSUM  Set to 1 to abort if the release publishes no SHA256SUMS.
@@ -52,7 +53,10 @@ _linkml_scala_install() {
   local latest_url expected actual attestation signer_repo profile path_line answer
 
   case "$name" in
-    ohi | linkml-scala) ;;
+    ohi) ;;
+    linkml-scala)
+      echo "Warning: linkml-scala is deprecated and will be removed in 0.20. Use 'ohi linkml' instead." >&2
+      ;;
     *)
       echo "Error: LINKML_SCALA_TOOL must be ohi or linkml-scala, not '$name'." >&2
       return 1

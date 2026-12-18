@@ -286,7 +286,7 @@ def load_file(
 ) -> Schema:
     """Load a schema from the file system, reading its ``imports`` from disk too.
 
-    Imports resolve exactly as they do for the ``linkml-scala`` CLI: relative ones against the
+    Imports resolve exactly as they do for ``ohi linkml``: relative ones against the
     importing schema's directory, and ``linkml:`` ones against the metamodel built into the library.
 
     :param path: path to the schema file.

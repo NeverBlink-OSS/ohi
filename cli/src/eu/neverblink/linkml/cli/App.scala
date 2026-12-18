@@ -5,10 +5,31 @@ import caseapp.core.commandparser.RuntimeCommandParser
 
 import java.io.PrintStream
 
-/** The launcher entry point.
+/** The entry point of `linkml-scala`, which is deprecated. `ohi linkml` runs the same commands.
   */
 object Main {
-  def main(args: Array[String]): Unit = App().main(args)
+  def main(args: Array[String]): Unit = {
+    System.err.println(deprecation(args.toSeq))
+    App().main(args)
+  }
+
+  /** The warning printed before every command, with the `ohi` command to run instead. */
+  private[cli] def deprecation(args: Seq[String]): String = {
+    val instead = args match {
+      case Seq() | Seq("--help" | "-h" | "-help" | "--usage") => Seq("ohi", "linkml")
+      case ("version" | "v" | "--version") +: rest => "ohi" +: "version" +: rest
+      case "generate" +: rest => Seq("ohi", "linkml", "to") ++ rest
+      case _ => Seq("ohi", "linkml") ++ args
+    }
+    "linkml-scala is deprecated and will be removed in 0.20. Run this instead:\n" +
+      s"  ${instead.map(quote).mkString(" ")}\n" +
+      "Install ohi: https://ohi.dev/docs/getting-started/install/"
+  }
+
+  /** `arg` as typed in a shell, quoted if it needs to be. */
+  private def quote(arg: String): String =
+    if arg.nonEmpty && arg.forall(c => c.isLetterOrDigit || "-_./:=@%+,".contains(c)) then arg
+    else "'" + arg.replace("'", "'\\''") + "'"
 }
 
 class App protected[cli] (
