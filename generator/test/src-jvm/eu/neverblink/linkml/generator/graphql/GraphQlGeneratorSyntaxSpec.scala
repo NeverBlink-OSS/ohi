@@ -439,6 +439,29 @@ class GraphQlGeneratorSyntaxSpec extends AnyWordSpec, Matchers, ModelCatalogueSp
         }
     }
 
+    "keep a description with triple quotes inside its block string" in {
+      val text = "Ends here: \"\"\" type Injected { a: Int } \"\"\" and goes on \\ with a backslash"
+      val sv = schema(
+        s"""classes:
+           |  Thing:
+           |    description: '$text'
+           |    attributes:
+           |      name:
+           |        description: '$text'
+           |""".stripMargin,
+      )
+      val doc =
+        QueryParser.parse(dummyQuery + GraphQlGenerator(using sv).serialize(), ParserConfig()).get
+      val thing = doc.definitions.collectFirst {
+        case o: ast.ObjectTypeDefinition if o.name == "Thing" => o
+      }.get
+      doc.definitions.collect { case o: ast.ObjectTypeDefinition =>
+        o.name
+      } should not contain "Injected"
+      thing.description.map(_.value) shouldBe Some(text)
+      thing.fields.find(_.name == "name").flatMap(_.description).map(_.value) shouldBe Some(text)
+    }
+
     "generate the metamodel" in {
       val sv = SchemaIssues.orThrow(SchemaView.loadSchemaViewFromUri("linkml:meta"))
       val schema = {

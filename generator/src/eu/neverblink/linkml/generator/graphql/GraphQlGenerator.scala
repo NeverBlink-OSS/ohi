@@ -262,10 +262,11 @@ object GraphQlGenerator extends GraphQlRenamer {
 
 /** ADT for different kinds of GraphQL definitions (type/interface/enum/scalar) */
 trait GraphQlElement(using GraphQlGeneratorOptions) extends Printable:
-  /** Process an optional description into a proper graphql description
+  /** `in` as a block string. `\"""` is the one escape in a block string, so `"""` in the text would
+    * end it early.
     */
   final def wrapDescription(in: Option[String]): String = {
-    in.map("\"\"\"\n" + _ + "\n\"\"\"").getOrElse("")
+    in.map(text => "\"\"\"\n" + text.replace("\"\"\"", "\\\"\"\"") + "\n\"\"\"").getOrElse("")
   }
 
   final def descriptionFor(commonMetadata: CommonMetadata): String =
