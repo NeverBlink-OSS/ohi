@@ -26,6 +26,9 @@ import scala.collection.mutable
 /** Reads a [[https://neo4j.com/docs/ontology-graph-spec/ Neo4j Ontology Graph Specification]] model
   * and produces a LinkML schema.
   *
+  * Reads models of OGS 1.0.0 to 3.0.0. Reads older models the same way the specification upgrades
+  * them to 3.0.0: a property's `name` is its key, and `LIST<ANY>` is `ANY`.
+  *
   * Anything LinkML can't express is listed in [[SchemaImporter.Result.warnings]].
   */
 class Neo4jOntologyImporter extends SchemaImporter[Neo4jOntologyImporterOptions] {
@@ -118,6 +121,7 @@ private final class Neo4jOntologyConversion(
         warn(ExtensionNotRead(graphElement = model.id, extension = "data_source_tables"))
       if e.dataSourceMappings.isDefined then
         warn(ExtensionNotRead(graphElement = model.id, extension = "data_source_mappings"))
+      if e.tools.isDefined then warn(ExtensionNotRead(graphElement = model.id, extension = "tools"))
     }
     model.nodes.foreach((id, n) => node(id, n))
     modelCustom.classes.foreach((name, c) => declare(name, c))
@@ -209,6 +213,7 @@ private final class Neo4jOntologyConversion(
         warn(ExtensionNotRead(graphElement = element, extension = "indexes"))
       if e.display.isDefined then
         warn(ExtensionNotRead(graphElement = element, extension = "display"))
+      if e.tools.isDefined then warn(ExtensionNotRead(graphElement = element, extension = "tools"))
     }
 
   private final case class Read(slots: Seq[SlotDefinition], uniqueKeys: Map[String, UniqueKey])
@@ -224,7 +229,8 @@ private final class Neo4jOntologyConversion(
     )
     val keys = mutable.LinkedHashMap.empty[String, UniqueKey]
     def unique(name: String, ids: Seq[String]) =
-      keys(name) = UniqueKey(uniqueKeyName = name, uniqueKeySlots = ids.map(Reference.apply))
+      keys(name) =
+        UniqueKey(uniqueKeyName = name, uniqueKeySlots = ids.map(i => Reference(read(i).name)))
     // Same ids as the upstream library gives the expanded shorthand
     val shorthand = props.toSeq.flatMap { (id, p) =>
       val suffix = s"${element}_${p.name.getOrElse(id)}"
@@ -266,8 +272,13 @@ private final class Neo4jOntologyConversion(
   private def property(owner: String, element: String, id: String, p: Property): SlotDefinition = {
     extensionsOf(element, p.extensions)
     val custom = LinkmlCustom.readFrom[PropertyCustom](p.extensions).getOrElse(PropertyCustom())
+    // Up to OGS 1.2.0, `name` is the name in the database
+    val dbName = p.name.filter(_.trim.nonEmpty).getOrElse(id)
+    val name = custom.slot.getOrElse(dbName)
     val neo4j = p.propertyType.getOrElse("ANY")
     val listOf = Neo4jTypes.element(neo4j)
+    // Like OGS 3.0.0, read `LIST<ANY>` as `ANY`
+    val list = listOf.exists(_ != "ANY") || custom.multivalued
     val (base, exact) = Neo4jTypes.linkmlType(listOf.getOrElse(neo4j))
     if !exact then warn(InexactPropertyType(graphElement = element, datatype = neo4j))
     val values = p.oneOf.nonEmpty && base == "string"
@@ -275,15 +286,15 @@ private final class Neo4jOntologyConversion(
       warn(NonStringValues(graphElement = element, datatype = neo4j))
     val range =
       if values then {
-        val name = custom.range.getOrElse(pascal(s"${owner}_$id"))
+        val enumName = custom.range.getOrElse(pascal(s"${owner}_$name"))
         enums.getOrElseUpdate(
-          name,
+          enumName,
           EnumDefinition(
-            name = name,
+            name = enumName,
             permissibleValues = VectorMap.from(p.oneOf.map(v => v -> PermissibleValue(text = v))),
           ),
         )
-        name
+        enumName
       } else
         custom.range.fold(base) { r =>
           if modelCustom.enums.contains(r) then enums.getOrElseUpdate(r, EnumDefinition(name = r))
@@ -292,10 +303,10 @@ private final class Neo4jOntologyConversion(
         }
     if range == anyClass then usesAny = true
     SlotDefinition(
-      name = id,
-      alias = p.name.filter(_ != id),
+      name = name,
+      alias = Option.when(dbName != name)(dbName),
       range = Some(Reference(range)),
-      multivalued = listOf.isDefined,
+      multivalued = list,
       required = p.mustExist.contains(true),
       pattern = p.pattern.orElse(custom.pattern),
       minimumValue = custom.minimumValue.map(LinkmlAny.apply),

@@ -100,7 +100,8 @@ object LinkMlCGenerators {
 
   /** Generate a Neo4j Ontology Graph Specification model, serialized as YAML or JSON. Classes
     * become nodes, slots become properties and relationships, and classes with
-    * `represents_relationship` become relationships with properties. Options: `format`.
+    * `represents_relationship` become relationships with properties. Options: `format`,
+    * `spec_version`.
     */
   @exported("linkml_neo4j_ontology")
   def neo4jOntology(handle: CLongLong, options: CString, error: Ptr[CString]): CString =

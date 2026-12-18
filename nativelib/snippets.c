@@ -253,7 +253,7 @@ static void neo4j_ontology(void) {
         linkml_load_file("prov-o.linkml.yaml", NULL, &report, &error);
     char *output = linkml_neo4j_ontology(
         schema,
-        "{\"format\": \"json\"}",
+        "{\"format\": \"json\", \"spec_version\": \"v1_1_0\"}",
         &error
     );
     check("neo4j_ontology", output, error);

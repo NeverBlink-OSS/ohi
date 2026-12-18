@@ -11,12 +11,17 @@ import eu.neverblink.linkml.generator.options.*
 final case class Neo4jOntologyCliOptions(
     @HelpMessage("The serialization of the output. Default: yaml")
     format: JsonOutputFormat = JsonOutputFormat.Yaml,
+    @HelpMessage(
+      "The version of the Neo4j Ontology Graph Specification (OGS) to write. `v1_1_0`: OGS 1.1.0. A property's key is the slot name, and its `name` is the slot's `alias`. `v3_0_0`: OGS 3.0.0. A property's key is its name in the database: the slot's `alias` if it has one, otherwise the slot name. Default: v3_0_0",
+    )
+    specVersion: Neo4jSpecVersion = Neo4jSpecVersion.V3_0_0,
 ) {
 
   /** The same options, for the generator. */
   def toOptions: Neo4jOntologyGeneratorOptions =
     Neo4jOntologyGeneratorOptions(
       format = format,
+      specVersion = specVersion,
     )
 }
 

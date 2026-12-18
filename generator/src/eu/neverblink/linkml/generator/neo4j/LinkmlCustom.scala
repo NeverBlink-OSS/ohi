@@ -58,13 +58,19 @@ object TypeCustom {
   given LinkmlYamlCodec[TypeCustom] = LinkmlYamlCodec.derived(extraSlotsAllowed = true)
 }
 
-/** @param range
+/** @param slot
+  *   The slot name, if the property's name in the database is different.
+  * @param range
   *   Unless the importer derives it from the property type.
+  * @param multivalued
+  *   Of an `ANY` slot. OGS 3.0.0 has no `LIST<ANY>`.
   * @param pattern
   *   Of an enum slot, as a property can't have both `one_of` and `pattern`.
   */
 final case class PropertyCustom(
+    slot: Option[String] = None,
     range: Option[String] = None,
+    multivalued: Boolean = false,
     key: Boolean = false,
     pattern: Option[String] = None,
     @named("minimum_value")

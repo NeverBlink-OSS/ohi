@@ -254,7 +254,9 @@ class DocSnippetsSpec extends AnyWordSpec {
 
   "the neo4j_ontology examples" should {
     "run on the command line" in {
-      ohiLinkml("to neo4j-ontology --format json --to prov-o.neo4j.json prov-o.linkml.yaml")
+      ohiLinkml(
+        "to neo4j-ontology --format json --spec-version v1_1_0 --to prov-o.neo4j.json prov-o.linkml.yaml",
+      )
     }
     "run in Scala" in {
       import eu.neverblink.linkml.generator.options.*
@@ -264,7 +266,10 @@ class DocSnippetsSpec extends AnyWordSpec {
       val loaded = SchemaView.loadSchemaViewFromUri("prov-o.linkml.yaml")
       given SchemaView = SchemaIssues.orThrow(loaded)
       val output = Neo4jOntologyGenerator().serialize(
-        Neo4jOntologyGeneratorOptions(format = JsonOutputFormat.Json),
+        Neo4jOntologyGeneratorOptions(
+          format = JsonOutputFormat.Json,
+          specVersion = Neo4jSpecVersion.V1_1_0,
+        ),
       )
       assert(output.nonEmpty)
     }

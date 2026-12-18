@@ -20,7 +20,7 @@ import { Description, Options, Usage } from '../../../components/converter';
 
 ## Mapping Neo4j to LinkML
 
-The importer reads [Neo4j Ontology Graph Specification](https://neo4j.com/docs/ontology-graph-spec/) models as YAML or JSON. It can read the `extensions.custom.linkml` data written by the [Neo4j ontology generator](/docs/generators/neo4j-ontology/).
+The importer reads [Neo4j Ontology Graph Specification](https://neo4j.com/docs/ontology-graph-spec/) (OGS) models as YAML or JSON, of any version from OGS 1.0.0 to 3.0.0. It reads older models the same way the specification upgrades them to OGS 3.0.0: a property's `name` is its key, and `LIST<ANY>` is `ANY`. It can read the `extensions.custom.linkml` data written by the [Neo4j ontology generator](/docs/generators/neo4j-ontology/).
 
 The [property graph modeling guide](/docs/property-graphs/) shows how to model a graph in LinkML for Neo4j and Ossie.
 
@@ -54,8 +54,7 @@ The data source tables and mappings are not read.
 
 | Neo4j field              | LinkML |
 |--------------------------|--------|
-| The property's id        | Slot name |
-| `name`                   | `alias` |
+| The property's key, or its `name` up to OGS 1.2.0 | Slot name. If the generator's custom data has a different slot name, the key is the `alias`. |
 | `type`                   | `range`, see [Types](#types). `LIST<T>` is `multivalued`. |
 | `one_of` on a `STRING`   | An enum named after the class and the property, such as `PersonStatus` |
 | `pattern`                | `pattern` |
@@ -82,8 +81,8 @@ Shorthand and full constraints give the same schema. `PROPERTY_TYPE` constraints
 
 Other types get the closest LinkML type, with a warning:
 
-- `INTEGER8`, `INTEGER16`, `INTEGER32`: `integer`
-- `FLOAT32`: `float`
+- `INTEGER8`, `INTEGER16`, `INTEGER32`, up to OGS 2.0.0: `integer`
+- `FLOAT32`, up to OGS 2.0.0: `float`
 - `LOCAL DATETIME`: `datetime`
 - `ZONED TIME`: `time`
 - vectors: lists of `integer` or `float`
@@ -106,7 +105,7 @@ A relationship type with properties becomes a class with `represents_relationshi
 
 The importer warns about:
 
-- Indexes, display positions, data sources, and custom data of other tools
+- Indexes, display positions, data sources, tools, and custom data of other tools
 - Optional labels, and nodes without a label
 - Neo4j types without an exact LinkML type, and `one_of` on a type other than `STRING`
 - Keys that become unique keys

@@ -21,6 +21,8 @@ export interface Option {
   title?: string;
   placeholder?: string;
   choices?: string[];
+  /** The text shown for a choice, if it isn't the choice itself. */
+  choiceLabel?: (choice: string) => string;
   default?: string | number | boolean;
   /** Shown only when this holds for the step's current option values. Absent means always shown. */
   showIf?: (o: OptionValues) => boolean;

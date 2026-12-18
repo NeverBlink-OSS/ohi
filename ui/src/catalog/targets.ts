@@ -9,6 +9,9 @@
 import type { Target } from "./types.js";
 import { converterOptions, TREE_ROOT } from "./options.js";
 
+/** A version such as `v3_0_0`, written as `v3.0.0`. */
+const versionLabel = (choice: string) => choice.replace(/_/g, ".");
+
 /** The generator the playground opens with. */
 export const DEFAULT_TARGET_ID = "docs";
 
@@ -24,6 +27,7 @@ export const TARGETS: Target[] = [
       // classes, and an ontology with no concepts at all is not valid Ossie.
       { key: "pruning_mode", type: "select", label: "Pruning", choices: ["tree_root", "schema", "skip"], default: "skip" },
       TREE_ROOT,
+      { key: "ossie_version", type: "select", label: "Ossie version", choices: ["v0_3_0_dev0", "v0_3_0_dev0_2"], default: "v0_3_0_dev0", choiceLabel: versionLabel },
       { key: "format", type: "select", label: "Format", choices: ["yaml", "json"], default: "yaml" },
     ],
     call: (_, v, o) => v.ossie(converterOptions(o)),
@@ -180,6 +184,7 @@ export const TARGETS: Target[] = [
     docs: "generators/neo4j-ontology/",
     lang: (o) => (o.format === "json" ? "json" : "yaml"),
     options: [
+      { key: "spec_version", type: "select", label: "OGS version", choices: ["v3_0_0", "v1_1_0"], default: "v3_0_0", choiceLabel: versionLabel },
       { key: "format", type: "select", label: "Format", choices: ["yaml", "json"], default: "yaml" },
     ],
     warns: true,

@@ -1337,37 +1337,37 @@
           "sdk": "Cli",
           "label": "CLI",
           "lang": "shell",
-          "code": "ohi get w3c/prov-o\nohi linkml to neo4j-ontology --format json \\\n  --to prov-o.neo4j.json prov-o.linkml.yaml"
+          "code": "ohi get w3c/prov-o\nohi linkml to neo4j-ontology --format json --spec-version v1_1_0 \\\n  --to prov-o.neo4j.json prov-o.linkml.yaml"
         },
         {
           "sdk": "Python",
           "label": "Python",
           "lang": "python",
-          "code": "import ohi_linkml\n\nwith ohi_linkml.load_file(\"prov-o.linkml.yaml\") as schema:\n    output = schema.neo4j_ontology(format=\"json\")"
+          "code": "import ohi_linkml\n\nwith ohi_linkml.load_file(\"prov-o.linkml.yaml\") as schema:\n    output = schema.neo4j_ontology(format=\"json\", spec_version=\"v1_1_0\")"
         },
         {
           "sdk": "JavaScript",
           "label": "JavaScript",
           "lang": "js",
-          "code": "import { readFileSync } from \"node:fs\";\nimport { LinkML } from \"@neverblink/linkml\";\n\nconst yaml = readFileSync(\"prov-o.linkml.yaml\", \"utf8\");\nconst { view, report } = LinkML.loadFromString(yaml, {});\nif (!view) throw new Error(JSON.stringify(report));\nconst output = view.neo4jOntology({ format: \"json\" });"
+          "code": "import { readFileSync } from \"node:fs\";\nimport { LinkML } from \"@neverblink/linkml\";\n\nconst yaml = readFileSync(\"prov-o.linkml.yaml\", \"utf8\");\nconst { view, report } = LinkML.loadFromString(yaml, {});\nif (!view) throw new Error(JSON.stringify(report));\nconst output = view.neo4jOntology(\n  { format: \"json\", spec_version: \"v1_1_0\" },\n);"
         },
         {
           "sdk": "Rust",
           "label": "Rust",
           "lang": "rust",
-          "code": "use ohi_linkml::{\n    load_file, JsonOutputFormat, Neo4jOntologyGeneratorOptions,\n};\n\nlet schema = load_file(\"prov-o.linkml.yaml\", &Default::default())?;\nlet output = schema.neo4j_ontology(&Neo4jOntologyGeneratorOptions {\n    format: JsonOutputFormat::Json,\n})?;"
+          "code": "use ohi_linkml::{\n    load_file, JsonOutputFormat, Neo4jOntologyGeneratorOptions, Neo4jSpecVersion,\n};\n\nlet schema = load_file(\"prov-o.linkml.yaml\", &Default::default())?;\nlet output = schema.neo4j_ontology(&Neo4jOntologyGeneratorOptions {\n    format: JsonOutputFormat::Json,\n    spec_version: Neo4jSpecVersion::V1_1_0,\n})?;"
         },
         {
           "sdk": "C",
           "label": "C",
           "lang": "c",
-          "code": "#include <stddef.h>\n#include \"ohi_linkml.h\"\n\nchar *report = NULL, *error = NULL;\nlong long schema =\n    linkml_load_file(\"prov-o.linkml.yaml\", NULL, &report, &error);\nchar *output = linkml_neo4j_ontology(\n    schema,\n    \"{\\\"format\\\": \\\"json\\\"}\",\n    &error\n);\nlinkml_free(output);\nlinkml_free(report);\nlinkml_free(error);\nlinkml_close(schema);"
+          "code": "#include <stddef.h>\n#include \"ohi_linkml.h\"\n\nchar *report = NULL, *error = NULL;\nlong long schema =\n    linkml_load_file(\"prov-o.linkml.yaml\", NULL, &report, &error);\nchar *output = linkml_neo4j_ontology(\n    schema,\n    \"{\\\"format\\\": \\\"json\\\", \\\"spec_version\\\": \\\"v1_1_0\\\"}\",\n    &error\n);\nlinkml_free(output);\nlinkml_free(report);\nlinkml_free(error);\nlinkml_close(schema);"
         },
         {
           "sdk": "Scala",
           "label": "Scala",
           "lang": "scala",
-          "code": "import eu.neverblink.linkml.generator.options.*\nimport eu.neverblink.linkml.generator.neo4j.Neo4jOntologyGenerator\nimport eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}\n\nval loaded = SchemaView.loadSchemaViewFromUri(\"prov-o.linkml.yaml\")\ngiven SchemaView = SchemaIssues.orThrow(loaded)\nval output = Neo4jOntologyGenerator().serialize(\n  Neo4jOntologyGeneratorOptions(format = JsonOutputFormat.Json),\n)"
+          "code": "import eu.neverblink.linkml.generator.options.*\nimport eu.neverblink.linkml.generator.neo4j.Neo4jOntologyGenerator\nimport eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}\n\nval loaded = SchemaView.loadSchemaViewFromUri(\"prov-o.linkml.yaml\")\ngiven SchemaView = SchemaIssues.orThrow(loaded)\nval output = Neo4jOntologyGenerator().serialize(\n  Neo4jOntologyGeneratorOptions(format = JsonOutputFormat.Json, specVersion = Neo4jSpecVersion.V1_1_0),\n)"
         }
       ],
       "options": [
@@ -1383,6 +1383,19 @@
           "description": "The serialization of the output.",
           "cli": "--format",
           "scala": "format"
+        },
+        {
+          "name": "spec_version",
+          "type": {
+            "kind": "enum",
+            "name": "Neo4jSpecVersion",
+            "collection": null
+          },
+          "required": false,
+          "default": "v3_0_0",
+          "description": "The version of the Neo4j Ontology Graph Specification (OGS) to write.",
+          "cli": "--spec-version",
+          "scala": "specVersion"
         }
       ],
       "classes": []
@@ -2974,6 +2987,19 @@
         {
           "name": "upper_snake",
           "description": "`HAS_VALUE`"
+        }
+      ]
+    },
+    "Neo4jSpecVersion": {
+      "description": "A version of the Neo4j Ontology Graph Specification (OGS).",
+      "values": [
+        {
+          "name": "v1_1_0",
+          "description": "OGS 1.1.0. A property's key is the slot name, and its `name` is the slot's `alias`."
+        },
+        {
+          "name": "v3_0_0",
+          "description": "OGS 3.0.0. A property's key is its name in the database: the slot's `alias` if it has one, otherwise the slot name."
         }
       ]
     },
