@@ -92,5 +92,32 @@ class AppSpec extends AnyWordSpec, Matchers {
           }
       }
     }
+
+    "run as linkml-scala" should {
+      def instead(args: String*): String =
+        Main.deprecation(args).linesIterator.toSeq(1).trim
+
+      "say when it is removed and how to install ohi" in {
+        val warning = Main.deprecation(Seq("validate", "model.yaml"))
+        warning should startWith("linkml-scala is deprecated and will be removed in 0.20.")
+        warning should include("https://ohi.dev/docs/getting-started/install/")
+      }
+
+      "give the ohi command that does the same" in {
+        instead("validate", "model.yaml") shouldBe "ohi linkml validate model.yaml"
+        instead("generate", "json-schema", "-o", "out.json", "model.yaml") shouldBe
+          "ohi linkml to json-schema -o out.json model.yaml"
+        instead("from", "owl", "onto.ttl") shouldBe "ohi linkml from owl onto.ttl"
+        instead("version", "--format", "json") shouldBe "ohi version --format json"
+        instead("--version") shouldBe "ohi version"
+        instead() shouldBe "ohi linkml"
+        instead("--help") shouldBe "ohi linkml"
+      }
+
+      "quote arguments with spaces or quotes" in {
+        instead("validate", "my model.yaml") shouldBe "ohi linkml validate 'my model.yaml'"
+        instead("validate", "it's.yaml") shouldBe """ohi linkml validate 'it'\''s.yaml'"""
+      }
+    }
   }
 }

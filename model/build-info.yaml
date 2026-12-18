@@ -3,8 +3,7 @@ name: build-info
 title: Schema for ohi LinkML build metadata
 description: >-
   A schema describing the version and build metadata of an ohi LinkML distribution. Reported by the
-  ohi LinkML CLI (`linkml-scala version --format json`), the JavaScript API, the C ABI and the
-  Python API.
+  ohi CLI (`ohi version --format json`), the JavaScript API, the C ABI and the Python API.
 license: https://creativecommons.org/publicdomain/zero/1.0/
 prefixes:
   build: https://linkml.ohi.dev/model/build-info#

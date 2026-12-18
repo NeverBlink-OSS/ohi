@@ -128,6 +128,7 @@ passed
 new_case linkml_scala_executed
 run_case 0 env LINKML_SCALA_TOOL=linkml-scala bash "$installer"
 assert_installed linkml-scala
+grep -Fq 'linkml-scala is deprecated' "$case_dir/output" || fail "no deprecation warning"
 passed
 
 for shell in bash zsh; do

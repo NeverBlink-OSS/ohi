@@ -44,7 +44,7 @@ In IntelliJ, [import the project as BSP](https://mill-build.org/mill/cli/install
 | Test everything              | `./mill __.testForked`                       |
 | Lint (scalafix, scalafmt and yamllint) | `./mill lint`                      |
 | Lint only the YAML files     | `./mill yamllint` |
-| Run the `linkml-scala` CLI   | `./mill cli.jvm.run --help`                  |
+| Run the deprecated `linkml-scala` CLI | `./mill cli.jvm.run --help`         |
 | Run the `ohi` CLI            | `./mill cli.ohi.jvm.run --help`              |
 | Build a runnable jar         | `./mill cli.jvm.assembly`, `./mill cli.ohi.jvm.assembly` |
 | Publish to the local Ivy repository | `./mill __.publishLocal`              |
@@ -190,7 +190,7 @@ Use it in CI too, rather than setting `LINKML_NATIVE` yourself.
 The CLI executables are GraalVM native images. Mill downloads GraalVM.
 
 ```shell
-./mill show cli.jvm.nativeImage                               # prints the path of linkml-scala
+./mill show cli.jvm.nativeImage                               # prints the path of linkml-scala (deprecated)
 ./mill show cli.ohi.jvm.nativeImage                           # prints the path of ohi
 ./mill cli.jvm.checkNativeImage + cli.ohi.jvm.checkNativeImage  # builds both and checks that they work, as CI does
 ```

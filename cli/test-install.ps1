@@ -150,6 +150,7 @@ try {
     Invoke-TestCase 'linkml_scala_install' {
         Invoke-Case 0 @{ LINKML_SCALA_TOOL = 'linkml-scala' }
         Assert-Installed 'linkml-scala'
+        Assert-OutputContains 'linkml-scala is deprecated'
     }
 
     Invoke-TestCase 'invalid_selector' {

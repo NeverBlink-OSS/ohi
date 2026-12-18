@@ -1,5 +1,5 @@
 <#
-Installs the ohi CLI, or the linkml-scala CLI, from GitHub Releases.
+Installs the ohi CLI, or the deprecated linkml-scala CLI, from GitHub Releases.
 Needs Windows PowerShell 5.1 or PowerShell 7.
 
 Run it, so that the install directory lands on the PATH of the current session:
@@ -11,12 +11,13 @@ Or download it, read it, and run it:
   irm https://ohi.dev/install.ps1 -OutFile install.ps1
   .\install.ps1
 
-Select linkml-scala through the environment:
+linkml-scala is deprecated and will be removed in 0.20. `ohi linkml` runs the same commands.
+Until then, select it through the environment:
 
   $env:LINKML_SCALA_TOOL = 'linkml-scala'; irm https://ohi.dev/install.ps1 | iex
 
 Environment variables:
-  LINKML_SCALA_TOOL              CLI to install: ohi (default) or linkml-scala.
+  LINKML_SCALA_TOOL              CLI to install: ohi (default) or linkml-scala (deprecated).
   LINKML_SCALA_VERSION           Release tag to install, e.g. v0.17.2 (default: latest).
   LINKML_SCALA_INSTALL_DIR       Where to put the binary (default: $HOME\.local\bin).
   LINKML_SCALA_REQUIRE_CHECKSUM  Set to 1 to abort if the release publishes no SHA256SUMS.
@@ -42,6 +43,9 @@ function Install-LinkmlScalaCli {
     $name = if ($env:LINKML_SCALA_TOOL) { $env:LINKML_SCALA_TOOL } else { 'ohi' }
     if ($name -notin @('ohi', 'linkml-scala')) {
         throw "LINKML_SCALA_TOOL must be ohi or linkml-scala, not '$name'."
+    }
+    if ($name -eq 'linkml-scala') {
+        Write-Warning "linkml-scala is deprecated and will be removed in 0.20. Use 'ohi linkml' instead."
     }
 
     $installDir = if ($env:LINKML_SCALA_INSTALL_DIR) {

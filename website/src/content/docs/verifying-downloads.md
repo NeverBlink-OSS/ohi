@@ -7,7 +7,7 @@ LinkML and ohi release downloads include checksums and build provenance:
 
 | Release channel                                                                                                  | Signature type                                                | How to check it           |
 |------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------|---------------------------|
-| [GitHub Releases](https://github.com/NeverBlink-OSS/ohi/releases) (native binaries, shared libraries, `linkml-scala.jar`, `ohi.jar`) | `SHA256SUMS` manifest + Sigstore build provenance attestation | [below](#github-releases) |
+| [GitHub Releases](https://github.com/NeverBlink-OSS/ohi/releases) (native binaries, shared libraries, `ohi.jar`, and the deprecated `linkml-scala.jar`) | `SHA256SUMS` manifest + Sigstore build provenance attestation | [below](#github-releases) |
 | npm (`@neverblink/linkml`, `@neverblink/ohi`)                                   | Registry signature + SLSA provenance (npm trusted publishing) | [below](#npm)             |
 | [Maven Central](https://central.sonatype.com/namespace/eu.neverblink.linkml)                                     | PGP signature on every artifact                               | [below](#maven-central)   |
 
