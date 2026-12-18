@@ -4,7 +4,9 @@
 // Parsing and generation run in a worker, so a multi-second SHACL doesn't freeze the page. The worker
 // owns the LinkML bundle and the parsed SchemaView. This thread only sends the input text plus the
 // chosen target and shows whatever comes back.
-import type { SchemaStats, SchemaValidationReport, Target } from "./catalog/types.js";
+import { intermediateOptions } from "./catalog/importers.js";
+import { targetById } from "./catalog/targets.js";
+import type { SchemaStats, SchemaValidationReport } from "./catalog/types.js";
 import { showBuildInfo } from "./chrome/build-info.js";
 import { $ } from "./lib/dom.js";
 import { showDiagram } from "./output/diagram-view.js";
@@ -14,7 +16,8 @@ import { showReport } from "./output/report-view.js";
 import { showStats } from "./output/stats-view.js";
 import { showWithWarnings } from "./output/warnings.js";
 import { showError, showFiles, showText } from "./output/text-view.js";
-import { activeKey, activeStep, optionValues, state, stepById, stepLang } from "./state.js";
+import type { OutputLang } from "./lib/editor.js";
+import { activeImporter, activeTarget, importerOptions, state, stepLang, targetOptions } from "./state.js";
 import type { ConvertRequest, ConvertResponse, WorkerMessage } from "./worker/protocol.js";
 
 // Resolved against dist/app.js at runtime, so it lands on the sibling dist/worker.js. Built from a
@@ -32,6 +35,10 @@ let busyTimer: ReturnType<typeof setTimeout> | undefined;
 // tab clicks would otherwise let a slow earlier result land on top of a fast later one.
 let requestId = 0;
 let pendingId: number | null = null;
+/** The language of the pending request's output, from the options sent with it. */
+let pendingLang: OutputLang = "text";
+/** Whether the pending request is for the Intermediate LinkML tab. */
+let pendingIntermediate = false;
 
 /** Where the text to convert comes from: the input editor (see pane.ts). */
 let readInput: () => string = () => "";
@@ -88,16 +95,25 @@ function runGenerate(): void {
     return;
   }
 
-  const step = activeStep();
+  const importer = activeImporter();
+  // With the Intermediate LinkML tab showing, the request stops at the importer.
+  const intermediate = importer !== null && state.targetId !== null && state.intermediate === "shown";
+  const target = intermediate ? null : activeTarget();
+  const options = importer && (intermediate
+    ? intermediateOptions(importer, importerOptions(importer))
+    : importerOptions(importer));
   const id = ++requestId;
   pendingId = id;
+  pendingIntermediate = intermediate;
+  pendingLang = target
+    ? stepLang(target, "generator")
+    : typeof importer!.lang === "function" ? importer!.lang(options!) : importer!.lang;
   setBusy(true);
   const request: ConvertRequest = {
     id,
-    direction: state.direction,
     input,
-    stepId: step.id,
-    options: optionValues[activeKey()]!,
+    importer: importer && { id: importer.id, options: options! },
+    target: target && { id: target.id, options: targetOptions(target) },
     page: state.pagePath,
   };
   startWorker().postMessage(request);
@@ -119,11 +135,10 @@ function onResult(res: ConvertResponse): void {
   // Showing the result is the one part still on this thread, so it counts towards what the user
   // waited for.
   const start = performance.now();
-  const step = stepById(res.direction, res.stepId) ?? activeStep();
   if (res.kind === "report") {
     showReport(res.result as SchemaValidationReport);
   } else if (res.kind === "files") {
-    showFiles(step as Target, res.result as Record<string, string>);
+    showFiles(targetById(res.targetId!)!, res.result as Record<string, string>);
   } else if (res.kind === "diagram") {
     showDiagram(res.result as string);
   } else if (res.kind === "page") {
@@ -132,13 +147,13 @@ function onResult(res: ConvertResponse): void {
     showStats(res.result as SchemaStats);
   } else {
     const text = (res.result as string) || "Schema is clean";
-    showWithWarnings(text, stepLang(step, res.direction), res.warnings ?? []);
+    showWithWarnings(text, pendingLang, res.warnings ?? []);
   }
   const displayMs = Math.round(performance.now() - start);
 
-  // Only a plain document can be handed back to the other direction - file tabs, reports and
-  // diagrams are not one.
-  setReversibleOutput(res.kind === "text" ? (res.result as string) || null : null);
+  // Only plain text can be converted back. Files, reports, diagrams and the Intermediate LinkML
+  // can't.
+  setReversibleOutput(res.kind === "text" && !pendingIntermediate ? (res.result as string) || null : null);
 
   // The pill reports the LinkML work itself: the parse when one happened, plus generation.
   setStatus(!res.fatal, `${(res.loadMs ?? 0) + res.genMs}ms`, breakdown(res, displayMs));
@@ -148,15 +163,12 @@ function onResult(res: ConvertResponse): void {
  * makes the headline number jump between a cold load and a tab switch. */
 function breakdown(res: Extract<ConvertResponse, { ok: true }>, displayMs: number): string {
   const parts: string[] = [];
-  if (res.direction === "toLinkml") {
-    // An importer parses its own input inside the call, so there is no separate load step.
-    parts.push(`convert ${res.genMs}ms`);
-  } else {
-    parts.push(res.loadMs === null ? "parse cached" : `parse ${res.loadMs}ms`);
-    if (res.page?.cached) parts.push("page cached");
-    else if (!res.fatal) parts.push(`generate ${res.genMs}ms`);
-    if (res.htmlMs !== undefined) parts.push(`HTML ${res.htmlMs}ms`);
-  }
+  const load = state.importerId === null ? "parse" : "import";
+  parts.push(res.loadMs === null ? `${load} cached` : `${load} ${res.loadMs}ms`);
+  if (res.targetId === null) parts.push(`write ${res.genMs}ms`);
+  else if (res.page?.cached) parts.push("page cached");
+  else if (!res.fatal) parts.push(`generate ${res.genMs}ms`);
+  if (res.htmlMs !== undefined) parts.push(`HTML ${res.htmlMs}ms`);
   parts.push(`display ${displayMs}ms`);
   return parts.join(" · ");
 }

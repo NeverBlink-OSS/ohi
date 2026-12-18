@@ -343,7 +343,7 @@
       "name": "from_neo4j_ontology",
       "kind": "importer",
       "page": "importers/neo4j-ontology",
-      "playground": "https://linkml.ohi.dev/playground/?ohi=w3c/prov-o@2013&input=neo4j_ontology",
+      "playground": "https://linkml.ohi.dev/playground/?ohi=w3c/prov-o@2013&input=neo4jOntology",
       "description": "Read a Neo4j Ontology Graph Specification model, as YAML or JSON, and produce the LinkML schema it describes. The opposite of the `neo4j_ontology` generator.",
       "snippets": [
         {

@@ -1,15 +1,21 @@
 // The messages between the page and the generation worker (see worker.ts).
 import type { GeneratorWarning } from "../linkml";
-import type { BuildInfo, Direction, OptionValues, TargetResult } from "../catalog/types.js";
+import type { BuildInfo, OptionValues, TargetResult } from "../catalog/types.js";
+
+/** A generator or importer, and the option values to run it with. */
+export interface StepCall {
+  id: string;
+  options: OptionValues;
+}
 
 export interface ConvertRequest {
   id: number;
-  direction: Direction;
   /** The LinkML schema, or the document to import. */
   input: string;
-  /** Target id for `fromLinkml`, importer id for `toLinkml`. The two sets overlap. */
-  stepId: string;
-  options: OptionValues;
+  /** The importer that reads `input`, or null when it is a LinkML schema. */
+  importer: StepCall | null;
+  /** The generator to run on the schema, or null for the imported LinkML as text. */
+  target: StepCall | null;
   /** For the Docs target, the path of the page to show, such as `index.md` or `classes/person.md`. */
   page?: string;
 }
@@ -22,13 +28,11 @@ export type ConvertResponse =
   | {
       id: number;
       ok: true;
-      /** Both echoed back so the UI renders with what was asked for, not what is selected now. */
-      direction: Direction;
-      stepId: string;
+      /** Echoed back so the UI renders with what was asked for, not what is selected now. */
+      targetId: string | null;
       kind: ResultKind;
       result: TargetResult;
-      /** Time spent parsing the schema: null when the cached parse was reused, and for an importer,
-       * which has no schema to parse. */
+      /** Time spent parsing or importing the schema: null when the cached one was reused. */
       loadMs: number | null;
       genMs: number;
       /** For a `page`, the page that `result` has the Markdown of, its HTML, and the time spent

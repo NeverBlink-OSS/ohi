@@ -20,7 +20,7 @@ export const IMPORTERS: Importer[] = [
       { key: "full_uris", type: "checkbox", label: "Full URIs", title: "Write URIs in full, instead of as CURIEs" },
       { key: "format", type: "select", label: "Format", choices: ["yaml", "json"], default: "yaml" },
     ],
-    call: (api, input, o) => serialized(api.loadFromOssie(input, converterOptions(forLoading(o))), o),
+    load: (api, input, o) => api.loadFromOssie(input, converterOptions(o)),
   },
   {
     id: "neo4jOntology",
@@ -36,8 +36,7 @@ export const IMPORTERS: Importer[] = [
       { key: "full_uris", type: "checkbox", label: "Full URIs", title: "Write URIs in full, instead of as CURIEs" },
       { key: "format", type: "select", label: "Format", choices: ["yaml", "json"], default: "yaml" },
     ],
-    call: (api, input, o) =>
-      serialized(api.loadFromNeo4jOntology(input, converterOptions(forLoading(o))), o),
+    load: (api, input, o) => api.loadFromNeo4jOntology(input, converterOptions(o)),
   },
   {
     id: "owl",
@@ -64,15 +63,7 @@ export const IMPORTERS: Importer[] = [
       { key: "full_uris", type: "checkbox", label: "Full URIs", title: "Write URIs in full, instead of as CURIEs" },
       { key: "format", type: "select", label: "Format", choices: ["yaml", "json"], default: "yaml" },
     ],
-    call: (api, input, o) => {
-      // Not an option of the importer, which always returns the warnings.
-      const { list_not_imported, ...options } = o;
-      const loaded = api.loadFromOwl(input, converterOptions(forLoading(options)));
-      const schema = serialized(loaded, options);
-      if (!list_not_imported || o.format === "json") return schema;
-      const warnings = loaded.notImported?.warnings ?? [];
-      return warnings.map((w) => `# Not imported: ${w}\n`).join("") + schema;
-    },
+    load: (api, input, o) => api.loadFromOwl(input, converterOptions(o)),
   },
   {
     id: "shacl",
@@ -89,22 +80,38 @@ export const IMPORTERS: Importer[] = [
       { key: "full_uris", type: "checkbox", label: "Full URIs", title: "Write URIs in full, instead of as CURIEs" },
       { key: "format", type: "select", label: "Format", choices: ["yaml", "json"], default: "yaml" },
     ],
-    call: (api, input, o) => serialized(api.loadFromShacl(input, converterOptions(forLoading(o))), o),
+    load: (api, input, o) => api.loadFromShacl(input, converterOptions(o)),
   },
 ];
 
-/** The options that only shape the text of a schema, which `serialize` takes and loading does not. */
-const TEXT_OPTIONS = ["format", "full_uris"];
+/** The options that `serialize` takes and loading does not. */
+const SERIALIZE_OPTIONS = ["format", "full_uris"];
 
-function forLoading(o: OptionValues): OptionValues {
+/** The options that only change the schema's text: the ones `serialize` takes, and whether to list
+ * what was not imported. They are hidden when a generator runs after the importer. */
+export const TEXT_OPTIONS = [...SERIALIZE_OPTIONS, "list_not_imported"];
+
+/** The options that `load` takes. */
+export function forLoading(o: OptionValues): OptionValues {
   return Object.fromEntries(Object.entries(o).filter(([key]) => !TEXT_OPTIONS.includes(key)));
 }
 
 /** The text of a schema a loader made, or the report of why it could not be loaded. */
-function serialized(loaded: LoadResult, o: OptionValues): string {
+export function schemaText(loaded: LoadResult, o: OptionValues): string {
   if (!loaded.view) throw new Error(JSON.stringify(loaded.report, null, 2));
-  const text = Object.fromEntries(Object.entries(o).filter(([key]) => TEXT_OPTIONS.includes(key)));
-  return loaded.view.serialize(converterOptions(text));
+  const text = Object.fromEntries(Object.entries(o).filter(([key]) => SERIALIZE_OPTIONS.includes(key)));
+  const schema = loaded.view.serialize(converterOptions(text));
+  if (!o.list_not_imported || o.format === "json") return schema;
+  const warnings = loaded.notImported?.warnings ?? [];
+  return warnings.map((w) => `# Not imported: ${w}\n`).join("") + schema;
+}
+
+/** The importer's options for the Intermediate LinkML tab: YAML, and a list of what was not
+ * imported, if the importer has one. */
+export function intermediateOptions(importer: Importer, o: OptionValues): OptionValues {
+  const options = forLoading(o);
+  if (importer.options.some((opt) => opt.key === "list_not_imported")) options.list_not_imported = true;
+  return options;
 }
 
 export function importerById(id: string): Importer | undefined {

@@ -1,21 +1,24 @@
-// What the playground is set to, which several of its parts read: the direction, the generator and
-// the importer picked in each, their option values, and the page of the Docs target.
+// What the playground is set to: the importer and the generator, their option values, and the
+// page of the Docs target.
 import { IMPORTERS, importerById } from "./catalog/importers.js";
 import { optionDefault } from "./catalog/options.js";
 import { DEFAULT_TARGET_ID, TARGETS, targetById } from "./catalog/targets.js";
-import type { Direction, OptionValues, Step } from "./catalog/types.js";
+import type { Importer, Kind, OptionValues, Step, Target } from "./catalog/types.js";
 import type { OutputLang } from "./lib/editor.js";
-
-export const DIRECTIONS = ["fromLinkml", "toLinkml"] as const;
 
 /** The page of the Docs target that the page view starts at. */
 export const INDEX_PAGE = "index.md";
 
 export const state = {
-  /** Which way the conversion runs: `fromLinkml` picks a generator, `toLinkml` an importer. */
-  direction: "fromLinkml" as Direction,
-  targetId: DEFAULT_TARGET_ID,
-  importerId: IMPORTERS[0]!.id,
+  /** The importer that reads the input, or null when the input is a LinkML schema. */
+  importerId: null as string | null,
+  /** The generator, or null when the output is the imported LinkML. Never null without an importer. */
+  targetId: DEFAULT_TARGET_ID as string | null,
+  /** The last generator picked. The output goes back to it when the input is LinkML again. */
+  lastTargetId: DEFAULT_TARGET_ID,
+  /** The Intermediate LinkML tab, used when an importer and a generator are both picked: closed,
+   * open, or open and showing. */
+  intermediate: "closed" as "closed" | "open" | "shown",
   /** The page of the Docs target to show, such as `index.md` or `classes/person.md`. Kept while the
    * schema is edited, and back to the index when another schema is put in the input. */
   pagePath: INDEX_PAGE,
@@ -39,41 +42,58 @@ export function resetPages(): void {
   state.pagesForward = [];
 }
 
-export function steps(dir: Direction): Step[] {
-  return dir === "fromLinkml" ? TARGETS : IMPORTERS;
+export function activeImporter(): Importer | null {
+  return state.importerId === null ? null : importerById(state.importerId)!;
+}
+
+export function activeTarget(): Target | null {
+  return state.targetId === null ? null : targetById(state.targetId)!;
+}
+
+/** Pick the importer, or null for LinkML. An importer's output is set to LinkML, and LinkML's to
+ * the last generator picked. */
+export function pickInput(importerId: string | null): void {
+  state.importerId = importerId;
+  state.targetId = importerId === null ? state.lastTargetId : null;
+  state.intermediate = "closed";
+}
+
+/** Pick the generator, or null for the imported LinkML. */
+export function pickOutput(targetId: string | null): void {
+  state.targetId = targetId;
+  if (targetId !== null) state.lastTargetId = targetId;
+  else state.intermediate = "closed";
 }
 
 /** Generators and importers each have their own ids and the two sets overlap - "ossie" is both - so
- * anything stored per step is keyed by the direction as well. */
-export function stepKey(dir: Direction, id: string): string {
-  return `${dir}:${id}`;
+ * anything stored per step is keyed by its kind as well. */
+export function stepKey(kind: Kind, id: string): string {
+  return `${kind}:${id}`;
 }
 
-export function activeStep(): Step {
-  return state.direction === "fromLinkml"
-    ? TARGETS.find((t) => t.id === state.targetId)!
-    : IMPORTERS.find((i) => i.id === state.importerId)!;
-}
-
-export function activeKey(): string {
-  return stepKey(state.direction, activeStep().id);
-}
-
-export function stepById(dir: Direction, id: string): Step | undefined {
-  return dir === "fromLinkml" ? targetById(id) : importerById(id);
+function steps(kind: Kind): Step[] {
+  return kind === "generator" ? TARGETS : IMPORTERS;
 }
 
 /** The option values of every generator and importer, by [[stepKey]]. */
 export const optionValues: Record<string, OptionValues> = Object.fromEntries(
-  DIRECTIONS.flatMap((dir) =>
-    steps(dir).map((s) => [
-      stepKey(dir, s.id),
+  (["importer", "generator"] as const).flatMap((kind) =>
+    steps(kind).map((s) => [
+      stepKey(kind, s.id),
       Object.fromEntries(s.options.map((o) => [o.key, optionDefault(o)])),
     ]),
   ),
 );
 
+export function importerOptions(importer: Importer): OptionValues {
+  return optionValues[stepKey("importer", importer.id)]!;
+}
+
+export function targetOptions(target: Target): OptionValues {
+  return optionValues[stepKey("generator", target.id)]!;
+}
+
 /** The language of what `step` writes, with its options as they are now. */
-export function stepLang(step: Step, dir: Direction = state.direction): OutputLang {
-  return typeof step.lang === "function" ? step.lang(optionValues[stepKey(dir, step.id)]!) : step.lang;
+export function stepLang(step: Step, kind: Kind): OutputLang {
+  return typeof step.lang === "function" ? step.lang(optionValues[stepKey(kind, step.id)]!) : step.lang;
 }
