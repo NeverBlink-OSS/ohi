@@ -8,6 +8,7 @@ import eu.neverblink.linkml.generator.options.{
   RdfFormat,
 }
 import eu.neverblink.linkml.generator.util.JsonUtil
+import eu.neverblink.linkml.runtime.Reference
 
 import eu.neverblink.linkml.schemaview.{SchemaCodec, SchemaView}
 import eu.neverblink.linkml.tests.ModelCatalogue
@@ -351,6 +352,108 @@ class OwlImporterSpec extends AnyWordSpec, Matchers, OwlFixtures {
       ) shouldBe Seq("UnimplementedInverseFunctionalProperty")
       warningTypes(""":p a owl:ObjectProperty, owl:InverseFunctionalProperty .""") shouldBe
         Seq("InexpressibleInverseFunctionalProperty")
+    }
+  }
+
+  "importing schema:domainIncludes" should {
+    "add the slot to each class it names" in {
+      val s = importing(
+        """@prefix schema: <http://schema.org/> .
+          |:A a owl:Class .
+          |:B a owl:Class .
+          |:p a owl:ObjectProperty ; schema:domainIncludes :A, :B .""",
+      ).schema
+      s.classes("A").slots shouldBe Seq(Reference("p"))
+      s.classes("B").slots shouldBe Seq(Reference("p"))
+    }
+
+    "give way to rdfs:domain" in {
+      val s = importing(
+        """@prefix schema: <http://schema.org/> .
+          |:A a owl:Class .
+          |:B a owl:Class .
+          |:p a owl:ObjectProperty ; rdfs:domain :A ; schema:domainIncludes :B .""",
+      ).schema
+      s.classes("A").slots shouldBe Seq(Reference("p"))
+      s.classes("B").slots shouldBe empty
+    }
+  }
+
+  "importing schema:rangeIncludes" should {
+    "give the slot the class it names as range" in {
+      val s = importing(
+        """@prefix schema: <http://schema.org/> .
+          |:A a owl:Class .
+          |:p a owl:ObjectProperty ; schema:rangeIncludes :A .""",
+      ).schema
+      s.slotDefinitions("p").range shouldBe Some(Reference("A"))
+    }
+
+    "give the slot any of several classes" in {
+      val s = importing(
+        """@prefix schema: <http://schema.org/> .
+          |:A a owl:Class .
+          |:B a owl:Class .
+          |:p a owl:ObjectProperty ; schema:rangeIncludes :A, :B .""",
+      ).schema
+      s.slotDefinitions("p").range shouldBe None
+      s.slotDefinitions("p").anyOf.flatMap(_.range) shouldBe Seq(Reference("A"), Reference("B"))
+    }
+
+    "import a class it names that isn't declared" in {
+      val s = importing(
+        """@prefix schema: <http://schema.org/> .
+          |:p a owl:ObjectProperty ; schema:rangeIncludes <https://example.org/other/Thing> .""",
+      ).schema
+      s.classes.keySet should contain("Thing")
+      s.slotDefinitions("p").range shouldBe Some(Reference("Thing"))
+    }
+
+    "give the slot a type for a datatype" in {
+      val s = importing(
+        """@prefix schema: <http://schema.org/> .
+          |:p a owl:DatatypeProperty ; schema:rangeIncludes xsd:dateTime .""",
+      ).schema
+      s.slotDefinitions("p").range shouldBe Some(Reference("datetime"))
+    }
+
+    "replace an rdfs:range that says nothing" in {
+      val s = importing(
+        """@prefix schema: <http://schema.org/> .
+          |:A a owl:Class .
+          |:p a owl:ObjectProperty ; rdfs:range rdfs:Resource ; schema:rangeIncludes :A .""",
+      ).schema
+      s.slotDefinitions("p").range shouldBe Some(Reference("A"))
+    }
+
+    "make an rdf:Property with datatypes a data property" in {
+      val s = importing(
+        """@prefix schema: <http://schema.org/> .
+          |@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+          |:p a rdf:Property ; schema:rangeIncludes rdf:langString .""",
+      ).schema
+      s.slotDefinitions("p").range shouldBe Some(Reference("langstring"))
+    }
+
+    "be left out when it names OWL vocabulary" in {
+      val s = importing(
+        """@prefix schema: <http://schema.org/> .
+          |:A a owl:Class .
+          |:p a owl:ObjectProperty ; schema:rangeIncludes :A, owl:Ontology .""",
+      ).schema
+      s.slotDefinitions("p").range shouldBe Some(Reference("Any"))
+      s.slotDefinitions("p").anyOf shouldBe empty
+    }
+
+    "give way to rdfs:range" in {
+      val s = importing(
+        """@prefix schema: <http://schema.org/> .
+          |:A a owl:Class .
+          |:B a owl:Class .
+          |:p a owl:ObjectProperty ; rdfs:range :A ; schema:rangeIncludes :B .""",
+      ).schema
+      s.slotDefinitions("p").range shouldBe Some(Reference("A"))
+      s.slotDefinitions("p").anyOf shouldBe empty
     }
   }
 
