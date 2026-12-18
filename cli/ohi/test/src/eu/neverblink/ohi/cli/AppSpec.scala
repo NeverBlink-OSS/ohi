@@ -495,6 +495,38 @@ class AppSpec extends AnyWordSpec, Matchers {
       }
     }
 
+    "turn OWL with Schema.org domains and ranges into SHACL" in {
+      val dir = os.temp.dir(prefix = "ohi-chain")
+      try {
+        val path = dir / "sensors.ttl"
+        os.write(
+          path,
+          """@prefix ex: <https://example.org/> .
+            |@prefix owl: <http://www.w3.org/2002/07/owl#> .
+            |@prefix schema: <http://schema.org/> .
+            |@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+            |ex:Observation a owl:Class .
+            |ex:Sensor a owl:Class .
+            |ex:madeBySensor a owl:ObjectProperty ;
+            |  schema:domainIncludes ex:Observation ; schema:rangeIncludes ex:Sensor .
+            |ex:resultTime a owl:DatatypeProperty ;
+            |  schema:domainIncludes ex:Observation ; schema:rangeIncludes xsd:dateTime .
+            |""".stripMargin,
+        )
+        val (out, err, code) = runChain(
+          List("linkml", "from", "owl", path.toString, "to", "shacl", "--open"),
+          FromOwl,
+          Shacl,
+        )
+        withClue(s"stderr was: $err\n") { code shouldBe 0 }
+        out should include("ex:Observation a sh:NodeShape")
+        out should include("sh:path ex:madeBySensor")
+        out should include("sh:class ex:Sensor")
+        out should include("sh:path ex:resultTime")
+        out should include("sh:datatype xsd:dateTime")
+      } finally os.remove.all(dir)
+    }
+
     "reject --to before to" in {
       withBook { path =>
         val (out, err, code) = runChain(
