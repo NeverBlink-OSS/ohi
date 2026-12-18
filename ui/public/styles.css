@@ -510,7 +510,7 @@ body { background: var(--bg); }
   padding: 8px 10px;
 }
 
-/* Segmented control, set apart from the tabs next to it by its border and its own background. */
+/* Segmented control, such as the load dialog's file format toggle. */
 .dir-toggle {
   display: flex;
   gap: 2px;
@@ -519,8 +519,6 @@ body { background: var(--bg); }
   border-radius: var(--radius-sm);
   background: var(--surface-2);
 }
-/* Deliberately tight: the toolbar already has eleven target tabs to fit, and a wider control here
-   costs a whole extra row of toolbar on a 1280px window. */
 .dir-btn {
   appearance: none;
   border: none;
@@ -542,13 +540,10 @@ body { background: var(--bg); }
 .dir-btn--active,
 .dir-btn--active:hover { color: var(--text-on-accent); background: var(--accent); font-weight: 600; }
 
-/* The direction as a list, which the narrow layout uses in place of the toggle above. It takes
-   the target picker's styles (see below), sized to its own label. */
-.dir-combo { display: none; flex-shrink: 0; }
-.dir-combo .combo-button { width: auto; }
-.dir-combo .combo-list:focus { outline: none; }
+/* ── Input and output pickers ── */
 
-/* ── Target combobox ── */
+/* Between the two pickers, with less space than the toolbar's gap. */
+.chain-arrow { flex-shrink: 0; width: 16px; height: 16px; margin: 0 -4px; color: var(--text-muted); }
 
 .combo { position: relative; }
 .combo-button {
@@ -629,6 +624,17 @@ body { background: var(--bg); }
 /* Two marks that stack: which one is selected, and which one the keyboard is on. */
 .combo-option--selected { color: var(--text); font-weight: 600; }
 .combo-option--active { background: var(--accent-soft); color: var(--text); }
+/* A line under LinkML. */
+.combo-option--apart { position: relative; margin-bottom: 5px; }
+.combo-option--apart::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: -3px;
+  height: 1px;
+  background: var(--border-subtle);
+}
 
 .combo-empty { padding: 7px 11px; font-size: 13px; color: var(--text-muted); }
 
@@ -650,6 +656,10 @@ body { background: var(--bg); }
    its own last line, where the Auto toggle beside it cannot reach - so Auto dropped to a line of
    its own with half the row empty. Dissolving the box puts every control in one wrap context. */
 .options-row { display: contents; }
+/* Importer options, then generator options. In the toolbar a › sits between them. In the narrow
+   layout's popup each group has a heading instead. */
+.opt-divider { color: var(--text-muted); font-size: 16px; line-height: 1; }
+.opt-group-head { display: none; }
 .opt-field { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-secondary); white-space: nowrap; }
 /* Same reason as `.ic[hidden]`: the `display: flex` above beats the UA `[hidden]` rule. */
 .opt-field[hidden] { display: none; }
@@ -812,9 +822,11 @@ body { background: var(--bg); }
 .reverse-btn { width: 26px; height: 26px; }
 .reverse-btn[hidden] { display: none; }
 .reverse-btn .ic { width: 15px; height: 15px; }
-/* Sized like the reverse button beside it. */
-.output-help { width: 26px; height: 26px; }
-.output-help .ic { width: 16px; height: 16px; }
+/* Sized like the reverse button beside it. Same reason as `.reverse-btn[hidden]`. */
+.panel-help { width: 26px; height: 26px; }
+.panel-help[hidden] { display: none; }
+.panel-help .ic { width: 16px; height: 16px; }
+#intermediateToggle[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
 
 .status-pill {
   font-size: 11px;
@@ -899,9 +911,24 @@ body { background: var(--bg); }
 }
 .file-tab:hover { color: var(--text); }
 .file-tab--active { color: var(--accent); border-bottom-color: var(--accent); }
+/* The × of the Intermediate LinkML tab. */
+.file-tab-close {
+  appearance: none;
+  border: none;
+  background: none;
+  cursor: pointer;
+  align-self: center;
+  margin-left: -8px;
+  padding: 0 6px;
+  font-size: 15px;
+  line-height: 1;
+  color: var(--text-muted);
+  border-radius: var(--radius-sm);
+}
+.file-tab-close:hover { color: var(--text); background: var(--accent-soft); }
 
 /* A pair of views moved into the Output bar on a phone (see view-tabs.ts): a two-way
-   switch, drawn like the From/To toggle. */
+   switch, drawn like the load dialog's format toggle. */
 .file-tabs--switch {
   flex-shrink: 0;
   margin-right: auto;
@@ -1128,14 +1155,14 @@ body { background: var(--bg); }
   /* Copy is left out while a page, a diagram or tables are showing rather than their code (see
      panel.ts), as the Output bar has too much in it. */
   .panel--visual #copyOutput { display: none; }
-  /* The toolbar is one row here: the direction becomes a dropdown, the options and Auto move into
-     a popup behind the settings button, and the target picker takes whatever width is left. */
+  /* The toolbar is one row here: the options and Auto move into a popup behind the settings button,
+     and the two pickers share whatever width is left. */
   .toolbar { position: relative; flex-wrap: nowrap; padding: 6px 8px; gap: 8px; border-radius: 0; }
   .toolbar-right { gap: 8px; }
-  #dirToggle { display: none; }
-  .dir-combo { display: block; }
-  #targetCombo { flex: 1; min-width: 0; }
-  #targetButton { width: 100%; }
+  #inputCombo, #targetCombo { flex: 1; min-width: 0; }
+  .toolbar .combo-button { width: 100%; }
+  /* The output list opens to the left, so it stays on screen. */
+  #targetPopup { left: auto; right: 0; }
   /* The settings button and Generate are as tall as the two lists. */
   .settings-toggle {
     display: grid;
@@ -1168,6 +1195,9 @@ body { background: var(--bg); }
   }
   /* The dividers keep options apart in a row; in a column they only add clutter. */
   .settings-panel .opt-field::after { display: none; }
+  .settings-panel .opt-divider { display: none; }
+  .settings-panel .opt-group-head { display: block; font-size: 12px; font-weight: 600; color: var(--text-muted); }
+  .settings-panel .opt-group-head ~ .opt-group-head { margin-top: 4px; }
   .settings-panel .opt-field { flex-wrap: wrap; white-space: normal; }
   .settings-panel .opt-field input[type="text"] { max-width: 100%; }
   .auto-toggle { padding: 0; }
@@ -1196,7 +1226,7 @@ body { background: var(--bg); }
 
   /* Clear is the one of the three that the editor itself can do, so it goes first when the row
      runs out of width. Dropping the format sub-label buys the rest: it is what pushes the
-     remaining buttons onto a second line, and the direction toggle above says the same thing. */
+     remaining buttons onto a second line, and the input picker above says the same thing. */
   #clearInput { display: none; }
   .panel-title-sub { display: none; }
 

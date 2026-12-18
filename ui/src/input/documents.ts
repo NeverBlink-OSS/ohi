@@ -2,8 +2,8 @@
 // for each importer, each kept in localStorage.
 import type { Format as OhiFormat } from "@neverblink/ohi";
 import { EXAMPLE_SCHEMA } from "../catalog/examples.js";
-import type { Importer, OhiChoice } from "../catalog/types.js";
-import { activeStep, state, stepKey } from "../state.js";
+import type { OhiChoice } from "../catalog/types.js";
+import { activeImporter, state } from "../state.js";
 
 // The LinkML schema lives here; each importer's own input document gets this plus a suffix.
 const INPUT_STORAGE_KEY = "linkml-ui-input";
@@ -33,7 +33,8 @@ export interface OhiRef {
 const LINKML_INPUT = "linkml";
 
 export function inputKey(): string {
-  return state.direction === "fromLinkml" ? LINKML_INPUT : stepKey(state.direction, state.importerId);
+  // `toLinkml` is left from the old From/To toggle. Kept so documents saved then still load.
+  return state.importerId === null ? LINKML_INPUT : `toLinkml:${state.importerId}`;
 }
 
 export function storageKey(key: string): string {
@@ -42,7 +43,7 @@ export function storageKey(key: string): string {
 
 /** What the load dialog's example puts in the pane, and what a first-time visitor starts with. */
 export function exampleInput(): string {
-  return state.direction === "fromLinkml" ? EXAMPLE_SCHEMA : (activeStep() as Importer).example;
+  return activeImporter()?.example ?? EXAMPLE_SCHEMA;
 }
 
 const inputDocs: Record<string, InputDoc> = {};
@@ -61,5 +62,5 @@ const LINKML_OHI: OhiChoice[] = [{ format: "linkml-yaml", label: "LinkML", name:
 
 /** The files on ohi.dev that the input pane can read. */
 export function ohiChoices(): OhiChoice[] {
-  return state.direction === "fromLinkml" ? LINKML_OHI : (activeStep() as Importer).ohiFormats;
+  return activeImporter()?.ohiFormats ?? LINKML_OHI;
 }

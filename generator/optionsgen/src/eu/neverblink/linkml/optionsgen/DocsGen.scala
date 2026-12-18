@@ -60,8 +60,12 @@ object DocsGen {
 
   /** The playground, with PROV-O and the converter open, as in the examples. */
   private def playground(f: ConverterFunction): String = {
+    // The playground's ids are the function names in camel case, without `from` for an importer
     val step =
-      if f.isImporter then s"input=${f.name.stripPrefix("from_")}" else s"target=${f.scalaName}"
+      if f.isImporter then
+        val name = f.scalaName.stripPrefix("from")
+        s"input=${name.head.toLower}${name.tail}"
+      else s"target=${f.scalaName}"
     s"https://linkml.ohi.dev/playground/?ohi=w3c/prov-o@2013&$step"
   }
 
