@@ -57,10 +57,11 @@ const sidebar = [
 
 // Every page has to be in the sidebar, or it could only be found through search
 const pagesDir = new URL('./src/content/docs/', import.meta.url);
-const pages = fs
+const files = fs
   .readdirSync(pagesDir, { encoding: 'utf8', recursive: true })
   .filter((file) => /\.mdx?$/.test(file))
-  .map((file) => file.replaceAll('\\', '/').replace(/\.mdx?$/, '').replace(/\/index$/, ''));
+  .map((file) => file.replaceAll('\\', '/'));
+const pages = files.map((file) => file.replace(/\.mdx?$/, '').replace(/\/index$/, ''));
 /**
  * The sidebar entries under these items, with groups opened up.
  * @param {any[]} items
@@ -72,6 +73,24 @@ const inSidebar = new Set(['index', ...entries(sidebar)]);
 const missing = pages.filter((page) => !inSidebar.has(page) && !page.startsWith('metamodel'));
 if (missing.length > 0) {
   throw new Error(`Add these pages to the sidebar in website/astro.config.mjs: ${missing.join(', ')}`);
+}
+
+// The heading of an importer or generator page ends in "importer" or "generator", and the sidebar
+// shows it without that word
+const misnamed = files
+  .filter((file) => /^(importers|generators)\/[^/]+\.mdx?$/.test(file) && !/\/index\.mdx?$/.test(file))
+  .filter((file) => {
+    const kind = file.startsWith('importers/') ? 'importer' : 'generator';
+    const frontmatter = fs.readFileSync(new URL(file, pagesDir), 'utf8').split('\n---')[0];
+    const title = frontmatter.match(/^title: (.*)$/m)?.[1]?.trim();
+    const label = frontmatter.match(/^sidebar:\n  label: (.*)$/m)?.[1]?.trim();
+    return label === undefined || title !== `${label} ${kind}`;
+  });
+if (misnamed.length > 0) {
+  throw new Error(
+    'End the title of these pages in "importer" or "generator", and set sidebar.label to the ' +
+      `title without it: ${misnamed.join(', ')}`,
+  );
 }
 
 // Every generator and importer needs a page, which shows its examples and options
