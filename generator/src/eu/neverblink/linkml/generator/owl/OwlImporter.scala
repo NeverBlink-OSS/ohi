@@ -150,8 +150,11 @@ object OwlImporter {
 
   private val notationProperty = "http://www.w3.org/2004/02/skos/core#notation"
 
-  private val rangeIncludes =
+  private[owl] val rangeIncludes =
     Set("http://schema.org/rangeIncludes", "https://schema.org/rangeIncludes")
+
+  private val domainIncludes =
+    Set("http://schema.org/domainIncludes", "https://schema.org/domainIncludes")
 
   /** The datatype facets LinkML can express, on a type or in a range. */
   private val typeFacets: Set[String] = Set(
@@ -295,7 +298,41 @@ object OwlImporter {
         case _ =>
       }
       expressions.foreach(e => foreachClassIn(e)(add))
+      // Classes named by `schema:domainIncludes` and `schema:rangeIncludes`
+      axioms.foreach {
+        case AnnotationAssertion(p, a, _) =>
+          if (domainIncludes(a.property)) {
+            if (entriesOf(domains, p).forall(e => isVacuous(e.domain))) {
+              included(p, domainIncludes).foreach(add)
+            }
+          } else if (rangeIncludes(a.property)) {
+            if (entriesOf(ranges, p).forall(e => isVacuous(e.range))) {
+              included(p, rangeIncludes).foreach(add)
+            }
+          }
+        case _ =>
+      }
       out
+    }
+
+    /** The values of `includes` on `p`. None if one is an RDF, RDFS or OWL term other than a
+      * datatype, such as `owl:Ontology`: OWL 2 DL can't use it as a class.
+      */
+    private def included(p: String, includes: Set[String]): Seq[String] = {
+      val out = Vector.newBuilder[String]
+      var usable = true
+      entriesOf(annotationsOf, p).foreach { a =>
+        if (includes(a.property)) a.value match {
+          case i: Iri =>
+            val iri = i.value
+            if (isStandardVocabulary(iri) && !isDatatype(iri) && !wellKnownClasses(iri)) {
+              usable = false
+            }
+            out.addOne(iri)
+          case _ =>
+        }
+      }
+      if (usable) out.result() else Nil
     }
 
     /** The ontology IRI without a trailing `#` or `/`, or `null` if it has none. */
@@ -1106,8 +1143,12 @@ object OwlImporter {
       val out = mutable.HashMap.empty[String, SlotRange]
       properties.foreach { p =>
         val stated = entriesOf(ranges, p)
+        val included = if (stated.forall(e => isVacuous(e.range))) includedRange(p) else null
         var range: SlotRange = null
-        if (stated.length == 1) {
+        if (included ne null) {
+          stated.foreach(e => take(e.axiom))
+          range = included
+        } else if (stated.length == 1) {
           val e = stated.head
           if (isVacuous(e.range) && hasKnownParent(p)) {
             // Drop it: the subproperty inherits its parent's range, which this repeats or widens.
@@ -1149,6 +1190,21 @@ object OwlImporter {
         )
       }
       out
+    }
+
+    /** The range from `schema:rangeIncludes`, read like a union in `rdfs:range`, or `null`. The
+      * generated OWL has the annotation too.
+      */
+    private def includedRange(p: String): SlotRange = {
+      val alternatives = included(p, rangeIncludes).map { iri =>
+        if (isDatatype(iri)) DataRange.Datatype(iri) else ClassExpr.Named(iri)
+      }
+      alternatives match {
+        case Seq() => null
+        case Seq(one) => slotRange(one)
+        case several =>
+          unionRange(several, data = several.forall(_.isInstanceOf[DataRange.Datatype]))
+      }
     }
 
     /** Whether any ancestor of the property gives it a range other than `Any`. All parents count,
@@ -1560,9 +1616,9 @@ object OwlImporter {
       if (info ne null) info.order else Int.MaxValue
     }
 
-    /** Slots attached to a class through `rdfs:domain`. A property without a domain uses the domain
-      * of its nearest superproperty. We don't set the slot's `domain` in that case, so the
-      * generated OWL stays the same.
+    /** Slots attached to a class through `rdfs:domain`, or `schema:domainIncludes` for a property
+      * without one. A property without either uses the domain of its nearest superproperty. We
+      * don't set the slot's `domain` in that case, so the generated OWL stays the same.
       */
     private lazy val slotsByDomain: mutable.HashMap[String, mutable.ArrayBuffer[String]] = {
       val out = mutable.HashMap.empty[String, mutable.ArrayBuffer[String]]
@@ -1593,6 +1649,10 @@ object OwlImporter {
               take(e.axiom)
               warn(InexpressibleDomain(property = slotNames(p), domainExpression = render(other)))
           }
+        }
+        // Read like a union in `rdfs:domain`
+        if (stated.forall(e => isVacuous(e.domain))) {
+          included(p, domainIncludes).foreach(c => if (!wellKnownClasses(c)) attach(c, p))
         }
       }
       properties.foreach { p =>
