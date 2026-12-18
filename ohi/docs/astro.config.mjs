@@ -105,6 +105,7 @@ export default defineConfig({
             'integrations/neo4j',
             'integrations/protege',
             'integrations/open-ontologies',
+            'integrations/ontobricks',
           ],
         },
       ],
