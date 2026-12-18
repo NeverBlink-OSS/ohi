@@ -39,6 +39,5 @@ export function showFiles(target: Target, dict: Record<string, string>): void {
     activeFile[target.id] = name;
     showFiles(target, dict);
   });
-  // Only a generator produces files, so this is always the generator direction.
-  setOutput(outputView, (active && dict[active]) || "", stepLang(target, "fromLinkml"));
+  setOutput(outputView, (active && dict[active]) || "", stepLang(target, "generator"));
 }

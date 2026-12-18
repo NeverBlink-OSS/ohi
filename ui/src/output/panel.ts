@@ -1,15 +1,17 @@
-// The output panel: which view is on screen, and the buttons in its bar - Copy, the button that
-// converts the output back, and the link to the docs of the generator or importer.
+// The output panel: which view is on screen, and the buttons in its bar: Copy, convert back,
+// Intermediate LinkML and the generator's docs link. Also the importer's docs link in the input bar.
 import { IMPORTERS } from "../catalog/importers.js";
 import { targetById } from "../catalog/targets.js";
-import type { Importer, Step } from "../catalog/types.js";
+import type { Importer, Step, Target } from "../catalog/types.js";
 import { $, flashDone } from "../lib/dom.js";
-import { activeStep, state } from "../state.js";
+import { activeImporter, activeTarget, state } from "../state.js";
 import { outputView } from "./output-editor.js";
 
 const $outputPanel = $("outputPanel");
 const $outputSub = $("outputSub");
 const $outputHelp = $<HTMLAnchorElement>("outputHelp");
+const $inputHelp = $<HTMLAnchorElement>("inputHelp");
+const $intermediateToggle = $<HTMLButtonElement>("intermediateToggle");
 const $copyOutput = $<HTMLButtonElement>("copyOutput");
 const $reverseOutput = $<HTMLButtonElement>("reverseOutput");
 
@@ -49,32 +51,68 @@ $copyOutput.addEventListener("click", async () => {
   }
 });
 
-/** The labels of the panel that name the generator or importer. */
-export function renderPanelLabels(): void {
-  const step = activeStep();
-  $outputHelp.href = `https://linkml.ohi.dev/docs/${step.docs}`;
-  $outputHelp.title = `${step.label} documentation`;
-  $outputHelp.setAttribute("aria-label", `${step.label} documentation (opens in a new tab)`);
-  $outputSub.textContent = state.direction === "toLinkml" ? "LinkML" : "";
+/** Point `link` at the docs page of `step`, or hide it when there is no step. */
+function helpLink(link: HTMLAnchorElement, step: Step | null): void {
+  link.hidden = step === null;
+  if (!step) return;
+  link.href = `https://linkml.ohi.dev/docs/${step.docs}`;
+  link.title = `${step.label} documentation`;
+  link.setAttribute("aria-label", `${step.label} documentation (opens in a new tab)`);
 }
+
+/** Update the panel labels and buttons for the current importer and generator. */
+export function renderPanelLabels(): void {
+  helpLink($inputHelp, activeImporter());
+  helpLink($outputHelp, activeTarget());
+  $outputSub.textContent = state.targetId === null ? "LinkML" : "";
+  const chain = state.importerId !== null && state.targetId !== null;
+  $intermediateToggle.hidden = !chain;
+  const open = state.intermediate !== "closed";
+  $intermediateToggle.setAttribute("aria-pressed", String(open));
+  const label = open ? "Close the intermediate LinkML" : "Show the intermediate LinkML";
+  $intermediateToggle.title = label;
+  $intermediateToggle.setAttribute("aria-label", label);
+}
+
+/** Called when the Intermediate LinkML button is clicked. */
+let onIntermediate: () => void = () => {};
+
+export function onIntermediateToggled(handler: () => void): void {
+  onIntermediate = handler;
+}
+
+$intermediateToggle.addEventListener("click", () => onIntermediate());
 
 // ── Converting the output back ───────────────────────────────────────────
 
-/** The step that would undo what is on screen: for a generator, the importer that reads its output
- * back; for an importer, the generator it undoes. */
-function reverseStep(): Step | undefined {
-  if (state.direction === "fromLinkml") return IMPORTERS.find((i) => i.reverses?.includes(state.targetId));
-  const reverses = (activeStep() as Importer).reverses ?? [];
-  return targetById(reverses.includes(state.targetId) ? state.targetId : (reverses[0] ?? ""));
+/** The input and output after converting back: the importer that reads the current output, and
+ * the generator that writes the current input's format. Null means LinkML. Undefined when there is
+ * no such importer or generator. */
+function reverseSteps(): { importer: Importer | null; target: Target | null } | undefined {
+  const importer = state.targetId === null
+    ? null
+    : IMPORTERS.find((i) => i.reverses?.includes(state.targetId!));
+  if (importer === undefined) return undefined;
+  let target: Target | null = null;
+  if (state.importerId !== null) {
+    const reverses = activeImporter()!.reverses ?? [];
+    // Prefer the last generator used, as the input may have come from it. In a chain the last
+    // generator is the current output, so it doesn't count.
+    const last = state.targetId === null ? state.lastTargetId : undefined;
+    const id = last !== undefined && reverses.includes(last) ? last : reverses[0];
+    if (id === undefined) return undefined;
+    target = targetById(id)!;
+  }
+  return { importer, target };
 }
 
 /** The output as it would be handed over, while there is one to hand over. */
 let reversibleOutput: string | null = null;
 
-/** What converting `text` back with `step` does. */
-let onReverse: (step: Step, text: string) => void = () => {};
+/** Called when the user converts the output back. */
+let onReverse: (steps: { importer: Importer | null; target: Target | null }, text: string) => void = () => {};
 
-export function onReversed(handler: (step: Step, text: string) => void): void {
+export function onReversed(handler: typeof onReverse): void {
   onReverse = handler;
 }
 
@@ -84,15 +122,15 @@ export function setReversibleOutput(text: string | null): void {
 }
 
 export function updateReverseButton(): void {
-  const step = reverseStep();
-  $reverseOutput.hidden = step === undefined || reversibleOutput === null;
+  const steps = reverseSteps();
+  $reverseOutput.hidden = steps === undefined || reversibleOutput === null;
   if ($reverseOutput.hidden) return;
-  const label = `Convert back to ${state.direction === "toLinkml" ? step!.label : "LinkML"}`;
+  const label = `Convert back to ${steps!.target?.label ?? "LinkML"}`;
   $reverseOutput.title = label;
   $reverseOutput.setAttribute("aria-label", label);
 }
 
 $reverseOutput.addEventListener("click", () => {
-  const step = reverseStep();
-  if (step && reversibleOutput !== null) onReverse(step, reversibleOutput);
+  const steps = reverseSteps();
+  if (steps && reversibleOutput !== null) onReverse(steps, reversibleOutput);
 });
