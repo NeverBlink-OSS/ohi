@@ -231,3 +231,15 @@ class DocSnippetsTest(unittest.TestCase):
         with ohi_linkml.load_file("prov-o.linkml.yaml") as schema:
             output = schema.typescript(include_null=True)
         self.assertTrue(output)
+
+    def test_chain(self) -> None:
+        from pathlib import Path
+
+        import ohi_linkml
+
+        with ohi_linkml.load_owl(
+            Path("prov-o.ttl").read_text(),
+            schema_id="https://example.org/prov",
+        ) as schema:
+            output = schema.shacl(open=True)
+        self.assertTrue(output)

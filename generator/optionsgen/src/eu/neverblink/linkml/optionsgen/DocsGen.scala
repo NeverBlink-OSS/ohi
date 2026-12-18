@@ -20,14 +20,7 @@ object DocsGen {
         "page" -> page(f),
         "playground" -> playground(f),
         "description" -> f.description,
-        "snippets" -> Snippets(f, schema).map { s =>
-          ujson.Obj(
-            "sdk" -> s.sdk.toString,
-            "label" -> s.sdk.label,
-            "lang" -> s.sdk.lang,
-            "code" -> s.code,
-          )
-        },
+        "snippets" -> Snippets(f, schema).map(snippet),
         "options" -> options,
         "classes" -> classes(f.options.cv).map(_.name),
       )
@@ -35,6 +28,11 @@ object DocsGen {
     val classViews = schema.functions.flatMap(f => classes(f.options.cv)).distinctBy(_.name)
     val json = ujson.Obj(
       "functions" -> pages,
+      "chain" -> ujson.Obj(
+        "importer" -> Snippets.chainNames.importer,
+        "generator" -> Snippets.chainNames.generator,
+        "snippets" -> Snippets.chain(schema).map(snippet),
+      ),
       "classes" -> ujson.Obj.from(classViews.map { cv =>
         cv.name -> ujson.Obj(
           "description" -> describe(cv.cls.description),
@@ -52,6 +50,13 @@ object DocsGen {
     )
     ujson.write(json, indent = 2) + "\n"
   }
+
+  private def snippet(s: Snippet): ujson.Obj = ujson.Obj(
+    "sdk" -> s.sdk.toString,
+    "label" -> s.sdk.label,
+    "lang" -> s.sdk.lang,
+    "code" -> s.code,
+  )
 
   /** The path of a converter's page under `website/src/content/docs`, without the extension. */
   def page(f: ConverterFunction): String =

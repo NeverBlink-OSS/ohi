@@ -12,8 +12,4 @@ import { ConverterTable } from '../../../components/converter';
 
 ## Import and generate in one command
 
-Add `to <generator>` after the input file. Options before `to` go to the importer, options after it to the generator:
-
-```sh
-ohi linkml from owl ontology.ttl --schema-id https://example.org/s to shacl -o shapes.ttl
-```
+To generate another format straight from the imported schema, see [Chaining converters](/docs/chaining/).

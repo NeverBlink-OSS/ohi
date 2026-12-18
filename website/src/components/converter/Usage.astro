@@ -1,14 +1,15 @@
 ---
 /** The example of a converter in each SDK, as tabs, and a link to try it in the playground. The tab
- * picked is the same on every page. */
+ * picked is the same on every page. With `chain`, the example that imports and generates, which the
+ * playground can't show. */
 import { Code, LinkButton, TabItem, Tabs } from '@astrojs/starlight/components';
-import { converter } from './data';
+import { chain, converter } from './data';
 
-interface Props {
-  name: string;
-}
+type Props = { name: string; chain?: never } | { name?: never; chain: true };
 
-const { snippets, playground } = converter(Astro.props.name);
+const { snippets, playground } = Astro.props.chain
+  ? { snippets: chain.snippets, playground: undefined }
+  : converter(Astro.props.name);
 ---
 
 <Tabs syncKey="sdk">
@@ -21,6 +22,10 @@ const { snippets, playground } = converter(Astro.props.name);
   }
 </Tabs>
 
-<LinkButton href={playground} variant="secondary" icon="external" target="_blank">
-  Try it in the playground, with PROV-O
-</LinkButton>
+{
+  playground && (
+    <LinkButton href={playground} variant="secondary" icon="external" target="_blank">
+      Try it in the playground, with PROV-O
+    </LinkButton>
+  )
+}

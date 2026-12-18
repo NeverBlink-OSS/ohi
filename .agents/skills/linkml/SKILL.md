@@ -1,6 +1,6 @@
 ---
 name: linkml
-description: Author, validate, review and release LinkML schemas using the ohi CLI (`ohi linkml`). Auto-load for any task involving a LinkML schema - writing or editing classes, slots, attributes, enums, ranges, identifiers, inheritance, inlining, imports or prefixes; debugging a schema that fails to validate; generating JSON Schema, SHACL, RDFS, OWL, a Frictionless data package or Scala; importing an OWL ontology, RDFS vocabulary or Apache Ossie ontology into LinkML; converting SHACL shapes, JSON Schema, XSD or sample data into LinkML; validating instance data against a schema; or setting up GitHub Actions for schema validation and releases.
+description: Author, validate, review and release LinkML schemas using the ohi CLI (`ohi linkml`). Auto-load for any task involving a LinkML schema - writing or editing classes, slots, attributes, enums, ranges, identifiers, inheritance, inlining, imports or prefixes; debugging a schema that fails to validate; generating JSON Schema, SHACL, RDFS, OWL, a Frictionless data package or Scala; importing an OWL ontology, RDFS vocabulary or Apache Ossie ontology into LinkML; converting between two formats, such as OWL to SHACL, through LinkML; converting SHACL shapes, JSON Schema, XSD or sample data into LinkML; validating instance data against a schema; or setting up GitHub Actions for schema validation and releases.
 license: Apache-2.0 OR MIT-0
 metadata:
   openclaw:
@@ -171,6 +171,19 @@ ontology. Both keep the source IRIs, and the result usually needs only small man
 model, in YAML or JSON. `from shacl` reads SHACL shapes in Turtle or N-Triples, with the RDFS of their
 classes if the graph has it. Without `rdfs:subClassOf`, check the `is_a` of the result. How to
 import, check and finish the result is in [300-bootstrap.md](300-bootstrap.md).
+
+To convert to another format without keeping the schema, put a generator after the input file:
+
+```shell
+ohi linkml from owl --list-not-imported ontology.ttl to shacl --open -o shapes.ttl
+```
+
+Options before `to` go to the importer, the rest to the generator. Use this when the user wants the
+other format, not the schema. When the schema will be kept or edited, import it to a file and
+finish it first. If `ohi` rejects the command as too many input files, it is too old: run the two
+steps, or offer an upgrade. What to check in the result is in
+[Chaining converters](https://linkml.ohi.dev/docs/chaining/): both steps can lose information, and
+SHACL shapes from an ontology are usually too strict without `--open`.
 
 Many published ontologies are already on [ohi.dev](https://ohi.dev) as `linkml-yaml`, ready to
 import or reuse. Find and download them with `ohi` before converting one yourself. If an `ohi` skill
