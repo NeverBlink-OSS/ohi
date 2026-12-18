@@ -18,6 +18,13 @@ To install the CLI, see the [install guide](https://ohi.dev/docs/getting-started
 - [Inherited slots and `slot_usage`](/docs/slot-usage-inheritance/): how metaslots from several places are combined.
 - [Property graph modeling (LPG)](/docs/property-graphs/): modeling a property graph, and generating Neo4j and Ossie models from it.
 
+## Using ohi LinkML
+
+- [Python bindings](/docs/python-bindings/): the Python package, and the C ABI for C and C++.
+- [Rust bindings](/docs/rust-bindings/): the Rust crate.
+- [Chaining converters](/docs/chaining/): importing a document and generating another format from it in one step.
+- [Verifying downloads](/docs/verifying-downloads/): checking checksums and build provenance of releases.
+
 ## Generators and importers
 
 - [All generators](/docs/generators/) and [all importers](/docs/importers/).
@@ -30,12 +37,6 @@ To install the CLI, see the [install guide](https://ohi.dev/docs/getting-started
 - [Ossie generator](/docs/generators/ossie/) and [Ossie importer](/docs/importers/ossie/): how LinkML and Apache Ossie map to each other.
 - [Neo4j ontology generator](/docs/generators/neo4j-ontology/) and [Neo4j ontology importer](/docs/importers/neo4j-ontology/): how LinkML and Neo4j's Ontology Graph Specification map to each other.
 - [OKF](/docs/generators/okf/): the schema as an Open Knowledge Format bundle for agents.
-
-## Using ohi LinkML
-
-- [Python bindings](/docs/python-bindings/): the Python package, and the C ABI for C and C++.
-- [Rust bindings](/docs/rust-bindings/): the Rust crate.
-- [Verifying downloads](/docs/verifying-downloads/): checking checksums and build provenance of releases.
 
 ## Reference
 

@@ -372,4 +372,22 @@ mod examples {
         assert!(!output.is_empty());
         Ok(())
     }
+
+    #[test]
+    fn chain() -> Result<(), Box<dyn std::error::Error>> {
+        in_examples();
+        use ohi_linkml::{load_owl, OwlImporterOptions, ShaclGeneratorOptions};
+
+        let document = std::fs::read_to_string("prov-o.ttl")?;
+        let schema = load_owl(&document, &OwlImporterOptions {
+            schema_id: Some("https://example.org/prov".to_owned()),
+            ..Default::default()
+        })?;
+        let output = schema.shacl(&ShaclGeneratorOptions {
+            open: true,
+            ..Default::default()
+        })?;
+        assert!(!output.is_empty());
+        Ok(())
+    }
 }

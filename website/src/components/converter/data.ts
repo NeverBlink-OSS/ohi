@@ -9,6 +9,9 @@ export type Attribute = (typeof data.classes)[keyof typeof data.classes]['attrib
 };
 
 export const converters: Converter[] = data.functions;
+
+/** The example that imports a document and generates from the schema. */
+export const chain: { importer: string; generator: string; snippets: Converter['snippets'] } = data.chain;
 export const classes: Record<string, { description: string; attributes: Attribute[] }> = data.classes;
 export const enums: Record<string, { description: string; values: { name: string; description: string }[] }> =
   data.enums;
