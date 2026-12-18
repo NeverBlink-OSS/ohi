@@ -186,6 +186,11 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      # Fails when a generated file is not marked linguist-generated in .gitattributes, so it
+      # shows up in full in PR diffs, or a hand-written file is, so it gets hidden.
+      - name: Check generated sources are marked in .gitattributes
+        run: ./mill --no-server checkLinguistGenerated
+
       - name: Re-generate the model-derived sources and check they are committed
         run: |
           ./mill --no-server regenerate

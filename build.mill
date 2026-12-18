@@ -50,7 +50,7 @@ object `package` extends Module {
       val platforms =
         Seq("__.jvm.__", "__.js.__") ++ Option.when(NativeOptional.nativeEnabled)("__.native.__")
       val scala = (platforms :+ "agents.__").flatMap(p => Seq(s"$p.fix", s"$p.reformat"))
-      alias((scala :+ "yamllint.run")*)
+      alias((scala :+ "yamllint.run" :+ "checkLinguistGenerated")*)
     }
 
     /** Regenerate every checked-in source generated from a LinkML model. */
@@ -87,6 +87,13 @@ object `package` extends Module {
     override def run(args: mill.api.Args) = Task.Command {
       YamlLint.run(build.moduleDir, pythonExe().path, args.value)
     }
+  }
+
+  /** Checks that `.gitattributes` marks exactly the generated files as `linguist-generated`. See
+    * [[LinguistGenerated]].
+    */
+  def checkLinguistGenerated() = Task.Command {
+    LinguistGenerated.check(build.moduleDir)
   }
 
   def regenerate(ev: Evaluator, args: String*) = Task.Command(exclusive = true) {
