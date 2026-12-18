@@ -146,7 +146,8 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
     val sb = java.lang.StringBuilder(256)
     sb.append("package ").append(options.`package`).append("\n\n")
     if (collection eq null) sb.append("import eu.neverblink.linkml.runtime.*\n\n")
-    sb.append("/** ").append(TreeRootDocument.description(root, inlineType)).append(" */\n")
+    val description = docText(TreeRootDocument.description(root, inlineType))
+    sb.append("/** ").append(description).append(" */\n")
     if (collection ne null) {
       sb.append("type ").append(name).append(" = ").append(collection).append(element)
         .append("]\n")
@@ -734,24 +735,14 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
       val fieldName = slotName(attribute.slotView)
       val field = if expression.isEmpty then fieldName else s"$expression.$fieldName"
       val unwrapped =
-        if isOptionField(attribute, options) then s"""inferenceInput("$qualified", $field)"""
+        if isOptionField(attribute, options) then
+          s"inferenceInput(${scalaStringLiteral(qualified)}, $field)"
         else field
       (unwrapped, qualified)
     }._1
     // A string is already what the expression needs. Every other range – numbers, URIs, CURIEs,
     // dates, references, multivalued slots – goes through the `Stringify` typeclass.
     if isSingleValuedString(path.last) then access else s"stringify($access)"
-  }
-
-  /** Quote and escape a string so it can be emitted as a Scala string literal. */
-  private def scalaStringLiteral(value: String): String = {
-    val escaped = value
-      .replace("\\", "\\\\")
-      .replace("\"", "\\\"")
-      .replace("\n", "\\n")
-      .replace("\r", "\\r")
-      .replace("\t", "\\t")
-    s""""$escaped""""
   }
 
   /** Create a [[ScalaField]] instance, by inferring the [[TypedDefault]] and additional annotations
@@ -802,6 +793,23 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
 }
 
 object ScalaGenerator {
+
+  /** Quote and escape a string so it can be emitted as a Scala string literal. */
+  private[scala] def scalaStringLiteral(value: String): String = {
+    val escaped = value
+      .replace("\\", "\\\\")
+      .replace("\"", "\\\"")
+      .replace("\n", "\\n")
+      .replace("\r", "\\r")
+      .replace("\t", "\\t")
+    s""""$escaped""""
+  }
+
+  /** `text` for a Scaladoc comment. Scala comments nest, so `/*` would open another one and `*/`
+    * would end this one early.
+    */
+  private[scala] def docText(text: String): String =
+    text.replace("*/", "*&#47;").replace("/*", "&#47;*")
 
   /** Whether the generated code has an enum for [[ev]]. An enum without permissible values is a
     * `String` instead.
@@ -1113,7 +1121,7 @@ object ScalaGenerator {
 
     private def formatTag(sb: lang.StringBuilder, tag: String, content: String): Unit = {
       sb.append(s"  * @$tag\n")
-      sb.append(s"  *   $content\n")
+      sb.append(s"  *   ${docText(content)}\n")
     }
 
     /** Generates code for the Scaladoc */
@@ -1122,7 +1130,7 @@ object ScalaGenerator {
       val hasAddition =
         params.nonEmpty || see.nonEmpty || notes.nonEmpty || todos.nonEmpty || examples.nonEmpty
       if (main.nonEmpty || hasAddition) {
-        sb.append(s"/** $main\n")
+        sb.append(s"/** ${docText(main)}\n")
         if (hasAddition) {
           sb.append("  *\n")
           params.foreach((name, description) =>
@@ -1251,8 +1259,8 @@ object ScalaGenerator {
   ):
     /** Generate the `copy()` argument that infers or checks this field. */
     def generateInferPart: String =
-      if optional then s"""$name = inferOptional("$slotName", $name, $expression)"""
-      else s"""$name = inferRequired("$slotName", $name, $expression)"""
+      if optional then s"$name = inferOptional(${scalaStringLiteral(slotName)}, $name, $expression)"
+      else s"$name = inferRequired(${scalaStringLiteral(slotName)}, $name, $expression)"
 
   /** Contains all information necessary for generating a Scala enum cases.
     *
@@ -1274,7 +1282,8 @@ object ScalaGenerator {
     /** Generate code for an enum case */
     def generateCase: String =
       if (caseName == objectName) s"${doc.print}case object $objectName extends $enumName"
-      else s"""${doc.print}@named("$caseName") case object $objectName extends $enumName"""
+      else
+        s"${doc.print}@named(${scalaStringLiteral(caseName)}) case object $objectName extends $enumName"
 
   /** Enum containing information about runtime-provided functions which facilitate the slot
     * combining algorithm.

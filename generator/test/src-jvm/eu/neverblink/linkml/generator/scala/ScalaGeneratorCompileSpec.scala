@@ -146,5 +146,58 @@ class ScalaGeneratorCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpe
         ScalaGeneratorOptions(skipLeafInterfaces = skipLeafInterfaces),
         before = () => sv.validationProblems should not be empty,
       )
+
+    // Text from the schema that would end a comment or a string. If any of it got out, the code
+    // would call `pwned`, which doesn't exist, or have a comment that never ends.
+    for skipLeafInterfaces <- Seq(true, false) do
+      val variant = if skipLeafInterfaces then "" else " with leaf interfaces"
+      lazy val sv = SchemaIssues.orThrow(
+        SchemaView.loadSchemaViewFromString(
+          """id: https://example.org/text/
+              |name: text
+              |default_prefix: https://example.org/text/
+              |imports:
+              |  - linkml:types
+              |classes:
+              |  Thing:
+              |    description: 'Ends here */ val a = pwned() /* and opens /* another'
+              |    comments:
+              |      - 'A comment */ val b = pwned() /*'
+              |    aliases:
+              |      - 'An alias */ val c = pwned() /*'
+              |    attributes:
+              |      id:
+              |        identifier: true
+              |      count:
+              |        range: integer
+              |        description: 'How many */ val d = pwned() /*'
+              |        examples:
+              |          - value: '1 */ val e = pwned() /*'
+              |            description: 'One */ val f = pwned() /*'
+              |      'part"+pwned()+"':
+              |        range: Part
+              |        inlined: true
+              |      label:
+              |        equals_expression: '{part"+pwned()+".name}'
+              |      status:
+              |        range: Status
+              |  Kid:
+              |    is_a: Thing
+              |  Part:
+              |    attributes:
+              |      name:
+              |enums:
+              |  Status:
+              |    permissible_values:
+              |      'a"+pwned()+"':
+              |        description: 'A value */ val g = pwned() /*'
+              |""".stripMargin,
+        ),
+      )
+      compiles(
+        s"keep schema text in comments and strings$variant",
+        sv,
+        ScalaGeneratorOptions(skipLeafInterfaces = skipLeafInterfaces),
+      )
   }
 }
