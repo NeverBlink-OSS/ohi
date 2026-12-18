@@ -149,9 +149,9 @@ If you join them with `+`, mill can format the files before they are written.
 
 ### Hiding generated files in pull requests
 
-Generated files are marked `linguist-generated` in [`.gitattributes`](.gitattributes), so GitHub collapses them in pull request diffs and leaves them out of the language stats. A file counts as generated when one of its first 15 lines is a comment saying "do not edit" (any case). The generated JSON files of the docs site are listed by name, as JSON has no comments.
+Generated files are marked `linguist-generated` in [`.gitattributes`](.gitattributes), so GitHub collapses them in pull request diffs and leaves them out of the language stats. A file counts as generated when one of its first 15 lines is a comment saying "do not edit" (any case). The generated JSON files of the docs site are listed by name in `mill-build/src/LinguistGenerated.scala`, as JSON has no comments.
 
-The "Generated sources" job in CI fails when a generated file is not marked, or when a hand-written file is. Some folders mix the two, like `ohi/java/src/`, so a new hand-written file there may need a `linguist-generated=false` line. To check a file, run `git check-attr linguist-generated -- <file>`.
+`./mill checkLinguistGenerated` fails when a generated file is not marked, or when a hand-written file is, and CI runs it in the "Generated sources" job. It also checks new files you haven't added to git yet. Some folders mix the two, like `ohi/java/src/`, so a new hand-written file there may need a `linguist-generated=false` line.
 
 ### Adding a model
 

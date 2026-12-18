@@ -163,33 +163,6 @@ jobs:
           fetch-depth: 256
           fetch-tags: true
 
-      # GitHub collapses files marked linguist-generated in .gitattributes in PR diffs. A
-      # generated file is one with a comment line saying "do not edit" (any case) in its first 15
-      # lines, which leaves out the generators that write those comments in strings. JSON has no
-      # comments, so the generated JSON files are listed here. Fails when a generated file is not
-      # marked (it shows up in full in PRs), or a hand-written file is (it gets hidden).
-      - name: Check generated sources are marked in .gitattributes
-        run: |
-          json=(website/src/generated/converters.json website/src/generated/examples.json)
-          headers=$( (git ls-files -z | xargs -0 awk '
-              FNR <= 15 && tolower($0) ~ /^[[:space:]]*(\/\/|#|\/\*|\*|<!--)[^"]*do not edit/ {
-                print FILENAME; nextfile
-              }'
-            git ls-files -- "${json[@]}") | sort)
-          marked=$(git ls-files -z | git check-attr -z --stdin linguist-generated \
-            | tr '\0' '\n' | paste - - - | awk -F'\t' '$3 == "set" { print $1 }' | sort)
-          unmarked=$(comm -23 <(echo "$headers") <(echo "$marked"))
-          wrongly_marked=$(comm -13 <(echo "$headers") <(echo "$marked"))
-          if [ -n "$unmarked" ]; then
-            echo "::error::Generated files not marked linguist-generated in .gitattributes:"
-            echo "$unmarked"
-          fi
-          if [ -n "$wrongly_marked" ]; then
-            echo "::error::Files marked linguist-generated in .gitattributes that are not generated:"
-            echo "$wrongly_marked"
-          fi
-          [ -z "$unmarked$wrongly_marked" ]
-
       # Keeps extracted JDKs out of the cached coursier dir. See checks.yml
       - name: Relocate the coursier archive cache
         shell: bash
@@ -212,6 +185,11 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+
+      # Fails when a generated file is not marked linguist-generated in .gitattributes, so it
+      # shows up in full in PR diffs, or a hand-written file is, so it gets hidden.
+      - name: Check generated sources are marked in .gitattributes
+        run: ./mill --no-server checkLinguistGenerated
 
       - name: Re-generate the model-derived sources and check they are committed
         run: |

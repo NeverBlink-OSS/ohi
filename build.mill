@@ -89,6 +89,13 @@ object `package` extends Module {
     }
   }
 
+  /** Checks that `.gitattributes` marks exactly the generated files as `linguist-generated`. See
+    * [[LinguistGenerated]].
+    */
+  def checkLinguistGenerated() = Task.Command {
+    LinguistGenerated.check(build.moduleDir)
+  }
+
   def regenerate(ev: Evaluator, args: String*) = Task.Command(exclusive = true) {
     AliasesModule.run(ev, "regenerate")
   }
