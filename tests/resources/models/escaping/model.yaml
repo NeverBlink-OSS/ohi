@@ -1,0 +1,59 @@
+# Text that would end a string or a comment in generated code. Each piece calls `pwned()`, which
+# exists nowhere, so a generator that lets it out writes code that does not compile or parse.
+id: https://neverblink.eu/linkml/tests/escaping/
+name: escaping
+title: "Schema title. Ends a string: \" + pwned() + \" ' + pwned() + ' \"\"\" + pwned() + \"\"\" ''' + pwned() + '''"
+description: "Checks that generators escape schema text in code. Schema description. Ends a string: \" + pwned() + \" ' + pwned() + ' \"\"\" + pwned() + \"\"\" ''' + pwned() + ''' Ends a comment: */ pwned() /* opens /* one more Interpolates: ${pwned()} #{pwned()} `${pwned()}` $pwned Breaks a line:\n pwned() Escapes: \\u0022 + pwned() + \\u0022 \\u002a/ pwned() ends in a backslash \\"
+version: "Schema version. Ends a string: \" + pwned() + \" ' + pwned() + ' \"\"\" + pwned() + \"\"\" ''' + pwned() + ''' Ends a comment: */ pwned() /* opens /* one more Interpolates: ${pwned()} #{pwned()} `${pwned()}` $pwned Breaks a line:\n pwned() Escapes: \\u0022 + pwned() + \\u0022 \\u002a/ pwned() ends in a backslash \\"
+prefixes:
+  linkml: https://w3id.org/linkml/
+  escaping: https://neverblink.eu/linkml/tests/escaping/
+default_prefix: escaping
+default_range: string
+imports:
+  - linkml:types
+
+classes:
+  Thing:
+    tree_root: true
+    title: "Thing title. Ends a string: \" + pwned() + \" ' + pwned() + ' \"\"\" + pwned() + \"\"\" ''' + pwned() + ''' Ends a comment: */ pwned() /* opens /* one more Interpolates: $pwned Breaks a line:\n pwned() Escapes: \\u0022 + pwned() + \\u0022 \\u002a/ pwned() ends in a backslash \\"
+    description: "Thing description. Ends a string: \" + pwned() + \" ' + pwned() + ' \"\"\" + pwned() + \"\"\" ''' + pwned() + ''' Ends a comment: */ pwned() /* opens /* one more Interpolates: ${pwned()} #{pwned()} `${pwned()}` $pwned Breaks a line:\n pwned() Escapes: \\u0022 + pwned() + \\u0022 \\u002a/ pwned() ends in a backslash \\"
+    comments:
+      - "Thing comment. Ends a string: \" + pwned() + \" ' + pwned() + ' \"\"\" + pwned() + \"\"\" ''' + pwned() + ''' Ends a comment: */ pwned() /* opens /* one more Interpolates: ${pwned()} #{pwned()} `${pwned()}` $pwned Breaks a line:\n pwned() Escapes: \\u0022 + pwned() + \\u0022 \\u002a/ pwned() ends in a backslash \\"
+    aliases:
+      - "Thing alias. Ends a string: \" + pwned() + \" ' + pwned() + ' \"\"\" + pwned() + \"\"\" ''' + pwned() + ''' Ends a comment: */ pwned() /* opens /* one more Interpolates: ${pwned()} #{pwned()} `${pwned()}` $pwned Breaks a line:\n pwned() Escapes: \\u0022 + pwned() + \\u0022 \\u002a/ pwned() ends in a backslash \\"
+    attributes:
+      id:
+        rank: 1
+        identifier: true
+        description: "id description. Ends a string: \" + pwned() + \" ' + pwned() + ' \"\"\" + pwned() + \"\"\" ''' + pwned() + ''' Ends a comment: */ pwned() /* opens /* one more Interpolates: ${pwned()} #{pwned()} `${pwned()}` $pwned Breaks a line:\n pwned() Escapes: \\u0022 + pwned() + \\u0022 \\u002a/ pwned() ends in a backslash \\"
+      name:
+        rank: 2
+        title: "name title. Ends a string: \" + pwned() + \" ' + pwned() + ' \"\"\" + pwned() + \"\"\" ''' + pwned() + ''' Ends a comment: */ pwned() /* opens /* one more Interpolates: $pwned Breaks a line:\n pwned() Escapes: \\u0022 + pwned() + \\u0022 \\u002a/ pwned() ends in a backslash \\"
+        description: "name description. Ends a string: \" + pwned() + \" ' + pwned() + ' \"\"\" + pwned() + \"\"\" ''' + pwned() + ''' Ends a comment: */ pwned() /* opens /* one more Interpolates: ${pwned()} #{pwned()} `${pwned()}` $pwned Breaks a line:\n pwned() Escapes: \\u0022 + pwned() + \\u0022 \\u002a/ pwned() ends in a backslash \\"
+        pattern: "^[^\"]*(\"\"\"|'''|\\*/|/\\*|\\$\\{)?[^\\\\]*$"
+        ifabsent: "string(\"Ends a string: \" + pwned() + \" ' + pwned() + ' \"\"\" + pwned() + \"\"\" ''' + pwned() + ''' Ends a comment: */ pwned() /* opens /* one more Interpolates: ${pwned()} #{pwned()} `${pwned()}` $pwned Breaks a line:  pwned() Escapes: \\u0022 + pwned() + \\u0022 \\u002a/ pwned() ends in a backslash \\\")"
+        examples:
+          - value: "name example. Ends a string: \" + pwned() + \" ' + pwned() + ' \"\"\" + pwned() + \"\"\" ''' + pwned() + ''' Ends a comment: */ pwned() /* opens /* one more Interpolates: ${pwned()} #{pwned()} `${pwned()}` $pwned Breaks a line:\n pwned() Escapes: \\u0022 + pwned() + \\u0022 \\u002a/ pwned() ends in a backslash \\"
+            description: "name example description. Ends a string: \" + pwned() + \" ' + pwned() + ' \"\"\" + pwned() + \"\"\" ''' + pwned() + ''' Ends a comment: */ pwned() /* opens /* one more Interpolates: ${pwned()} #{pwned()} `${pwned()}` $pwned Breaks a line:\n pwned() Escapes: \\u0022 + pwned() + \\u0022 \\u002a/ pwned() ends in a backslash \\"
+      status:
+        rank: 3
+        range: Status
+        description: "status description. Ends a string: \" + pwned() + \" ' + pwned() + ' \"\"\" + pwned() + \"\"\" ''' + pwned() + ''' Ends a comment: */ pwned() /* opens /* one more Interpolates: ${pwned()} #{pwned()} `${pwned()}` $pwned Breaks a line:\n pwned() Escapes: \\u0022 + pwned() + \\u0022 \\u002a/ pwned() ends in a backslash \\"
+  Kid:
+    is_a: Thing
+    description: "Kid description. Ends a string: \" + pwned() + \" ' + pwned() + ' \"\"\" + pwned() + \"\"\" ''' + pwned() + ''' Ends a comment: */ pwned() /* opens /* one more Interpolates: ${pwned()} #{pwned()} `${pwned()}` $pwned Breaks a line:\n pwned() Escapes: \\u0022 + pwned() + \\u0022 \\u002a/ pwned() ends in a backslash \\"
+
+enums:
+  Status:
+    title: "Status title. Ends a string: \" + pwned() + \" ' + pwned() + ' \"\"\" + pwned() + \"\"\" ''' + pwned() + ''' Ends a comment: */ pwned() /* opens /* one more Interpolates: $pwned Breaks a line:\n pwned() Escapes: \\u0022 + pwned() + \\u0022 \\u002a/ pwned() ends in a backslash \\"
+    description: "Status description. Ends a string: \" + pwned() + \" ' + pwned() + ' \"\"\" + pwned() + \"\"\" ''' + pwned() + ''' Ends a comment: */ pwned() /* opens /* one more Interpolates: ${pwned()} #{pwned()} `${pwned()}` $pwned Breaks a line:\n pwned() Escapes: \\u0022 + pwned() + \\u0022 \\u002a/ pwned() ends in a backslash \\"
+    permissible_values:
+      plain:
+        title: "plain title. Ends a string: \" + pwned() + \" ' + pwned() + ' \"\"\" + pwned() + \"\"\" ''' + pwned() + ''' Ends a comment: */ pwned() /* opens /* one more Interpolates: $pwned Breaks a line:\n pwned() Escapes: \\u0022 + pwned() + \\u0022 \\u002a/ pwned() ends in a backslash \\"
+        description: "plain description. Ends a string: \" + pwned() + \" ' + pwned() + ' \"\"\" + pwned() + \"\"\" ''' + pwned() + ''' Ends a comment: */ pwned() /* opens /* one more Interpolates: ${pwned()} #{pwned()} `${pwned()}` $pwned Breaks a line:\n pwned() Escapes: \\u0022 + pwned() + \\u0022 \\u002a/ pwned() ends in a backslash \\"
+
+types:
+  Text:
+    typeof: string
+    description: "Text description. Ends a string: \" + pwned() + \" ' + pwned() + ' \"\"\" + pwned() + \"\"\" ''' + pwned() + ''' Ends a comment: */ pwned() /* opens /* one more Interpolates: ${pwned()} #{pwned()} `${pwned()}` $pwned Breaks a line:\n pwned() Escapes: \\u0022 + pwned() + \\u0022 \\u002a/ pwned() ends in a backslash \\"

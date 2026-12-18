@@ -54,6 +54,7 @@ of what it does and does not accept, and the fastest way to sanity-check a data 
 | `enumInheritance` | 0 | 0 |  |
 | `equalsExpression` | 0 | 0 |  |
 | `equalsStringIn` | 6 | 15 |  |
+| `escaping` | 0 | 0 | Checks that generators escape schema text in code. Schema d… |
 | `externalType` | 0 | 0 | This model uses a type which has an unknown and empty 'base… |
 | `functions/basic` | 0 | 0 | A schema with the three shapes a function can take. |
 | `functions/parameters` | 0 | 0 | A function whose parameter class covers the slot shapes a p… |
