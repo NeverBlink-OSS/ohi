@@ -23,8 +23,7 @@ ontologies a project uses.
 ## Before you start
 
 Run `ohi version`. The skill needs 0.18.7 or newer. If `ohi` is missing or older, ask the user
-before installing or upgrading it; [installing ohi](https://ohi.dev/docs/getting-started/install/)
-lists the options.
+before installing or upgrading it; [installing ohi](references/install.md) lists the options.
 
 Check `ohi <command> --help` instead of guessing options. Add `--json` when you will read the
 output, and check the exit status before parsing it.

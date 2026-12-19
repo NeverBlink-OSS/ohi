@@ -84,17 +84,18 @@ import. The LinkML skill's topic files hold detailed guidance that the agent rea
 
 ## Maintenance
 
-Edit skills in `.agents/skills/`. Regenerate these LinkML references from their sources:
+Edit skills in `.agents/skills/`. Regenerate these files from their sources:
 
 | File | Source |
 | --- | --- |
-| `900-metaslots.tsv` | LinkML metamodel bundled with the `metamodel` module |
-| `200-limitations.md` | `website/src/content/docs/implementation-differences.md` |
-| `210-slot-usage-inheritance.md` | `website/src/content/docs/slot-usage-inheritance.md` |
-| `220-import-maps.md` | `website/src/content/docs/import-maps.md` |
-| `230-curies.md` | `website/src/content/docs/curies.md` |
-| `240-langstring.md` | `website/src/content/docs/langstring.md` |
-| `910-examples.md` | `tests/resources/models/` |
+| `linkml/900-metaslots.tsv` | LinkML metamodel bundled with the `metamodel` module |
+| `linkml/200-limitations.md` | `website/src/content/docs/implementation-differences.md` |
+| `linkml/210-slot-usage-inheritance.md` | `website/src/content/docs/slot-usage-inheritance.md` |
+| `linkml/220-import-maps.md` | `website/src/content/docs/import-maps.md` |
+| `linkml/230-curies.md` | `website/src/content/docs/curies.md` |
+| `linkml/240-langstring.md` | `website/src/content/docs/langstring.md` |
+| `linkml/910-examples.md` | `tests/resources/models/` |
+| `ohi/references/install.md` | `linkml/990-install.md` |
 
 ```sh
 ./mill agents.generate
@@ -103,7 +104,7 @@ Edit skills in `.agents/skills/`. Regenerate these LinkML references from their 
 
 `./mill regenerate` also runs `agents.generate`. The tests check that the generated files are up to date, the skills' structure and links, and that every schema example validates. They also check that both marketplaces ship every skill. Review nested ohi reference links separately.
 
-The ohi skill is written by hand. When ohi commands, options or JSON output change, update it along with
+The ohi skill is written by hand, apart from its copy of the install guide. When ohi commands, options or JSON output change, update it along with
 `ohi/docs/src/content/docs/reference/cli.md`.
 
 ## License

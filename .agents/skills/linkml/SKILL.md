@@ -4,7 +4,7 @@ description: Author, validate, review and release LinkML schemas using the ohi C
 license: Apache-2.0 OR MIT-0
 metadata:
   openclaw:
-    homepage: https://ohi.dev
+    homepage: https://linkml.ohi.dev
     requires:
       bins:
         - ohi
