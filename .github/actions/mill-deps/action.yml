@@ -51,18 +51,23 @@ runs:
         # cache space, so main's were evicted and downloaded again.
         cacheMode: ${{ (github.ref != 'refs/heads/main' || inputs.save != 'true') && 'read' || '' }}
 
+    # Coursier stores files by their address, so it never reads the jars that an older entry holds
+    # under Maven Central's address.
+    #
     # The JDK archives (Mill's own Zulu JDK, GraalVM, and any Temurin the runner lacks) are big and
     # come quickly from GitHub and Azul rather than Maven Central. Download them to the temp dir,
     # and drop the ones an older entry still holds. Not on Windows, where Git Bash can't make
     # symlinks.
-    - name: Keep JDK archives out of the cache
-      if: runner.os != 'Windows'
+    - name: Keep unused files and JDK archives out of the cache
       shell: bash
       run: |
         case "$RUNNER_OS" in
           macOS) cache=~/Library/Caches/Coursier/v1/https ;;
+          Windows) cache="$LOCALAPPDATA/Coursier/Cache/v1/https" ;;
           *) cache=~/.cache/coursier/v1/https ;;
         esac
+        rm -rf "${cache:?}/repo1.maven.org"
+        [ "$RUNNER_OS" = Windows ] && exit 0
         mkdir -p "$cache"
         for host in github.com cdn.azul.com download.oracle.com; do
           rm -rf "${cache:?}/$host"
