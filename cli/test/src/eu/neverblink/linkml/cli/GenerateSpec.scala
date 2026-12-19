@@ -646,6 +646,26 @@ class GenerateSpec extends AnyWordSpec, Matchers {
       }
     }
 
+    "given a directory as --to for a single file" should {
+      for to <- Seq("an existing directory" -> "", "a path ending in /" -> "new/") do
+        s"fail with a message for ${to._1}" in {
+          withSchemas(1) { paths =>
+            val dir = os.temp.dir(prefix = "linkml-generate-dir")
+            try {
+              val dest = dir.toString + "/" + to._2
+              val (out, err, code) = Pydantic.runTestCommandWithExitCode(
+                List("generate", "pydantic", "--to", dest) ++ paths,
+              )
+              code shouldBe 1
+              out shouldBe empty
+              err.trim shouldBe
+                s"--to $dest is a directory, but this command writes a single file. Provide a file path."
+              os.list(dir) shouldBe empty
+            } finally os.remove.all(dir)
+          }
+        }
+    }
+
     "given no input file" should {
       "fail with a helpful message" in {
         val (_, err, code) =
