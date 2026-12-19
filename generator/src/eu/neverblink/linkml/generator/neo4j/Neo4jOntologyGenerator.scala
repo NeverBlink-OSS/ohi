@@ -159,6 +159,7 @@ private final class Neo4jOntologyBuilder(version: Neo4jSpecVersion)(using sv: Sc
       // Only for classes without a node
       description =
         Option.unless(nodeIds.contains(cv.name))(cv.cls.description.map(_.plain)).flatten,
+      title = cv.cls.title.map(_.plain),
     )
 
   private def node(cv: ClassView): NodeType = {
@@ -293,6 +294,7 @@ private final class Neo4jOntologyBuilder(version: Neo4jSpecVersion)(using sv: Sc
           minimumCardinality = slot.minimumCardinality.orElse(slot.exactCardinality),
           maximumCardinality = slot.maximumCardinality.orElse(slot.exactCardinality),
           relationalRole = slot.relationalRole.map(RelationshipClass.roleText),
+          title = slot.title.map(_.plain),
         ),
       ),
       name = Option.when(version == Neo4jSpecVersion.V1_1_0)(slot.alias).flatten,
@@ -387,6 +389,7 @@ private final class Neo4jOntologyBuilder(version: Neo4jSpecVersion)(using sv: Sc
                   reversed = reversed,
                   inlined = slot.inlined,
                   inlinedAsList = slot.inlinedAsList,
+                  title = slot.title.map(_.plain),
                 ),
               ),
               description = slot.description.map(_.plain),
@@ -450,8 +453,10 @@ private final class Neo4jOntologyBuilder(version: Neo4jSpecVersion)(using sv: Sc
     }
     for (relType, value) <- types; (from, to, holder) <- pairs yield {
       val holderSlot = holder.map(_.slotView.slot)
-      relationshipId(kebab(cv.name)) -> RelationshipType(
-        relationshipType = relType,
+      // The type of an inlined relationship class is the slot name
+      val named = holderSlot.filter(_ => value.isEmpty).map(_.name).getOrElse(cv.name)
+      relationshipId(kebab(named)) -> RelationshipType(
+        relationshipType = if value.isEmpty then upperSnake(named) else relType,
         from = holderSlot.fold(end(from))(s => withCounts(end(from), counts(s))),
         to = end(to),
         properties = props,
@@ -463,6 +468,8 @@ private final class Neo4jOntologyBuilder(version: Neo4jSpecVersion)(using sv: Sc
             inlined = holderSlot.exists(_.inlined),
             inlinedAsList = holderSlot.exists(_.inlinedAsList),
             slotDescription = holderSlot.flatMap(_.description).map(_.plain),
+            title = cv.cls.title.map(_.plain),
+            slotTitle = holderSlot.flatMap(_.title).map(_.plain),
           ),
         ),
         description = cv.cls.description.map(_.plain),
