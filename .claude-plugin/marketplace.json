@@ -18,7 +18,7 @@
       },
       "homepage": "https://github.com/NeverBlink-OSS/ohi/tree/main/.agents",
       "repository": "https://github.com/NeverBlink-OSS/ohi",
-      "license": "Apache-2.0",
+      "license": "Apache-2.0 OR MIT-0",
       "keywords": [
         "ohi",
         "ontology",

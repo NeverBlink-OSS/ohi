@@ -56,8 +56,7 @@ If you installed `ohi@linkml-scala`, use that name instead.
 ### Manual installation
 
 Without a plugin, copy both skill folders, including their reference files, to the application's
-skills directory. The ohi skill links to the LinkML skill's installation guide. For example, for all
-Codex projects:
+skills directory. For example, for all Codex projects:
 
 ```sh
 git clone --depth=1 https://github.com/NeverBlink-OSS/ohi ~/src/ohi
@@ -106,3 +105,8 @@ Edit skills in `.agents/skills/`. Regenerate these LinkML references from their 
 
 The ohi skill is written by hand. When ohi commands, options or JSON output change, update it along with
 `ohi/docs/src/content/docs/reference/cli.md`.
+
+## License
+
+The skills are available under the Apache License 2.0, like the rest of ohi, or under
+[MIT-0](LICENSE-MIT-0), at your choice. MIT-0 needs no attribution.

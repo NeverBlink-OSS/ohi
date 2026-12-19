@@ -1,7 +1,17 @@
 ---
 name: ohi
 description: Find, inspect and download published ontologies from the ohi.dev catalog with the ohi CLI, and record them in a project's ohi.yaml and ohi.lock.json. Use when the user wants an existing ontology or vocabulary (such as PROV-O, DCAT, SKOS, FOAF or schema.org) as OWL, RDFS, SHACL, LinkML, Apache Ossie, a Neo4j ontology model or an OKF bundle, wants to reuse a published ontology instead of modelling from scratch, mentions ohi.dev, or runs ohi search, inspect, get, add, sync or lock.
-license: Apache-2.0
+license: Apache-2.0 OR MIT-0
+metadata:
+  openclaw:
+    homepage: https://ohi.dev
+    requires:
+      bins:
+        - ohi
+    install:
+      - kind: brew
+        formula: neverblink-oss/tap/ohi
+        bins: [ohi]
 ---
 
 # Find and download ontologies with ohi
@@ -13,7 +23,8 @@ ontologies a project uses.
 ## Before you start
 
 Run `ohi version`. The skill needs 0.18.7 or newer. If `ohi` is missing or older, ask the user
-before installing or upgrading it; [installing ohi](../linkml/990-install.md) lists the options.
+before installing or upgrading it; [installing ohi](https://ohi.dev/docs/getting-started/install/)
+lists the options.
 
 Check `ohi <command> --help` instead of guessing options. Add `--json` when you will read the
 output, and check the exit status before parsing it.
@@ -93,7 +104,7 @@ editing project files or recovering from a failed command.
 To build a LinkML schema on top of a downloaded ontology, download it as `linkml-yaml` and import
 it by path from your schema, for example `.ohi/w3c/dcat/3/dcat.linkml`. Paths are relative to the
 importing schema. To bring in an OWL, RDFS or Apache Ossie file instead, use the importers in
-`ohi linkml from`. The `linkml` skill covers schema work, imports and import maps.
+`ohi linkml from`. If a `linkml` skill is installed, it covers schema work, imports and import maps.
 
 Renaming a downloaded file does not convert it. Use `ohi linkml` to convert.
 
