@@ -107,6 +107,10 @@ abstract class BaseCommand[T: {Parser, Help}] extends Command[T] {
       outStream.flush()
     } { value =>
       val path = os.Path(value, os.pwd)
+      if (os.isDir(path) || value.endsWith("/") || value.endsWith(java.io.File.separator))
+        err(
+          s"--to $value is a directory, but this command writes a single file. Provide a file path.",
+        )
       val exists = os.exists(path, followLinks = false)
       val temp =
         if (exists && !os.isFile(path, followLinks = false)) null
