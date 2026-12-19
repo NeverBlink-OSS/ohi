@@ -15,6 +15,7 @@ import eu.neverblink.linkml.generator.frictionless.FrictionlessRenamer
 import eu.neverblink.linkml.generator.graphql.GraphQlRenamer
 import eu.neverblink.linkml.generator.jsonschema.JsonRenamer
 import eu.neverblink.linkml.generator.ossie.OssieRenamer
+import eu.neverblink.linkml.generator.kotlin.KotlinRenamer
 import eu.neverblink.linkml.generator.pydantic.PydanticRenamer
 import eu.neverblink.linkml.generator.javagen.JavaRenamer
 import eu.neverblink.linkml.generator.rust.RustRenamer
@@ -82,6 +83,7 @@ object TranslationGenerator {
     "typescript" -> TypeScriptRenamer,
     "pydantic" -> PydanticRenamer,
     "java" -> JavaRenamer,
+    "kotlin" -> KotlinRenamer,
     "rust" -> RustRenamer,
     "docs" -> DocsRenamer,
   )

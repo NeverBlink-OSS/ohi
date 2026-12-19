@@ -1214,6 +1214,132 @@
       "classes": []
     },
     {
+      "name": "kotlin",
+      "kind": "generator",
+      "page": "generators/kotlin",
+      "playground": "https://linkml.ohi.dev/playground/?ohi=w3c/prov-o@2013&target=kotlin",
+      "description": "Generate Kotlin data classes for the schema's JSON data, in one file. They use kotlinx.serialization and the common Kotlin library, so they work on every Kotlin platform. Load data with `Json.decodeFromString<X>(text)` and dump it with `Json.encodeToString(x)`.",
+      "snippets": [
+        {
+          "sdk": "Cli",
+          "label": "CLI",
+          "lang": "shell",
+          "code": "ohi get w3c/prov-o\nohi linkml to kotlin --package org.example.prov \\\n  --to ProvO.kt prov-o.linkml.yaml"
+        },
+        {
+          "sdk": "Python",
+          "label": "Python",
+          "lang": "python",
+          "code": "import ohi_linkml\n\nwith ohi_linkml.load_file(\"prov-o.linkml.yaml\") as schema:\n    output = schema.kotlin(package=\"org.example.prov\")"
+        },
+        {
+          "sdk": "JavaScript",
+          "label": "JavaScript",
+          "lang": "js",
+          "code": "import { readFileSync } from \"node:fs\";\nimport { LinkML } from \"@neverblink/linkml\";\n\nconst yaml = readFileSync(\"prov-o.linkml.yaml\", \"utf8\");\nconst { view, report } = LinkML.loadFromString(yaml, {});\nif (!view) throw new Error(JSON.stringify(report));\nconst output = view.kotlin({ package: \"org.example.prov\" });"
+        },
+        {
+          "sdk": "Rust",
+          "label": "Rust",
+          "lang": "rust",
+          "code": "use ohi_linkml::{load_file, KotlinGeneratorOptions};\n\nlet schema = load_file(\"prov-o.linkml.yaml\", &Default::default())?;\nlet output = schema.kotlin(&KotlinGeneratorOptions {\n    package: Some(\"org.example.prov\".to_owned()),\n    ..Default::default()\n})?;"
+        },
+        {
+          "sdk": "C",
+          "label": "C",
+          "lang": "c",
+          "code": "#include <stddef.h>\n#include \"ohi_linkml.h\"\n\nchar *report = NULL, *error = NULL;\nlong long schema =\n    linkml_load_file(\"prov-o.linkml.yaml\", NULL, &report, &error);\nchar *output = linkml_kotlin(\n    schema,\n    \"{\\\"package\\\": \\\"org.example.prov\\\"}\",\n    &error\n);\nlinkml_free(output);\nlinkml_free(report);\nlinkml_free(error);\nlinkml_close(schema);"
+        },
+        {
+          "sdk": "Scala",
+          "label": "Scala",
+          "lang": "scala",
+          "code": "import eu.neverblink.linkml.generator.options.KotlinGeneratorOptions\nimport eu.neverblink.linkml.generator.kotlin.KotlinGenerator\nimport eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}\n\nval loaded = SchemaView.loadSchemaViewFromUri(\"prov-o.linkml.yaml\")\ngiven SchemaView = SchemaIssues.orThrow(loaded)\nval output = KotlinGenerator().serialize(\n  KotlinGeneratorOptions(`package` = Some(\"org.example.prov\")),\n)"
+        }
+      ],
+      "options": [
+        {
+          "name": "date_type",
+          "type": {
+            "kind": "enum",
+            "name": "KotlinDateType",
+            "collection": null
+          },
+          "required": false,
+          "default": "string",
+          "description": "The Kotlin types for `date`, `datetime` and `time` values.",
+          "cli": "--date-type",
+          "scala": "dateType"
+        },
+        {
+          "name": "metadata_language",
+          "type": {
+            "kind": "type",
+            "name": "string",
+            "collection": null
+          },
+          "required": false,
+          "default": "en",
+          "description": "The language of the titles and descriptions in the output, for schemas with text in more than one language.",
+          "cli": "--metadata-language",
+          "scala": "metadataLanguage"
+        },
+        {
+          "name": "package",
+          "type": {
+            "kind": "type",
+            "name": "string",
+            "collection": null
+          },
+          "required": false,
+          "default": null,
+          "description": "The package of the generated classes. If unset, the schema's name in lower case is used.",
+          "cli": "--package",
+          "scala": "`package`"
+        },
+        {
+          "name": "pruning_mode",
+          "type": {
+            "kind": "enum",
+            "name": "PruningMode",
+            "collection": null
+          },
+          "required": false,
+          "default": "skip",
+          "description": "The classes and enums in the output. Each class always comes with its ancestors, and a designated union with its members.",
+          "cli": "--pruning-mode",
+          "scala": "pruningMode"
+        },
+        {
+          "name": "strict",
+          "type": {
+            "kind": "type",
+            "name": "boolean",
+            "collection": null
+          },
+          "required": false,
+          "default": "false",
+          "description": "Whether loading checks the data like the JSON Schema does: the JSON type of every value, patterns, minimum and maximum values, lengths and cardinality. The checks also run when Kotlin code makes an object. Without it, kotlinx.serialization converts some values, such as `\"2\"` to `2`, and loading checks only required slots, enums, type designators and unknown keys.",
+          "cli": "--strict",
+          "scala": "strict"
+        },
+        {
+          "name": "tree_root",
+          "type": {
+            "kind": "type",
+            "name": "string",
+            "collection": null
+          },
+          "required": false,
+          "default": null,
+          "description": "The class to use as the tree root, instead of the class with `tree_root: true` in the schema. Only for the `tree_root` pruning mode.",
+          "cli": "--tree-root",
+          "scala": "treeRoot"
+        }
+      ],
+      "classes": []
+    },
+    {
       "name": "linkml",
       "kind": "generator",
       "page": "generators/linkml",
@@ -2406,7 +2532,7 @@
           },
           "required": false,
           "default": "base",
-          "description": "The framework of the names in the dictionaries. One of `base`, `uri`, `scala`, `graphql`, `frictionless`, `ossie`, `erdiagram`, `json`, `typescript`, `pydantic`, `java`, `rust` or `docs`.",
+          "description": "The framework of the names in the dictionaries. One of `base`, `uri`, `scala`, `graphql`, `frictionless`, `ossie`, `erdiagram`, `json`, `typescript`, `pydantic`, `java`, `kotlin`, `rust` or `docs`.",
           "cli": "--target",
           "scala": "target"
         }
@@ -2966,6 +3092,19 @@
         {
           "name": "json",
           "description": "JSON."
+        }
+      ]
+    },
+    "KotlinDateType": {
+      "description": "The Kotlin types for `date`, `datetime` and `time` values.",
+      "values": [
+        {
+          "name": "string",
+          "description": "`String`, with the text from the data, unchecked. No kotlinx-datetime dependency."
+        },
+        {
+          "name": "kotlinx_datetime",
+          "description": "`kotlinx.datetime.LocalDate` for `date` and `kotlin.time.Instant` for `datetime`, which drops the offset. `time` stays a `String`: kotlinx-datetime has no time with an offset."
         }
       ]
     },

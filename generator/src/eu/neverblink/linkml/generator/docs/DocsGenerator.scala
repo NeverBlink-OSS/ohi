@@ -9,6 +9,7 @@ import eu.neverblink.linkml.generator.options.{
 }
 import eu.neverblink.linkml.generator.CharDocumentGenerator
 import eu.neverblink.linkml.generator.graphql.GraphQlRenamer
+import eu.neverblink.linkml.generator.kotlin.{KotlinGenerator, KotlinRenamer}
 import eu.neverblink.linkml.generator.pydantic.{PydanticGenerator, PydanticRenamer}
 import eu.neverblink.linkml.generator.javagen.{JavaGenerator, JavaRenamer}
 import eu.neverblink.linkml.generator.rust.{RustGenerator, RustRenamer}
@@ -1039,6 +1040,7 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
           if (t.renamer eq PydanticRenamer)
             (t.language, PydanticRenamer.attribute(s.aliasedName, isPythonName))
           else if (t.renamer eq JavaRenamer) (t.language, JavaRenamer.field(s.aliasedName))
+          else if (t.renamer eq KotlinRenamer) (t.language, KotlinRenamer.property(s.aliasedName))
           else (t.language, t.renamer.slotName(s))
         }
       case fv: FunctionView => codeTargets.map(t => (t.language, t.renamer.functionName(fv)))
@@ -1518,6 +1520,7 @@ object DocsGenerator {
     CodeTarget("TypeScript", TypeScriptRenamer, _ => true),
     CodeTarget("Python", PydanticRenamer, PydanticGenerator.definesEnum),
     CodeTarget("Java", JavaRenamer, JavaGenerator.definesEnum),
+    CodeTarget("Kotlin", KotlinRenamer, KotlinGenerator.definesEnum),
     CodeTarget("Rust", RustRenamer, RustGenerator.definesEnum),
     CodeTarget("GraphQL", GraphQlRenamer, _ => true),
   )

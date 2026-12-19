@@ -13,7 +13,7 @@ head:
 A query that is used on an enum expression to dynamically obtain a set of permissible values via a query that matches on properties of the external concepts.
 
 - **Canonical name:** `MatchQuery`
-- **Names in code:** `MatchQuery` (Scala, TypeScript, Python, Java, Rust, GraphQL)
+- **Names in code:** `MatchQuery` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL)
 - **URI:** `linkml:MatchQuery` (`https://w3id.org/linkml/MatchQuery`)
 - **Subsets:** [SpecificationSubset](../../subsets/specification_subset/)
 

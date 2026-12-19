@@ -17,6 +17,7 @@ import eu.neverblink.linkml.generator.jsonschema.JsonSchemaGenerator
 import eu.neverblink.linkml.generator.linkml.LinkMlGenerator
 import eu.neverblink.linkml.generator.ossie.{OssieGenerator, OssieSchema}
 import eu.neverblink.linkml.generator.rdfs.RdfsGenerator
+import eu.neverblink.linkml.generator.kotlin.{KotlinGenerator, KotlinRenamer}
 import eu.neverblink.linkml.generator.rust.{RustGenerator, RustRenamer}
 import eu.neverblink.linkml.generator.scala.ScalaGenerator
 import eu.neverblink.linkml.generator.shacl.ShaclGenerator
@@ -248,6 +249,14 @@ class BenchmarkSchemaSpec extends AnyWordSpec, Matchers {
             classes.diff(structs) shouldBe empty
           }
 
+          "Kotlin output has a class or interface for each class" in {
+            skip.get((name, "kotlin")).foreach(cancel(_))
+            val code = KotlinGenerator(using sv).generate()
+            val declared = kotlinClassPattern.findAllMatchIn(code).map(_.group(1)).toSet
+            val classes = sv.classes.values.filterNot(_.isAny).map(KotlinRenamer.className).toSet
+            classes.diff(declared) shouldBe empty
+          }
+
           "validate" in {
             skip.get((name, "validation")).foreach(cancel(_))
             sv.validationProblems.map(_.infer().message) shouldBe empty
@@ -266,6 +275,8 @@ class BenchmarkSchemaSpec extends AnyWordSpec, Matchers {
 object BenchmarkSchemaSpec {
 
   private val structPattern = """pub struct (\w+) \{""".r
+
+  private val kotlinClassPattern = """(?:class|interface) (\w+)""".r
 
   private val repoRoot: os.Path =
     Option(System.getenv("MILL_WORKSPACE_ROOT")).map(os.Path(_)).getOrElse(os.pwd)
@@ -298,6 +309,11 @@ object BenchmarkSchemaSpec {
   /** Map of (dataset name, generator id) -> reason, for skipping known-failing combinations.
     */
   private val skip: Map[(String, String), String] = Map(
+    "iso27001" -> "kotlin" ->
+      ("The slots `review_date` and `ManagementReview_review_date` of ManagementReview have the " +
+        "same JSON key"),
+    "tc57cim" -> "kotlin" ->
+      "The slots `DER Function` and `DERFunction` of EndDeviceGroup are both `derFunction`",
     "d3fend" -> "validation" -> "LNK-209: Time -> time renaming clash",
     "iso27001" -> "validation" -> "LNK-209: Vendored linkml:types?",
     "nmdc_microbiome" -> "validation" -> "LNK-208, LNK-209: '%'-named PV",

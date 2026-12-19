@@ -13,7 +13,7 @@ head:
 An abstract class grouping named types and anonymous type expressions
 
 - **Canonical name:** `TypeExpression`
-- **Names in code:** `TypeExpression` (Scala, TypeScript, Python, Java, Rust, GraphQL)
+- **Names in code:** `TypeExpression` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL)
 - **URI:** `linkml:TypeExpression` (`https://w3id.org/linkml/TypeExpression`)
 - **Mixin:** yes, so other classes can add its slots with `mixins`
 - **Parent:** [expression](../expression/)

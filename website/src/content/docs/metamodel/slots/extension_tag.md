@@ -13,7 +13,7 @@ head:
 a tag associated with an extension
 
 - **Name in data:** `tag`
-- **Names in code:** `extensionTag` (Scala), `tag` (TypeScript, Python, Java), `extension_tag` (Rust, GraphQL)
+- **Names in code:** `extensionTag` (Scala), `tag` (TypeScript, Python, Java, Kotlin), `extension_tag` (Rust, GraphQL)
 - **URI:** `linkml:extension_tag` (`https://w3id.org/linkml/extension_tag`)
 - **Range:** [uriorcurie](../../types/uriorcurie/)
 - **Cardinality:** 1

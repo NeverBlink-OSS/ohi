@@ -13,7 +13,7 @@ head:
 an element that whose instances are atomic scalar values that can be mapped to primitive types
 
 - **Canonical name:** `TypeDefinition`
-- **Names in code:** `TypeDefinition` (Scala, TypeScript, Python, Java, Rust, GraphQL)
+- **Names in code:** `TypeDefinition` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL)
 - **URI:** `linkml:TypeDefinition` (`https://w3id.org/linkml/TypeDefinition`)
 - **Parent:** [element](../element/)
 - **Mixins:** [type_expression](../type_expression/)

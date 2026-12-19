@@ -13,7 +13,7 @@ head:
 an expression describing an import
 
 - **Canonical name:** `ImportExpression`
-- **Names in code:** `ImportExpression` (Scala, TypeScript, Python, Java, Rust, GraphQL)
+- **Names in code:** `ImportExpression` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL)
 - **URI:** `linkml:ImportExpression` (`https://w3id.org/linkml/ImportExpression`)
 - **Mixins:** [extensible](../extensible/), [annotatable](../annotatable/), [common_metadata](../common_metadata/)
 
