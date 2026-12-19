@@ -1,0 +1,71 @@
+name: Mill dependencies
+description: >-
+  Downloads Mill's dependencies from a Maven Central mirror, with retries, and restores and saves
+  them in the GitHub cache. Run it after the checkout and before the first Mill command.
+
+inputs:
+  key:
+    description: >-
+      The name of the cache entry. Jobs with the same name share one entry, so give a job the name
+      of another job that needs the same dependencies or more, and set save to false.
+    default: ${{ github.job }}
+  matrix:
+    description: >-
+      Matrix values, as JSON, for jobs whose matrix changes the dependencies, such as the OS.
+      Empty: all matrix jobs share one entry.
+    default: ''
+  save:
+    description: Whether to save the entry, on main only. Jobs that borrow another job's entry don't.
+    default: 'true'
+
+runs:
+  using: composite
+  steps:
+    # Coursier unpacks every JDK it fetches into ~/.cache/coursier/arc, so cache-action would
+    # upload each one twice: once as the downloaded archive, once extracted. Park the extracted
+    # copies in the runner temp dir, which is never cached.
+    - name: Relocate the coursier archive cache
+      shell: bash
+      run: echo "COURSIER_ARCHIVE_CACHE=$RUNNER_TEMP/cs-arc" >> "$GITHUB_ENV"
+
+    # Maven Central answers 429 when many jobs download at once, and ./mill downloads its launcher
+    # from there with curl, without retries. curl's --retry waits on a 429 and tries again.
+    - name: Retry downloads
+      shell: bash
+      run: echo "retry = 6" >> ~/.curlrc
+
+    # Everything else comes from Google's mirror of Maven Central, which doesn't rate-limit.
+    - name: Use a Maven Central mirror
+      shell: bash
+      run: echo "COURSIER_MIRRORS=$GITHUB_ACTION_PATH/mirror.properties" >> "$GITHUB_ENV"
+
+    - name: Restore the dependencies
+      uses: coursier/cache-action@v8
+      with:
+        job: ${{ inputs.key }}
+        matrix: ${{ inputs.matrix }}
+        # Also hash the build files that declare dependencies: by default only build.mill and
+        # ./mill are hashed, so a new dependency would be downloaded again on every run.
+        extraFiles: '["**/package.mill", "mill-build/src/**/*.scala", "!out/**", "!.bsp/**"]'
+        # Only main saves caches. PRs and tags read them: their own copies used up the repo's
+        # cache space, so main's were evicted and downloaded again.
+        cacheMode: ${{ (github.ref != 'refs/heads/main' || inputs.save != 'true') && 'read' || '' }}
+
+    # The JDK archives (Mill's own Zulu JDK, GraalVM, and any Temurin the runner lacks) are big and
+    # come quickly from GitHub and Azul rather than Maven Central. Download them to the temp dir,
+    # and drop the ones an older entry still holds. Not on Windows, where Git Bash can't make
+    # symlinks.
+    - name: Keep JDK archives out of the cache
+      if: runner.os != 'Windows'
+      shell: bash
+      run: |
+        case "$RUNNER_OS" in
+          macOS) cache=~/Library/Caches/Coursier/v1/https ;;
+          *) cache=~/.cache/coursier/v1/https ;;
+        esac
+        mkdir -p "$cache"
+        for host in github.com cdn.azul.com download.oracle.com; do
+          rm -rf "${cache:?}/$host"
+          mkdir -p "$RUNNER_TEMP/cs-jdk/$host"
+          ln -s "$RUNNER_TEMP/cs-jdk/$host" "$cache/$host"
+        done

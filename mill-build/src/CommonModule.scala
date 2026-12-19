@@ -9,6 +9,7 @@ import mill.scalalib.scalafmt.ScalafmtModule
 
 trait CommonBuildModule
     extends ScalaModule,
+      RunnerJdk,
       PlatformScalaModule,
       ScalafixModule,
       ScalafmtModule,

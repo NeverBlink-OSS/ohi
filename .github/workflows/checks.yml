@@ -28,30 +28,8 @@ jobs:
       - name: Checkout sources
         uses: actions/checkout@v7
 
-      # Coursier unpacks every JDK it fetches (Temurin here, GraalVM in the release
-      # workflow) into ~/.cache/coursier/arc, so cache-action uploads each one twice:
-      # once as the downloaded archive, once extracted. That dwarfs the ~50 MB of jars
-      # we actually want cached. Park the extracted copies in the runner temp dir, which
-      # is never cached. Re-extracting is far cheaper than shipping GBs each run.
-      - name: Relocate the coursier archive cache
-        shell: bash
-        run: echo "COURSIER_ARCHIVE_CACHE=${{ runner.temp }}/cs-arc" >> "$GITHUB_ENV"
-
-      # Maven Central answers 429 when many jobs download at once, and ./mill downloads
-      # its launcher with curl, without retries. curl's --retry waits on a 429 and tries again.
-      - name: Retry downloads
-        shell: bash
-        run: echo "retry = 6" >> ~/.curlrc
-
-      - name: Cache dependencies
-        uses: coursier/cache-action@v8
-        # Also hash the build files that declare dependencies: by default only build.mill and
-        # ./mill are hashed, so a new dependency would be downloaded again on every run.
-        with:
-          extraFiles: '["**/package.mill", "mill-build/src/**/*.scala", "!out/**", "!.bsp/**"]'
-          # Only main saves caches. PRs and tags read them: their own copies used up the
-          # repo's cache space, so main's were evicted and downloaded again.
-          cacheMode: ${{ github.ref != 'refs/heads/main' && 'read' || '' }}
+      - name: Download dependencies
+        uses: ./.github/actions/mill-deps
 
       - name: Run scalafmt
         run: |
@@ -59,7 +37,6 @@ jobs:
           ./mill --no-server __.js.__.checkFormat
           ./mill-native __.native.__.checkFormat
           ./mill --no-server agents.__.checkFormat
-
 
   scalafix-lint:
     name: Scalafix lint
@@ -71,21 +48,8 @@ jobs:
       - name: Checkout sources
         uses: actions/checkout@v7
 
-      - name: Relocate the coursier archive cache # see scalafmt-lint
-        shell: bash
-        run: echo "COURSIER_ARCHIVE_CACHE=${{ runner.temp }}/cs-arc" >> "$GITHUB_ENV"
-
-      - name: Retry downloads # see checks.yml
-        shell: bash
-        run: echo "retry = 6" >> ~/.curlrc
-
-      - name: Cache dependencies
-        uses: coursier/cache-action@v8
-        # Also hash the build files that declare dependencies: by default only build.mill and
-        # ./mill are hashed, so a new dependency would be downloaded again on every run.
-        with:
-          extraFiles: '["**/package.mill", "mill-build/src/**/*.scala", "!out/**", "!.bsp/**"]'
-          cacheMode: ${{ github.ref != 'refs/heads/main' && 'read' || '' }}
+      - name: Download dependencies
+        uses: ./.github/actions/mill-deps
 
       - name: Run scalafix
         # Shared sources are checked on JVM. JS and Native only for modules with src-js / src-native

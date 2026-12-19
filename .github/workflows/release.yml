@@ -18,22 +18,11 @@ jobs:
         with:
           fetch-depth: 0 # Required so Mill can see the full Git history and tags
 
-      # Keeps extracted JDKs out of the cached coursier dir. See checks.yml
-      - name: Relocate the coursier archive cache
-        shell: bash
-        run: echo "COURSIER_ARCHIVE_CACHE=${{ runner.temp }}/cs-arc" >> "$GITHUB_ENV"
-
-      - name: Retry downloads # see checks.yml
-        shell: bash
-        run: echo "retry = 6" >> ~/.curlrc
-
-      - name: Cache Dependencies
-        uses: coursier/cache-action@v8
-        # Also hash the build files that declare dependencies: by default only build.mill and
-        # ./mill are hashed, so a new dependency would be downloaded again on every run.
+      - name: Download dependencies
+        uses: ./.github/actions/mill-deps
         with:
-          extraFiles: '["**/package.mill", "mill-build/src/**/*.scala", "!out/**", "!.bsp/**"]'
-          cacheMode: ${{ github.ref != 'refs/heads/main' && 'read' || '' }}
+          key: test
+          save: 'false'
 
       - name: Setup JVM
         uses: actions/setup-java@v5
@@ -101,6 +90,11 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0 # Required so Mill can see the full Git history and tags
+      - name: Download dependencies
+        uses: ./.github/actions/mill-deps
+        with:
+          key: test
+          save: 'false'
 
       - name: Download Binaries
         uses: actions/download-artifact@v8
@@ -236,22 +230,11 @@ jobs:
         with:
           fetch-depth: 0 # Required so Mill can derive the version from Git tags
 
-      # Keeps extracted JDKs out of the cached coursier dir; see checks.yml
-      - name: Relocate the coursier archive cache
-        shell: bash
-        run: echo "COURSIER_ARCHIVE_CACHE=${{ runner.temp }}/cs-arc" >> "$GITHUB_ENV"
-
-      - name: Retry downloads # see checks.yml
-        shell: bash
-        run: echo "retry = 6" >> ~/.curlrc
-
-      - name: Cache Dependencies
-        uses: coursier/cache-action@v8
-        # Also hash the build files that declare dependencies: by default only build.mill and
-        # ./mill are hashed, so a new dependency would be downloaded again on every run.
+      - name: Download dependencies
+        uses: ./.github/actions/mill-deps
         with:
-          extraFiles: '["**/package.mill", "mill-build/src/**/*.scala", "!out/**", "!.bsp/**"]'
-          cacheMode: ${{ github.ref != 'refs/heads/main' && 'read' || '' }}
+          key: test
+          save: 'false'
 
       - name: Setup JVM
         uses: actions/setup-java@v5
@@ -296,6 +279,11 @@ jobs:
         working-directory: ohi/typescript
     steps:
       - uses: actions/checkout@v7
+      - name: Download dependencies
+        uses: ./.github/actions/mill-deps
+        with:
+          key: test
+          save: 'false'
       - uses: actions/setup-node@v6
         with:
           node-version: 24
@@ -322,6 +310,11 @@ jobs:
       id-token: write # crates.io trusted publishing
     steps:
       - uses: actions/checkout@v7
+      - name: Download dependencies
+        uses: ./.github/actions/mill-deps
+        with:
+          key: test
+          save: 'false'
       - name: Test crate
         run: cargo test --manifest-path ohi/rust/Cargo.toml --locked --all-features
       - uses: rust-lang/crates-io-auth-action@v1
@@ -345,6 +338,11 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
+      - name: Download dependencies
+        uses: ./.github/actions/mill-deps
+        with:
+          key: test
+          save: 'false'
       - name: Package crate
         run: |
           version="${GITHUB_REF_NAME#v}"
