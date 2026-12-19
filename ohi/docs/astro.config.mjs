@@ -106,6 +106,7 @@ export default defineConfig({
             'integrations/protege',
             'integrations/open-ontologies',
             'integrations/ontobricks',
+            'integrations/ontology-playground',
           ],
         },
       ],
