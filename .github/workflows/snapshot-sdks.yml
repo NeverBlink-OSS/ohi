@@ -38,19 +38,10 @@ jobs:
           ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 0 # The version counts the commits since the last tag
 
-      # Keeps extracted JDKs out of the cached coursier dir. See checks.yml
-      - name: Relocate the coursier archive cache
-        run: echo "COURSIER_ARCHIVE_CACHE=${{ runner.temp }}/cs-arc" >> "$GITHUB_ENV"
-
-      - name: Retry downloads # see checks.yml
-        shell: bash
-        run: echo "retry = 6" >> ~/.curlrc
-
-      - name: Cache dependencies
-        uses: coursier/cache-action@v8
+      - name: Download dependencies
+        uses: ./.github/actions/mill-deps
         with:
-          extraFiles: '["**/package.mill", "mill-build/src/**/*.scala", "!out/**", "!.bsp/**"]'
-          cacheMode: ${{ github.ref != 'refs/heads/main' && 'read' || '' }}
+          key: snapshot-sdks
 
       - name: Setup JVM
         uses: actions/setup-java@v5

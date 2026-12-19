@@ -1,0 +1,30 @@
+# Deletes main's dependency caches once a month. Each entry starts from the previous one, so
+# without this, dependency versions we no longer use stay in the cache for good. The next run on
+# main downloads what it needs again, from the Maven Central mirror (see the mill-deps action).
+name: Reset dependency caches
+
+on:
+  schedule:
+    - cron: '23 4 1 * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+jobs:
+  reset:
+    name: Delete the coursier and Mill caches
+    # Don't burn scheduled runs on forks.
+    if: github.event_name != 'schedule' || github.repository == 'NeverBlink-OSS/ohi'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Delete the caches
+        run: |
+          gh cache list --repo "$GITHUB_REPOSITORY" --limit 1000 --json key --jq '.[].key' \
+            | grep -E '^(coursier|mill)-' \
+            | while read -r key; do
+                echo "Deleting $key"
+                gh cache delete "$key" --repo "$GITHUB_REPOSITORY"
+              done

@@ -137,7 +137,7 @@ object `package` extends Module {
 
   /** A JDK 25, for the test modules that pull in RDF4J 6.x.
     */
-  object jdk25 extends JavaHomeModule {
+  object jdk25 extends RunnerJdk {
     override def jvmVersion = "25"
   }
 
