@@ -13,7 +13,7 @@ head:
 A list of terms from different schemas or terminology systems that have broader meaning.
 
 - **Title:** broad mappings
-- **Names in code:** `broadMappings` (Scala, Java), `broad_mappings` (TypeScript, Python, Rust, GraphQL)
+- **Names in code:** `broadMappings` (Scala, Java, Kotlin), `broad_mappings` (TypeScript, Python, Rust, GraphQL)
 - **URI:** `skos:broadMatch` (`http://www.w3.org/2004/02/skos/core#broadMatch`)
 - **Range:** [uriorcurie](../../types/uriorcurie/)
 - **Cardinality:** 0..*

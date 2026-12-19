@@ -6,6 +6,7 @@ import eu.neverblink.linkml.generator.okf.OkfGenerator
 import eu.neverblink.linkml.generator.frictionless.FrictionlessGenerator
 import eu.neverblink.linkml.generator.graphql.GraphQlGenerator
 import eu.neverblink.linkml.generator.jsonschema.JsonSchemaGenerator
+import eu.neverblink.linkml.generator.kotlin.KotlinGenerator
 import eu.neverblink.linkml.generator.pydantic.PydanticGenerator
 import eu.neverblink.linkml.generator.typescript.TypeScriptGenerator
 import eu.neverblink.linkml.generator.linkml.LinkMlGenerator
@@ -233,6 +234,11 @@ object LinkMlNativeApi {
   def pydantic(handle: Long, optionsJson: String, out: OutputStream): Unit = {
     given SchemaView = view(handle)
     PydanticGenerator().writeTo(out, Options.pydantic(optionsJson))
+  }
+
+  def kotlin(handle: Long, optionsJson: String, out: OutputStream): Unit = {
+    given SchemaView = view(handle)
+    KotlinGenerator().writeTo(out, Options.kotlin(optionsJson))
   }
 
   def erDiagram(handle: Long, optionsJson: String, out: OutputStream): Unit = {

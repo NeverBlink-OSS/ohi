@@ -13,7 +13,7 @@ head:
 The literal lexical form of a structured alias; i.e the actual alias value.
 
 - **Other names:** alias_name, string_value
-- **Names in code:** `literalForm` (Scala, Java), `literal_form` (TypeScript, Python, Rust, GraphQL)
+- **Names in code:** `literalForm` (Scala, Java, Kotlin), `literal_form` (TypeScript, Python, Rust, GraphQL)
 - **URI:** `skosxl:literalForm` (`http://www.w3.org/2008/05/skos-xl#literalForm`)
 - **Range:** [string](../../types/string/)
 - **Cardinality:** 1

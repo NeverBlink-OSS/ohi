@@ -1,0 +1,258 @@
+---
+title: Kotlin generator
+sidebar:
+  label: Kotlin
+description: Kotlin data classes for your data, from a LinkML schema.
+head:
+  - tag: title
+    content: 'Generate Kotlin data classes from LinkML | ohi LinkML'
+---
+
+import { Options, Usage } from '../../../components/converter';
+
+The Kotlin generator turns a LinkML schema into Kotlin data classes that load and dump exactly
+the JSON that the generated JSON Schema describes. The output is one `.kt` file:
+
+- It needs Kotlin 2.2 or later and [kotlinx.serialization](https://github.com/Kotlin/kotlinx.serialization).
+  It uses only the common Kotlin library, so it works on the JVM, Android, iOS and other native
+  targets, JS and Wasm.
+- It needs no LinkML runtime. The helpers it uses, such as the dict serializer, are at the end of
+  the file.
+- Loading checks required slots, enums, type designators and dict keys, and rejects unknown keys.
+  `--strict` adds checks of JSON types, patterns, bounds, string lengths, cardinality, date
+  formats and union members. See [Strict loading](#strict-loading).
+- Dumping gives back the loaded JSON, except as listed under [Limitations](#limitations).
+
+## Usage
+
+<Usage name="kotlin" />
+
+## Options
+
+<Options name="kotlin" />
+
+## Build setup
+
+With Gradle:
+
+```kotlin
+plugins {
+    kotlin("jvm") version "2.5.0" // or kotlin("multiplatform")
+    kotlin("plugin.serialization") version "2.5.0"
+}
+
+dependencies {
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
+}
+```
+
+With `--date-type kotlinx_datetime`, also add `org.jetbrains.kotlinx:kotlinx-datetime`.
+
+## Loading and dumping data
+
+```kotlin
+import kotlinx.serialization.json.Json
+
+val zoo = Json.decodeFromString<Zoo>(text) // load
+val text2 = Json.encodeToString(zoo)      // dump
+```
+
+Use the default `Json`: settings such as `ignoreUnknownKeys`, `encodeDefaults` or `isLenient`
+change what loads and what is dumped. Invalid data throws an `IllegalArgumentException`.
+
+Objects made in code dump the same way:
+
+```kotlin
+val keeper = Keeper(id = "k1", shift = Shift.DAY)
+val lion = Lion(name = "Leo") // kind is "Lion" already
+val older = lion.copy(name = "Simba")
+```
+
+If the tree root is a list or a dict, the file has a serializer for the whole document, such as
+`ZooDocument`: `Json.decodeFromString(ZooDocument, text)`. See
+[Whole documents in generators](/docs/tree-root-as/).
+
+## Strict loading
+
+Without `--strict`, kotlinx.serialization converts `"2"` to `2` and `"true"` to `true`, and
+patterns, bounds, lengths, cardinality and union members are not checked. That is enough for data
+already validated with the [JSON Schema](/docs/generators/json-schema/), or from code you trust.
+
+With `--strict`, strings, numbers and booleans load only from JSON values of that type, and each
+class checks the schema's constraints in its `init` block. The checks also run for objects made in
+code, so `Keeper(id = "bad id")` throws if `id` has a pattern that `bad id` doesn't match.
+
+## Example
+
+This schema (the same one as in the [TypeScript guide](/docs/generators/typescript/#example)):
+
+```yaml
+classes:
+  Zoo:
+    tree_root: true
+    attributes:
+      name:
+        required: true
+      animals:
+        range: Animal
+        multivalued: true
+        inlined_as_list: true
+      keepers:
+        range: Keeper
+        multivalued: true
+        inlined: true
+  Animal:
+    abstract: true
+    attributes:
+      kind:
+        designates_type: true
+        required: true
+      name:
+        required: true
+      keeper:
+        range: Keeper
+  Lion:
+    is_a: Animal
+    attributes:
+      mane_length:
+        range: float
+  Parrot:
+    is_a: Animal
+    attributes:
+      words:
+        multivalued: true
+  Keeper:
+    description: A person who looks after animals.
+    attributes:
+      id:
+        identifier: true
+      name:
+      since:
+        range: date
+      shift:
+        range: Shift
+enums:
+  Shift:
+    permissible_values:
+      day:
+      night:
+```
+
+generates, without the imports and the helpers:
+
+```kotlin
+@Serializable(with = Animal.Serializer::class)
+sealed interface Animal {
+    /** Reference to Keeper */
+    val keeper: String?
+    val kind: String
+    val name: String
+
+    /** Picks the class of a value by its `kind`. */
+    object Serializer : JsonContentPolymorphicSerializer<Animal>(Animal::class) { ... }
+}
+
+/** A person who looks after animals. */
+@Serializable
+data class Keeper(
+    val id: String,
+    val name: String? = null,
+    val shift: Shift? = null,
+    val since: String? = null,
+)
+
+@Serializable
+data class Lion(
+    /** Reference to Keeper */
+    override val keeper: String? = null,
+    @EncodeDefault
+    override val kind: String = "Lion",
+    @SerialName("mane_length")
+    val maneLength: Double? = null,
+    override val name: String,
+) : Animal {
+    init {
+        require(kind == "Lion") { "kind must be Lion" }
+    }
+}
+
+// Parrot is like Lion
+
+@Serializable
+data class Zoo(
+    val animals: List<Animal>? = null,
+    @Serializable(with = KeeperDict::class)
+    val keepers: Map<String, Keeper>? = null,
+    val name: String,
+)
+
+@Serializable
+enum class Shift(val value: String) {
+    @SerialName("day")
+    DAY("day"),
+    @SerialName("night")
+    NIGHT("night"),
+    ;
+
+    override fun toString(): String = value
+}
+```
+
+Loading `{"name": "Z", "animals": [{"kind": "Lion", "name": "Leo"}]}` gives a `Zoo` whose first
+animal is a `Lion`.
+
+## How the schema maps to Kotlin
+
+### Classes
+
+A class without subclasses is a data class. A class with subclasses, and a mixin, is a sealed
+interface that its subclasses implement, with the slots as properties.
+
+The interface's serializer picks the class by the type designator. A concrete class with
+subclasses also has its own data class, such as `PersonImpl`, for values without a type
+designator. A class without slots is a plain class with `equals`, `hashCode` and `toString`, since
+a data class needs a property.
+
+### Slot types
+
+| LinkML range                                               | Kotlin                         |
+|------------------------------------------------------------|--------------------------------|
+| `string`, `uri`, `curie`, `uriorcurie`, `ncname` and types based on them | `String`         |
+| `integer`                                                  | `Long`                         |
+| `float`, `double`                                          | `Double`                       |
+| `decimal`                                                  | `Decimal`, a class in the file that keeps the number's text |
+| `boolean`                                                  | `Boolean`                      |
+| `date`                                                     | `String`, or `kotlinx.datetime.LocalDate` with `--date-type kotlinx_datetime` |
+| `datetime`                                                 | `String`, or `kotlin.time.Instant` with `--date-type kotlinx_datetime` |
+| `time`                                                     | `String`                       |
+| `langstring`                                               | `JsonElement`: a string, or an object from language tag to text |
+| `linkml:Any`                                               | `JsonElement`                  |
+| a type with `union_of`, or `any_of` members with ranges    | the members' type if they all have the same one, otherwise `JsonElement` |
+| an enum                                                    | the enum, or `String` for an enum without values |
+| a class, not inlined                                       | the type of the class's identifier, with a "Reference to X" doc comment |
+| a class, inlined                                           | the class                      |
+| a class, inlined as a list                                 | `List<X>`                      |
+| a class, inlined as a dict                                 | `Map<String, X>` by key; the objects also hold the key |
+
+A multivalued slot of any other range becomes a `List`.
+
+### Null and missing values
+
+A required slot can't be `null`. An optional slot is `T? = null`. Loading treats `null` like a
+missing key, and dumps skip properties without a value.
+
+## Limitations
+
+- Unknown keys are always rejected, even with `extra_slots`.
+- Of the boolean expressions, only the ranges of `any_of` and `exactly_one_of` members are
+  checked, and only with `--strict`.
+- These are not supported: `equals_string`, `equals_number`, `structured_pattern`, `rules`,
+  `unique_keys`, arrays, `ifabsent`, `equals_expression` and functions.
+- Patterns use Kotlin's `Regex`, which follows the platform: Java regular expressions on the JVM,
+  JavaScript ones on JS.
+- Dumping gives back the same JSON, except that:
+  - `5` in a float slot is saved as `5.0`
+  - a dict entry that repeats its key is saved without it
+  - a simple dict entry written as an object is saved in the short form, where possible
+  - a `null` dict entry is saved as `{}`
+  - with `--date-type kotlinx_datetime`, a date and time is saved in UTC

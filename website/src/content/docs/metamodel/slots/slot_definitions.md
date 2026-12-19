@@ -13,7 +13,7 @@ head:
 An index to the collection of all slot definitions in the schema
 
 - **Name in data:** `slots`
-- **Names in code:** `slotDefinitions` (Scala), `slots` (TypeScript, Python, Java), `slot_definitions` (Rust, GraphQL)
+- **Names in code:** `slotDefinitions` (Scala), `slots` (TypeScript, Python, Java, Kotlin), `slot_definitions` (Rust, GraphQL)
 - **URI:** `linkml:slot_definitions` (`https://w3id.org/linkml/slot_definitions`)
 - **Range:** [slot_definition](../../classes/slot_definition/)
 - **Cardinality:** 0..*

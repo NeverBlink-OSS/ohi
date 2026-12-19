@@ -777,6 +777,10 @@ class GeneratorTest(unittest.TestCase):
     def test_pydantic(self):
         self.assertIn("class Person(LinkMLModel):", self.schema.pydantic())
 
+    def test_kotlin(self):
+        self.assertIn("data class Person(", self.schema.kotlin())
+        self.assertIn("package org.example", self.schema.kotlin(package="org.example"))
+
     def test_owl(self):
         generated = self.schema.owl()
         # Turtle by default, with classes as OWL classes.

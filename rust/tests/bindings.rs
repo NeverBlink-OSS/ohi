@@ -513,6 +513,10 @@ fn every_other_generator() {
         .unwrap()
         .contains("class Person(LinkMLModel):"));
     assert!(loaded
+        .kotlin(&Default::default())
+        .unwrap()
+        .contains("data class Person("));
+    assert!(loaded
         .owl(&Default::default())
         .unwrap()
         .contains("a owl:Class"));

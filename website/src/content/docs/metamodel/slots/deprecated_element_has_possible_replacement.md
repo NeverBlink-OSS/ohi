@@ -13,7 +13,7 @@ head:
 When an element is deprecated, it can be potentially replaced by this uri or curie
 
 - **Title:** deprecated element has possible replacement
-- **Names in code:** `deprecatedElementHasPossibleReplacement` (Scala, Java), `deprecated_element_has_possible_replacement` (TypeScript, Python, Rust, GraphQL)
+- **Names in code:** `deprecatedElementHasPossibleReplacement` (Scala, Java, Kotlin), `deprecated_element_has_possible_replacement` (TypeScript, Python, Rust, GraphQL)
 - **URI:** `linkml:deprecated_element_has_possible_replacement` (`https://w3id.org/linkml/deprecated_element_has_possible_replacement`)
 - **Range:** [uriorcurie](../../types/uriorcurie/)
 - **Cardinality:** 0..1

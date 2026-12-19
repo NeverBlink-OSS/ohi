@@ -235,6 +235,22 @@ static void jsonld_context(void) {
     linkml_close(schema);
 }
 
+static void kotlin(void) {
+    char *report = NULL, *error = NULL;
+    long long schema =
+        linkml_load_file("prov-o.linkml.yaml", NULL, &report, &error);
+    char *output = linkml_kotlin(
+        schema,
+        "{\"package\": \"org.example.prov\"}",
+        &error
+    );
+    check("kotlin", output, error);
+    linkml_free(output);
+    linkml_free(report);
+    linkml_free(error);
+    linkml_close(schema);
+}
+
 static void linkml(void) {
     char *report = NULL, *error = NULL;
     long long schema =
@@ -439,6 +455,7 @@ int main(void) {
     java();
     json_schema();
     jsonld_context();
+    kotlin();
     linkml();
     neo4j_ontology();
     okf();

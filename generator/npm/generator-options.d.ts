@@ -215,6 +215,34 @@ export interface JsonSchemaGeneratorOptions {
   tree_root_inline_type?: string;
 }
 
+/** Options of the Kotlin generator. */
+export interface KotlinGeneratorOptions {
+  /**
+   * The Kotlin types for `date`, `datetime` and `time` values.
+   * @defaultValue "string"
+   */
+  date_type?: KotlinDateType;
+  /**
+   * The language of the titles and descriptions in the output, for schemas with text in more than one language.
+   * @defaultValue "en"
+   */
+  metadata_language?: string;
+  /** The package of the generated classes. If unset, the schema's name in lower case is used. */
+  package?: string;
+  /**
+   * The classes and enums in the output. Each class always comes with its ancestors, and a designated union with its members.
+   * @defaultValue "skip"
+   */
+  pruning_mode?: PruningMode;
+  /**
+   * Whether loading checks the data like the JSON Schema does: the JSON type of every value, patterns, minimum and maximum values, lengths and cardinality. The checks also run when Kotlin code makes an object. Without it, kotlinx.serialization converts some values, such as `"2"` to `2`, and loading checks only required slots, enums, type designators and unknown keys.
+   * @defaultValue false
+   */
+  strict?: boolean;
+  /** The class to use as the tree root, instead of the class with `tree_root: true` in the schema. Only for the `tree_root` pruning mode. */
+  tree_root?: string;
+}
+
 /** Options of the generator of derived LinkML schemas. */
 export interface LinkMlGeneratorOptions {
   /**
@@ -541,7 +569,7 @@ export interface TranslationGeneratorOptions {
    */
   indentation_step?: number;
   /**
-   * The framework of the names in the dictionaries. One of `base`, `uri`, `scala`, `graphql`, `frictionless`, `ossie`, `erdiagram`, `json`, `typescript`, `pydantic`, `java`, `rust` or `docs`.
+   * The framework of the names in the dictionaries. One of `base`, `uri`, `scala`, `graphql`, `frictionless`, `ossie`, `erdiagram`, `json`, `typescript`, `pydantic`, `java`, `kotlin`, `rust` or `docs`.
    * @defaultValue "base"
    */
   target?: string;
@@ -607,6 +635,11 @@ export type JavaStyle =
 export type JsonOutputFormat =
   | "yaml"
   | "json";
+
+/** The Kotlin types for `date`, `datetime` and `time` values. */
+export type KotlinDateType =
+  | "string"
+  | "kotlinx_datetime";
 
 /** A version of the Neo4j Ontology Graph Specification (OGS). */
 export type Neo4jSpecVersion =
@@ -682,6 +715,9 @@ export interface GeneratorFunctions {
 
   /** Generate a JSON-LD 1.1 context or frame for the JSON data of the schema. */
   jsonldContext(params?: JsonLdContextGeneratorOptions): string;
+
+  /** Generate Kotlin data classes for the schema's JSON data, in one file. They use kotlinx.serialization and the common Kotlin library, so they work on every Kotlin platform. Load data with `Json.decodeFromString<X>(text)` and dump it with `Json.encodeToString(x)`. */
+  kotlin(params?: KotlinGeneratorOptions): string;
 
   /** Materialize a derived LinkML schema: imports resolved, slots pushed into attributes, and the elements out of scope pruned. */
   linkml(params?: LinkMlGeneratorOptions): string;

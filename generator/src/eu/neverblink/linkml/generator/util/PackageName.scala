@@ -1,9 +1,10 @@
 package eu.neverblink.linkml.generator.util
 
 import eu.neverblink.linkml.generator.javagen.JavaRenamer
+import eu.neverblink.linkml.generator.kotlin.KotlinRenamer
 import eu.neverblink.linkml.generator.scala.ScalaWords
 
-/** Check of the `package` option of the Scala and Java generators. */
+/** Check of the `package` option of the Scala, Java and Kotlin generators. */
 object PackageName {
 
   /** The language of the generated code.
@@ -14,6 +15,7 @@ object PackageName {
   enum Language(val keywords: Set[String], val backticks: Boolean) {
     case Scala extends Language(ScalaWords.keywords, true)
     case Java extends Language(JavaRenamer.keywords, false)
+    case Kotlin extends Language(KotlinRenamer.keywords, true)
   }
 
   /** Fails unless [[name]] is identifiers separated by dots, none of them a keyword.
