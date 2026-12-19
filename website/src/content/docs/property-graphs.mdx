@@ -113,7 +113,7 @@ A relationship with properties is in LinkML a class with `represents_relationshi
 
 <ModelExample name="property-graphs/relationship-properties" />
 
-The Neo4j model has a `WORK_AT` relationship with a `work_from` property. Ossie has no properties on relationships, so `WorkAt` is a concept with relationships to the employee and the company.
+The Neo4j model has a `WORK_AT` relationship with a `work_from` property. Ossie has no properties on relationships, so `work_from` becomes a second role: `{Person} work at {Company} and {Integer:work_from}`.
 
 A slot of `Person` can also hold the relationship, inlined. Then `WorkAt` has no `SUBJECT` slot. In the data, each person lists the companies they work at.
 
@@ -142,7 +142,7 @@ A relationship joins exactly two nodes. A relationship with more ends becomes a 
 
 <ModelExample name="property-graphs/n-ary" />
 
-Ossie supports relationships with several roles, such as `{Person} studied at {Integer:class_year} and {University}`. The generator writes one for a slot with a relationship class as range, if that class has only `OBJECT` and `OTHER_ROLE` slots:
+Ossie supports relationships with several roles, such as `{Person} studied at {Integer:class_year} and {University}`. The generator writes one for a slot with a relationship class as range, if that class has an `OBJECT` slot and `OTHER_ROLE` or single-valued slots:
 
 <ModelExample name="property-graphs/multi-role" />
 

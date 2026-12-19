@@ -698,6 +698,39 @@ class OssieImporterSpec extends AnyWordSpec, Matchers, OssieFixtures {
       )
     }
 
+    /** The relational roles of the slots of `PersonRel`. */
+    def roles(rel: String): Seq[(String, Option[RelationalRoleEnum])] = {
+      val schema = importOf(ossie(s"""
+        |ontology:
+        |  - concept: Person
+        |    type: EntityType
+        |    relationships:
+        |      - name: rel
+        |        $rel
+        |  - concept: Movie
+        |    type: EntityType
+        |  - concept: Award
+        |    type: EntityType
+        |"""))
+      schema.classes("PersonRel").attributes.values.map(s => s.name -> s.relationalRole).toSeq
+    }
+
+    "make the only entity role the object, and the other roles properties" in {
+      roles("""roles: [{concept: Person, name: other}, {concept: Date}]
+        |        verbalizes: ['{Person} knows {Person:other} since {Date}']""") shouldBe
+        Seq("other" -> Some(RelationalRoleEnum.Object), "date" -> None)
+    }
+
+    "make the last role the object if two or more roles are entities" in {
+      roles("""roles: [{concept: Movie}, {concept: Award}, {concept: Date}]
+        |        verbalizes: ['{Person} nominated for {Movie} and {Award} in {Date}']""") shouldBe
+        Seq(
+          "movie" -> Some(RelationalRoleEnum.OtherRole),
+          "award" -> Some(RelationalRoleEnum.OtherRole),
+          "date" -> Some(RelationalRoleEnum.Object),
+        )
+    }
+
     "make a relationship with no roles at all a single yes/no value" in {
       val slot = attributeOf(
         """

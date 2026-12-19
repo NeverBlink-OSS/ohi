@@ -156,6 +156,7 @@ private final class Neo4jOntologyConversion(
         representsRelationship = c.representsRelationship,
         treeRoot = c.treeRoot,
         description = c.description.map(PlainText.apply).orElse(cls.description),
+        title = c.title.map(PlainText.apply).orElse(cls.title),
       ),
     )
 
@@ -187,6 +188,7 @@ private final class Neo4jOntologyConversion(
         isA = isA.map(Reference.apply),
         mixins = mixins.map(Reference.apply),
         description = n.description.map(PlainText.apply),
+        title = custom.flatMap(_.title).map(PlainText.apply),
         aliases = n.aliases.map(PlainText.apply),
         classUri = n.reference.filter(UriCurieValidator.isValidUri).map(Uri.apply),
         representsRelationship = custom.exists(_.representsRelationship),
@@ -315,6 +317,7 @@ private final class Neo4jOntologyConversion(
       maximumCardinality = custom.maximumCardinality,
       relationalRole = custom.relationalRole.flatMap(RelationshipClass.role),
       description = p.description.map(PlainText.apply),
+      title = custom.title.map(PlainText.apply),
       aliases = p.aliases.map(PlainText.apply),
       slotUri = p.reference.filter(UriCurieValidator.isValidUri).map(Uri.apply),
     )
@@ -436,6 +439,7 @@ private final class Neo4jOntologyConversion(
         inlinedAsList = custom.exists(_.inlinedAsList),
         relationalRole = custom.flatMap(_.relationalRole).flatMap(RelationshipClass.role),
         description = first.description.map(PlainText.apply),
+        title = custom.flatMap(_.title).map(PlainText.apply),
         aliases = first.aliases.map(PlainText.apply),
         slotUri = first.reference.filter(UriCurieValidator.isValidUri).map(Uri.apply),
       ),
@@ -476,8 +480,11 @@ private final class Neo4jOntologyConversion(
     val pairs = group.map((_, r, _) => (classOf(r.from), classOf(r.to))).distinct
     if pairs.sizeIs < froms.size * tos.size then warn(SomeEndPairs(graphElement = id))
     group.foreach { (gid, r, c) =>
-      val expected = c.flatMap(_.value).fold(upperSnake(name))(upperSnake)
-      if r.relationshipType != expected then
+      // The type of an inlined class is the slot name, or the class name in older models
+      val expected = c.flatMap(_.value).fold(
+        Set(upperSnake(name)) ++ custom.slot.filter(_ => held).map(upperSnake),
+      )(v => Set(upperSnake(v)))
+      if !expected(r.relationshipType) then
         warn(UnderivableRelationshipType(graphElement = gid, relationshipType = r.relationshipType))
     }
     def ranged(slot: SlotDefinition, ranges: Seq[String]) =
@@ -561,6 +568,7 @@ private final class Neo4jOntologyConversion(
       read.slots,
       description = first.description,
     ).copy(
+      title = custom.title.map(PlainText.apply),
       aliases = first.aliases.map(PlainText.apply),
       classUri = first.reference.filter(UriCurieValidator.isValidUri).map(Uri.apply),
       uniqueKeys = read.uniqueKeys,
@@ -577,6 +585,7 @@ private final class Neo4jOntologyConversion(
               inlined = custom.inlined,
               inlinedAsList = custom.inlinedAsList,
               description = custom.slotDescription.map(PlainText.apply),
+              title = custom.slotTitle.map(PlainText.apply),
             ),
             end,
           ),

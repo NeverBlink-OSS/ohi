@@ -218,8 +218,9 @@ class Neo4jOntologyGeneratorSpec extends AnyWordSpec, Matchers {
       )
     }
 
-    "start at the class that holds one without a subject, with the counts of its slot" in {
-      val review = movies.relationships("review")
+    "start at the class with the slot that inlines it, with the slot name as type" in {
+      val review = movies.relationships("reviews")
+      review.relationshipType shouldBe "REVIEWS"
       review.from shouldBe RelationshipEnd(node = Some("person"))
       review.to shouldBe RelationshipEnd(node = Some("movie"))
       review.properties.keySet shouldBe Set("rating")
