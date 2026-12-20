@@ -62,6 +62,13 @@ Each concept has front matter with:
 - `generated`: `ohi-linkml/<version>`, the generator and its version. OKF uses this form of actor
   for tools, and `process:` for processes such as a nightly job.
 - `sources`: the schema, with its ID, its title, and its `last_updated_on` as `last_modified`.
+- `x-linkml-is_a` and `x-linkml-mixins` (classes), `x-linkml-inherits` (enums): paths to the
+  parent concepts.
+- `x-linkml-slots`: the path to the range of each slot that the class declares or changes with
+  `slot_usage`, if the range is a class or an enum.
+
+OKF links are untyped, but paths in front matter count as links. Tools that know the `x-linkml-`
+keys can read the bundle as a graph with typed edges.
 
 The body is the page that the [documentation generator](/docs/generators/docs/) writes for the
 element, with links between the concepts, but without the
@@ -72,6 +79,10 @@ class lists its slots with their range, cardinality and description, and under t
 - their constraints, such as `pattern`, `minimum_value`, `equals_string` or `unit`, with those of
   their type,
 - their default, other names, mappings, `see_also` and examples, and whether they are deprecated.
+
+By default, a class lists its inherited slots by name, under a link to the class each comes
+from. Slots changed with `slot_usage` stay in full. This roughly halves bundles of deep
+hierarchies. `--inherited-slots full` lists all slots in full.
 
 `index.md` has the schema's title, description, ID, version and license, then a list of the
 classes and a list of the enums, each with a link to its concept and its description. Last is a

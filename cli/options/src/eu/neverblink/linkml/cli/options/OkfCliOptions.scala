@@ -14,6 +14,10 @@ final case class OkfCliOptions(
     )
     bundleRoot: Boolean = true,
     @HelpMessage(
+      "How a class lists the slots it inherits. `link` roughly halves bundles of deep hierarchies. `full`: In full. `link`: By name, under a link to the class they come from. Slots changed with `slot_usage` stay in full. Default: link",
+    )
+    inheritedSlots: OkfInheritedSlots = OkfInheritedSlots.Link,
+    @HelpMessage(
       "The language of the titles and descriptions in the output, for schemas with text in more than one language. Default: en",
     )
     metadataLanguage: String = "en",
@@ -31,6 +35,7 @@ final case class OkfCliOptions(
   def toOptions: OkfGeneratorOptions =
     OkfGeneratorOptions(
       bundleRoot = bundleRoot,
+      inheritedSlots = inheritedSlots,
       metadataLanguage = metadataLanguage,
       pruningMode = pruningMode,
       treeRoot = treeRoot,

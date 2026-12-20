@@ -1,7 +1,11 @@
 package eu.neverblink.linkml.generator.okf
 
 import eu.neverblink.linkml.generator.docs.{DocsGenerator, DocsSite}
-import eu.neverblink.linkml.generator.options.{DocsGeneratorOptions, OkfGeneratorOptions}
+import eu.neverblink.linkml.generator.options.{
+  DocsGeneratorOptions,
+  OkfGeneratorOptions,
+  OkfInheritedSlots,
+}
 import eu.neverblink.linkml.metamodel.{CommonMetadata, Element}
 import eu.neverblink.linkml.rdf.io.StringSink
 import eu.neverblink.linkml.runtime.FastUtils.*
@@ -25,7 +29,7 @@ import java.util.Locale
   * `ontology/`.
   *
   * Each concept says in `generated` that this generator made it, and in `sources` that it comes
-  * from the schema.
+  * from the schema. The `x-linkml-` keys link it to its parents and to the ranges of its own slots.
   */
 class OkfGenerator(using sv: SchemaView) {
   import OkfGenerator.*
@@ -43,6 +47,7 @@ class OkfGenerator(using sv: SchemaView) {
         pruningMode = options.pruningMode,
         treeRoot = options.treeRoot,
       ),
+      linkInherited = options.inheritedSlots == OkfInheritedSlots.Link,
     )
     val generatedBy = s"$Producer/${BuildConstants.version}"
     val files = Seq.newBuilder[(path: String, content: String)]
@@ -106,7 +111,50 @@ class OkfGenerator(using sv: SchemaView) {
       title = schemaTitle,
       lastModified = sv.root.lastUpdatedOn.mapFast(_.value).filter(isTimestamp),
     )
+    graph(out, el, page, site)
     out.result
+  }
+
+  /** The `x-linkml-` keys of [[el]]: paths to its parents, and to the ranges of the slots that it
+    * declares or changes with `slot_usage`.
+    */
+  private def graph(
+      out: FrontMatter,
+      el: ElementView[?, ?],
+      page: DocsSite.Page,
+      site: DocsSite,
+  ): Unit = {
+    def href(to: ElementView[?, ?]): Option[String] = site.pageOf(to).map { p =>
+      val sink = new StringSink
+      site.appendHref(sink, Some(page), p)
+      sink.result
+    }
+    el match {
+      case cv: ClassView =>
+        cv.cls.isA.flatMap(p => sv.classes.get(p.value)).flatMap(href).foreach { path =>
+          out.field("x-linkml-is_a", path)
+        }
+        out.list(
+          "x-linkml-mixins",
+          cv.cls.mixins.flatMap(m => sv.classes.get(m.value)).flatMap(href),
+        )
+        out.slots(site.slotRowsOf(cv).flatMap { row =>
+          val av = row.attribute
+          val own = row.inheritedFrom.isEmpty || cv.cls.slotUsage.contains(av.slotView.name)
+          val range = av match {
+            case a: ClassAttributeView if own => href(a.classView)
+            case a: EnumAttributeView if own => href(a.enumView)
+            case _ => None
+          }
+          range.map(r => (name = av.slotView.name, range = r))
+        })
+      case ev: EnumView =>
+        out.list(
+          "x-linkml-inherits",
+          ev._enum.inherits.flatMap(i => sv.enums.get(i.value)).flatMap(href),
+        )
+      case _ =>
+    }
   }
 }
 
@@ -201,6 +249,19 @@ object OkfGenerator {
       }
       sink.append('\n')
     }
+
+    /** A map from slot names to ranges, left out if empty. */
+    def slots(slots: Seq[(name: String, range: String)]): Unit =
+      if (slots.nonEmpty) {
+        sink.append("x-linkml-slots:\n")
+        slots.foreach { s =>
+          sink.append("  ")
+          DocsGenerator.yamlString(sink, s.name)
+          sink.append(": ")
+          DocsGenerator.yamlString(sink, s.range)
+          sink.append('\n')
+        }
+      }
 
     def generated(by: String): Unit = {
       sink.append("generated: { by: ")

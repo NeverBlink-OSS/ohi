@@ -280,6 +280,11 @@ export interface OkfGeneratorOptions {
    */
   bundle_root?: boolean;
   /**
+   * How a class lists the slots it inherits. `link` roughly halves bundles of deep hierarchies.
+   * @defaultValue "link"
+   */
+  inherited_slots?: OkfInheritedSlots;
+  /**
    * The language of the titles and descriptions in the output, for schemas with text in more than one language.
    * @defaultValue "en"
    */
@@ -612,6 +617,11 @@ export type JsonOutputFormat =
 export type Neo4jSpecVersion =
   | "v1_1_0"
   | "v3_0_0";
+
+/** How a class lists the slots it inherits. */
+export type OkfInheritedSlots =
+  | "full"
+  | "link";
 
 /** A version of the Ossie ontology spec. Both versions write `version: 0.3.0.dev0`, as the spec changed without a new version number. */
 export type OssieVersion =

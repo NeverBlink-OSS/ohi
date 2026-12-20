@@ -1411,37 +1411,37 @@
           "sdk": "Cli",
           "label": "CLI",
           "lang": "shell",
-          "code": "ohi get w3c/prov-o\nohi linkml to okf --bundle-root=false --to ontology/ prov-o.linkml.yaml"
+          "code": "ohi get w3c/prov-o\nohi linkml to okf --bundle-root=false --inherited-slots full \\\n  --to ontology/ prov-o.linkml.yaml"
         },
         {
           "sdk": "Python",
           "label": "Python",
           "lang": "python",
-          "code": "import ohi_linkml\n\nwith ohi_linkml.load_file(\"prov-o.linkml.yaml\") as schema:\n    files = schema.okf(bundle_root=False)"
+          "code": "import ohi_linkml\n\nwith ohi_linkml.load_file(\"prov-o.linkml.yaml\") as schema:\n    files = schema.okf(bundle_root=False, inherited_slots=\"full\")"
         },
         {
           "sdk": "JavaScript",
           "label": "JavaScript",
           "lang": "js",
-          "code": "import { readFileSync } from \"node:fs\";\nimport { LinkML } from \"@neverblink/linkml\";\n\nconst yaml = readFileSync(\"prov-o.linkml.yaml\", \"utf8\");\nconst { view, report } = LinkML.loadFromString(yaml, {});\nif (!view) throw new Error(JSON.stringify(report));\nconst files = view.okf({ bundle_root: false });"
+          "code": "import { readFileSync } from \"node:fs\";\nimport { LinkML } from \"@neverblink/linkml\";\n\nconst yaml = readFileSync(\"prov-o.linkml.yaml\", \"utf8\");\nconst { view, report } = LinkML.loadFromString(yaml, {});\nif (!view) throw new Error(JSON.stringify(report));\nconst files = view.okf({ bundle_root: false, inherited_slots: \"full\" });"
         },
         {
           "sdk": "Rust",
           "label": "Rust",
           "lang": "rust",
-          "code": "use ohi_linkml::{load_file, OkfGeneratorOptions};\n\nlet schema = load_file(\"prov-o.linkml.yaml\", &Default::default())?;\nlet files = schema.okf(&OkfGeneratorOptions {\n    bundle_root: false,\n    ..Default::default()\n})?;"
+          "code": "use ohi_linkml::{load_file, OkfGeneratorOptions, OkfInheritedSlots};\n\nlet schema = load_file(\"prov-o.linkml.yaml\", &Default::default())?;\nlet files = schema.okf(&OkfGeneratorOptions {\n    bundle_root: false,\n    inherited_slots: OkfInheritedSlots::Full,\n    ..Default::default()\n})?;"
         },
         {
           "sdk": "C",
           "label": "C",
           "lang": "c",
-          "code": "#include <stddef.h>\n#include \"ohi_linkml.h\"\n\nchar *report = NULL, *error = NULL;\nlong long schema =\n    linkml_load_file(\"prov-o.linkml.yaml\", NULL, &report, &error);\nchar *files = linkml_okf(schema, \"{\\\"bundle_root\\\": false}\", &error);\nlinkml_free(files);\nlinkml_free(report);\nlinkml_free(error);\nlinkml_close(schema);"
+          "code": "#include <stddef.h>\n#include \"ohi_linkml.h\"\n\nchar *report = NULL, *error = NULL;\nlong long schema =\n    linkml_load_file(\"prov-o.linkml.yaml\", NULL, &report, &error);\nchar *files = linkml_okf(\n    schema,\n    \"{\\\"bundle_root\\\": false, \\\"inherited_slots\\\": \\\"full\\\"}\",\n    &error\n);\nlinkml_free(files);\nlinkml_free(report);\nlinkml_free(error);\nlinkml_close(schema);"
         },
         {
           "sdk": "Scala",
           "label": "Scala",
           "lang": "scala",
-          "code": "import eu.neverblink.linkml.generator.options.OkfGeneratorOptions\nimport eu.neverblink.linkml.generator.okf.OkfGenerator\nimport eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}\n\nval loaded = SchemaView.loadSchemaViewFromUri(\"prov-o.linkml.yaml\")\ngiven SchemaView = SchemaIssues.orThrow(loaded)\nval files = OkfGenerator().generateFiles(\n  OkfGeneratorOptions(bundleRoot = false),\n)"
+          "code": "import eu.neverblink.linkml.generator.options.*\nimport eu.neverblink.linkml.generator.okf.OkfGenerator\nimport eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}\n\nval loaded = SchemaView.loadSchemaViewFromUri(\"prov-o.linkml.yaml\")\ngiven SchemaView = SchemaIssues.orThrow(loaded)\nval files = OkfGenerator().generateFiles(\n  OkfGeneratorOptions(bundleRoot = false, inheritedSlots = OkfInheritedSlots.Full),\n)"
         }
       ],
       "options": [
@@ -1457,6 +1457,19 @@
           "description": "Whether the output is a bundle of its own, so `index.md` has front matter with `okf_version` and the schema's title, description and license. Turn it off to use the output as a folder of a larger bundle, such as `ontology/`, as only the `index.md` at the root of a bundle can have front matter.",
           "cli": "--bundle-root",
           "scala": "bundleRoot"
+        },
+        {
+          "name": "inherited_slots",
+          "type": {
+            "kind": "enum",
+            "name": "OkfInheritedSlots",
+            "collection": null
+          },
+          "required": false,
+          "default": "link",
+          "description": "How a class lists the slots it inherits. `link` roughly halves bundles of deep hierarchies.",
+          "cli": "--inherited-slots",
+          "scala": "inheritedSlots"
         },
         {
           "name": "metadata_language",
@@ -3000,6 +3013,19 @@
         {
           "name": "v3_0_0",
           "description": "OGS 3.0.0. A property's key is its name in the database: the slot's `alias` if it has one, otherwise the slot name."
+        }
+      ]
+    },
+    "OkfInheritedSlots": {
+      "description": "How a class lists the slots it inherits.",
+      "values": [
+        {
+          "name": "full",
+          "description": "In full."
+        },
+        {
+          "name": "link",
+          "description": "By name, under a link to the class they come from. Slots changed with `slot_usage` stay in full."
         }
       ]
     },

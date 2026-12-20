@@ -152,7 +152,7 @@ class DocSnippetsTest(unittest.TestCase):
         import ohi_linkml
 
         with ohi_linkml.load_file("prov-o.linkml.yaml") as schema:
-            files = schema.okf(bundle_root=False)
+            files = schema.okf(bundle_root=False, inherited_slots="full")
         self.assertTrue(files)
 
     def test_ossie(self) -> None:

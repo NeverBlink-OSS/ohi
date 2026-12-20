@@ -219,11 +219,12 @@ mod examples {
     #[test]
     fn okf() -> Result<(), Box<dyn std::error::Error>> {
         in_examples();
-        use ohi_linkml::{load_file, OkfGeneratorOptions};
+        use ohi_linkml::{load_file, OkfGeneratorOptions, OkfInheritedSlots};
 
         let schema = load_file("prov-o.linkml.yaml", &Default::default())?;
         let files = schema.okf(&OkfGeneratorOptions {
             bundle_root: false,
+            inherited_slots: OkfInheritedSlots::Full,
             ..Default::default()
         })?;
         assert!(!files.is_empty());

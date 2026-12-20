@@ -71,6 +71,14 @@ object EnumParsers {
     ),
   )
 
+  given ArgParser[OkfInheritedSlots] = parser(
+    "okf inherited slots",
+    Seq(
+      OkfInheritedSlots.Full -> Seq("full"),
+      OkfInheritedSlots.Link -> Seq("link"),
+    ),
+  )
+
   given ArgParser[OssieVersion] = parser(
     "ossie version",
     Seq(

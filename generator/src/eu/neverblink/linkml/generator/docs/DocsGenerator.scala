@@ -198,9 +198,12 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
     *
     * @param options
     *   What to document. The link style and `single_file` don't count.
+    * @param linkInherited
+    *   Whether class pages list inherited slots by name, see [[DocsSite.isAsInherited]]
     */
   private[generator] def conceptPages(
       options: DocsGeneratorOptions,
+      linkInherited: Boolean = false,
   ): (
       site: DocsSite,
       index: String,
@@ -212,7 +215,7 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
       DocsLinkStyle.File,
       Set(DocsSite.PageKind.classes, DocsSite.PageKind.enums),
     )
-    val writer = PageWriter(site, options, concepts = true)
+    val writer = PageWriter(site, options, concepts = true, linkInherited)
     val pages = (site.classes ++ site.enums).map { el =>
       val page = site.pageOf(el).get
       (el = el, page = page, body = writer.elementPage(el, page))
@@ -224,11 +227,14 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
     *
     * @param concepts
     *   Whether the pages are concepts of an OKF bundle, as in [[conceptPages]]
+    * @param linkInherited
+    *   See [[conceptPages]]
     */
   private final class PageWriter(
       site: DocsSite,
       options: DocsGeneratorOptions,
       concepts: Boolean = false,
+      linkInherited: Boolean = false,
   ) {
     private given MetadataLanguage = MetadataLanguage(options.metadataLanguage)
 
@@ -452,54 +458,85 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
 
       inheritance(md, cv, children, from)
 
-      val rows = site.slotRowsOf(cv)
-      if (rows.nonEmpty) {
+      val allRows = site.slotRowsOf(cv)
+      if (allRows.nonEmpty) {
         md.heading(2, "Slots")
-        def items(rows: Seq[SlotRow], showInheritance: Boolean): Unit =
-          rows.zipWithIndex.foreach { (row, i) =>
-            val av = row.attribute
-            val page = if (row.topLevel) site.slotPage(av.slotView.slot.name) else None
-            val inheritedFrom = if (showInheritance) row.inheritedFrom else None
-            slotItem(md, i == 0, av, page, None, inheritedFrom, from)
-          }
-        if (options.slotLayout == DocsSlotLayout.List) items(rows, showInheritance = true)
-        else if (options.slotLayout == DocsSlotLayout.Grouped) {
-          // The class's own slots first, then the ones of each class it inherits from, nearest
-          // first, in LinkML's order of ancestors
-          val groups = rows.groupBy(_.inheritedFrom.mapFast(_.name))
-          val ancestors = cv.ancestorsWithSelf.map(c => if (c eq cv) None else Some(c.name)).toSeq
-          val order =
-            ancestors ++ rows.map(_.inheritedFrom.mapFast(_.name)).distinct.diff(ancestors)
-          // With only one group, a heading would say less than the list
-          val headings = groups.size > 1
-          order.flatMap(groups.get).zipWithIndex.foreach { (group, i) =>
-            if (headings) {
-              if (i > 0) md.endList()
-              group.head.inheritedFrom.foldFast(md.heading(3, "Own slots")) { anc =>
-                md.startHeading(3)
-                md.append("From ")
-                link(md, anc, from)
-                md.endBlock()
-              }
-            }
-            items(group, showInheritance = !headings)
-          }
-        } else {
-          md.tableHeader("Name", "Range", "Cardinality", "Description", "Inherited from")
-          rows.foreach { row =>
-            md.startRow()
-            slotCells(md, row, from)
-            md.nextCell()
-            row.inheritedFrom.foreachFast(anc => link(md, anc, from))
-            md.endRow()
-          }
-        }
-        md.endList()
+        val (named, rows) =
+          if (linkInherited) allRows.partition(site.isAsInherited(cv, _)) else (Nil, allRows)
+        if (rows.nonEmpty) slots(md, cv, rows, from)
+        if (named.nonEmpty) inheritedNames(md, cv, named, from)
       }
 
       uniqueKeys(md, cv, from)
       usages(md, cv, from)
       functionUsages(md, cv, from)
+    }
+
+    /** [[rows]] of [[cv]] in the configured layout. */
+    private def slots(md: Markdown, cv: ClassView, rows: Seq[SlotRow], from: Option[Page]): Unit = {
+      def items(rows: Seq[SlotRow], showInheritance: Boolean): Unit =
+        rows.zipWithIndex.foreach { (row, i) =>
+          val av = row.attribute
+          val page = if (row.topLevel) site.slotPage(av.slotView.slot.name) else None
+          val inheritedFrom = if (showInheritance) row.inheritedFrom else None
+          slotItem(md, i == 0, av, page, None, inheritedFrom, from)
+        }
+      if (options.slotLayout == DocsSlotLayout.List) items(rows, showInheritance = true)
+      else if (options.slotLayout == DocsSlotLayout.Grouped) {
+        // The class's own slots first, then the ones of each class it inherits from, nearest
+        // first, in LinkML's order of ancestors
+        val groups = rows.groupBy(_.inheritedFrom.mapFast(_.name))
+        val ancestors = cv.ancestorsWithSelf.map(c => if (c eq cv) None else Some(c.name)).toSeq
+        val order =
+          ancestors ++ rows.map(_.inheritedFrom.mapFast(_.name)).distinct.diff(ancestors)
+        // With only one group, a heading would say less than the list
+        val headings = groups.size > 1
+        order.flatMap(groups.get).zipWithIndex.foreach { (group, i) =>
+          if (headings) {
+            if (i > 0) md.endList()
+            group.head.inheritedFrom.foldFast(md.heading(3, "Own slots")) { anc =>
+              md.startHeading(3)
+              md.append("From ")
+              link(md, anc, from)
+              md.endBlock()
+            }
+          }
+          items(group, showInheritance = !headings)
+        }
+      } else {
+        md.tableHeader("Name", "Range", "Cardinality", "Description", "Inherited from")
+        rows.foreach { row =>
+          md.startRow()
+          slotCells(md, row, from)
+          md.nextCell()
+          row.inheritedFrom.foreachFast(anc => link(md, anc, from))
+          md.endRow()
+        }
+      }
+      md.endList()
+    }
+
+    /** The names of [[rows]] of [[cv]], under links to the classes they come from, nearest first.
+      */
+    private def inheritedNames(
+        md: Markdown,
+        cv: ClassView,
+        rows: Seq[SlotRow],
+        from: Option[Page],
+    ): Unit = {
+      md.heading(3, "Inherited slots")
+      val groups = rows.groupBy(_.inheritedFrom.get.name)
+      cv.ancestorsWithSelf.foreach { anc =>
+        groups.get(anc.name).foreach { group =>
+          md.startNestedItem(0)
+          md.append("From ")
+          link(md, anc, from)
+          md.append(": ")
+          joined(md, group)(row => md.text(row.attribute.slotView.name))
+          md.endItem()
+        }
+      }
+      md.endList()
     }
 
     /** A table of the `unique_keys` of [[cv]], with the slots of each. */

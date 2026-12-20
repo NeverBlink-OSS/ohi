@@ -348,6 +348,7 @@ class Generators:
         self,
         *,
         bundle_root: bool = True,
+        inherited_slots: Literal["full", "link"] = "link",
         metadata_language: str = "en",
         pruning_mode: Literal["tree_root", "schema", "skip"] = "schema",
         tree_root: str | None = None,
@@ -360,6 +361,8 @@ class Generators:
             matter with `okf_version` and the schema's title, description and license. Turn it
             off to use the output as a folder of a larger bundle, such as `ontology/`, as only
             the `index.md` at the root of a bundle can have front matter.
+        :param inherited_slots: How a class lists the slots it inherits. `link` roughly halves
+            bundles of deep hierarchies.
         :param metadata_language: The language of the titles and descriptions in the output, for
             schemas with text in more than one language.
         :param pruning_mode: The elements of the schema to include in the output.
@@ -369,6 +372,7 @@ class Generators:
         return self._json(
             "linkml_okf",
             bundle_root=bundle_root,
+            inherited_slots=inherited_slots,
             metadata_language=metadata_language,
             pruning_mode=pruning_mode,
             tree_root=tree_root,

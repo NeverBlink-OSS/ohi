@@ -267,7 +267,11 @@ static void okf(void) {
     char *report = NULL, *error = NULL;
     long long schema =
         linkml_load_file("prov-o.linkml.yaml", NULL, &report, &error);
-    char *files = linkml_okf(schema, "{\"bundle_root\": false}", &error);
+    char *files = linkml_okf(
+        schema,
+        "{\"bundle_root\": false, \"inherited_slots\": \"full\"}",
+        &error
+    );
     check("okf", files, error);
     linkml_free(files);
     linkml_free(report);
