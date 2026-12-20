@@ -28,7 +28,7 @@ __all__ = [
 ]
 
 # Bumped in lockstep with LinkMlNativeApi.abiVersion on the Scala side.
-_EXPECTED_ABI_VERSION = 7
+_EXPECTED_ABI_VERSION = 8
 
 _LIB_STEM = "libohi_linkml"
 

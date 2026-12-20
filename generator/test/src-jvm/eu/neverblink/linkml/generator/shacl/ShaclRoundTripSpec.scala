@@ -1,6 +1,8 @@
 package eu.neverblink.linkml.generator.shacl
 
+import eu.neverblink.linkml.generator.WarningGenerator
 import eu.neverblink.linkml.generator.importwarnings.RenamedTerm
+import eu.neverblink.linkml.generator.options.GeneratedDocument
 import eu.neverblink.linkml.generator.owl.OwlCorpusSpec
 import eu.neverblink.linkml.generator.rdfs.RdfsGenerator
 import eu.neverblink.linkml.rdf.*
@@ -25,7 +27,8 @@ class ShaclRoundTripSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
   "ShaclImporter" should {
     for entry <- ModelCatalogue.all :+ ModelCatalogue.kitchenSink do
       s"read back the SHACL of '${entry.name}'" when {
-        lazy val ttl = ShaclGenerator(using entry.model).serialize()
+        lazy val generated = ShaclGenerator(using entry.model).serializeWithWarnings()
+        lazy val ttl = generated.document
         lazy val imported =
           ShaclImporter().importWithWarnings(ByteArrayInputStream(ttl.getBytes(UTF_8)))
         lazy val reimported = ShaclImporter().load(imported.schema) match {
@@ -36,6 +39,8 @@ class ShaclRoundTripSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
         lazy val back = ShaclGenerator(using reimported).serialize()
 
         "read all of it" in {
+          processSkip(entry.name, "read")
+          inexpressible(generated).foreach(cancel(_))
           // Names that clash get another one, which doesn't change the shapes
           val unread = imported.report.warnings.filterNot(_.isInstanceOf[RenamedTerm])
           withClue(s"$ttl\n") {
@@ -53,6 +58,7 @@ class ShaclRoundTripSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
 
         "give the same shapes on a second trip" in {
           processSkip(entry.name, "second trip")
+          inexpressible(generated).foreach(cancel(_))
           val (original, again) = (canonical(ttl), canonical(back))
           val missing = (original -- again).toSeq.sorted
           val extra = (again -- original).toSeq.sorted
@@ -79,6 +85,7 @@ class ShaclRoundTripSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
 
         "give the classes the parents they had" in {
           processSkip(entry.name, "parents")
+          inexpressible(generated).foreach(cancel(_))
           val problems = OwlCorpusSpec.differences(
             "schema",
             parentsOf(entry.model, targets),
@@ -107,35 +114,19 @@ class ShaclRoundTripSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
 
 object ShaclRoundTripSpec {
 
-  private val overridden =
-    "SHACL has no class hierarchy. The importer finds a parent by the property shapes that its " +
-      "subclasses share with it, but this subclass changes all of them with `slot_usage`"
-
   /** Tests of a model that fail, by model and test, with the reason. */
   val skipTests: Map[(String, String), String] = Map(
-    ("allOfInheritance", "parents") -> overridden,
-    ("allOfMixins", "parents") -> overridden,
-    ("allOfNoneOfChain", "parents") -> overridden,
-    ("anyOfChain", "parents") -> overridden,
-    ("anyOfClassRanges", "parents") -> overridden,
-    ("anyOfMixins", "parents") -> overridden,
-    ("anyOfNarrowing", "parents") -> overridden,
-    ("anyOfWidening", "parents") -> overridden,
-    ("exactlyOneOfInheritance", "parents") -> overridden,
-    ("exactlyOneOfMixins", "parents") -> overridden,
-    ("exactlyOneOfWidening", "parents") -> overridden,
-    ("noneOfInheritance", "parents") -> overridden,
-    ("noneOfMixins", "parents") -> overridden,
-    ("importedOverride", "parents") -> overridden,
-    ("mixinFacets", "parents") -> overridden,
-    ("rangeOverride", "parents") -> overridden,
-    ("kitchen_sink", "parents") ->
-      ("The classes with the mixin `HasAliases` rank their slots, so their shapes of `aliases` " +
-        "have an `sh:order`, and none shares the mixin's shape"),
     ("listCardinality", "slots") ->
       ("SHACL can't tell a multivalued slot with at most one value from a single-valued one: both " +
         "have `sh:maxCount 1`"),
   )
+
+  /** What the generator says the shapes can't express: a slot that a class gives another `slot_uri`
+    * than its parent. The import can't give it back.
+    */
+  def inexpressible(generated: GeneratedDocument): Option[String] =
+    generated.warnings.find(_.kind == ShaclGenerator.ChangedSlotUri)
+      .map(w => "Not expressible in SHACL: " + WarningGenerator.lines(Seq(w)).head)
 
   def yamlOf(result: eu.neverblink.linkml.generator.SchemaImporter.Result): String =
     OwlCorpusSpec.yamlOf(result.schema) + result.warnings.mkString("\n")
@@ -174,7 +165,9 @@ object ShaclRoundTripSpec {
   def targetClasses(ttl: String): Set[String] = {
     val sink = CollectingRdfSink()
     TurtleParser.parse(ttl, sink)
-    sink.triples.collect { case Triple(_, Shacl.targetClass, Iri(c)) => c }.toSet
+    def typed(t: Iri) = sink.triples.collect { case Triple(Iri(c), Rdf.`type`, `t`) => c }.toSet
+    sink.triples.collect { case Triple(_, Shacl.targetClass, Iri(c)) => c }.toSet ++
+      (typed(Shacl.NodeShape) intersect typed(Rdfs.Class))
   }
 
   /** The ancestors of each of the classes that are also among them, all by URI. */

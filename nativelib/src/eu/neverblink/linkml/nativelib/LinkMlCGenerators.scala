@@ -174,8 +174,8 @@ object LinkMlCGenerators {
   def scala(handle: CLongLong, options: CString, error: Ptr[CString]): CString =
     LinkMlCApi.document(handle, options, error, LinkMlNativeApi.scala)
 
-  /** Generate SHACL shapes, serialized as N-Triples or Turtle. Options: `format`,
-    * `only_classes_from_root_schema`, `open`.
+  /** Generate SHACL shapes, serialized as N-Triples or Turtle. Options: `declare_classes`,
+    * `format`, `only_classes_from_root_schema`, `open`.
     */
   @exported("linkml_shacl")
   def shacl(handle: CLongLong, options: CString, error: Ptr[CString]): CString =
@@ -239,6 +239,24 @@ object LinkMlCGenerators {
       warnings,
       error,
       LinkMlNativeApi.neo4jOntologyWithWarnings,
+    )
+
+  /** Like `linkml_shacl`, and sets `*warnings` to what it could not express, as a JSON array of
+    * `GeneratorWarning`.
+    */
+  @exported("linkml_shacl_with_warnings")
+  def shaclWithWarnings(
+      handle: CLongLong,
+      options: CString,
+      warnings: Ptr[CString],
+      error: Ptr[CString],
+  ): CString =
+    LinkMlCApi.documentWithWarnings(
+      handle,
+      options,
+      warnings,
+      error,
+      LinkMlNativeApi.shaclWithWarnings,
     )
 
   /** Read a Neo4j Ontology Graph Specification model, as YAML or JSON, and produce the LinkML

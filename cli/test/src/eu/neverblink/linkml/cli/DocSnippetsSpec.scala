@@ -5,8 +5,8 @@ package eu.neverblink.linkml.cli
 
 import org.scalatest.wordspec.AnyWordSpec
 
-/** Runs the command line and Scala examples on the generator and importer pages of the docs, in the
-  * working directory, with the files of `model/converter/examples`.
+/** Runs the command line and Scala examples on the generator and importer pages of the docs, in
+  * the working directory, with the files of `model/converter/examples`.
   */
 class DocSnippetsSpec extends AnyWordSpec {
 
@@ -29,9 +29,7 @@ class DocSnippetsSpec extends AnyWordSpec {
 
   "the docs examples" should {
     "run on the command line" in {
-      ohiLinkml(
-        "to docs --link-style folder --page-title front_matter --single-file --slot-layout table --to prov-o.md prov-o.linkml.yaml",
-      )
+      ohiLinkml("to docs --link-style folder --page-title front_matter --single-file --slot-layout table --to prov-o.md prov-o.linkml.yaml")
     }
     "run in Scala" in {
       import eu.neverblink.linkml.generator.options.*
@@ -41,12 +39,7 @@ class DocSnippetsSpec extends AnyWordSpec {
       val loaded = SchemaView.loadSchemaViewFromUri("prov-o.linkml.yaml")
       given SchemaView = SchemaIssues.orThrow(loaded)
       val files = DocsGenerator().generateFiles(
-        DocsGeneratorOptions(
-          linkStyle = DocsLinkStyle.Folder,
-          pageTitle = DocsPageTitle.FrontMatter,
-          singleFile = true,
-          slotLayout = DocsSlotLayout.Table,
-        ),
+        DocsGeneratorOptions(linkStyle = DocsLinkStyle.Folder, pageTitle = DocsPageTitle.FrontMatter, singleFile = true, slotLayout = DocsSlotLayout.Table),
       )
       assert(files.nonEmpty)
     }
@@ -90,9 +83,7 @@ class DocSnippetsSpec extends AnyWordSpec {
 
   "the from_neo4j_ontology examples" should {
     "run on the command line" in {
-      ohiLinkml(
-        "from neo4j-ontology --schema-id https://example.org/prov --to prov.yaml prov-o.neo4j.yaml",
-      )
+      ohiLinkml("from neo4j-ontology --schema-id https://example.org/prov --to prov.yaml prov-o.neo4j.yaml")
     }
     "run in Scala" in {
       import eu.neverblink.linkml.generator.options.*
@@ -272,9 +263,7 @@ class DocSnippetsSpec extends AnyWordSpec {
 
   "the neo4j_ontology examples" should {
     "run on the command line" in {
-      ohiLinkml(
-        "to neo4j-ontology --format json --spec-version v1_1_0 --to prov-o.neo4j.json prov-o.linkml.yaml",
-      )
+      ohiLinkml("to neo4j-ontology --format json --spec-version v1_1_0 --to prov-o.neo4j.json prov-o.linkml.yaml")
     }
     "run in Scala" in {
       import eu.neverblink.linkml.generator.options.*
@@ -284,10 +273,7 @@ class DocSnippetsSpec extends AnyWordSpec {
       val loaded = SchemaView.loadSchemaViewFromUri("prov-o.linkml.yaml")
       given SchemaView = SchemaIssues.orThrow(loaded)
       val output = Neo4jOntologyGenerator().serialize(
-        Neo4jOntologyGeneratorOptions(
-          format = JsonOutputFormat.Json,
-          specVersion = Neo4jSpecVersion.V1_1_0,
-        ),
+        Neo4jOntologyGeneratorOptions(format = JsonOutputFormat.Json, specVersion = Neo4jSpecVersion.V1_1_0),
       )
       assert(output.nonEmpty)
     }
@@ -313,9 +299,7 @@ class DocSnippetsSpec extends AnyWordSpec {
 
   "the ossie examples" should {
     "run on the command line" in {
-      ohiLinkml(
-        "to ossie --format json --ossie-version v0_3_0_dev0_2 --to prov-o.ossie.json prov-o.linkml.yaml",
-      )
+      ohiLinkml("to ossie --format json --ossie-version v0_3_0_dev0_2 --to prov-o.ossie.json prov-o.linkml.yaml")
     }
     "run in Scala" in {
       import eu.neverblink.linkml.generator.options.*
@@ -325,10 +309,7 @@ class DocSnippetsSpec extends AnyWordSpec {
       val loaded = SchemaView.loadSchemaViewFromUri("prov-o.linkml.yaml")
       given SchemaView = SchemaIssues.orThrow(loaded)
       val output = OssieGenerator().serialize(
-        OssieGeneratorOptions(
-          format = JsonOutputFormat.Json,
-          ossieVersion = OssieVersion.V0_3_0Dev0_2,
-        ),
+        OssieGeneratorOptions(format = JsonOutputFormat.Json, ossieVersion = OssieVersion.V0_3_0Dev0_2),
       )
       assert(output.nonEmpty)
     }
@@ -426,7 +407,7 @@ class DocSnippetsSpec extends AnyWordSpec {
 
   "the shacl examples" should {
     "run on the command line" in {
-      ohiLinkml("to shacl --open --to prov-o.shacl.ttl prov-o.linkml.yaml")
+      ohiLinkml("to shacl --declare-classes=false --open --to prov-o.shacl.ttl prov-o.linkml.yaml")
     }
     "run in Scala" in {
       import eu.neverblink.linkml.generator.options.ShaclGeneratorOptions
@@ -436,7 +417,7 @@ class DocSnippetsSpec extends AnyWordSpec {
       val loaded = SchemaView.loadSchemaViewFromUri("prov-o.linkml.yaml")
       given SchemaView = SchemaIssues.orThrow(loaded)
       val output = ShaclGenerator().serialize(
-        ShaclGeneratorOptions(open = true),
+        ShaclGeneratorOptions(declareClasses = false, open = true),
       )
       assert(output.nonEmpty)
     }

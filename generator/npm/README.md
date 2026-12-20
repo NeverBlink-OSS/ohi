@@ -92,6 +92,7 @@ generators, their options and the defaults are the functions of
 |------------------------|---------|-------|
 | `jsonSchema(options?)` | `string` | JSON Schema |
 | `shacl(options?)` | `string` | SHACL shapes, `ttl` (default) or `nt` |
+| `shaclWithWarnings(options?)` | `GeneratedDocument` | the same, with `warnings`: what it can't express, as `{ kind, places }` |
 | `rdfs(options?)` | `string` | RDFS, `ttl` (default) or `nt` |
 | `jsonldContext(options?)` | `string` | JSON-LD 1.1 context or frame |
 | `jsonldContextWithWarnings(options?)` | `GeneratedDocument` | the same, with `warnings`: what it can't express, as `{ kind, places }` |

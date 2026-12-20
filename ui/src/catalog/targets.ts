@@ -295,10 +295,11 @@ export const TARGETS: Target[] = [
     lang: "turtle",
     options: [
       { key: "open", type: "checkbox", label: "Open", title: "No sh:closed true" },
+      { key: "declare_classes", type: "checkbox", label: "Declare classes", default: true, title: "Make each shape an rdfs:Class with its parents, instead of using sh:targetClass" },
       { key: "only_classes_from_root_schema", type: "checkbox", label: "Root schema only" },
       { key: "format", type: "select", label: "Format", choices: ["ttl", "nt"], default: "ttl" },
     ],
-    call: (_, v, o) => v.shacl(converterOptions(o)),
+    call: (_, v, o) => v.shaclWithWarnings(converterOptions(o)),
   },
   {
     id: "stats",

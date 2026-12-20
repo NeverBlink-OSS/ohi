@@ -387,7 +387,11 @@ static void shacl(void) {
     char *report = NULL, *error = NULL;
     long long schema =
         linkml_load_file("prov-o.linkml.yaml", NULL, &report, &error);
-    char *output = linkml_shacl(schema, "{\"open\": true}", &error);
+    char *output = linkml_shacl(
+        schema,
+        "{\"declare_classes\": false, \"open\": true}",
+        &error
+    );
     check("shacl", output, error);
     linkml_free(output);
     linkml_free(report);

@@ -41,17 +41,27 @@ An identifier slot gets a property shape like any other slot.
 If its values are IRIs (range `uri`, `curie` or `uriorcurie`, or an `implicit_prefix`), the identifier is the IRI of the node, so the property is optional.
 Other identifiers, such as a string ISBN, are required.
 
+## Titles and descriptions
+
+The shape of a class gets the class's `title` as `rdfs:label` and its `description` as `rdfs:comment`.
+A property shape gets the slot's `title` as `sh:name` and its `description` as `sh:description`.
+
 ## Class hierarchy
 
+The shape of a class is also the class: an `rdfs:Class`, with `rdfs:subClassOf` its parent and mixins.
+So it applies to the class's instances without `sh:targetClass`.
+With `declare_classes: false`, the shapes use `sh:targetClass` instead, and leave out the class hierarchy.
+
 The SHACL generator gives a slot whose range is a class an `sh:class` constraint with that class.
-SHACL checks `sh:class` and `sh:targetClass` with the `rdfs:subClassOf` triples in the data graph.
-So for a value typed with a subclass to conform, add the class hierarchy to the data graph, for example the output of the RDFS generator:
+To find the instances of a class, for `sh:class` and for the shapes, SHACL uses the `rdfs:subClassOf` triples in the data graph.
+So for a value typed with a subclass to conform, add the class hierarchy to the data graph, for example the shapes themselves:
 
 ```sh
-pyshacl -s shapes.ttl -e schema-rdfs.ttl data.ttl
+pyshacl -s shapes.ttl -e shapes.ttl data.ttl
 ```
 
-Subclasses from other schemas are accepted this way too.
+Some validators, such as RDF4J's, also read `rdfs:subClassOf` from the shapes graph, as SHACL 1.2 allows, so they don't need this.
+Subclasses from other schemas are accepted when their hierarchy is in the data graph too, for example from the output of the RDFS generator.
 
 ### Type designators
 
@@ -67,3 +77,14 @@ So the shape of a class with subclasses is open: it has no `sh:closed`, as `fals
 
 A subclass can't accept data that the shape of its parent class or mixin rejects.
 For example, if a subclass makes a slot multivalued, its instances with more than one value fail the shape of the parent, where the slot is single-valued.
+
+A class can give a slot of its parent another `slot_uri` with `slot_usage`, or by redefining it as an attribute.
+SHACL only has the two properties, so the shapes can't say that they are one slot.
+If the parent requires the slot, its shape would reject every instance of the class, so the generator leaves the parent out of the class's `rdfs:subClassOf`.
+
+## Warnings
+
+The CLI prints what the shapes can't express to stderr. In the bindings, `shacl_with_warnings` (`shaclWithWarnings` in JavaScript) returns the shapes with the warnings. The generator warns about:
+
+- a slot that a class gives another `slot_uri` than its parent,
+- a parent left out of `rdfs:subClassOf` because it requires such a slot.

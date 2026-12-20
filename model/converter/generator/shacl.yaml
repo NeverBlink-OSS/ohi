@@ -20,9 +20,22 @@ classes:
         description: >-
           Whether every shape is open, allowing properties beyond the ones in the schema. Shapes
           of classes whose `extra_slots` allows them are open anyway.
+    attributes:
+      declare_classes:
+        examples:
+          - value: false
+        range: boolean
+        required: true
+        ifabsent: 'true'
+        description: >-
+          Whether the shape of each class is also an `rdfs:Class`, with `rdfs:subClassOf` its
+          parent and mixins. The shape then applies to the class's instances without
+          `sh:targetClass`.
 
 functions:
   shacl:
     description: Generate SHACL shapes, serialized as N-Triples or Turtle.
     parameters: ShaclGeneratorOptions
     returns: string
+    extensions:
+      warns: true

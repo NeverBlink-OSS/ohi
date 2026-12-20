@@ -76,8 +76,9 @@ object LinkMlNativeApi {
     *   - 6: any thread can call the library. `linkml_init_threads` does nothing.
     *   - 7: added `linkml_jsonld_context_with_warnings`, `linkml_neo4j_ontology`,
     *     `linkml_neo4j_ontology_with_warnings` and `linkml_load_neo4j_ontology`.
+    *   - 8: added `linkml_shacl_with_warnings`.
     */
-  final val abiVersion: Int = 7
+  final val abiVersion: Int = 8
 
   private val schemas = ConcurrentHashMap[_root_.java.lang.Long, SchemaView]()
 
@@ -189,6 +190,12 @@ object LinkMlNativeApi {
   def shacl(handle: Long, optionsJson: String, out: OutputStream): Unit = {
     given SchemaView = view(handle)
     ShaclGenerator().writeTo(out, Options.shacl(optionsJson))
+  }
+
+  /** Writes the shapes, and returns what they could not express as a JSON array. */
+  def shaclWithWarnings(handle: Long, optionsJson: String, out: OutputStream): String = {
+    given SchemaView = view(handle)
+    warningsJson(ShaclGenerator().writeWithWarnings(out, Options.shacl(optionsJson)))
   }
 
   /** RDFS, as N-Triples or Turtle depending on the `format` option. */

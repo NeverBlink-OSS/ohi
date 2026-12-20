@@ -7,6 +7,9 @@ import eu.neverblink.linkml.runtime.*
 
 /** Options of the SHACL generator.
   *
+  * @param declareClasses
+  *   Whether the shape of each class is also an `rdfs:Class`, with `rdfs:subClassOf` its parent and
+  *   mixins. The shape then applies to the class's instances without `sh:targetClass`.
   * @param format
   *   The RDF serialization of the output.
   * @param onlyClassesFromRootSchema
@@ -19,6 +22,9 @@ import eu.neverblink.linkml.runtime.*
   *   From schema: https://linkml.ohi.dev/model/converter/generator/shacl
   */
 final case class ShaclGeneratorOptions(
+    @named("declare_classes")
+    @serializeDefault
+    declareClasses: Boolean = true,
     @serializeDefault
     format: RdfFormat = RdfFormat.Ttl,
     @named("only_classes_from_root_schema")
