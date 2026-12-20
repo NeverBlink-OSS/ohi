@@ -393,6 +393,28 @@ class GenerateSpec extends AnyWordSpec, Matchers {
       }
     }
 
+    "given an invalid ifabsent" should {
+      "say why, without a stack trace" in {
+        val schema = validSchema + "        range: integer\n        ifabsent: int(x)\n"
+        withSchemas(1, schema) { paths =>
+          for (
+            (command, generator) <- Seq(
+              (Scala, "scala"),
+              (Rust, "rust"),
+              (TypeScript, "typescript"),
+            )
+          ) {
+            val (_, err, code) =
+              command.runTestCommandWithExitCode(List("generate", generator) ++ paths)
+            code shouldBe 1
+            err.trim shouldBe s"Cannot generate $generator from ${paths.head}: Invalid ifabsent " +
+              "of slot 'name': Invalid integer constructor expression: 'int(x)'. Expected, e.g., " +
+              "'int(42)'"
+          }
+        }
+      }
+    }
+
     "generating documentation" should {
       def docs(to: os.Path): (String, String, Int) =
         withSchemas(1, prunableSchema) { paths =>

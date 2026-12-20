@@ -1,6 +1,7 @@
 package eu.neverblink.linkml.cli
 
 import caseapp.*
+import eu.neverblink.linkml.schemaview.expression.ConstructorExpression
 import eu.neverblink.linkml.schemaview.{
   FileSystemImporter,
   ImportMap,
@@ -50,12 +51,15 @@ abstract class BaseCommand[T: {Parser, Help}] extends Command[T] {
     exit(1)
 
   /** Prints `message` with the reason for `e`, without a stack trace, and exits with 1, if `e` is a
-    * problem with the input that the user can fix: a [[SchemaConversionException]] or an
-    * [[RdfParseException]]. Any other exception, such as a bug, is thrown again, so its stack trace
-    * is printed. So is an [[ExitException]], as the command has already printed why it stopped.
+    * problem with the input that the user can fix: a [[SchemaConversionException]], an
+    * [[RdfParseException]] or an invalid `ifabsent`. Any other exception, such as a bug, is thrown
+    * again, so its stack trace is printed. So is an [[ExitException]], as the command has already
+    * printed why it stopped.
     */
   protected final def err(message: String, e: Throwable): Nothing = e match {
-    case _: SchemaConversionException | _: RdfParseException => err(s"$message: ${e.getMessage}")
+    case _: SchemaConversionException | _: RdfParseException |
+        _: ConstructorExpression.EvaluationException =>
+      err(s"$message: ${e.getMessage}")
     case _ => throw e
   }
 

@@ -24,6 +24,10 @@ class JsonUtilSpec extends AnyWordSpec, Matchers {
           |  "ref": "y"
           |}""".stripMargin
     }
+    "replace a lone surrogate with U+FFFD" in {
+      JsonUtil.yamlToJson(summon[LinkmlYamlCodec[Wrapper]].encode(Wrapper("a\uD800b"))) shouldBe
+        "{\n  \"v\": \"a\uFFFDb\"\n}"
+    }
   }
 }
 

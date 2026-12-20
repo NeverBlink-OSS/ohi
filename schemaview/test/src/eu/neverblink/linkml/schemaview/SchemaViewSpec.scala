@@ -309,6 +309,18 @@ class SchemaViewSpec extends AnyWordSpec, Matchers {
       // it's a->b->c->a, but we should only see each schema once
       sv.schemas.size shouldBe 3
     }
+    "load a long chain of imports" in {
+      val importer = new StringImporter {
+        def read(path: String): String = {
+          val i = path.reverse.takeWhile(_ != 's').reverse.stripSuffix(".yaml").toInt
+          s"id: https://example.org/s$i\nname: s$i\n" +
+            (if (i < 2999) s"imports:\n  - s${i + 1}\n" else "")
+        }
+      }
+      val sv = SchemaIssues.orThrow(SchemaView.loadSchemaViewFromUri("s0.yaml", importer))
+      sv.schemas.map(_.name).take(3) shouldBe Seq("s0", "s1", "s2")
+      sv.schemas.size shouldBe 3000
+    }
     "load schema with imports from inlined resources" in {
       val expected = Seq(
         loadSchemaResource("/meta.yaml"),

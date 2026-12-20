@@ -250,6 +250,12 @@ object Importer {
         "Schemas are not downloaded from URLs. Load this one from a local file with an import map",
       )
 
+  /** Throw for a path that exists but is not a regular file, such as a FIFO, which would hang the
+    * read, or a device like `/dev/zero`, which would never end.
+    */
+  def refuseIrregularFile(exists: Boolean, regular: => Boolean): Unit =
+    if (exists && !regular) throw new IllegalArgumentException("Not a regular file")
+
   /** Read a schema text that may throw, turning any failure into a [[SchemaImportError]]. */
   def readText[A](
       uri: String,

@@ -2,6 +2,7 @@ package eu.neverblink.linkml.generator.frictionless
 
 import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
 import com.github.plokhotnyuk.jsoniter_scala.macros.{CodecMakerConfig, JsonCodecMaker}
+import eu.neverblink.linkml.generator.util.JsonUtil.wellFormedStrings
 
 /** Frictionless Table Schema table descriptor model. This is the root of the Table Schema.
   *

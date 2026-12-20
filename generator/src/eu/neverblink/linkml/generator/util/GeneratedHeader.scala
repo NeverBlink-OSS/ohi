@@ -15,18 +15,19 @@ object GeneratedHeader {
 
   /** The header as line comments starting with [[commentPrefix]], ending with a newline. */
   def apply(commentPrefix: String)(using sv: SchemaView): String =
-    s"$commentPrefix$lead$id\n$commentPrefix DO NOT EDIT.\n"
+    s"$commentPrefix$lead${id(sv.root.id.original)}\n$commentPrefix DO NOT EDIT.\n"
 
   /** The header as one HTML comment, for Markdown, ending with a newline. */
   def html(using sv: SchemaView): String =
-    s"<!--$lead$id. DO NOT EDIT. -->\n"
+    s"<!--$lead${id(sv.root.id.original)}. DO NOT EDIT. -->\n"
 
   /** The schema's id, with the characters that end a line comment in some language percent-encoded.
-    * An IRI can have U+2028 and U+2029, and JavaScript ends a line at them.
+    * An IRI can have U+2028 and U+2029, and JavaScript ends a line at them. Backslashes are encoded
+    * too, as Java reads `\u000a` as a line break even in a comment.
     */
-  private def id(using sv: SchemaView): String =
-    sv.root.id.original.flatMap {
-      case c @ ('\n' | '\r' | '\u0085' | '\u2028' | '\u2029') =>
+  private[util] def id(original: String): String =
+    original.flatMap {
+      case c @ ('\n' | '\r' | '\u0085' | '\u2028' | '\u2029' | '\\') =>
         String.valueOf(c).getBytes(UTF_8).map(b => f"%%${b & 0xff}%02X").mkString
       case c => String.valueOf(c)
     }
