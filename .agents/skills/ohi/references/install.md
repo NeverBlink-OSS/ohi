@@ -66,8 +66,8 @@ variables:
 | `LINKML_SCALA_REQUIRE_CHECKSUM=1` | Refuse a release that publishes no checksums |
 | `LINKML_SCALA_MODIFY_PROFILE=1` | Pre-answer the PATH prompt (needed when unattended) |
 
-Sourcing it instead (`. <(curl -sSfL https://ohi.dev/install.sh)`) also puts the directory on the current shell's PATH,
-at the cost of not being able to read the script first. `install.sh` works with Git Bash, MSYS2, Cygwin and WSL. For PowerShell use `install.ps1`.
+Sourcing the downloaded script instead of running it (`. ./install.sh`) also puts the directory on
+the current shell's PATH. `install.sh` works with Git Bash, MSYS2, Cygwin and WSL. For PowerShell use `install.ps1`.
 
 ## Option 4 — manual download, verified
 
