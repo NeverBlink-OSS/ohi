@@ -508,7 +508,7 @@ class ShaclGeneratorSpec extends AnyWordSpec, Matchers {
       // A closed shape with no properties still rejects every property
       shapes(open = false) shouldBe Set("Empty", "WithSlot")
       shapes(open = true) shouldBe Set("WithSlot")
-      // A class without a shape keeps its parents
+      // A class without a shape still gets its `rdfs:subClassOf`
       val t = "https://neverblink.eu/linkml/shacl/test/"
       model(open = false).contains(
         vf.createIRI(s"${t}AbstractChild"),
@@ -818,7 +818,7 @@ class ShaclGeneratorSpec extends AnyWordSpec, Matchers {
       targeted should not include "rdfs:subClassOf"
     }
 
-    "warn about a slot with another slot_uri, and leave out a parent that requires it" in {
+    "warn about a slot with another slot_uri, and drop a parent that requires it" in {
       val input =
         s"""$schemaShared
            |prefixes:
@@ -849,7 +849,7 @@ class ShaclGeneratorSpec extends AnyWordSpec, Matchers {
       val generated = ShaclGenerator(using schemaView).serializeWithWarnings()
       generated.warnings.map(w => w.kind -> w.places) shouldBe Seq(
         ShaclGenerator.ChangedSlotUri -> Seq("Thing.value"),
-        ShaclGenerator.LeftOutParent -> Seq("Thing (WithRequired)"),
+        ShaclGenerator.ConflictingParent -> Seq("Thing (WithRequired)"),
       )
       val model = Rio.parse(StringReader(generated.document), RDFFormat.TURTLE)
       val t = "https://neverblink.eu/linkml/shacl/test/"
@@ -863,7 +863,7 @@ class ShaclGeneratorSpec extends AnyWordSpec, Matchers {
       ShaclValidator.builder().withShapes(generated.document, RDFFormat.TURTLE).build()
         .validate(data, RDFFormat.TURTLE).conforms() shouldBe true
 
-      // Without the class hierarchy, no parent is left out
+      // With `declare_classes: false`, only the slot gets a warning
       ShaclGenerator(using schemaView)
         .serializeWithWarnings(ShaclGeneratorOptions(declareClasses = false))
         .warnings.map(_.kind) shouldBe Seq(ShaclGenerator.ChangedSlotUri)

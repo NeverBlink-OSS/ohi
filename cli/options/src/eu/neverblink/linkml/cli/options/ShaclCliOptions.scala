@@ -10,7 +10,7 @@ import eu.neverblink.linkml.generator.options.*
 /** The command line options of [[ShaclGeneratorOptions]]. */
 final case class ShaclCliOptions(
     @HelpMessage(
-      "Whether the shape of each class is also an `rdfs:Class`, with `rdfs:subClassOf` its parent and mixins. The shape then applies to the class's instances without `sh:targetClass`. Default: true",
+      "Whether each class shape is also an `rdfs:Class`, with `rdfs:subClassOf` for its parent and mixins, instead of having `sh:targetClass`. Default: true",
     )
     declareClasses: Boolean = true,
     @HelpMessage(

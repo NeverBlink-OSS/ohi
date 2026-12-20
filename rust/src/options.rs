@@ -2861,7 +2861,7 @@ impl Default for SerializeOptions {
 #[derive(Debug, Clone, PartialEq)]
 #[derive(Serialize, Deserialize)]
 pub struct ShaclGeneratorOptions {
-    /// Whether the shape of each class is also an `rdfs:Class`, with `rdfs:subClassOf` its parent and mixins. The shape then applies to the class's instances without `sh:targetClass`.
+    /// Whether each class shape is also an `rdfs:Class`, with `rdfs:subClassOf` for its parent and mixins, instead of having `sh:targetClass`.
     #[serde(default = "ShaclGeneratorOptions::default_declare_classes")]
     pub declare_classes: bool,
     /// The RDF serialization of the output.

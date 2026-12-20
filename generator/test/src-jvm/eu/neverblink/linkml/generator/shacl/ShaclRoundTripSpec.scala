@@ -121,8 +121,8 @@ object ShaclRoundTripSpec {
         "have `sh:maxCount 1`"),
   )
 
-  /** What the generator says the shapes can't express: a slot that a class gives another `slot_uri`
-    * than its parent. The import can't give it back.
+  /** The generator's warning that a class gives a slot another `slot_uri` than its parent, which
+    * the importer can't read back from the shapes.
     */
   def inexpressible(generated: GeneratedDocument): Option[String] =
     generated.warnings.find(_.kind == ShaclGenerator.ChangedSlotUri)

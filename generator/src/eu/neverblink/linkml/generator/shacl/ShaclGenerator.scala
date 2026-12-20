@@ -22,7 +22,7 @@ class ShaclGenerator(using sv: SchemaView)
 
   override protected def defaultOptions: ShaclGeneratorOptions = ShaclGeneratorOptions()
 
-  // Places of each kind of warning, from the last run of `generate`
+  // Places of each kind of warning from the last `generate`
   private val warnings = mutable.LinkedHashMap.empty[String, mutable.LinkedHashSet[String]]
 
   private def warn(where: String, kind: String): Unit =
@@ -694,11 +694,10 @@ class ShaclGenerator(using sv: SchemaView)
       val from = sharedFrom(c, name)
       if (from ne null) shapeIri(from, name) else ownShapeIrisOf(c)(name)
     }
-    // A class can give a slot of a parent another `slot_uri`, which SHACL can't say: the shapes
-    // only have the two properties. A parent that requires a value for the slot would reject every
-    // instance of the class, so it is left out of the class's parents. Gives the IRIs of these
-    // parents.
-    def leftOutParents(c: ClassView): Set[String] = {
+    // A class can give a parent's slot another `slot_uri`, which SHACL can't express. If the parent
+    // requires the slot, its shape rejects every instance of the class, so the class doesn't get
+    // `rdfs:subClassOf` that parent. Returns the IRIs of these parents.
+    def conflictingParents(c: ClassView): Set[String] = {
       val views = c.attributeViews
       c.parents.filter { p =>
         var requires = false
@@ -712,21 +711,21 @@ class ShaclGenerator(using sv: SchemaView)
             }
           }
         }
-        if (requires) warn(s"${c.name} (${p.name})", ShaclGenerator.LeftOutParent)
+        if (requires) warn(s"${c.name} (${p.name})", ShaclGenerator.ConflictingParent)
         requires
       }.map(_.uriStr).toSet
     }
     // With `declare_classes`, the shape is also the class, so it applies to the class's instances
     // without `sh:targetClass`.
-    def declareClass(c: ClassView, iri: Iri, leftOut: Set[String]): Unit = {
+    def declareClass(c: ClassView, iri: Iri, conflicting: Set[String]): Unit = {
       sink.triple(iri, Rdf.`type`, Rdfs.Class)
-      // The `is_a` parent first, which the SHACL importer reads as such. A parent can have the same
-      // `class_uri`.
+      // `is_a` first, as the SHACL importer reads the first parent as `is_a`. A parent can have the
+      // same `class_uri`.
       (c.cls.isA.toList ++ c.cls.mixins)
         .flatMap(r => sv.resolve(r.asInstanceOf[Reference[ClassView]]))
         .map(_.uriStr)
         .distinct
-        .filter(p => p != c.uriStr && !leftOut(p))
+        .filter(p => p != c.uriStr && !conflicting(p))
         .foreach(p => sink.triple(iri, Rdfs.subClassOf, Iri(p)))
     }
     classes.values.foreach { c =>
@@ -736,15 +735,15 @@ class ShaclGenerator(using sv: SchemaView)
       val closed = !open && c.isConcrete && !c.allowsExtraSlots && !parentNames.contains(c.name)
       val views = viewsOf(c)
       val classNameIri = new Iri(c.uriStr)
-      val leftOut = leftOutParents(c)
+      val conflicting = conflictingParents(c)
       // A shape that checks nothing is left out, such as one for `rdf:List`, which an ontology
-      // only uses as a range. Its class keeps its place in the class hierarchy.
+      // only uses as a range. The class still gets its `rdfs:subClassOf`.
       if (!closed && views.isEmpty) {
         if (declareClasses && c.parents.exists(_.uriStr != c.uriStr))
-          declareClass(c, classNameIri, leftOut)
+          declareClass(c, classNameIri, conflicting)
       } else {
         sink.triple(classNameIri, Rdf.`type`, Shacl.NodeShape)
-        if (declareClasses) declareClass(c, classNameIri, leftOut)
+        if (declareClasses) declareClass(c, classNameIri, conflicting)
         c.cls.title.foreachFast { t =>
           langStringProperty(sink, classNameIri, Rdfs.label, t)
         }
@@ -836,10 +835,10 @@ object ShaclGenerator {
   /** Warning about a class that gives a slot of a parent another `slot_uri`. */
   val ChangedSlotUri = "Slot with another `slot_uri` than in a parent class"
 
-  /** Warning about a parent left out of `rdfs:subClassOf`. */
-  val LeftOutParent =
-    "Parent class that requires a value of a slot that the class gives another `slot_uri`, left " +
-      "out of `rdfs:subClassOf`"
+  /** Warning about a parent that the class doesn't get `rdfs:subClassOf` for. */
+  val ConflictingParent =
+    "Parent class that requires a slot that the class gives another `slot_uri`, so it isn't in " +
+      "the class's `rdfs:subClassOf`"
 
   /** The implied cardinality of a `required` / single-valued slot. */
   private val one: Option[Int] = new Some(1)

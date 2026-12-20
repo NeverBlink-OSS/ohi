@@ -524,7 +524,7 @@ export interface SerializeOptions {
 /** Options of the SHACL generator. */
 export interface ShaclGeneratorOptions {
   /**
-   * Whether the shape of each class is also an `rdfs:Class`, with `rdfs:subClassOf` its parent and mixins. The shape then applies to the class's instances without `sh:targetClass`.
+   * Whether each class shape is also an `rdfs:Class`, with `rdfs:subClassOf` for its parent and mixins, instead of having `sh:targetClass`.
    * @defaultValue true
    */
   declare_classes?: boolean;

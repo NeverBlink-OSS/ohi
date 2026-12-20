@@ -607,9 +607,8 @@ class Generators:
     ) -> str:
         """Generate SHACL shapes, serialized as N-Triples or Turtle.
 
-        :param declare_classes: Whether the shape of each class is also an `rdfs:Class`, with
-            `rdfs:subClassOf` its parent and mixins. The shape then applies to the class's
-            instances without `sh:targetClass`.
+        :param declare_classes: Whether each class shape is also an `rdfs:Class`, with
+            `rdfs:subClassOf` for its parent and mixins, instead of having `sh:targetClass`.
         :param format: The RDF serialization of the output.
         :param only_classes_from_root_schema: Whether to include only the classes and enums of
             the root schema. This is useful for one output file per schema file, without the
@@ -777,9 +776,8 @@ class Generators:
     ) -> GeneratedDocument:
         """Like :meth:`shacl`, and also returns what it could not express.
 
-        :param declare_classes: Whether the shape of each class is also an `rdfs:Class`, with
-            `rdfs:subClassOf` its parent and mixins. The shape then applies to the class's
-            instances without `sh:targetClass`.
+        :param declare_classes: Whether each class shape is also an `rdfs:Class`, with
+            `rdfs:subClassOf` for its parent and mixins, instead of having `sh:targetClass`.
         :param format: The RDF serialization of the output.
         :param only_classes_from_root_schema: Whether to include only the classes and enums of
             the root schema. This is useful for one output file per schema file, without the
