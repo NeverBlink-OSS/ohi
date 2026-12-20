@@ -244,7 +244,8 @@ To link a search hit or a publication to its release page on ohi.dev, such as
 
 ## Configuration
 
-Set `timeout_ms` to change the default 30000 ms timeout.
+Set `timeout_ms` to change the default 30000 ms timeout. It covers the whole request, including
+the body, so raise it to download large files over slow connections.
 
 <Tabs syncKey="language">
   <TabItem label="Python">
@@ -401,8 +402,8 @@ The ohi SDKs accept
 [revision 2 publication metadata](https://github.com/NeverBlink-OSS/ohi/blob/main/model/ohi/v2/package.yaml),
 illustrated by the synthetic
 [Sensors example](https://github.com/NeverBlink-OSS/ohi/blob/main/ohi/examples/sensors-package.json).
-Check the publication's licenses and each artifact's format and loading roots. Verify downloaded
-bytes against its `size_bytes` and `sha256` if needed. `get` does not perform that check.
+Check the publication's licenses and each artifact's format and loading roots. `get` doesn't check
+the bytes it returns, see [Security](#security).
 
 `licensing` lists each license with the URL of its text, and `copyright_files` the copyright
 notices. They replace `licenses` and `license_files`, which are deprecated. A publication without
@@ -420,3 +421,22 @@ additional fields.
 ## HTTP behavior
 
 Use the final HTTP(S) URL for publications and files. Requests do not follow redirects or retry.
+
+## Security
+
+The SDKs trust ohi.dev and any other server you send them to. Their callers handle the rest:
+
+- **Check files from `get`.** `get` returns the bytes without checking them. Compare their SHA-256
+  with the artifact's `sha256` before using them. The CLI does this for you.
+- **Limit the hosts.** The SDKs fetch any HTTP(S) URL, including local and private addresses, and
+  metadata can point to other hosts. If your application passes its users' URLs or references to
+  an SDK, allow only the hosts you expect.
+- **Treat metadata as untrusted text.** Escape titles, descriptions and other fields before showing
+  them as HTML, and check that a URL starts with `https:` before using it as a link. The SDKs don't
+  check URL schemes, and the TypeScript SDK doesn't check field values at all.
+- **Expect large responses.** The SDKs read each response into memory, with no size limit. Check an
+  artifact's `size_bytes` before calling `get`. `timeout_ms` also limits how long a server can keep
+  sending.
+
+To report a vulnerability, see the
+[security policy](https://github.com/NeverBlink-OSS/ohi/blob/main/SECURITY.md).
