@@ -22,6 +22,8 @@ pub use crate::options::JavaStyle;
 pub use crate::options::JsonLdContextGeneratorOptions;
 pub use crate::options::JsonOutputFormat;
 pub use crate::options::JsonSchemaGeneratorOptions;
+pub use crate::options::KotlinDateType;
+pub use crate::options::KotlinGeneratorOptions;
 pub use crate::options::LinkMlGeneratorOptions;
 pub use crate::options::Neo4jOntologyGeneratorOptions;
 pub use crate::options::Neo4jOntologyImporterOptions;
@@ -97,6 +99,13 @@ impl Schema {
     /// Generate a JSON-LD 1.1 context or frame for the JSON data of the schema.
     pub fn jsonld_context(&self, options: &JsonLdContextGeneratorOptions) -> Result<String> {
         self.document("linkml_jsonld_context", options)
+    }
+
+    /// Generate Kotlin data classes for the schema's JSON data, in one file. They use
+    /// kotlinx.serialization and the common Kotlin library, so they work on every Kotlin platform.
+    /// Load data with `Json.decodeFromString<X>(text)` and dump it with `Json.encodeToString(x)`.
+    pub fn kotlin(&self, options: &KotlinGeneratorOptions) -> Result<String> {
+        self.document("linkml_kotlin", options)
     }
 
     /// Materialize a derived LinkML schema: imports resolved, slots pushed into attributes, and the

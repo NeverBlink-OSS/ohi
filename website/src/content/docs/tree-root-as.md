@@ -46,6 +46,13 @@ The package has a document class if the tree root is a list or a dict (`tree_roo
 `list`, `compact_dict` or `simple_dict`). For a schema named `zoo`:
 `mapper.readValue(text, ZooDocument.class)`. Its value is in `getRoot()`.
 
+## Kotlin
+
+The file has a serializer for the document if the tree root is a list or a dict (`tree_root_as`
+is `list`, `compact_dict` or `simple_dict`). For a schema named `zoo`:
+`Json.decodeFromString(ZooDocument, text)`, which gives a `List<Zoo>` or a `Map<String, Zoo>`.
+For `optional`, load a `Zoo?`: `Json.decodeFromString<Zoo?>(text)`.
+
 ## Scala
 
 For a schema named `some_schema`:

@@ -13,7 +13,7 @@ head:
 A rule that is applied to classes
 
 - **Canonical name:** `ClassLevelRule`
-- **Names in code:** `ClassLevelRule` (Scala, TypeScript, Python, Java, Rust, GraphQL)
+- **Names in code:** `ClassLevelRule` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL)
 - **URI:** `linkml:ClassLevelRule` (`https://w3id.org/linkml/ClassLevelRule`)
 - **Abstract:** yes, so data can only have instances of its subclasses
 - **Children:** [class_rule](../class_rule/)

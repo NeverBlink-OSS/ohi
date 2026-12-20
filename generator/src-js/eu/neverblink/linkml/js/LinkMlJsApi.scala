@@ -5,6 +5,7 @@ import eu.neverblink.linkml.generator.okf.OkfGenerator
 import eu.neverblink.linkml.generator.erdiagram.ErDiagramGenerator
 import eu.neverblink.linkml.generator.graphql.GraphQlGenerator
 import eu.neverblink.linkml.generator.jsonschema.JsonSchemaGenerator
+import eu.neverblink.linkml.generator.kotlin.KotlinGenerator
 import eu.neverblink.linkml.generator.pydantic.PydanticGenerator
 import eu.neverblink.linkml.generator.typescript.TypeScriptGenerator
 import eu.neverblink.linkml.generator.neo4j.{Neo4jOntologyGenerator, Neo4jOntologyImporter}
@@ -92,6 +93,9 @@ final class SchemaViewJs private[js] (private[js] val underlying: SchemaView) {
 
   def pydantic(params: Params = js.undefined): String =
     PydanticGenerator().serialize(decode[PydanticGeneratorOptions](params))
+
+  def kotlin(params: Params = js.undefined): String =
+    KotlinGenerator().serialize(decode[KotlinGeneratorOptions](params))
 
   def erDiagram(params: Params = js.undefined): String =
     ErDiagramGenerator().serialize(decode[ErDiagramGeneratorOptions](params))

@@ -187,6 +187,20 @@ mod examples {
     }
 
     #[test]
+    fn kotlin() -> Result<(), Box<dyn std::error::Error>> {
+        in_examples();
+        use ohi_linkml::{load_file, KotlinGeneratorOptions};
+
+        let schema = load_file("prov-o.linkml.yaml", &Default::default())?;
+        let output = schema.kotlin(&KotlinGeneratorOptions {
+            package: Some("org.example.prov".to_owned()),
+            ..Default::default()
+        })?;
+        assert!(!output.is_empty());
+        Ok(())
+    }
+
+    #[test]
     fn linkml() -> Result<(), Box<dyn std::error::Error>> {
         in_examples();
         use ohi_linkml::{load_file, LinkMlGeneratorOptions};

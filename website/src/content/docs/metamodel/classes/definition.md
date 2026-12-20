@@ -13,7 +13,7 @@ head:
 abstract base class for core metaclasses
 
 - **Canonical name:** `Definition`
-- **Names in code:** `Definition` (Scala, TypeScript, Python, Java, Rust, GraphQL)
+- **Names in code:** `Definition` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL)
 - **URI:** `linkml:Definition` (`https://w3id.org/linkml/Definition`)
 - **Abstract:** yes, so data can only have instances of its subclasses
 - **Parent:** [element](../element/)

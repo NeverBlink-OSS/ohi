@@ -234,6 +234,24 @@ class DocSnippetsSpec extends AnyWordSpec {
     }
   }
 
+  "the kotlin examples" should {
+    "run on the command line" in {
+      ohiLinkml("to kotlin --package org.example.prov --to ProvO.kt prov-o.linkml.yaml")
+    }
+    "run in Scala" in {
+      import eu.neverblink.linkml.generator.options.KotlinGeneratorOptions
+      import eu.neverblink.linkml.generator.kotlin.KotlinGenerator
+      import eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}
+
+      val loaded = SchemaView.loadSchemaViewFromUri("prov-o.linkml.yaml")
+      given SchemaView = SchemaIssues.orThrow(loaded)
+      val output = KotlinGenerator().serialize(
+        KotlinGeneratorOptions(`package` = Some("org.example.prov")),
+      )
+      assert(output.nonEmpty)
+    }
+  }
+
   "the linkml examples" should {
     "run on the command line" in {
       ohiLinkml("to linkml --full-uris --to prov-o.derived.yaml prov-o.linkml.yaml")

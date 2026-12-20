@@ -1,0 +1,61 @@
+id: https://linkml.ohi.dev/model/converter/generator/kotlin
+name: kotlin-generator
+prefixes:
+  converter: https://linkml.ohi.dev/model/converter#
+default_prefix: converter
+imports:
+  - ../shared
+
+enums:
+  KotlinDateType:
+    description: The Kotlin types for `date`, `datetime` and `time` values.
+    permissible_values:
+      string:
+        description: >-
+          `String`, with the text from the data, unchecked. No kotlinx-datetime dependency.
+      kotlinx_datetime:
+        description: >-
+          `kotlinx.datetime.LocalDate` for `date` and `kotlin.time.Instant` for `datetime`, which
+          drops the offset. `time` stays a `String`: kotlinx-datetime has no time with an offset.
+
+classes:
+  KotlinGeneratorOptions:
+    description: Options of the Kotlin generator.
+    mixins: [PruningOptions, MetadataLanguageOptions]
+    slot_usage:
+      pruning_mode:
+        ifabsent: PruningMode(skip)
+        description: >-
+          The classes and enums in the output. Each class always comes with its ancestors, and a
+          designated union with its members.
+    attributes:
+      strict:
+        range: boolean
+        required: true
+        ifabsent: 'false'
+        description: >-
+          Whether loading checks the data like the JSON Schema does: the JSON type of every value,
+          patterns, minimum and maximum values, lengths and cardinality. The checks also run when
+          Kotlin code makes an object. Without it, kotlinx.serialization converts some values, such
+          as `"2"` to `2`, and loading checks only required slots, enums, type designators and
+          unknown keys.
+      package:
+        examples:
+          - value: org.example.prov
+        range: string
+        description: >-
+          The package of the generated classes. If unset, the schema's name in lower case is used.
+      date_type:
+        range: KotlinDateType
+        required: true
+        ifabsent: KotlinDateType(string)
+        description: The Kotlin types for `date`, `datetime` and `time` values.
+
+functions:
+  kotlin:
+    description: >-
+      Generate Kotlin data classes for the schema's JSON data, in one file. They use
+      kotlinx.serialization and the common Kotlin library, so they work on every Kotlin platform. Load data with `Json.decodeFromString<X>(text)` and dump it with
+      `Json.encodeToString(x)`.
+    parameters: KotlinGeneratorOptions
+    returns: string

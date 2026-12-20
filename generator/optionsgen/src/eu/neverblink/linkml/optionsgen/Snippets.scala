@@ -51,6 +51,7 @@ object Snippets {
     "graphql" -> "prov-o.graphql",
     "typescript" -> "prov-o.ts",
     "pydantic" -> "prov_o.py",
+    "kotlin" -> "ProvO.kt",
     "er_diagram" -> "prov-o.mmd",
     "docs" -> "prov-o.md",
     "okf" -> "ontology/",

@@ -58,6 +58,8 @@ private object Options {
 
   def pydantic(json: String): PydanticGeneratorOptions = model(json, PydanticGeneratorOptions())
 
+  def kotlin(json: String): KotlinGeneratorOptions = model(json, KotlinGeneratorOptions())
+
   def erDiagram(json: String): ErDiagramGeneratorOptions = model(json, ErDiagramGeneratorOptions())
 
   def docs(json: String): DocsGeneratorOptions = model(json, DocsGeneratorOptions())

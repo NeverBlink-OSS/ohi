@@ -26,6 +26,7 @@ DOCUMENT_FUNCTIONS = (
     "linkml_java",
     "linkml_json_schema",
     "linkml_jsonld_context",
+    "linkml_kotlin",
     "linkml_linkml",
     "linkml_neo4j_ontology",
     "linkml_okf",
@@ -291,6 +292,46 @@ class Generators:
             frame=frame,
             full_uris=full_uris,
             indentation_step=indentation_step,
+            tree_root=tree_root,
+        )
+
+    def kotlin(
+        self,
+        *,
+        date_type: Literal["string", "kotlinx_datetime"] = "string",
+        metadata_language: str = "en",
+        package: str | None = None,
+        pruning_mode: Literal["tree_root", "schema", "skip"] = "skip",
+        strict: bool = False,
+        tree_root: str | None = None,
+    ) -> str:
+        """Generate Kotlin data classes for the schema's JSON data, in one file. They use
+        kotlinx.serialization and the common Kotlin library, so they work on every Kotlin
+        platform. Load data with `Json.decodeFromString<X>(text)` and dump it with
+        `Json.encodeToString(x)`.
+
+        :param date_type: The Kotlin types for `date`, `datetime` and `time` values.
+        :param metadata_language: The language of the titles and descriptions in the output, for
+            schemas with text in more than one language.
+        :param package: The package of the generated classes. If unset, the schema's name in
+            lower case is used.
+        :param pruning_mode: The classes and enums in the output. Each class always comes with
+            its ancestors, and a designated union with its members.
+        :param strict: Whether loading checks the data like the JSON Schema does: the JSON type
+            of every value, patterns, minimum and maximum values, lengths and cardinality. The
+            checks also run when Kotlin code makes an object. Without it, kotlinx.serialization
+            converts some values, such as `"2"` to `2`, and loading checks only required slots,
+            enums, type designators and unknown keys.
+        :param tree_root: The class to use as the tree root, instead of the class with
+            `tree_root: true` in the schema. Only for the `tree_root` pruning mode.
+        """
+        return self._document(
+            "linkml_kotlin",
+            date_type=date_type,
+            metadata_language=metadata_language,
+            package=package,
+            pruning_mode=pruning_mode,
+            strict=strict,
             tree_root=tree_root,
         )
 
@@ -620,7 +661,7 @@ class Generators:
             output.
         :param target: The framework of the names in the dictionaries. One of `base`, `uri`,
             `scala`, `graphql`, `frictionless`, `ossie`, `erdiagram`, `json`, `typescript`,
-            `pydantic`, `java`, `rust` or `docs`.
+            `pydantic`, `java`, `kotlin`, `rust` or `docs`.
         """
         return self._document(
             "linkml_translation",

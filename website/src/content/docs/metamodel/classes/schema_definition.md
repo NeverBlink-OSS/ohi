@@ -14,7 +14,7 @@ A collection of definitions that make up a schema or a data model.
 
 - **Canonical name:** `SchemaDefinition`
 - **Other names:** data dictionary, data model, information model, logical model, schema, model
-- **Names in code:** `SchemaDefinition` (Scala, TypeScript, Python, Java, Rust, GraphQL)
+- **Names in code:** `SchemaDefinition` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL)
 - **URI:** `linkml:SchemaDefinition` (`https://w3id.org/linkml/SchemaDefinition`)
 - **Tree root:** yes
 - **Parent:** [element](../element/)

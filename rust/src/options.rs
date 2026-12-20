@@ -310,7 +310,7 @@ pub mod slots {
     pub type crate_name = String;
     pub type datatype = String;
     pub type datatypes = Vec<DatatypeMapping>;
-    pub type date_type = RustDateType;
+    pub type date_type = KotlinDateType;
     pub type default_prefix = String;
     pub type derived_attributes = bool;
     pub type document = String;
@@ -470,6 +470,27 @@ impl core::fmt::Display for JsonOutputFormat {
         match self {
             JsonOutputFormat::Yaml => f.write_str("yaml"),
             JsonOutputFormat::Json => f.write_str("json"),
+        }
+    }
+}
+
+/// The Kotlin types for `date`, `datetime` and `time` values.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize)]
+pub enum KotlinDateType {
+    /// `String`, with the text from the data, unchecked. No kotlinx-datetime dependency.
+    #[serde(rename = "string")]
+    String,
+    /// `kotlinx.datetime.LocalDate` for `date` and `kotlin.time.Instant` for `datetime`, which drops the offset. `time` stays a `String`: kotlinx-datetime has no time with an offset.
+    #[serde(rename = "kotlinx_datetime")]
+    KotlinxDatetime,
+}
+
+impl core::fmt::Display for KotlinDateType {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            KotlinDateType::String => f.write_str("string"),
+            KotlinDateType::KotlinxDatetime => f.write_str("kotlinx_datetime"),
         }
     }
 }
@@ -1436,6 +1457,70 @@ impl Default for JsonSchemaGeneratorOptions {
     }
 }
 
+/// Options of the Kotlin generator.
+#[derive(Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize)]
+pub struct KotlinGeneratorOptions {
+    /// The Kotlin types for `date`, `datetime` and `time` values.
+    #[serde(default = "KotlinGeneratorOptions::default_date_type")]
+    pub date_type: KotlinDateType,
+    /// The language of the titles and descriptions in the output, for schemas with text in more than one language.
+    #[serde(default = "KotlinGeneratorOptions::default_metadata_language")]
+    pub metadata_language: String,
+    /// The package of the generated classes. If unset, the schema's name in lower case is used.
+    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub package: Option<String>,
+    /// The classes and enums in the output. Each class always comes with its ancestors, and a designated union with its members.
+    #[serde(default = "KotlinGeneratorOptions::default_pruning_mode")]
+    pub pruning_mode: PruningMode,
+    /// Whether loading checks the data like the JSON Schema does: the JSON type of every value, patterns, minimum and maximum values, lengths and cardinality. The checks also run when Kotlin code makes an object. Without it, kotlinx.serialization converts some values, such as `"2"` to `2`, and loading checks only required slots, enums, type designators and unknown keys.
+    #[serde(default = "KotlinGeneratorOptions::default_strict")]
+    pub strict: bool,
+    /// The class to use as the tree root, instead of the class with `tree_root: true` in the schema. Only for the `tree_root` pruning mode.
+    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tree_root: Option<String>
+}
+
+impl KotlinGeneratorOptions {
+    /// A `KotlinGeneratorOptions` with the given required fields, and the optional ones set to `None`.
+    pub fn new(date_type: KotlinDateType, metadata_language: String, pruning_mode: PruningMode, strict: bool) -> Self {
+        KotlinGeneratorOptions { date_type, metadata_language, package: None, pruning_mode, strict, tree_root: None }
+    }
+}
+
+impl KotlinGeneratorOptions {
+    fn default_date_type() -> KotlinDateType {
+        KotlinDateType::String
+    }
+
+    fn default_metadata_language() -> String {
+        "en".to_owned()
+    }
+
+    fn default_pruning_mode() -> PruningMode {
+        PruningMode::Skip
+    }
+
+    fn default_strict() -> bool {
+        false
+    }
+}
+
+impl Default for KotlinGeneratorOptions {
+    fn default() -> Self {
+        KotlinGeneratorOptions {
+            date_type: KotlinDateType::String,
+            metadata_language: "en".to_owned(),
+            package: None,
+            pruning_mode: PruningMode::Skip,
+            strict: false,
+            tree_root: None,
+        }
+    }
+}
+
 /// Options of the generator of derived LinkML schemas.
 #[derive(Debug, Clone, PartialEq)]
 #[derive(Serialize, Deserialize)]
@@ -1534,6 +1619,7 @@ pub enum MetadataLanguageOptionsOrSubtype {
     GraphQlGeneratorOptions(GraphQlGeneratorOptions),
     JavaGeneratorOptions(JavaGeneratorOptions),
     JsonSchemaGeneratorOptions(JsonSchemaGeneratorOptions),
+    KotlinGeneratorOptions(KotlinGeneratorOptions),
     OkfGeneratorOptions(OkfGeneratorOptions),
     OssieGeneratorOptions(OssieGeneratorOptions),
     PydanticGeneratorOptions(PydanticGeneratorOptions),
@@ -1565,6 +1651,11 @@ impl From<JavaGeneratorOptions> for MetadataLanguageOptionsOrSubtype {
 impl From<JsonSchemaGeneratorOptions> for MetadataLanguageOptionsOrSubtype {
     fn from(x: JsonSchemaGeneratorOptions) -> Self {
         Self::JsonSchemaGeneratorOptions(x)
+    }
+}
+impl From<KotlinGeneratorOptions> for MetadataLanguageOptionsOrSubtype {
+    fn from(x: KotlinGeneratorOptions) -> Self {
+        Self::KotlinGeneratorOptions(x)
     }
 }
 impl From<OkfGeneratorOptions> for MetadataLanguageOptionsOrSubtype {
@@ -2293,6 +2384,7 @@ pub enum PruningOptionsOrSubtype {
     FrictionlessGeneratorOptions(FrictionlessGeneratorOptions),
     GraphQlGeneratorOptions(GraphQlGeneratorOptions),
     JavaGeneratorOptions(JavaGeneratorOptions),
+    KotlinGeneratorOptions(KotlinGeneratorOptions),
     LinkMlGeneratorOptions(LinkMlGeneratorOptions),
     OkfGeneratorOptions(OkfGeneratorOptions),
     OssieGeneratorOptions(OssieGeneratorOptions),
@@ -2324,6 +2416,11 @@ impl From<GraphQlGeneratorOptions> for PruningOptionsOrSubtype {
 impl From<JavaGeneratorOptions> for PruningOptionsOrSubtype {
     fn from(x: JavaGeneratorOptions) -> Self {
         Self::JavaGeneratorOptions(x)
+    }
+}
+impl From<KotlinGeneratorOptions> for PruningOptionsOrSubtype {
+    fn from(x: KotlinGeneratorOptions) -> Self {
+        Self::KotlinGeneratorOptions(x)
     }
 }
 impl From<LinkMlGeneratorOptions> for PruningOptionsOrSubtype {
@@ -2972,7 +3069,7 @@ pub struct TranslationGeneratorOptions {
     /// The number of spaces for each level of indentation in the output.
     #[serde(default = "TranslationGeneratorOptions::default_indentation_step")]
     pub indentation_step: i64,
-    /// The framework of the names in the dictionaries. One of `base`, `uri`, `scala`, `graphql`, `frictionless`, `ossie`, `erdiagram`, `json`, `typescript`, `pydantic`, `java`, `rust` or `docs`.
+    /// The framework of the names in the dictionaries. One of `base`, `uri`, `scala`, `graphql`, `frictionless`, `ossie`, `erdiagram`, `json`, `typescript`, `pydantic`, `java`, `kotlin`, `rust` or `docs`.
     #[serde(default = "TranslationGeneratorOptions::default_target")]
     pub target: String
 }

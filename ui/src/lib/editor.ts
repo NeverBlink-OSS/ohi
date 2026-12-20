@@ -22,7 +22,7 @@ import {
 import { yaml } from "@codemirror/lang-yaml";
 import { json } from "@codemirror/lang-json";
 import { turtle } from "@codemirror/legacy-modes/mode/turtle";
-import { java, scala } from "@codemirror/legacy-modes/mode/clike";
+import { java, kotlin, scala } from "@codemirror/legacy-modes/mode/clike";
 import { typescript } from "@codemirror/legacy-modes/mode/javascript";
 import { python } from "@codemirror/legacy-modes/mode/python";
 import { rust } from "@codemirror/legacy-modes/mode/rust";
@@ -35,6 +35,7 @@ export type OutputLang =
   | "turtle"
   | "scala"
   | "java"
+  | "kotlin"
   | "graphql"
   | "typescript"
   | "python"
@@ -103,6 +104,7 @@ const LANGS: Record<OutputLang, unknown[]> = {
   turtle: [StreamLanguage.define(turtle)],
   scala: [StreamLanguage.define(scala)],
   java: [StreamLanguage.define(java)],
+  kotlin: [StreamLanguage.define(kotlin)],
   graphql: [StreamLanguage.define(graphql)],
   typescript: [StreamLanguage.define(typescript)],
   python: [StreamLanguage.define(python)],

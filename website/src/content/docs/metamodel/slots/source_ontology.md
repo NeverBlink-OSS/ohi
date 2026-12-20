@@ -13,7 +13,7 @@ head:
 An ontology or vocabulary or terminology that is used in a query to obtain a set of permissible values
 
 - **Other names:** terminology, vocabulary
-- **Names in code:** `sourceOntology` (Scala, Java), `source_ontology` (TypeScript, Python, Rust, GraphQL)
+- **Names in code:** `sourceOntology` (Scala, Java, Kotlin), `source_ontology` (TypeScript, Python, Rust, GraphQL)
 - **URI:** `linkml:source_ontology` (`https://w3id.org/linkml/source_ontology`)
 - **Range:** [uriorcurie](../../types/uriorcurie/)
 - **Cardinality:** 0..1

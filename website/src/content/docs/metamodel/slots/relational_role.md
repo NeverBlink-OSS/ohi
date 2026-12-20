@@ -13,7 +13,7 @@ head:
 the role a slot on a relationship class plays, for example, the subject, object or predicate roles
 
 - **Other names:** reification_role
-- **Names in code:** `relationalRole` (Scala, Java), `relational_role` (TypeScript, Python, Rust, GraphQL)
+- **Names in code:** `relationalRole` (Scala, Java, Kotlin), `relational_role` (TypeScript, Python, Rust, GraphQL)
 - **URI:** `linkml:relational_role` (`https://w3id.org/linkml/relational_role`)
 - **Range:** [relational_role_enum](../../enums/relational_role_enum/)
 - **Cardinality:** 0..1

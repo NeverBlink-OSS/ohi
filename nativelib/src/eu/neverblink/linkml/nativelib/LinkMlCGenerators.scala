@@ -90,6 +90,15 @@ object LinkMlCGenerators {
   def jsonldContext(handle: CLongLong, options: CString, error: Ptr[CString]): CString =
     LinkMlCApi.document(handle, options, error, LinkMlNativeApi.jsonldContext)
 
+  /** Generate Kotlin data classes for the schema's JSON data, in one file. They use
+    * kotlinx.serialization and the common Kotlin library, so they work on every Kotlin platform.
+    * Load data with `Json.decodeFromString<X>(text)` and dump it with `Json.encodeToString(x)`.
+    * Options: `date_type`, `metadata_language`, `package`, `pruning_mode`, `strict`, `tree_root`.
+    */
+  @exported("linkml_kotlin")
+  def kotlin(handle: CLongLong, options: CString, error: Ptr[CString]): CString =
+    LinkMlCApi.document(handle, options, error, LinkMlNativeApi.kotlin)
+
   /** Materialize a derived LinkML schema: imports resolved, slots pushed into attributes, and the
     * elements out of scope pruned. Options: `format`, `full_uris`, `pruning_mode`,
     * `skip_class_derivation`, `tree_root`.

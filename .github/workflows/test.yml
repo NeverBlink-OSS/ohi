@@ -78,6 +78,8 @@ jobs:
           ./mill --no-server generator.jvm.test.okfCli
           # The virtualenv of the specs that run Python
           ./mill --no-server generator.jvm.test.python.venv
+          # The Kotlin compiler and libraries, to compile the generated Kotlin
+          ./mill --no-server generator.jvm.test.kotlinCompiler + generator.jvm.test.kotlinSerializationPlugin + generator.jvm.test.kotlinJvmLibraries + generator.jvm.test.kotlinJsLibraries
 
       - name: Save the okf CLI
         if: github.ref == 'refs/heads/main' && steps.okf-cache.outputs.cache-hit != 'true'
