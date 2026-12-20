@@ -44,7 +44,7 @@ _linkml_scala_sha256() {
   fi
 }
 
-# Downloads only over HTTPS with TLS 1.2 or newer, also after a redirect.
+# Runs curl with HTTPS and TLS 1.2 or newer only, also after redirects.
 _linkml_scala_curl() {
   curl --proto '=https' --tlsv1.2 "$@"
 }
@@ -151,8 +151,8 @@ _linkml_scala_install() {
     return 1
   fi
 
-  # Verify the download against the release's checksum manifest. Older releases have none, so
-  # a 404 is expected, but any other failure stops the install.
+  # Verify the download against the release's SHA256SUMS. Older releases have none and give a
+  # 404. Any other failure stops the install.
   sums_status=$(_linkml_scala_curl -sSL -w '%{http_code}' "$release_url/SHA256SUMS" \
     -o "$tmp_dir/SHA256SUMS") || sums_status=
   case "$sums_status" in

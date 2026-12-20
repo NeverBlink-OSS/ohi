@@ -37,8 +37,8 @@ done
   fi
 ) > "$test_root/release/SHA256SUMS"
 
-# Only the release URLs below are served. Every other request fails locally. A file's
-# .status file holds the HTTP status to answer with instead, or "down" for no connection.
+# Only the release URLs below are served. Every other request fails locally. If <file>.status
+# exists, it holds the HTTP status to return instead, or "down" for a failed connection.
 cat > "$test_root/bin/curl" <<'SH'
 #!/bin/sh
 output=
@@ -72,7 +72,7 @@ case "$url" in
     if [ "$status" = 200 ]; then
       cp "$TEST_RELEASE/$file" "$output"
     elif [ "$write_out" != '%{http_code}' ]; then
-      # Without -w, the installer passes -f, which turns an HTTP error into exit 22
+      # Without -w, the installer uses -f, so curl exits with 22 on an HTTP error
       exit 22
     fi
     [ "$write_out" != '%{http_code}' ] || printf '%s' "$status"

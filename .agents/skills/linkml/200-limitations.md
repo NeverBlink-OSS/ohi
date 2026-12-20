@@ -99,11 +99,11 @@ Both support import maps, which load an import from another location (see [Impor
 
 ### Schemas from untrusted sources
 
-An import can read any local `.yaml` or `.yml` file that the user running ohi LinkML can read, also through a symbolic link.
-Load a schema from a source you don't trust with care.
+An import can read any local `.yaml` or `.yml` file that the user running ohi LinkML can read, including through symbolic links.
+Be careful with schemas from sources you don't trust.
 
-The `pattern` regexes of a schema are copied into the validators that the Java, pydantic, JSON Schema and SHACL generators write.
-Validating data with those validators runs the schema's regexes, so a slow regex makes validation slow.
+The Java, pydantic, JSON Schema and SHACL generators copy the schema's `pattern` regexes into the validators they write.
+A slow regex makes data validation with those validators slow.
 
 ## Eager validation of references
 

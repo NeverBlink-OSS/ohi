@@ -119,12 +119,12 @@ def library_path() -> Path:
 
 
 def _text(text: str) -> bytes:
-    """Encode a text for the library, which reads it up to the first NUL.
+    """Encode a text for the library.
 
-    :raises ValueError: if the text has a NUL, which would cut it short.
+    :raises ValueError: if the text contains a NUL character. The library stops reading there.
     """
     if "\0" in text:
-        raise ValueError("A text passed to the library has a NUL byte")
+        raise ValueError("Text passed to the library contains a NUL character")
     return text.encode("utf-8")
 
 

@@ -106,8 +106,8 @@ function Install-LinkmlScalaCli {
             throw "Failed to download $downloadBase/$asset"
         }
 
-        # Verify against the release's checksum manifest. Older releases have none, so a 404
-        # is expected, but any other failure stops the install.
+        # Verify the download against the release's SHA256SUMS. Older releases have none and
+        # give a 404. Any other failure stops the install.
         $sums = Join-Path $tmp 'SHA256SUMS'
         $haveSums = $true
         try {
