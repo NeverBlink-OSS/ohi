@@ -132,8 +132,7 @@ class FrictionlessGenerator(using sv: SchemaView)
               base.copy(`type` = types.array, rdfType = new Some(ref.classView.uriStr))
             else {
               val (type_, format) = remapType(ref.identifierView.typeView.runtimeType)
-              // A foreign key points at one table, so it is left out when rows of a subclass, in
-              // their own table, can be referenced too.
+              // A foreign key can only point at one table, and subclass rows are in other tables.
               if !hasConcreteDescendants(ref.classView.name) then
                 for
                   resource <- resources.get(ref.classView.name)
@@ -200,7 +199,7 @@ class FrictionlessGenerator(using sv: SchemaView)
     )
   }
 
-  /** Names of the classes that have a concrete class among their descendants. */
+  /** Names of the classes with a concrete descendant. */
   private lazy val withConcreteDescendants: Set[String] =
     sv.classes.values.iterator
       .filter(_.isConcrete)

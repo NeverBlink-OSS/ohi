@@ -461,7 +461,7 @@ class FrictionlessGeneratorSpec extends AnyWordSpec, Matchers {
       )
       val person = FrictionlessGenerator(using withSubclass).generate().resources
         .find(_.name == "person").map(inlineOf).get
-      // A Company row lives in its own table, so `employer` can't point at one table.
+      // Company rows are in the `company` table, so `employer` gets no foreign key.
       person.foreignKeys shouldBe
         Some(Seq(ForeignKey(Seq("school"), ForeignKeyReference("school", Seq("code")))))
     }
