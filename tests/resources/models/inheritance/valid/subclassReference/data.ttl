@@ -1,0 +1,7 @@
+@prefix : <https://neverblink.eu/linkml/tests/inheritance/> .
+@base <https://neverblink.eu/linkml/tests/instances/> .
+
+_:b a :ChildClass;
+  :some_slot "some_value";
+  :some_other_slot 1;
+  :yet_another_slot <some_reference> .

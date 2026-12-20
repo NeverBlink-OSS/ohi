@@ -1,0 +1,5 @@
+{
+  "some_slot": "some_value",
+  "some_other_slot": 1,
+  "yet_another_slot": "some_reference"
+}

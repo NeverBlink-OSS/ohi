@@ -95,6 +95,7 @@ object JsonLdFrameIntegrationSpec {
       ("multivaluedReference", "multiple") -> fullIri,
       ("multivaluedReference", "single") -> fullIri,
       ("reference", "present") -> fullIri,
+      ("inheritance", "subclassReference") -> fullIri,
       ("explicitInlineImplicitlyAsSimpleDict", "multiple") -> "SimpleDict",
       ("explicitInlineImplicitlyAsSimpleDict", "provided") -> "SimpleDict",
       ("mutualRecursion", "nested") -> "Tree root class inside other objects",
