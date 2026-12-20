@@ -205,12 +205,13 @@ animal is a `Lion`.
 
 ### Classes
 
-A class without subclasses is a data class. A class with subclasses, and a mixin, is a sealed
-interface that its subclasses implement, with the slots as properties.
+A mixin, and a class with subclasses and a type designator, is a sealed interface that its
+subclasses implement, with the slots as properties. Its serializer picks the class by the type
+designator. A concrete one also has its own data class, such as `PersonImpl`.
 
-The interface's serializer picks the class by the type designator. A concrete class with
-subclasses also has its own data class, such as `PersonImpl`, for values without a type
-designator. A class without slots is a plain class with `equals`, `hashCode` and `toString`, since
+Other classes are data classes. A class with subclasses but no type designator is one too, and
+its subclasses don't implement it, since loading could only give the class itself. A class without
+slots is a plain class with `equals`, `hashCode` and `toString`, since
 a data class needs a property.
 
 ### Slot types

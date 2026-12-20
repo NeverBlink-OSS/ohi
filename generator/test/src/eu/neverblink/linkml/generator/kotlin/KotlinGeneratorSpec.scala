@@ -141,7 +141,29 @@ class KotlinGeneratorSpec extends AnyWordSpec, Matchers {
       code should not include "AnimalImpl"
     }
 
-    "give a concrete class with subclasses a data class of its own" in {
+    "give a concrete designated union a data class of its own" in {
+      val code = generate(
+        """classes:
+          |  Person:
+          |    attributes:
+          |      type:
+          |        designates_type: true
+          |      name:
+          |  Employee:
+          |    is_a: Person
+          |    attributes:
+          |      salary:
+          |        range: integer
+          |""".stripMargin,
+      )
+      code should include("sealed interface Person {\n    val name: String?\n    val type: String?")
+      code should include("data class PersonImpl(\n")
+      code should include(") : Person")
+      code should include(""""Person" -> PersonImpl.serializer()""")
+      code should include(""""Employee" -> Employee.serializer()""")
+    }
+
+    "make a class whose subclasses have no type designator a data class" in {
       val code = generate(
         """classes:
           |  Person:
@@ -154,13 +176,10 @@ class KotlinGeneratorSpec extends AnyWordSpec, Matchers {
           |        range: integer
           |""".stripMargin,
       )
-      code should include("sealed interface Person {\n    val name: String?")
-      code should include(
-        "data class PersonImpl(\n    override val name: String? = null,\n) : Person",
-      )
-      code should include("data class Employee(\n    override val name: String? = null,")
-      code should include("""        ): DeserializationStrategy<Person> =
-                            |            PersonImpl.serializer()""".stripMargin)
+      code should include("data class Person(\n    val name: String? = null,\n)\n")
+      code should include("data class Employee(\n    val name: String? = null,")
+      code should not include "interface"
+      code should not include "PersonImpl"
     }
 
     "make mixins interfaces" in {

@@ -22,9 +22,9 @@ import scala.collection.mutable
 /** Generates Kotlin data classes for kotlinx.serialization that load and dump the JSON that the
   * JSON Schema generator describes. The file uses only the common Kotlin library.
   *
-  * A class without subclasses is a data class. A class with subclasses, or a mixin, is a sealed
-  * interface whose serializer picks the class by the type designator. A concrete class with
-  * subclasses also has an `...Impl` data class, for values without a type designator.
+  * A mixin, and a class whose subclasses its type designator tells apart, is a sealed interface
+  * whose serializer picks the class by the type designator. A concrete one also has an `...Impl`
+  * data class. Other classes are data classes.
   */
 final class KotlinGenerator(using sv: SchemaView)
     extends CharDocumentGenerator[KotlinGeneratorOptions],
@@ -124,12 +124,21 @@ final class KotlinGenerator(using sv: SchemaView)
   private def subclasses(cls: ClassView, ctx: Context): collection.Seq[ClassView] =
     cls.children.filter(c => ctx.generated(c.name))
 
+  /** Whether the class has subclasses, and is a mixin or picks them by its type designator. Without
+    * a designator, loading could only give the class itself.
+    */
   private def isInterface(cls: ClassView, ctx: Context): Boolean =
-    ctx.interfaces.getOrElseUpdate(cls.name, subclasses(cls, ctx).nonEmpty)
+    ctx.interfaces.getOrElseUpdate(
+      cls.name, {
+        val children = subclasses(cls, ctx)
+        children.nonEmpty && (cls.cls.mixin || isDesignatedUnion(cls) ||
+          children.exists(_.cls.mixins.exists(_.value == cls.name)))
+      },
+    )
 
-  /** The generated parents, which are all interfaces. */
+  /** The generated parents that are interfaces. */
   private def parentsOf(cls: ClassView, ctx: Context): Seq[ClassView] =
-    cls.parents.filter(p => ctx.generated(p.name))
+    cls.parents.filter(p => ctx.generated(p.name) && isInterface(p, ctx))
 
   /** Only an abstract designated union has no data class. */
   private def hasDataClass(cls: ClassView, ctx: Context): Boolean =
@@ -237,7 +246,9 @@ final class KotlinGenerator(using sv: SchemaView)
         tpe.substring(prefix.length, tpe.length - 1),
       )
     child == parent || ctx.classByName.get(child).exists(
-      _.ancestorsWithSelf.exists(a => ctx.generated(a.name) && className(a) == parent),
+      _.ancestorsWithSelf.exists(a =>
+        ctx.generated(a.name) && isInterface(a, ctx) && className(a) == parent,
+      ),
     ) || (generic(child, "List<"), generic(parent, "List<")).match {
       case (Some(c), Some(p)) => subtype(c, p, ctx)
       case _ => false
