@@ -88,7 +88,7 @@ class FileSystemImporterSpec extends AnyWordSpec, Matchers, Inside {
     "refuse an import that is not a regular file" in withDir { dir =>
       Files.createDirectories(dir.resolve("folder.yaml"))
       val imports = Seq("folder") ++
-        // Reading /dev/zero would never end
+        // Reading /dev/zero never ends
         Option.when(Files.exists(Paths.get("/dev/zero"))) {
           link(Files.createSymbolicLink(dir.resolve("zero.yaml"), Paths.get("/dev/zero")))
           "zero"

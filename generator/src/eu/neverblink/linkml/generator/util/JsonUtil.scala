@@ -17,8 +17,8 @@ import java.io.OutputStream
 
 object JsonUtil {
 
-  /** Writes strings and keys as [[StringUtils.wellFormed]] gives them. Import it where
-    * `JsonCodecMaker` makes a codec of text from a schema, so a lone surrogate doesn't fail it.
+  /** Writes strings and keys with lone surrogates replaced, see [[StringUtils.wellFormed]]. Import
+    * it where `JsonCodecMaker` builds a codec for schema text.
     */
   given wellFormedStrings: (JsonValueCodec[String] & JsonKeyCodec[String]) =
     new JsonValueCodec[String] with JsonKeyCodec[String] {

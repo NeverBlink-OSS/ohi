@@ -38,7 +38,7 @@ class JsonSchemaGeneratorSpec extends AnyWordSpec, Matchers {
         |    base: Bool
         |"""
 
-    "replace a lone surrogate in a text with U+FFFD" in {
+    "replace a lone surrogate with U+FFFD" in {
       given SchemaView = load(
         schemaShared.stripMargin +
           """description: "a\uD800b"

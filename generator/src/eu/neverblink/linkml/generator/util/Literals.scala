@@ -36,8 +36,8 @@ object Literals {
     sb.append('"').toString
   }
 
-  /** A bound as a decimal number, or None if it is not a number or its digits without an exponent
-    * would be more than [[MaxDigits]], like those of `1e999999999`.
+  /** A bound as a decimal number without an exponent. None if it is not a number, or if it needs
+    * more than [[MaxDigits]] digits, like `1e999999999`.
     */
   def decimal(value: Option[LinkmlAny]): Option[String] =
     try
@@ -50,6 +50,6 @@ object Literals {
       case ex if NonFatal(ex) => None
     }
 
-  /** The most digits [[decimal]] writes out. */
+  /** Maximum number of digits that [[decimal]] writes. */
   final val MaxDigits = 1000
 }

@@ -22,8 +22,8 @@ object GeneratedHeader {
     s"<!--$lead${id(sv.root.id.original)}. DO NOT EDIT. -->\n"
 
   /** The schema's id, with the characters that end a line comment in some language percent-encoded.
-    * An IRI can have U+2028 and U+2029, and JavaScript ends a line at them. Backslashes are encoded
-    * too, as Java reads `\u000a` as a line break even in a comment.
+    * An IRI can have U+2028 and U+2029, and JavaScript ends a line at them. Backslashes are also
+    * encoded, because Java reads `\u000a` as a line break, even in a comment.
     */
   private[util] def id(original: String): String =
     original.flatMap {

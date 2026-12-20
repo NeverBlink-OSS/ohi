@@ -21,7 +21,7 @@ object NodeParser {
   /** Scalars at most this long are shared within a document. Longer ones rarely repeat. */
   private final val MaxShared = 64
 
-  /** How deep collections can nest. Deeper ones are an error, not a stack overflow. */
+  /** Maximum nesting depth of collections. Deeper input is an error instead of a stack overflow. */
   final val MaxDepth = 1000
 
   /** A copy of scala-yaml's `ComposerImpl`, reading from the parser. */
@@ -31,7 +31,7 @@ object NodeParser {
     // Repeated keys and values share one string, which the decoded document then keeps
     private val strings = java.util.HashMap[String, String]()
 
-    // The number of collections open around the current node
+    // Nesting depth of the current node
     private var depth = 0
 
     private def shared(s: String): String =

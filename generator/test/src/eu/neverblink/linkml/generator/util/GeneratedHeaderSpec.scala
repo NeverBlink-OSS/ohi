@@ -19,9 +19,8 @@ class GeneratedHeaderSpec extends AnyWordSpec, Matchers {
     }
 
     "percent-encode backslashes in the schema id" in {
-      // Java reads \u000a as a line break even in a comment. Loading rejects such an id.
-      GeneratedHeader.id("https://example.org/a\\u000apwned()") shouldBe
-        "https://example.org/a%5Cu000apwned()"
+      // Java reads \u000a as a line break, even in a comment. Loading rejects such an id anyway.
+      GeneratedHeader.id("https://example.org/a\\u000ab") shouldBe "https://example.org/a%5Cu000ab"
     }
   }
 }

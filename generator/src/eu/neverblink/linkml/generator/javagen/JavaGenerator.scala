@@ -757,9 +757,8 @@ object JavaGenerator {
 
     def blank(): Unit = sb.append('\n')
 
-    /** Writes a doc comment, if there are lines or [[tags]]. `@` is escaped so that it can't start
-      * a tag, except at the start of each of the [[tags]], which follow the lines after a blank
-      * line.
+    /** Writes a doc comment with `lines`, a blank line and `tags`, or nothing if both are empty.
+      * Only `tags` can start with a Javadoc tag; `@` in `lines` is escaped.
       */
     def javadoc(lines: Seq[String], level: Int, tags: Seq[String] = Nil): Unit =
       if lines.nonEmpty || tags.nonEmpty then {

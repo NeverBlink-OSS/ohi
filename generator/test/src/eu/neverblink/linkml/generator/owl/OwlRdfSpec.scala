@@ -113,7 +113,7 @@ class OwlRdfSpec extends AnyWordSpec, Matchers {
       OwlRdfReader.read(Vector(odd)).unparsed shouldBe Seq(odd)
     }
 
-    "leave expressions that contain themselves unparsed" in {
+    "not parse expressions that contain themselves" in {
       val (x, y, u, l) = (BlankNode("x"), BlankNode("y"), BlankNode("u"), BlankNode("l"))
       val triples = Vector(
         Triple(ex("A"), Rdfs.subClassOf, x),
@@ -129,7 +129,7 @@ class OwlRdfSpec extends AnyWordSpec, Matchers {
       OwlRdfReader.read(triples).unparsed.toSet shouldBe triples.toSet - triples(6)
     }
 
-    "leave expressions nested too deep unparsed" in {
+    "not parse expressions nested too deep" in {
       def chain(n: Int) = (0 until n).map { i =>
         val next = if (i == n - 1) ex("C") else BlankNode(s"b${i + 1}")
         Triple(BlankNode(s"b$i"), Owl.complementOf, next)

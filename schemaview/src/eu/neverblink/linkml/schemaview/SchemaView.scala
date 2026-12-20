@@ -651,8 +651,8 @@ object SchemaView {
     }
   }
 
-  /** Loads one schema without its imports, giving it with the directory to resolve its relative
-    * imports against, or `None` if it was already loaded.
+  /** Loads one schema without its imports. Returns the schema and the directory for its relative
+    * imports, or `None` if it was already loaded.
     */
   private def loadSchema(
       uri: String,
@@ -721,8 +721,8 @@ object SchemaView {
     loadImportsInternal(schema, ImportMap.directory(baseUri), importer, LoadState())
 
   /** Load the imports of `schema`, joining relative ones to `directory`, which is empty or ends
-    * with a separator. Imports of imports follow the import that has them, and loading stops at the
-    * first import that cannot be loaded.
+    * with a separator. The imports of each import come right after it. Loading stops at the first
+    * import that fails.
     */
   private def loadImportsInternal(
       schema: SchemaDefinition,
@@ -731,8 +731,8 @@ object SchemaView {
       state: LoadState,
   ): Either[ImportFailure, Seq[SchemaDefinition]] = {
     val loaded = Vector.newBuilder[SchemaDefinition]
-    // The schemas whose imports are being loaded, with their directories and the imports left. A
-    // stack rather than recursion, so a long chain of imports doesn't overflow the call stack.
+    // Schemas whose imports are still being loaded, with their directories and remaining imports.
+    // A stack instead of recursion, so a long import chain doesn't overflow the call stack.
     val open = mutable.Stack((schema, directory, schema.imports.iterator))
     while (open.nonEmpty) {
       val (parent, parentDirectory, imports) = open.top

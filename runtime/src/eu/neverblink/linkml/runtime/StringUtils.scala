@@ -29,8 +29,8 @@ object StringUtils {
   /** Lowercase hex digit of the lowest 4 bits of `x`, as in `%04x`. */
   def hexDigit(x: Int): Char = "0123456789abcdef".charAt(x & 0xf)
 
-  /** `text` with each lone surrogate replaced by U+FFFD. A YAML escape like `\uD800` makes one, and
-    * JSON writers refuse to write it. `null` stays `null`.
+  /** Replaces each lone surrogate in `text` with U+FFFD, because JSON writers reject them. A YAML
+    * escape like `\uD800` gives one. Returns `null` for `null`.
     */
   def wellFormed(text: String): String = {
     var sb: java.lang.StringBuilder = null

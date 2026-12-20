@@ -394,7 +394,7 @@ class GenerateSpec extends AnyWordSpec, Matchers {
     }
 
     "given an invalid ifabsent" should {
-      "say why, without a stack trace" in {
+      "print the reason without a stack trace" in {
         val schema = validSchema + "        range: integer\n        ifabsent: int(x)\n"
         withSchemas(1, schema) { paths =>
           for (

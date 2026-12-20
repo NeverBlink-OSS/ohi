@@ -440,10 +440,10 @@ private final class ShaclConversion(
       },
     ).name
 
-  /** How many boolean expressions are open around the one being read. */
+  /** Nesting depth of the boolean expression being read. */
   private var depth = 0
 
-  /** The members that `read` gives, or none if they would be nested deeper than [[MaxDepth]]. */
+  /** Runs `read`, or returns no members if they would be deeper than [[MaxDepth]]. */
   private def deeper[A](read: => Seq[A]): Seq[A] =
     if (depth >= MaxDepth) Nil
     else {
@@ -1327,7 +1327,9 @@ private object ShaclConversion {
 
   private val linkmlNs = OwlImportNames.linkmlNs
 
-  /** How deep `sh:or`, `sh:not` and the like can nest. Deeper members are left unread. */
+  /** Maximum nesting depth of `sh:or`, `sh:and`, `sh:xone` and `sh:not`. Deeper members are left
+    * unread.
+    */
   private final val MaxDepth = 32
 
   private val anyClass = OwlImportNames.anyClass

@@ -74,9 +74,7 @@ object OwlRdfReader {
   /** Stands for a missing or unreadable cardinality. */
   private val noCount: Int = Int.MinValue
 
-  /** How deep expressions can nest. Deeper ones are left unparsed, not read until the stack
-    * overflows.
-    */
+  /** Maximum nesting depth of class expressions and data ranges. Deeper ones are left unparsed. */
   private final val MaxDepth = 200
 
   private final class Reader(graph: Graph) {
@@ -670,7 +668,7 @@ object OwlRdfReader {
       case _ => false
     }
 
-    /** Reads the expression at `b` with `read`, or gives `cycle` if `b` is inside itself or nested
+    /** Reads the expression at `b` with `read`. Returns `cycle` if `b` contains itself or is nested
       * deeper than [[MaxDepth]].
       */
     private def nested[A](b: AnyBlankNode, cycle: A)(read: => A): A =

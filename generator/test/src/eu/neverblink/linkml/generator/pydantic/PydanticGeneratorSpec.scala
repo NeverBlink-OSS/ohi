@@ -234,7 +234,7 @@ class PydanticGeneratorSpec extends AnyWordSpec, Matchers {
       py should include("    day: JsonDate | None = None\n")
     }
 
-    "leave out bounds that would take too many digits to write" in {
+    "leave out bounds with too many digits" in {
       val py = generate(
         """classes:
           |  C:
