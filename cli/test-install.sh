@@ -37,28 +37,45 @@ done
   fi
 ) > "$test_root/release/SHA256SUMS"
 
-# Only the release URLs below are served. Every other request fails locally.
+# Only the release URLs below are served. Every other request fails locally. A file's
+# .status file holds the HTTP status to answer with instead, or "down" for no connection.
 cat > "$test_root/bin/curl" <<'SH'
 #!/bin/sh
 output=
 url=
+write_out=
+https_only=
 while [ "$#" -gt 0 ]; do
   case "$1" in
     -o) output=$2; shift 2 ;;
-    -w) shift 2 ;;
+    -w) write_out=$2; shift 2 ;;
+    --proto) [ "$2" = '=https' ] && https_only=1; shift 2 ;;
     https://*) url=$1; shift ;;
     *) shift ;;
   esac
 done
 printf '%s\n' "$url" >> "$TEST_REQUESTS"
+[ -n "$https_only" ] || { echo "Not limited to https: $url" >&2; exit 1; }
 case "$url" in
   https://github.com/NeverBlink-OSS/ohi/releases/latest)
     printf 'https://github.com/NeverBlink-OSS/ohi/releases/tag/v0.0.1'
     ;;
   https://github.com/NeverBlink-OSS/ohi/releases/download/v0.0.1/*)
     file=${url##*/}
-    [ -f "$TEST_RELEASE/$file" ] || exit 22
-    cp "$TEST_RELEASE/$file" "$output"
+    status=200
+    if [ -f "$TEST_RELEASE/$file.status" ]; then
+      status=$(cat "$TEST_RELEASE/$file.status")
+    elif [ ! -f "$TEST_RELEASE/$file" ]; then
+      status=404
+    fi
+    [ "$status" != down ] || exit 7
+    if [ "$status" = 200 ]; then
+      cp "$TEST_RELEASE/$file" "$output"
+    elif [ "$write_out" != '%{http_code}' ]; then
+      # Without -w, the installer passes -f, which turns an HTTP error into exit 22
+      exit 22
+    fi
+    [ "$write_out" != '%{http_code}' ] || printf '%s' "$status"
     ;;
   *) echo "Unexpected fixture URL: $url" >&2; exit 22 ;;
 esac
@@ -164,3 +181,24 @@ printf '#!/bin/sh\nexit 0\n' | gzip > "$case_dir/release/ohi-$platform$ext.gz"
 run_case 1 env LINKML_SCALA_TOOL=ohi bash "$installer"
 assert_refused 'checksum mismatch'
 passed
+
+new_case checksum_absent_allowed
+rm "$case_dir/release/SHA256SUMS"
+run_case 0 env LINKML_SCALA_REQUIRE_CHECKSUM=0 bash "$installer"
+assert_installed ohi
+grep -Fq 'publishes no SHA256SUMS' "$case_dir/output" || fail "no missing checksum warning"
+passed
+
+new_case checksum_absent_required
+rm "$case_dir/release/SHA256SUMS"
+run_case 1 bash "$installer"
+assert_refused 'publishes no SHA256SUMS'
+passed
+
+for status in 500 down; do
+  new_case "checksum_fetch_fails_$status"
+  echo "$status" > "$case_dir/release/SHA256SUMS.status"
+  run_case 1 env LINKML_SCALA_REQUIRE_CHECKSUM=0 bash "$installer"
+  assert_refused 'could not download'
+  passed
+done

@@ -301,6 +301,7 @@ def load_file(
         that ends with ``/``, ``#`` or, for a CURIE, ``:`` matches every import that starts with
         it. A relative location is relative to the current directory.
     :raises SchemaLoadError: if fatal problems stopped the schema from loading.
+    :raises ValueError: if a text has a NUL character.
     """
     current = runtime()
     options = _load_options(infer_messages, import_map)
@@ -339,6 +340,7 @@ def load_string(
         that ends with ``/``, ``#`` or, for a CURIE, ``:`` matches every import that starts with
         it. A relative location is relative to the current directory.
     :raises SchemaLoadError: if fatal problems stopped the schema from loading.
+    :raises ValueError: if a text has a NUL character.
     """
     current = runtime()
     return _schema(
@@ -377,6 +379,7 @@ def load_path(
         it. A relative location is relative to the current directory.
         The locations are keys of ``imports``.
     :raises SchemaLoadError: if fatal problems stopped the schema from loading.
+    :raises ValueError: if a text has a NUL character.
     """
     current = runtime()
     return _schema(

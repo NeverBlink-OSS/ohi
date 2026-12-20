@@ -96,6 +96,14 @@ Both support import maps, which load an import from another location (see [Impor
 | A location that is a URL | Downloaded | Import error: schemas are never downloaded |
 | A relative location | Joined to the directory of the importing schema | Used as it is: relative to the current directory, or a key of the in-memory map |
 
+### Schemas from untrusted sources
+
+An import can read any local `.yaml` or `.yml` file that the user running ohi LinkML can read, also through a symbolic link.
+Load a schema from a source you don't trust with care.
+
+The `pattern` regexes of a schema are copied into the validators that the Java, pydantic, JSON Schema and SHACL generators write.
+Validating data with those validators runs the schema's regexes, so a slow regex makes validation slow.
+
 ## Eager validation of references
 
 All LinkML references (like `slot_name` in `slots: [ slot_name ]`) are eagerly checked when creating the SchemaView.

@@ -401,6 +401,16 @@ class LoadTest(unittest.TestCase):
             # Loading by path records the path as the report's run id.
             self.assertEqual(str(model), loaded.report["validation_run_id"])
 
+    def test_a_nul_in_a_text_is_rejected(self):
+        # The library reads a text up to its first NUL, so the rest would be lost.
+        for load in (
+            lambda: ohi_linkml.load_string(PERSON + "\0"),
+            lambda: ohi_linkml.load_string(PERSON, {"a\0.yaml": PERSON}),
+            lambda: ohi_linkml.load_file("person\0.yaml"),
+        ):
+            with self.assertRaises(ValueError):
+                load()
+
     def test_load_string_resolves_imports_from_the_map(self):
         root = schema(
             "root",

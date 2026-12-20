@@ -67,7 +67,7 @@ schemas. ohi LinkML was formerly called LinkML-Scala and has its own docs at
 ### How do I install ohi?
 
 On macOS, Linux, or Windows with Git Bash or WSL, run
-`. <(curl -sSfL https://ohi.dev/install.sh)`. In PowerShell, run
+`. <(curl --proto '=https' --tlsv1.2 -sSfL https://ohi.dev/install.sh)`. In PowerShell, run
 `irm https://ohi.dev/install.ps1 | iex`. With Homebrew, run `brew install neverblink-oss/tap/ohi`.
 Then run `ohi version` to check that it worked. [Install ohi](/docs/getting-started/install/)
 covers other ways to install, such as mise, a manual download or the Java JAR.

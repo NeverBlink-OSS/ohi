@@ -64,6 +64,9 @@ function Install-LinkmlScalaCli {
     } else {
         "https://github.com/$repo/releases"
     }
+    if ($base -notmatch '^(https://|http://(127\.0\.0\.1|localhost)(:\d+)?/)') {
+        throw "LINKML_SCALA_RELEASE_BASE must be an https URL, or an http one on localhost."
+    }
 
     # Resolve the release tag unless one was pinned. This follows the redirect that
     # /releases/latest issues, rather than asking api.github.com, which rate-limits
@@ -103,13 +106,17 @@ function Install-LinkmlScalaCli {
             throw "Failed to download $downloadBase/$asset"
         }
 
-        # Verify against the release's checksum manifest. A 404 here is an expected,
-        # handled case for older releases.
+        # Verify against the release's checksum manifest. Older releases have none, so a 404
+        # is expected, but any other failure stops the install.
         $sums = Join-Path $tmp 'SHA256SUMS'
         $haveSums = $true
         try {
             Invoke-WebRequest -Uri "$downloadBase/SHA256SUMS" -OutFile $sums -UseBasicParsing
         } catch {
+            $response = $_.Exception.Response
+            if (-not $response -or [int]$response.StatusCode -ne 404) {
+                throw "Failed to download $downloadBase/SHA256SUMS"
+            }
             $haveSums = $false
         }
 
