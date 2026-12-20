@@ -25,7 +25,7 @@ import { Description, Options, Usage } from '../../../components/converter';
 - Columns are ordered by `rank`, then by name. Frictionless matches columns by position, so the CSV must use the same order.
 - Multivalued slots are JSON arrays, e.g. `["Bob", "Bobby"]`.
 - Inlined objects are JSON objects, and inlined lists are JSON arrays.
-- A reference holds the identifier of the referenced row and gets a foreign key to its table. If the range class has concrete subclasses, there is no foreign key, because the row may be in a subclass table.
+- A reference column contains the identifier of the referenced row. The table has a foreign key from this column to the table of the range class. If the range class has concrete subclasses, there is no foreign key, because the row may be in a subclass table.
 - The `identifier` or `key` slot is the primary key.
 
 The output follows the [Data Package v1](https://specs.frictionlessdata.io/data-package/) spec.
