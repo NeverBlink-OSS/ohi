@@ -388,6 +388,14 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           clawhub --no-input login --token "$CLAWHUB_TOKEN"
           for skill in ohi linkml; do
+            case "$skill" in
+              ohi)
+                categories=knowledge,development
+                topics=ontologies,rdf,owl,semantic-web,linked-data ;;
+              linkml)
+                categories=development,knowledge
+                topics=linkml,data-modeling,json-schema,shacl,schemas ;;
+            esac
             # A version number can't be published twice, so a rerun skips it.
             if clawhub inspect "@$OWNER/$skill" --version "$version" > /dev/null; then
               echo "@$OWNER/$skill $version is already on ClawHub"
@@ -395,9 +403,9 @@ jobs:
             fi
             clawhub --no-input skill publish ".agents/skills/$skill" --owner "$OWNER" \
               --slug "$skill" --name "$skill" --version "$version" \
-              --changelog "ohi $GITHUB_REF_NAME" --source-repo "$GITHUB_REPOSITORY" \
-              --source-commit "$GITHUB_SHA" --source-ref "$GITHUB_REF_NAME" \
-              --source-path ".agents/skills/$skill"
+              --changelog "ohi $GITHUB_REF_NAME" --categories "$categories" --topics "$topics" \
+              --source-repo "$GITHUB_REPOSITORY" --source-commit "$GITHUB_SHA" \
+              --source-ref "$GITHUB_REF_NAME" --source-path ".agents/skills/$skill"
           done
 
   verify-ohi-install:
