@@ -40,10 +40,10 @@ class FrictionlessGeneratorSpec extends AnyWordSpec, Matchers {
       }
       "foreign key" in {
         val expected =
-          """{"fields":[],"foreignKeys":[{"fields":"a","reference":{"resource":"other","fields":"id"}}]}"""
+          """{"fields":[],"foreignKeys":[{"fields":["a"],"reference":{"resource":"other","fields":["id"]}}]}"""
         writeToString(
           TableDescriptor(foreignKeys =
-            Some(Seq(ForeignKey("a", ForeignKeyReference("other", "id")))),
+            Some(Seq(ForeignKey(Seq("a"), ForeignKeyReference("other", Seq("id"))))),
           ),
         ) shouldBe expected
       }
@@ -420,14 +420,71 @@ class FrictionlessGeneratorSpec extends AnyWordSpec, Matchers {
         case SchemaRef.Inline(table) => table
         case other => fail(s"expected an inline schema, got $other")
       }
-      person.primaryKey shouldBe Some("id")
+      person.primaryKey shouldBe Some(Seq("id"))
       person.foreignKeys.get should contain theSameElementsAs Seq(
-        ForeignKey("home", ForeignKeyReference("address", "id")),
+        ForeignKey(Seq("home"), ForeignKeyReference("address", Seq("id"))),
         // A self-reference is spelled with the empty string, not the table's own name.
-        ForeignKey("manager", ForeignKeyReference("", "id")),
+        ForeignKey(Seq("manager"), ForeignKeyReference("", Seq("id"))),
       )
       // `friends` is multivalued, so the cell holds a list and there is nothing to key on.
       person.fields.find(_.name == "friends").get.`type` shouldBe "array"
+    }
+
+    "leave out a foreign key when the range has concrete subclasses" in {
+      val withSubclass = load(
+        """id: https://neverblink.eu/test/
+          |name: test
+          |default_range: string
+          |types:
+          |  string:
+          |classes:
+          |  Person:
+          |    tree_root: true
+          |    attributes:
+          |      id:
+          |        identifier: true
+          |      employer:
+          |        range: Organization
+          |      school:
+          |        range: School
+          |  Organization:
+          |    attributes:
+          |      code:
+          |        identifier: true
+          |  Company:
+          |    is_a: Organization
+          |  School:
+          |    attributes:
+          |      code:
+          |        identifier: true
+          |""".stripMargin,
+      )
+      val person = FrictionlessGenerator(using withSubclass).generate().resources
+        .find(_.name == "person").map(inlineOf).get
+      // A Company row lives in its own table, so `employer` can't point at one table.
+      person.foreignKeys shouldBe
+        Some(Seq(ForeignKey(Seq("school"), ForeignKeyReference("school", Seq("code")))))
+    }
+
+    "make a key slot the primary key" in {
+      val td = rootTable(
+        load(
+          """id: https://neverblink.eu/test/
+          |name: test
+          |default_range: string
+          |types:
+          |  string:
+          |classes:
+          |  Root:
+          |    tree_root: true
+          |    attributes:
+          |      name:
+          |      code:
+          |        key: true
+          |""".stripMargin,
+        ),
+      )
+      td.primaryKey shouldBe Some(Seq("code"))
     }
 
     "drop classes without an identifier on request" in {

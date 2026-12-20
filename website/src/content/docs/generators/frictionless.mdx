@@ -19,3 +19,13 @@ import { Description, Options, Usage } from '../../../components/converter';
 ## Options
 
 <Options name="frictionless" />
+
+## CSV files
+
+- The columns are ordered by `rank`, then by name. Frictionless matches columns by position, so a CSV needs its columns in this order.
+- A multivalued slot holds a JSON array in its cell, such as `["Bob", "Bobby"]`.
+- An inlined object, or a list of them, is a JSON object or array in the cell.
+- A reference to another class holds that class' identifier, with a foreign key to its table. When the range class has concrete subclasses, the row can be in a subclass' table, so there is no foreign key.
+- The `identifier` or `key` slot of a class is the primary key of its table.
+
+The output is a [Data Package v1](https://specs.frictionlessdata.io/data-package/).

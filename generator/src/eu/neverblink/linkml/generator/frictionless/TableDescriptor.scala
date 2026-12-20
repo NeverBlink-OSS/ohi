@@ -19,7 +19,7 @@ import com.github.plokhotnyuk.jsoniter_scala.macros.{CodecMakerConfig, JsonCodec
   */
 final case class TableDescriptor(
     fields: Seq[FieldDescriptor] = Seq(),
-    primaryKey: Option[String] = None,
+    primaryKey: Option[Seq[String]] = None,
     foreignKeys: Option[Seq[ForeignKey]] = None,
 )
 
@@ -40,12 +40,13 @@ object TableDescriptor:
   *   https://specs.frictionlessdata.io/table-schema/#foreign-keys
   *
   * @param fields
-  *   The field in this table that holds the reference.
+  *   The field in this table that holds the reference. Always one, but written as an array, which
+  *   every version of the spec accepts.
   * @param reference
   *   What it points at.
   */
 final case class ForeignKey(
-    fields: String,
+    fields: Seq[String],
     reference: ForeignKeyReference,
 )
 
@@ -59,5 +60,5 @@ final case class ForeignKey(
   */
 final case class ForeignKeyReference(
     resource: String,
-    fields: String,
+    fields: Seq[String],
 )
