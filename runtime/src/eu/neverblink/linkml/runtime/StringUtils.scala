@@ -28,4 +28,21 @@ object StringUtils {
 
   /** Lowercase hex digit of the lowest 4 bits of `x`, as in `%04x`. */
   def hexDigit(x: Int): Char = "0123456789abcdef".charAt(x & 0xf)
+
+  /** Replaces each lone surrogate in `text` with U+FFFD, because JSON writers reject them. A YAML
+    * escape like `\uD800` gives one. Returns `null` for `null`.
+    */
+  def wellFormed(text: String): String = {
+    var sb: java.lang.StringBuilder = null
+    var i = 0
+    while ((text ne null) && i < text.length) {
+      val cp = text.codePointAt(i)
+      if (cp >= Character.MIN_SURROGATE && cp <= Character.MAX_SURROGATE) {
+        if (sb eq null) sb = java.lang.StringBuilder(text.length).append(text, 0, i)
+        sb.append('\uFFFD')
+      } else if (sb ne null) sb.appendCodePoint(cp)
+      i += Character.charCount(cp)
+    }
+    if (sb eq null) text else sb.toString
+  }
 }

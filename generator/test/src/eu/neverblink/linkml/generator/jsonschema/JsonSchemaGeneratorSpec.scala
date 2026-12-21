@@ -38,6 +38,20 @@ class JsonSchemaGeneratorSpec extends AnyWordSpec, Matchers {
         |    base: Bool
         |"""
 
+    "replace a lone surrogate with U+FFFD" in {
+      given SchemaView = load(
+        schemaShared.stripMargin +
+          """description: "a\uD800b"
+            |classes:
+            |  C:
+            |    title: "\uDC00"
+            |""".stripMargin,
+      )
+      val json = JsonSchemaGenerator().serialize()
+      json should include("\"a\uFFFDb\"")
+      json should include("\"title\": \"\uFFFD\"")
+    }
+
     "create typed top level classes" in {
       given SchemaView = ModelCatalogue.basic.model
 

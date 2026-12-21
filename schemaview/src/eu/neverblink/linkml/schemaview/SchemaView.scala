@@ -583,7 +583,13 @@ object SchemaView {
       importer: Importer = FileSystemImporter,
   ): Either[ImportFailure, Seq[SchemaDefinition]] =
     importer.mapImport(ImportMap.rootLookupKey(uri), None) match {
-      case Right(location) => loadSchemasInternal(location, true, importer, LoadState())
+      case Right(location) =>
+        val state = LoadState()
+        loadSchema(location, importer, state).flatMap {
+          case Some((schema, directory)) =>
+            loadImportsInternal(schema, directory, importer, state).map(schema +: _)
+          case _ => new Right(Nil)
+        }
       case err => err.asInstanceOf[Either[ImportFailure, Seq[SchemaDefinition]]]
     }
 
@@ -645,12 +651,14 @@ object SchemaView {
     }
   }
 
-  private def loadSchemasInternal(
+  /** Loads one schema without its imports. Returns the schema and the directory for its relative
+    * imports, or `None` if it was already loaded.
+    */
+  private def loadSchema(
       uri: String,
-      doImportLoading: Boolean,
       importer: Importer,
       state: LoadState,
-  ): Either[ImportFailure, Seq[SchemaDefinition]] = {
+  ): Either[ImportFailure, Option[(SchemaDefinition, String)]] = {
     val normalizedUri = Importer.normalizePath(Importer.normalizeUri(uri))
     val isBuiltIn =
       normalizedUri.startsWith("https://w3id.org/linkml/") || normalizedUri.startsWith("linkml:")
@@ -662,7 +670,7 @@ object SchemaView {
     // same schema. The importer's key also catches one file reached through different links.
     val key = if (isBuiltIn) normalizedUri else importer.schemaKey(normalizedUri)
     val otherKey = if (isBuiltIn) key else importer.schemaKey(otherUri)
-    if state.visited.contains(key) || state.visited.contains(otherKey) then new Right(Nil)
+    if state.visited.contains(key) || state.visited.contains(otherKey) then new Right(None)
     else
       state.visited.add(key)
       state.visited.add(otherKey)
@@ -685,13 +693,9 @@ object SchemaView {
             case other => other
           }
         }
-      loaded.flatMap(schema => state.checkId(schema, normalizedUri)).flatMap { schema =>
-        if (doImportLoading) {
-          // Relative imports are joined to the directory the schema was actually loaded from.
-          val directory = ImportMap.directoryOf(normalizedUri)
-          loadImportsInternal(schema, directory, importer, state).map(schema +: _)
-        } else new Right(Seq(schema))
-      }
+      // Relative imports are joined to the directory the schema was actually loaded from.
+      loaded.flatMap(schema => state.checkId(schema, normalizedUri))
+        .map(schema => new Some((schema, ImportMap.directoryOf(normalizedUri))))
   }
 
   /** Loads a schema's imports from the specified schema, loading its imports recursively from the
@@ -717,24 +721,33 @@ object SchemaView {
     loadImportsInternal(schema, ImportMap.directory(baseUri), importer, LoadState())
 
   /** Load the imports of `schema`, joining relative ones to `directory`, which is empty or ends
-    * with a separator.
+    * with a separator. The imports of each import come right after it. Loading stops at the first
+    * import that fails.
     */
   private def loadImportsInternal(
       schema: SchemaDefinition,
       directory: String,
       importer: Importer,
       state: LoadState,
-  ): Either[ImportFailure, Seq[SchemaDefinition]] =
-    // Short-circuits on the first import that cannot be loaded.
-    schema.imports.foldLeft[Either[ImportFailure, Seq[SchemaDefinition]]](new Right(Nil)) {
-      (acc, uoc) =>
-        acc.flatMap { loadedSoFar =>
-          ImportMap.lookupKeyIn(uoc.original, schema, directory)
-            .flatMap(importer.mapImport(_, new Some(schema))) match {
-            case Right(location) =>
-              loadSchemasInternal(location, true, importer, state).map(loadedSoFar ++ _)
-            case err => err.asInstanceOf[Either[ImportFailure, Seq[SchemaDefinition]]]
-          }
+  ): Either[ImportFailure, Seq[SchemaDefinition]] = {
+    val loaded = Vector.newBuilder[SchemaDefinition]
+    // Schemas whose imports are still being loaded, with their directories and remaining imports.
+    // A stack instead of recursion, so a long import chain doesn't overflow the call stack.
+    val open = mutable.Stack((schema, directory, schema.imports.iterator))
+    while (open.nonEmpty) {
+      val (parent, parentDirectory, imports) = open.top
+      if (!imports.hasNext) open.pop()
+      else
+        ImportMap.lookupKeyIn(imports.next().original, parent, parentDirectory)
+          .flatMap(importer.mapImport(_, new Some(parent)))
+          .flatMap(loadSchema(_, importer, state)) match {
+          case Right(Some((s, d))) =>
+            loaded.addOne(s)
+            open.push((s, d, s.imports.iterator))
+          case Right(_) =>
+          case Left(e) => return new Left(e)
         }
     }
+    new Right(loaded.result())
+  }
 }

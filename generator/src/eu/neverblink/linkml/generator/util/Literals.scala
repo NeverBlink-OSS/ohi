@@ -36,10 +36,20 @@ object Literals {
     sb.append('"').toString
   }
 
-  /** A bound as a decimal number, or None if it is not a number. */
+  /** A bound as a decimal number without an exponent. None if it is not a number, or if it needs
+    * more than [[MaxDigits]] digits, like `1e999999999`.
+    */
   def decimal(value: Option[LinkmlAny]): Option[String] =
-    try value.mapFast(v => BigDecimal(v.value.trim).bigDecimal.toPlainString)
+    try
+      value.flatMapFast { v =>
+        val d = BigDecimal(v.value.trim).bigDecimal
+        if (math.max(d.precision.toLong - d.scale, d.scale.toLong) > MaxDigits) None
+        else new Some(d.toPlainString)
+      }
     catch {
       case ex if NonFatal(ex) => None
     }
+
+  /** Maximum number of digits that [[decimal]] writes. */
+  final val MaxDigits = 1000
 }

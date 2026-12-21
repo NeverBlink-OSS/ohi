@@ -514,13 +514,9 @@ final class JavaGenerator(using sv: SchemaView) extends JavaRenamer {
     out.line(1, "}")
     out.blank()
     out.javadoc(
-      Seq(
-        "The constant with the given value in the JSON data.",
-        "",
-        "@throws IllegalArgumentException if no constant has it",
-      ),
+      Seq("The constant with the given value in the JSON data."),
       1,
-      tags = true,
+      tags = Seq("@throws IllegalArgumentException if no constant has it"),
     )
     writer.enumFactoryAnnotations.foreach(out.line(1, _))
     out.line(1, s"public static $name fromValue(Object value) {")
@@ -607,9 +603,7 @@ final class JavaGenerator(using sv: SchemaView) extends JavaRenamer {
       val text = DocLines(cls.cls).mkString(" ")
       s"@throws ${errorName(cls)} ${if text.isEmpty then cls.name else text}"
     }
-    val description = DocLines(fv.function)
-    val separator = if description.nonEmpty && tags.nonEmpty then Seq("") else Nil
-    out.javadoc(description ++ separator ++ tags, 1, tags = true)
+    out.javadoc(DocLines(fv.function), 1, tags)
     val throws =
       if fv.errors.isEmpty then "" else fv.errors.map(errorName).mkString(" throws ", ", ", "")
     val signature = s"$returned ${functionName(fv)}("
@@ -763,12 +757,13 @@ object JavaGenerator {
 
     def blank(): Unit = sb.append('\n')
 
-    /** Writes a doc comment, if there are lines. Without [[tags]], `@` is escaped so that it can't
-      * start a tag.
+    /** Writes a doc comment with `lines`, a blank line and `tags`, or nothing if both are empty.
+      * Only `tags` can start with a Javadoc tag; `@` in `lines` is escaped.
       */
-    def javadoc(lines: Seq[String], level: Int, tags: Boolean = false): Unit =
-      if lines.nonEmpty then {
-        val escaped = lines.map(l => docText(l, tags))
+    def javadoc(lines: Seq[String], level: Int, tags: Seq[String] = Nil): Unit =
+      if lines.nonEmpty || tags.nonEmpty then {
+        val separator = if lines.nonEmpty && tags.nonEmpty then Seq("") else Nil
+        val escaped = lines.map(docText(_, false)) ++ separator ++ tags.map(docText(_, true))
         if escaped.sizeIs == 1 && escaped.head.length + level * 4 + 7 <= 100 then
           line(level, s"/** ${escaped.head} */")
         else {

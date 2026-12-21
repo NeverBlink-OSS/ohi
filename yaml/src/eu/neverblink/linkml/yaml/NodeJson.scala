@@ -1,6 +1,7 @@
 package eu.neverblink.linkml.yaml
 
 import com.github.plokhotnyuk.jsoniter_scala.core.*
+import eu.neverblink.linkml.runtime.StringUtils.wellFormed
 import org.virtuslab.yaml.{Node, NodeBuilder, Tag}
 
 import java.io.OutputStream
@@ -43,7 +44,7 @@ object NodeJson {
         out.writeObjectStart()
         m.mappings.foreach { kv =>
           out.writeKey(kv._1 match {
-            case s: Node.ScalarNode => s.value
+            case s: Node.ScalarNode => wellFormed(s.value)
             case n => writeToStringReentrant(n)
           })
           nodeCodec.encodeValue(kv._2, out)
@@ -71,8 +72,8 @@ object NodeJson {
       // some valid YAML numbers cannot be serialized as JSON numbers
       val bytes = trimmed.getBytes
       if (isJsonNumber(bytes)) out.writeRawVal(bytes) // serialize as JSON number
-      else out.writeVal(trimmed) // serialize as JSON string
-    } else out.writeVal(value)
+      else out.writeVal(wellFormed(trimmed)) // serialize as JSON string
+    } else out.writeVal(wellFormed(value))
 
   private def isJsonNumber(bytes: Array[Byte]): Boolean =
     try {
@@ -142,7 +143,7 @@ object NodeJson {
     override def scalar(value: String, tag: Tag): Unit =
       if (key ne null) key.scalar(value, tag)
       else if (parent == MapKey) {
-        out.writeKey(value)
+        out.writeKey(wellFormed(value))
         frames(depth - 1) = MapValue
       } else {
         writeScalar(value, tag, out)

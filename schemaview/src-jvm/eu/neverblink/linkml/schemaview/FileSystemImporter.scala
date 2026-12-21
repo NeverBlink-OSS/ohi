@@ -14,7 +14,9 @@ object FileSystemImporter extends StringImporter {
 
   def read(path: String): String = {
     Importer.refuseUrl(path)
-    new String(Files.readAllBytes(Paths.get(filePath(path))), UTF_8)
+    val file = Paths.get(filePath(path))
+    Importer.refuseIrregularFile(Files.exists(file), Files.isRegularFile(file))
+    new String(Files.readAllBytes(file), UTF_8)
   }
 
   /** Identify the file by its device and inode, so symbolic and hard links to one file share a key.

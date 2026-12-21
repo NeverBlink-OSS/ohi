@@ -21,12 +21,18 @@ object NodeParser {
   /** Scalars at most this long are shared within a document. Longer ones rarely repeat. */
   private final val MaxShared = 64
 
+  /** Maximum nesting depth of collections. Deeper input is an error instead of a stack overflow. */
+  final val MaxDepth = 1000
+
   /** A copy of scala-yaml's `ComposerImpl`, reading from the parser. */
   private final class Composer(parser: ParserImpl, positions: Boolean) {
     private var aliases: java.util.HashMap[Anchor, Node] = null
 
     // Repeated keys and values share one string, which the decoded document then keeps
     private val strings = java.util.HashMap[String, String]()
+
+    // Nesting depth of the current node
+    private var depth = 0
 
     private def shared(s: String): String =
       if ((s eq null) || s.length > MaxShared) s
@@ -74,7 +80,14 @@ object NodeParser {
       case kind => throw new ComposerError(s"Expected YAML node, but found: $kind")
     }
 
+    private def enter(): Unit = {
+      depth += 1
+      if (depth > MaxDepth)
+        throw new ComposerError(s"Collections are nested deeper than $MaxDepth levels")
+    }
+
     private def sequence(anchor: Option[Anchor]): Node.SequenceNode = {
+      enter()
       val children = new mutable.ListBuffer[Node]
       // Like scala-yaml, a sequence takes the position of its first child
       var first: Option[Range] = None
@@ -85,12 +98,14 @@ object NodeParser {
         children.addOne(child)
         e = next()
       }
+      depth -= 1
       val n = new Node.SequenceNode(children.result(), Tag.seq, first)
       addAlias(anchor, n)
       n
     }
 
     private def mapping(anchor: Option[Anchor]): Node.MappingNode = {
+      enter()
       val entries = new mutable.ListBuffer[(Node, Node)]
       // Like scala-yaml, a mapping takes the position of its last key
       var last: Option[Range] = None
@@ -101,6 +116,7 @@ object NodeParser {
         last = key.pos
         e = next()
       }
+      depth -= 1
       val n = new Node.MappingNode(
         ListMap.newBuilder[Node, Node].addAll(new AbstractMapView[Node, Node] {
           override def iterator: Iterator[(Node, Node)] = entries.iterator

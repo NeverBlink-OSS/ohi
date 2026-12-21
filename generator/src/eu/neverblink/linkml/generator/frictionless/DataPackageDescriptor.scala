@@ -2,6 +2,7 @@ package eu.neverblink.linkml.generator.frictionless
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{JsonReader, JsonValueCodec, JsonWriter}
 import com.github.plokhotnyuk.jsoniter_scala.macros.{CodecMakerConfig, JsonCodecMaker}
+import eu.neverblink.linkml.generator.util.JsonUtil.wellFormedStrings
 
 /** Frictionless Data Package descriptor model. This is the root of `datapackage.json`.
   *

@@ -440,6 +440,18 @@ private final class ShaclConversion(
       },
     ).name
 
+  /** Nesting depth of the boolean expression being read. */
+  private var depth = 0
+
+  /** Runs `read`, or returns no members if they would be deeper than [[MaxDepth]]. */
+  private def deeper[A](read: => Seq[A]): Seq[A] =
+    if (depth >= MaxDepth) Nil
+    else {
+      depth += 1
+      try read
+      finally depth -= 1
+    }
+
   // ---- Property shapes
 
   /** The value constraints of a shape: its range, `pattern`, bounds, `sh:in` and its boolean
@@ -531,7 +543,7 @@ private final class ShaclConversion(
     if (min ne null) e = e.copy(minimumValue = Some(bound(min.asInstanceOf[Literal])))
     val max = takeIf(node, Shacl.maxInclusive, read)(_.isInstanceOf[Literal])
     if (max ne null) e = e.copy(maximumValue = Some(bound(max.asInstanceOf[Literal])))
-    def members(component: Iri): Seq[AnonymousSlotExpression] = {
+    def members(component: Iri): Seq[AnonymousSlotExpression] = deeper {
       val list = takeIf(node, component, read)(n => graph.list(n, null).isDefined)
       if (list eq null) Nil else listOf(list, read).get.map(valueMember(_, slot, read))
     }
@@ -539,7 +551,7 @@ private final class ShaclConversion(
       anyOf = members(Shacl.or),
       exactlyOneOf = members(Shacl.xone),
       allOf = members(Shacl.and),
-      noneOf = take(node, Shacl.not, read).map(valueMember(_, slot, read)),
+      noneOf = deeper(take(node, Shacl.not, read).map(valueMember(_, slot, read))),
     )
     e
   }
@@ -883,7 +895,7 @@ private final class ShaclConversion(
             }
           case _ => paths.addOne("")
         }
-        def nested(component: Iri): Seq[AnonymousSlotExpression] = {
+        def nested(component: Iri): Seq[AnonymousSlotExpression] = deeper {
           val list = takeIf(m, component, read)(n => graph.list(n, null).isDefined)
           if (list eq null) Nil
           else
@@ -900,7 +912,7 @@ private final class ShaclConversion(
           anyOf = e.anyOf ++ nested(Shacl.or),
           exactlyOneOf = e.exactlyOneOf ++ nested(Shacl.xone),
           allOf = e.allOf ++ nested(Shacl.and),
-          noneOf = e.noneOf ++ take(m, Shacl.not, read).map(instanceMember(_, read)).map {
+          noneOf = e.noneOf ++ deeper(take(m, Shacl.not, read).map(instanceMember(_, read))).map {
             case Some((path, x)) =>
               paths.addOne(path)
               x
@@ -1314,6 +1326,11 @@ private final class ShaclConversion(
 private object ShaclConversion {
 
   private val linkmlNs = OwlImportNames.linkmlNs
+
+  /** Maximum nesting depth of `sh:or`, `sh:and`, `sh:xone` and `sh:not`. Deeper members are left
+    * unread.
+    */
+  private final val MaxDepth = 32
 
   private val anyClass = OwlImportNames.anyClass
 

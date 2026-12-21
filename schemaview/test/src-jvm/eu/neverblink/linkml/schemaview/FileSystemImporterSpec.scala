@@ -6,7 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
 
 import java.nio.charset.StandardCharsets.UTF_8
-import java.nio.file.{Files, Path}
+import java.nio.file.{Files, Path, Paths}
 import java.util.Comparator
 import scala.util.control.NonFatal
 
@@ -82,6 +82,22 @@ class FileSystemImporterSpec extends AnyWordSpec, Matchers, Inside {
         issue shouldBe a[SchemaImportError]
         SchemaIssues.description(issue.asInstanceOf[SchemaImportError].infer()) should
           include("missing.yaml")
+      }
+    }
+
+    "refuse an import that is not a regular file" in withDir { dir =>
+      Files.createDirectories(dir.resolve("folder.yaml"))
+      val imports = Seq("folder") ++
+        // Reading /dev/zero never ends
+        Option.when(Files.exists(Paths.get("/dev/zero"))) {
+          link(Files.createSymbolicLink(dir.resolve("zero.yaml"), Paths.get("/dev/zero")))
+          "zero"
+        }
+      for (i <- imports) {
+        val root = write(dir.resolve("b.yaml"), schema("b", i))
+        inside(SchemaView.loadSchemas(root.toString)) { case Left(issue: SchemaImportError) =>
+          issue.reason shouldBe "Not a regular file"
+        }
       }
     }
   }

@@ -48,6 +48,15 @@ class NodeParserSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyChecks {
         parsed.foreach(n => withoutPositions(n) shouldBe true)
       }
     }
+
+    "report collections nested too deep as an error" in {
+      def nested(n: Int) = "[" * n + "]" * n
+      NodeParser.parse(nested(NodeParser.MaxDepth), positions = false).isRight shouldBe true
+      for (n <- Seq(NodeParser.MaxDepth + 1, 100_000))
+        NodeParser.parse(nested(n), positions = true).left.map(_.msg) shouldBe
+          Left("Collections are nested deeper than 1000 levels")
+      NodeParser.parse("a: {b: " + nested(5000) + "}", positions = false).isLeft shouldBe true
+    }
   }
 
   "anythingCodec" should {
