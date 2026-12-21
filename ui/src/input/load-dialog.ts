@@ -1,9 +1,8 @@
 // The load dialog: a schema or an ontology from a link, from ohi.dev or the example.
 import type { Format as OhiFormat } from "@neverblink/ohi";
-import type { Importer } from "../catalog/types.js";
 import { scheduleGenerate } from "../generation.js";
 import { $, wireDialog } from "../lib/dom.js";
-import { activeStep, state } from "../state.js";
+import { activeImporter } from "../state.js";
 import { exampleInput, inputDoc } from "./documents.js";
 import { loadFromUrl } from "./download.js";
 import { hideOhiError, loadOhiPackage, openOhi, showOhiError } from "./ohi-search.js";
@@ -76,7 +75,7 @@ export async function loadOhiOrPrompt(value: string, format: OhiFormat): Promise
 
 /** The labels that name what the dialog loads: a schema, or the ontology an importer reads. */
 export function renderLoadLabels(): void {
-  const importer = state.direction === "toLinkml" ? (activeStep() as Importer) : null;
+  const importer = activeImporter();
   // Phrased without an article, so it reads right whatever an importer calls its input format.
   $("urlLabel").textContent = `${importer ? importer.inputLabel : "LinkML schema (YAML)"} to load`;
   // Every importer reads some kind of ontology, while the LinkML side reads a schema.

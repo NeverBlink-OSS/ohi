@@ -1,6 +1,6 @@
 // Conversion worker. Owns the LinkML API, the parsed `SchemaView` and all generator and importer
 // calls.
-import { importerById } from "../catalog/importers.js";
+import { forLoading, importerById, schemaText } from "../catalog/importers.js";
 import { targetById } from "../catalog/targets.js";
 import type { GeneratedDocument, LinkMLApi, LoadResult } from "../linkml";
 import { renderMarkdown } from "../lib/markdown.js";
@@ -32,9 +32,9 @@ apiPromise
     // A bundle that failed to load reports itself through the first generation request.
   });
 
-// Parse the schema once and reuse it across target/option changes; only re-parse when the input
-// text actually changes.
-let cachedSchema: { text: string; loaded: LoadResult } | null = null;
+// Parse or import the schema once, and reuse it until the input text, the importer or its options
+// change. `key` holds all three.
+let cachedSchema: { key: string; loaded: LoadResult } | null = null;
 
 // The last pages of the Docs target, with their HTML, so that going back to one shows it straight
 // away. Keyed by the page and the options, and emptied when the schema changes. Oldest first.
@@ -42,53 +42,58 @@ const pageCache = new Map<string, { markdown: string; html: string | null }>();
 const PAGE_CACHE_SIZE = 16;
 
 self.onmessage = async (e: MessageEvent<ConvertRequest>) => {
-  const { id, direction, input: schema, stepId, options, page = "index.md" } = e.data;
+  const { id, input, importer: importerCall, target: targetCall, page = "index.md" } = e.data;
   try {
     const api = await apiPromise;
-
-    if (direction === "toLinkml") {
-      const importer = importerById(stepId);
-      if (!importer) throw new Error(`Unknown importer: ${stepId}`);
-      const t0 = performance.now();
-      const result = importer.call(api, schema, options);
-      const genMs = Math.round(performance.now() - t0);
-      reply({ id, ok: true, direction, stepId, kind: "text", result, loadMs: null, genMs });
-      return;
-    }
+    const importer = importerCall && importerById(importerCall.id);
+    if (importerCall && !importer) throw new Error(`Unknown importer: ${importerCall.id}`);
+    const target = targetCall && targetById(targetCall.id);
+    if (targetCall && !target) throw new Error(`Unknown target: ${targetCall.id}`);
+    const targetId = target?.id ?? null;
 
     let loadMs: number | null = null;
-    if (!cachedSchema || cachedSchema.text !== schema) {
+    const loadOptions = importerCall && forLoading(importerCall.options);
+    const key = JSON.stringify([importer?.id ?? null, loadOptions, input]);
+    if (!cachedSchema || cachedSchema.key !== key) {
       // Drop the old parse before starting a new one - these are large, and holding both at once
       // is what pushes a big schema over the heap limit.
       cachedSchema = null;
       pageCache.clear();
       const t0 = performance.now();
       // The empty object is the import map (filename -> YAML). The UI has no extra imports.
-      const loaded = api.loadFromString(schema, {});
+      const loaded = importer ? importer.load(api, input, loadOptions!) : api.loadFromString(input, {});
       loadMs = Math.round(performance.now() - t0);
-      cachedSchema = { text: schema, loaded };
+      cachedSchema = { key, loaded };
     }
 
     const { view, report } = cachedSchema.loaded;
 
-    // Fatal problems mean there is no view to generate from, so every target shows the report.
-    if (!view) {
-      reply({ id, ok: true, direction, stepId, kind: "report", result: report, loadMs, genMs: 0, fatal: true });
+    if (!target) {
+      // The imported LinkML as text. Throws with the report if the import failed.
+      const t1 = performance.now();
+      const result = schemaText(cachedSchema.loaded, importerCall!.options);
+      const genMs = Math.round(performance.now() - t1);
+      reply({ id, ok: true, targetId, kind: "text", result, loadMs, genMs });
       return;
     }
 
-    const target = targetById(stepId);
-    if (!target) throw new Error(`Unknown target: ${stepId}`);
+    // Fatal problems mean there is no view to generate from, so every target shows the report.
+    if (!view) {
+      reply({ id, ok: true, targetId, kind: "report", result: report, loadMs, genMs: 0, fatal: true });
+      return;
+    }
+
+    const { options } = targetCall!;
 
     if (target.view === "page") {
-      const key = JSON.stringify([stepId, options, page]);
-      const cached = pageCache.get(key);
+      const pageKey = JSON.stringify([targetId, options, page]);
+      const cached = pageCache.get(pageKey);
       if (cached) {
         // Moved to the end, as the newest
-        pageCache.delete(key);
-        pageCache.set(key, cached);
+        pageCache.delete(pageKey);
+        pageCache.set(pageKey, cached);
         const result = cached.markdown;
-        reply({ id, ok: true, direction, stepId, kind: "page", result, loadMs, genMs: 0, page: { path: page, html: cached.html, cached: true } });
+        reply({ id, ok: true, targetId, kind: "page", result, loadMs, genMs: 0, page: { path: page, html: cached.html, cached: true } });
         return;
       }
       const t1 = performance.now();
@@ -97,10 +102,10 @@ self.onmessage = async (e: MessageEvent<ConvertRequest>) => {
       const t2 = performance.now();
       const html = markdown === undefined ? null : renderMarkdown(markdown);
       const htmlMs = Math.round(performance.now() - t2);
-      pageCache.set(key, { markdown: markdown ?? "", html });
+      pageCache.set(pageKey, { markdown: markdown ?? "", html });
       if (pageCache.size > PAGE_CACHE_SIZE) pageCache.delete(pageCache.keys().next().value!);
       const result = markdown ?? "";
-      reply({ id, ok: true, direction, stepId, kind: "page", result, loadMs, genMs, page: { path: page, html, cached: false }, htmlMs });
+      reply({ id, ok: true, targetId, kind: "page", result, loadMs, genMs, page: { path: page, html, cached: false }, htmlMs });
       return;
     }
 
@@ -119,7 +124,7 @@ self.onmessage = async (e: MessageEvent<ConvertRequest>) => {
       : typeof result === "object"
       ? "files"
       : "text";
-    reply({ id, ok: true, direction, stepId, kind, result, loadMs, genMs, warnings: generated?.warnings });
+    reply({ id, ok: true, targetId, kind, result, loadMs, genMs, warnings: generated?.warnings });
   } catch (err) {
     reply({ id, ok: false, error: err instanceof Error ? err.toString() : String(err) });
   }

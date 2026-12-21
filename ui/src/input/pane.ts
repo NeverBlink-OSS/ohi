@@ -1,9 +1,8 @@
 // The input pane: the editor with the document that the generator or importer reads.
-import type { Importer } from "../catalog/types.js";
 import { scheduleGenerate, setInputSource } from "../generation.js";
 import { createInput, setDoc, setInputLang } from "../lib/editor.js";
 import { $ } from "../lib/dom.js";
-import { activeStep, resetPages, state } from "../state.js";
+import { activeImporter, resetPages } from "../state.js";
 import { inputDoc, inputKey, storageKey } from "./documents.js";
 import { clearLinkParams, syncLinkParams } from "./links.js";
 
@@ -38,17 +37,15 @@ export function setInput(text: string): void {
   resetPages();
 }
 
-/** Which document the editor is showing, so that switching target within one direction does not
- * needlessly replace it. */
+/** The document the editor shows, so that picking another output does not reload it. */
 let shownInput = "";
 
-/** Note that the editor shows the document of the direction and step in `state`, as when it was
- * made with it. */
+/** Record that the editor shows the document of the current input. */
 export function markInputShown(): void {
   shownInput = inputKey();
 }
 
-/** Show the document of the direction and step in `state`, if it is not the one on screen. */
+/** Show the document of the current input, if the editor does not show it already. */
 export function swapInput(): void {
   const key = inputKey();
   if (key === shownInput) return;
@@ -59,7 +56,7 @@ export function swapInput(): void {
 
 /** The highlighting and the label of the pane, which follow the importer. */
 export function renderInputLabels(): void {
-  const importer = state.direction === "toLinkml" ? (activeStep() as Importer) : null;
+  const importer = activeImporter();
   setInputLang(inputView, importer?.inputLang ?? "yaml");
   $inputSub.textContent = importer ? importer.inputLabel : "LinkML YAML";
 }

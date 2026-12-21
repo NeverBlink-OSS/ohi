@@ -1,6 +1,6 @@
 // The address bar, which names what the input pane was loaded from, so that it is a link to what is
 // on screen: `?url=`, or `?ohi=` for a file on ohi.dev, plus the generator or importer showing it.
-import { importerById } from "../catalog/importers.js";
+import { IMPORTERS } from "../catalog/importers.js";
 import { targetById } from "../catalog/targets.js";
 import type { Importer, Target } from "../catalog/types.js";
 import { state } from "../state.js";
@@ -14,8 +14,8 @@ const OHI_PARAM = "ohi";
 const FORMAT_PARAM = "format";
 // Next to either, the importer whose input pane the link belongs to. Absent means the LinkML pane.
 const INPUT_PARAM = "input";
-// And the generator whose output the link shows. Absent in the other direction, where `input`
-// names the importer instead.
+// And the generator. Without it, the output is the imported LinkML, or with no importer, the
+// default generator.
 const TARGET_PARAM = "target";
 const LINK_PARAMS = [URL_PARAM, OHI_PARAM, FORMAT_PARAM, INPUT_PARAM, TARGET_PARAM];
 /** The `?url=` the page was opened with. Once a document is loaded, its own `link` is what counts -
@@ -32,13 +32,18 @@ export function incomingOhi(): { value: string; format: string | null } | null {
   return value === null ? null : { value, format: params.get(FORMAT_PARAM) };
 }
 
-/** The importer named next to the link the page was opened with, if this build has it. */
+/** The importer named in the page's address, if this build has it. */
 export function incomingImporter(): Importer | undefined {
   const id = new URL(location.href).searchParams.get(INPUT_PARAM);
-  return id === null ? undefined : importerById(id);
+  // Also in snake case: the docs once linked to the Neo4j importer as `neo4j_ontology`.
+  return id === null ? undefined : IMPORTERS.find((i) => i.id === id || snakeCase(i.id) === id);
 }
 
-/** The generator named next to it, if this build has it. */
+function snakeCase(id: string): string {
+  return id.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
+}
+
+/** The generator named in the page's address, if this build has it. */
 export function incomingTarget(): Target | undefined {
   const id = new URL(location.href).searchParams.get(TARGET_PARAM);
   return id === null ? undefined : targetById(id);
@@ -54,8 +59,8 @@ export function linkParams(doc: InputDoc): [string, string][] {
   } else {
     params.push([URL_PARAM, doc.link!]);
   }
-  if (state.direction === "toLinkml") params.push([INPUT_PARAM, state.importerId]);
-  else params.push([TARGET_PARAM, state.targetId]);
+  if (state.importerId !== null) params.push([INPUT_PARAM, state.importerId]);
+  if (state.targetId !== null) params.push([TARGET_PARAM, state.targetId]);
   return params;
 }
 

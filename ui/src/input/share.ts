@@ -3,7 +3,7 @@ import { optionDefault } from "../catalog/options.js";
 import type { OptionValues, Step } from "../catalog/types.js";
 import { scheduleGenerate } from "../generation.js";
 import { $, flashDone, wireDialog } from "../lib/dom.js";
-import { activeKey, activeStep, optionValues, state } from "../state.js";
+import { activeImporter, activeTarget, importerOptions, targetOptions } from "../state.js";
 import { inputDoc } from "./documents.js";
 import { linkParams, readable } from "./links.js";
 import { inputText } from "./pane.js";
@@ -34,12 +34,15 @@ export interface SharedState {
   s?: string;
   /** The link it came from instead, when the editor still holds exactly what that link serves. */
   u?: string;
-  /** Active generator id. Present exactly when the link was made in the "from LinkML" direction. */
+  /** The generator. Absent when the output is the schema that the importer made. */
   t?: string;
-  /** Active importer id. Present exactly when the link was made in the "to LinkML" direction. */
+  /** The importer. Absent when the input is a LinkML schema. */
   i?: string;
-  /** Only the options that differ from their default. */
+  /** The generator's options that differ from their default. In an older link with `i` and no `t`,
+   * these are the importer's options. */
   o?: OptionValues;
+  /** The importer's options that differ from their default. */
+  io?: OptionValues;
 }
 
 // deflate-raw rather than gzip: the same compression without the header and checksum. It runs at
@@ -79,10 +82,9 @@ async function unpack(encoded: string): Promise<string> {
   return text + decoder.decode();
 }
 
-function changedOptions(): OptionValues | undefined {
-  const values = optionValues[activeKey()]!;
+function changedOptions(step: Step, values: OptionValues): OptionValues | undefined {
   const changed = Object.fromEntries(
-    activeStep().options.filter((o) => values[o.key] !== optionDefault(o)).map((o) => [o.key, values[o.key]!]),
+    step.options.filter((o) => values[o.key] !== optionDefault(o)).map((o) => [o.key, values[o.key]!]),
   );
   return Object.keys(changed).length ? changed : undefined;
 }
@@ -102,7 +104,6 @@ export function knownOptions(step: Step, shared: OptionValues | undefined): Opti
 }
 
 function currentState(): SharedState {
-  const step = activeStep();
   const text = inputText();
   const doc = inputDoc();
   const shared: SharedState = { v: SHARE_VERSION };
@@ -110,10 +111,18 @@ function currentState(): SharedState {
   // only while the editor still holds exactly what it serves.
   if (doc.link !== null && text === doc.remote) shared.u = doc.link;
   else shared.s = text;
-  if (state.direction === "toLinkml") shared.i = step.id;
-  else shared.t = step.id;
-  const options = changedOptions();
-  if (options) shared.o = options;
+  const importer = activeImporter();
+  if (importer) {
+    shared.i = importer.id;
+    const options = changedOptions(importer, importerOptions(importer));
+    if (options) shared.io = options;
+  }
+  const target = activeTarget();
+  if (target) {
+    shared.t = target.id;
+    const options = changedOptions(target, targetOptions(target));
+    if (options) shared.o = options;
+  }
   return shared;
 }
 
@@ -126,7 +135,7 @@ async function shareUrl(): Promise<{ href: string; plain: boolean }> {
   // With nothing but a link and a step to pass on, the query parameters say the same thing in about
   // the same space and a recipient can see where it points, so there is no reason to bury it in an
   // opaque fragment.
-  if (shared.u !== undefined && shared.o === undefined) {
+  if (shared.u !== undefined && shared.o === undefined && shared.io === undefined) {
     for (const [k, v] of linkParams(inputDoc())) here.searchParams.set(k, v);
     return { href: readable(here), plain: true };
   }
