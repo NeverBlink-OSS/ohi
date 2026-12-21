@@ -1,9 +1,6 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./ohi/docs/src/assets/ohi-logo-dark.svg">
-  <img alt="ohi.dev" src="./ohi/docs/src/assets/ohi-logo.svg" width="400">
-</picture>
+<img alt="ohi.dev" src="./ohi/docs/src/assets/ohi-logo-panel.svg" width="400">
 
 <br>
 <br>
