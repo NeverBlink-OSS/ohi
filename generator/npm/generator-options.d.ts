@@ -3,11 +3,18 @@
 
 /** Options of the Markdown documentation generator. */
 export interface DocsGeneratorOptions {
+  /** The most elements of each kind that the index lists. A kind with more lists only the first ones, with a link to pages that list them all, such as `all/classes-1.md`, `all/classes-2.md` and on, each with `list_page_size` elements. Without it, the index lists every element. For large schemas, whose index would otherwise be megabytes. Has no effect with `single_file`. */
+  index_limit?: number;
   /**
    * How the pages link to each other. Has no effect with `single_file`.
    * @defaultValue "file"
    */
   link_style?: DocsLinkStyle;
+  /**
+   * How many elements each page of a full list has, see `index_limit`. Has no effect without `index_limit`.
+   * @defaultValue 1000
+   */
+  list_page_size?: number;
   /**
    * The language of the titles and descriptions in the output, for schemas with text in more than one language.
    * @defaultValue "en"
@@ -695,7 +702,7 @@ export type TypeScriptErrorHandling =
 
 /** The functions of the `generator` schema. */
 export interface GeneratorFunctions {
-  /** Generate Markdown documentation. The files are `index.md` plus a page for each class, slot, enum, type and function, such as `classes/<name>.md`, or only `docs.md` with `single_file`. With `only_file`, only that one file. */
+  /** Generate Markdown documentation. The files are `index.md` plus a page for each class, slot, enum, type and function, such as `classes/<name>.md`, or only `docs.md` with `single_file`. With `index_limit`, also the pages of the full lists, such as `all/classes-1.md`. With `only_file`, only that one file. */
   docs(params?: DocsGeneratorOptions): Files;
 
   /** Generate a Mermaid entity relationship diagram. Classes become entities, slots ranging over types and enums become their attributes, and slots ranging over classes become relationship lines. */

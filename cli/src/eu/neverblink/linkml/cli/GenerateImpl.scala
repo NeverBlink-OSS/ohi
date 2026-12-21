@@ -537,7 +537,8 @@ object Translation extends StreamGenerate[TranslationOptions] {
   "Generate Markdown documentation\n" +
     "If --to is a directory, the documentation is written as index.md plus one page per class, " +
     "slot, enum, type and function, in the classes/, slots/, enums/, types/ and functions/ " +
-    "folders. If --to is a .md file, or with no --to at all, it is written as a single document.",
+    "folders. With --index-limit, the full lists of large kinds of element are in all/. " +
+    "If --to is a .md file, or with no --to at all, it is written as a single document.",
 )
 @ArgsName("<input-file>")
 final case class DocsOptions(

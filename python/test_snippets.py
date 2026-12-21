@@ -37,7 +37,9 @@ class DocSnippetsTest(unittest.TestCase):
 
         with ohi_linkml.load_file("prov-o.linkml.yaml") as schema:
             files = schema.docs(
+                index_limit=100,
                 link_style="folder",
+                list_page_size=500,
                 page_title="front_matter",
                 single_file=True,
                 slot_layout="table",

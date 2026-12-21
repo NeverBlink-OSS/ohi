@@ -18,9 +18,10 @@ object LinkMlCGenerators {
 
   /** Generate Markdown documentation. The files are `index.md` plus a page for each class, slot,
     * enum, type and function, such as `classes/<name>.md`, or only `docs.md` with `single_file`.
-    * With `only_file`, only that one file. Returns JSON. Options: `link_style`,
-    * `metadata_language`, `only_file`, `page_title`, `pruning_mode`, `single_file`, `slot_layout`,
-    * `tree_root`.
+    * With `index_limit`, also the pages of the full lists, such as `all/classes-1.md`. With
+    * `only_file`, only that one file. Returns JSON. Options: `index_limit`, `link_style`,
+    * `list_page_size`, `metadata_language`, `only_file`, `page_title`, `pruning_mode`,
+    * `single_file`, `slot_layout`, `tree_root`.
     */
   @exported("linkml_docs")
   def docs(handle: CLongLong, options: CString, error: Ptr[CString]): CString =

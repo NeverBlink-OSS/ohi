@@ -10,9 +10,17 @@ import eu.neverblink.linkml.generator.options.*
 /** The command line options of [[DocsGeneratorOptions]]. */
 final case class DocsCliOptions(
     @HelpMessage(
+      "The most elements of each kind that the index lists. A kind with more lists only the first ones, with a link to pages that list them all, such as `all/classes-1.md`, `all/classes-2.md` and on, each with `list_page_size` elements. Without it, the index lists every element. For large schemas, whose index would otherwise be megabytes. Has no effect with `single_file`.",
+    )
+    indexLimit: Option[Int] = None,
+    @HelpMessage(
       "How the pages link to each other. Has no effect with `single_file`. `file`: Links to the Markdown files, like `../slots/name.md`. For GitHub, GitLab, Docusaurus, MkDocs and VitePress. `folder`: Links to folders, like `../../slots/name/`. For Astro, which serves each page as a folder. Default: file",
     )
     linkStyle: DocsLinkStyle = DocsLinkStyle.File,
+    @HelpMessage(
+      "How many elements each page of a full list has, see `index_limit`. Has no effect without `index_limit`. Default: 1000",
+    )
+    listPageSize: Int = 1000,
     @HelpMessage(
       "The language of the titles and descriptions in the output, for schemas with text in more than one language. Default: en",
     )
@@ -46,7 +54,9 @@ final case class DocsCliOptions(
   /** The same options, for the generator. */
   def toOptions: DocsGeneratorOptions =
     DocsGeneratorOptions(
+      indexLimit = indexLimit,
       linkStyle = linkStyle,
+      listPageSize = listPageSize,
       metadataLanguage = metadataLanguage,
       onlyFile = onlyFile,
       pageTitle = pageTitle,

@@ -11,7 +11,7 @@ import { LinkML } from "@neverblink/linkml";
   const { view, report } = LinkML.loadFromString(yaml, {});
   if (!view) throw new Error(JSON.stringify(report));
   const files = view.docs(
-    { link_style: "folder", page_title: "front_matter", single_file: true, slot_layout: "table" },
+    { index_limit: 100, link_style: "folder", list_page_size: 500, page_title: "front_matter", single_file: true, slot_layout: "table" },
   );
   if (!files) throw new Error("docs gave nothing");
 }

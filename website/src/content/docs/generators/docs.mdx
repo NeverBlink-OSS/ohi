@@ -32,6 +32,7 @@ docs/schema/
   types/<name>.md
   functions/<name>.md
   subsets/<name>.md
+  all/<kind>-<n>.md the full lists of a kind of element, with index_limit
 ```
 
 Before writing, it deletes the pages that an earlier run wrote in these folders, so that the
@@ -41,6 +42,14 @@ are kept.
 To get one document instead, with the pages as sections that link to each other with anchors, name a
 `.md` file in `--to`, or leave `--to` out to write to stdout. The other SDKs return the pages as a
 map from file name to content, which with `single_file` has only `docs.md`.
+
+The index of a large schema, such as an OBO ontology with tens of thousands of classes, can be
+megabytes of tables. With `index_limit`, such as `100`, the index lists only the first 100
+elements of each kind, followed by a link like `The first 100 of 25,015 classes. All classes`.
+The link leads to `all/classes-1.md`, the first page of the full list, which has a table of
+`list_page_size` elements (1,000 by default), links back to the index and to the pages before and
+after it, and a page number in its file name: `all/classes-2.md` and on. A kind with no more
+elements than the limit is listed in full on the index, and gets no list pages.
 
 To write only one page, name it in `only_file`, such as `classes/person.md`. For a large schema
 this is much faster than writing all the pages. With `--to` set to a folder, the other pages in it
@@ -88,7 +97,7 @@ In the table of permissible values, a value with an `alias` has it after the val
 with a `title` has it before its description.
 
 The **index page** has the schema's title, description, ID, version, metamodel version, license
-and tree root, then a table each of classes, slots, enums and types.
+and tree root, then a table each of classes, slots, enums and types, cut at `index_limit`.
 
 A **class page** has:
 

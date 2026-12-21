@@ -21,12 +21,19 @@ import scala.collection.mutable
   *   How pages that are files of their own link to each other
   * @param pageKinds
   *   The kinds of element that get pages. The others are named without a link.
+  * @param indexLimit
+  *   The most elements of each kind that the index lists. A kind with more is listed in full on
+  *   pages of its own, see [[listPagesOf]]. `None` for no limit.
+  * @param listPageSize
+  *   How many elements each page of a full list has
   */
 final class DocsSite private[docs] (
     pruning: Pruning,
     singleFile: Boolean,
     linkStyle: DocsLinkStyle,
-    pageKinds: Set[DocsSite.PageKind] = DocsSite.PageKind.values.toSet,
+    pageKinds: Set[DocsSite.PageKind] = DocsSite.PageKind.elementKinds.toSet,
+    val indexLimit: Option[Int] = None,
+    val listPageSize: Int = 1000,
 )(using
     sv: SchemaView,
 ) {
@@ -197,6 +204,48 @@ final class DocsSite private[docs] (
     elements.result()
   }
 
+  /** The documented elements of [[kind]], in the order of the index. None for [[PageKind.lists]].
+    */
+  def elementsOf(kind: PageKind): Seq[ElementView[?, ?]] = kind match {
+    case PageKind.classes => classes
+    case PageKind.slots => slots
+    case PageKind.enums => enums
+    case PageKind.types => types
+    case PageKind.functions => functions
+    case PageKind.subsets => subsets
+    case PageKind.lists => Nil
+  }
+
+  /** The pages that list all elements of [[kind]], [[listPageSize]] on each, in order. None when
+    * the index lists them all, as there are no more than [[indexLimit]] or there is no limit.
+    */
+  def listPagesOf(kind: PageKind): Seq[Page] = listPages.getOrElse(kind, Nil)
+
+  private lazy val listPages: Map[PageKind, Seq[Page]] =
+    if (singleFile) Map.empty
+    else
+      indexLimit.foldFast(Map.empty[PageKind, Seq[Page]]) { limit =>
+        PageKind.elementKinds.iterator.flatMap { kind =>
+          val count = if (pageKinds(kind)) elementsOf(kind).size else 0
+          if (count <= limit) None
+          else {
+            val pages = (count + listPageSize - 1) / listPageSize
+            Some((kind, (1 to pages).map(n => Page(PageKind.lists, s"${kind.dir}-$n"))))
+          }
+        }.toMap
+      }
+
+  /** The kind of element that the list page at [[path]] lists, and the number of the page, from 1,
+    * as in [[listPagesOf]].
+    */
+  def listAt(path: String): Option[(kind: PageKind, number: Int)] =
+    listsByPath.get(path)
+
+  private lazy val listsByPath: Map[String, (kind: PageKind, number: Int)] =
+    listPages.iterator.flatMap { (kind, pages) =>
+      pages.iterator.zipWithIndex.map((page, i) => (page.path, (kind = kind, number = i + 1)))
+    }.toMap
+
   /** The page about the documented element whose URI is [[uri]], in full. */
   private[generator] def pageAtUri(uri: String): Option[Page] = pagesByUri.get(uri)
 
@@ -242,6 +291,13 @@ final class DocsSite private[docs] (
         case _ => to.appendPath(out, folders)
       }
     }
+
+  /** Write the link from a page of a full list to the index, the target of a Markdown link. The
+    * pages of the full lists are all in one folder below the index.
+    */
+  def appendListIndexHref(out: CharSink): Unit =
+    if (linkStyle == DocsLinkStyle.Folder) out.append("../../")
+    else out.append("../index.md")
 
   /** The documented classes whose `is_a` is [[cv]]. */
   def childrenOf(cv: ClassView): Seq[ClassView] = children.get(cv.name).foldFast(Nil)(_.toList)
@@ -343,8 +399,8 @@ final class DocsSite private[docs] (
 
 object DocsSite {
 
-  /** The kinds of element that get a page, with the folder their pages go in, the label of their
-    * headings, and the start of their anchors.
+  /** The kinds of page other than the index, with the folder their pages go in, the label of their
+    * headings, and the start of their anchors. Each is about one element, except [[lists]].
     */
   enum PageKind(val dir: String, val label: String, val anchorPrefix: String):
     case classes extends PageKind("classes", "Class", "class-")
@@ -354,10 +410,21 @@ object DocsSite {
     case functions extends PageKind("functions", "Function", "function-")
     case subsets extends PageKind("subsets", "Subset", "subset-")
 
-  /** The page about one element.
+    /** A page of the full list of one kind of element, such as `all/classes-2.md`, when the index
+      * lists only the first ones. See [[DocsSite.listPagesOf]].
+      */
+    case lists extends PageKind("all", "List", "list-")
+
+  object PageKind {
+
+    /** The kinds of page that are each about one element, in the order of the index. */
+    val elementKinds: Seq[PageKind] = values.toSeq.filter(_ != lists)
+  }
+
+  /** A page other than the index: about one element, or of a full list.
     *
     * @param kind
-    *   What kind of element the page is about
+    *   What kind of element the page is about, or [[PageKind.lists]]
     * @param stem
     *   The file name without `.md`, unique within [[kind]]. It is in lower case, so it is unique
     *   even on file systems that ignore case

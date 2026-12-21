@@ -32,7 +32,9 @@ mod examples {
 
         let schema = load_file("prov-o.linkml.yaml", &Default::default())?;
         let files = schema.docs(&DocsGeneratorOptions {
+            index_limit: Some(100),
             link_style: DocsLinkStyle::Folder,
+            list_page_size: 500,
             page_title: DocsPageTitle::FrontMatter,
             single_file: true,
             slot_layout: DocsSlotLayout::Table,

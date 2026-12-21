@@ -7,8 +7,16 @@ import eu.neverblink.linkml.runtime.*
 
 /** Options of the Markdown documentation generator.
   *
+  * @param indexLimit
+  *   The most elements of each kind that the index lists. A kind with more lists only the first
+  *   ones, with a link to pages that list them all, such as `all/classes-1.md`, `all/classes-2.md`
+  *   and on, each with `list_page_size` elements. Without it, the index lists every element. For
+  *   large schemas, whose index would otherwise be megabytes. Has no effect with `single_file`.
   * @param linkStyle
   *   How the pages link to each other. Has no effect with `single_file`.
+  * @param listPageSize
+  *   How many elements each page of a full list has, see `index_limit`. Has no effect without
+  *   `index_limit`.
   * @param metadataLanguage
   *   The language of the titles and descriptions in the output, for schemas with text in more than
   *   one language.
@@ -32,9 +40,14 @@ import eu.neverblink.linkml.runtime.*
   *   From schema: https://linkml.ohi.dev/model/converter/generator/docs
   */
 final case class DocsGeneratorOptions(
+    @named("index_limit")
+    indexLimit: Option[Int] = None,
     @named("link_style")
     @serializeDefault
     linkStyle: DocsLinkStyle = DocsLinkStyle.File,
+    @named("list_page_size")
+    @serializeDefault
+    listPageSize: Int = 1000,
     @named("metadata_language")
     @serializeDefault
     metadataLanguage: String = "en",

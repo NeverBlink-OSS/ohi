@@ -45,7 +45,7 @@ static void docs(void) {
         linkml_load_file("prov-o.linkml.yaml", NULL, &report, &error);
     char *files = linkml_docs(
         schema,
-        "{\"link_style\": \"folder\", \"page_title\": \"front_matter\", \"single_file\": true, \"slot_layout\": \"table\"}",
+        "{\"index_limit\": 100, \"link_style\": \"folder\", \"list_page_size\": 500, \"page_title\": \"front_matter\", \"single_file\": true, \"slot_layout\": \"table\"}",
         &error
     );
     check("docs", files, error);

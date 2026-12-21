@@ -30,7 +30,7 @@ class DocSnippetsSpec extends AnyWordSpec {
   "the docs examples" should {
     "run on the command line" in {
       ohiLinkml(
-        "to docs --link-style folder --page-title front_matter --single-file --slot-layout table --to prov-o.md prov-o.linkml.yaml",
+        "to docs --index-limit 100 --link-style folder --list-page-size 500 --page-title front_matter --single-file --slot-layout table --to prov-o.md prov-o.linkml.yaml",
       )
     }
     "run in Scala" in {
@@ -42,7 +42,9 @@ class DocSnippetsSpec extends AnyWordSpec {
       given SchemaView = SchemaIssues.orThrow(loaded)
       val files = DocsGenerator().generateFiles(
         DocsGeneratorOptions(
+          indexLimit = Some(100),
           linkStyle = DocsLinkStyle.Folder,
+          listPageSize = 500,
           pageTitle = DocsPageTitle.FrontMatter,
           singleFile = true,
           slotLayout = DocsSlotLayout.Table,

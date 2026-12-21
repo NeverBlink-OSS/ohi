@@ -322,9 +322,11 @@ pub mod slots {
     pub type generate_emit_prefixes = bool;
     pub type handwritten_lib = bool;
     pub type imports = Vec<ImportMapping>;
+    pub type index_limit = i64;
     pub type input_format = RdfFormat;
     pub type kind = String;
     pub type link_style = DocsLinkStyle;
+    pub type list_page_size = i64;
     pub type metadata = Vec<MetadataSources>;
     pub type metadata_profile = OwlMetadataProfile;
     pub type metaslot = String;
@@ -856,9 +858,16 @@ impl serde_utils::InlinedPair for DatatypeMapping {
 #[derive(Debug, Clone, PartialEq)]
 #[derive(Serialize, Deserialize)]
 pub struct DocsGeneratorOptions {
+    /// The most elements of each kind that the index lists. A kind with more lists only the first ones, with a link to pages that list them all, such as `all/classes-1.md`, `all/classes-2.md` and on, each with `list_page_size` elements. Without it, the index lists every element. For large schemas, whose index would otherwise be megabytes. Has no effect with `single_file`.
+    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub index_limit: Option<i64>,
     /// How the pages link to each other. Has no effect with `single_file`.
     #[serde(default = "DocsGeneratorOptions::default_link_style")]
     pub link_style: DocsLinkStyle,
+    /// How many elements each page of a full list has, see `index_limit`. Has no effect without `index_limit`.
+    #[serde(default = "DocsGeneratorOptions::default_list_page_size")]
+    pub list_page_size: i64,
     /// The language of the titles and descriptions in the output, for schemas with text in more than one language.
     #[serde(default = "DocsGeneratorOptions::default_metadata_language")]
     pub metadata_language: String,
@@ -886,14 +895,18 @@ pub struct DocsGeneratorOptions {
 
 impl DocsGeneratorOptions {
     /// A `DocsGeneratorOptions` with the given required fields, and the optional ones set to `None`.
-    pub fn new(link_style: DocsLinkStyle, metadata_language: String, page_title: DocsPageTitle, pruning_mode: PruningMode, single_file: bool, slot_layout: DocsSlotLayout) -> Self {
-        DocsGeneratorOptions { link_style, metadata_language, only_file: None, page_title, pruning_mode, single_file, slot_layout, tree_root: None }
+    pub fn new(link_style: DocsLinkStyle, list_page_size: i64, metadata_language: String, page_title: DocsPageTitle, pruning_mode: PruningMode, single_file: bool, slot_layout: DocsSlotLayout) -> Self {
+        DocsGeneratorOptions { index_limit: None, link_style, list_page_size, metadata_language, only_file: None, page_title, pruning_mode, single_file, slot_layout, tree_root: None }
     }
 }
 
 impl DocsGeneratorOptions {
     fn default_link_style() -> DocsLinkStyle {
         DocsLinkStyle::File
+    }
+
+    fn default_list_page_size() -> i64 {
+        1000
     }
 
     fn default_metadata_language() -> String {
@@ -920,7 +933,9 @@ impl DocsGeneratorOptions {
 impl Default for DocsGeneratorOptions {
     fn default() -> Self {
         DocsGeneratorOptions {
+            index_limit: None,
             link_style: DocsLinkStyle::File,
+            list_page_size: 1000,
             metadata_language: "en".to_owned(),
             only_file: None,
             page_title: DocsPageTitle::Heading,

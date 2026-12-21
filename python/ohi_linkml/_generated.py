@@ -69,7 +69,9 @@ class Generators:
     def docs(
         self,
         *,
+        index_limit: int | None = None,
         link_style: Literal["file", "folder"] = "file",
+        list_page_size: int = 1000,
         metadata_language: str = "en",
         only_file: str | None = None,
         page_title: Literal["heading", "front_matter"] = "heading",
@@ -80,9 +82,17 @@ class Generators:
     ) -> dict[str, str]:
         """Generate Markdown documentation. The files are `index.md` plus a page for each class,
         slot, enum, type and function, such as `classes/<name>.md`, or only `docs.md` with
-        `single_file`. With `only_file`, only that one file.
+        `single_file`. With `index_limit`, also the pages of the full lists, such as
+        `all/classes-1.md`. With `only_file`, only that one file.
 
+        :param index_limit: The most elements of each kind that the index lists. A kind with
+            more lists only the first ones, with a link to pages that list them all, such as
+            `all/classes-1.md`, `all/classes-2.md` and on, each with `list_page_size` elements.
+            Without it, the index lists every element. For large schemas, whose index would
+            otherwise be megabytes. Has no effect with `single_file`.
         :param link_style: How the pages link to each other. Has no effect with `single_file`.
+        :param list_page_size: How many elements each page of a full list has, see
+            `index_limit`. Has no effect without `index_limit`.
         :param metadata_language: The language of the titles and descriptions in the output, for
             schemas with text in more than one language.
         :param only_file: Write only the file with this path, such as `index.md` or
@@ -99,7 +109,9 @@ class Generators:
         """
         return self._json(
             "linkml_docs",
+            index_limit=index_limit,
             link_style=link_style,
+            list_page_size=list_page_size,
             metadata_language=metadata_language,
             only_file=only_file,
             page_title=page_title,

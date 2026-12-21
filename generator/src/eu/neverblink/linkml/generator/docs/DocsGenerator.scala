@@ -47,7 +47,9 @@ import scala.util.matching.Regex
   *     to each other with anchors.
   *
   * With [[DocsGeneratorOptions.onlyFile]], [[generateFiles]] writes only that one file, which for a
-  * large schema is much faster than writing all of them.
+  * large schema is much faster than writing all of them. With [[DocsGeneratorOptions.indexLimit]],
+  * the index lists only the first elements of each kind, and pages such as `all/classes-1.md` list
+  * them all.
   *
   * Descriptions are Markdown and are copied to the pages as they are.
   *
@@ -97,10 +99,11 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
   protected def elementTopSections(md: Markdown, el: ElementView[?, ?], site: DocsSite): Unit =
     ()
 
-  /** The documentation as `index.md` plus one file for each documented element, as pairs of file
-    * path and content. Paths are relative to the output folder and use `/`. With
-    * [[DocsGeneratorOptions.singleFile]], it is only `docs.md`, with what [[serialize]] gives. With
-    * [[DocsGeneratorOptions.onlyFile]], it is only that file, or nothing if there is no such file.
+  /** The documentation as `index.md` plus one file for each documented element, and the pages of
+    * the full lists with [[DocsGeneratorOptions.indexLimit]], as pairs of file path and content.
+    * Paths are relative to the output folder and use `/`. With [[DocsGeneratorOptions.singleFile]],
+    * it is only `docs.md`, with what [[serialize]] gives. With [[DocsGeneratorOptions.onlyFile]],
+    * it is only that file, or nothing if there is no such file.
     *
     * @param options
     *   What to document. See [[DocsGeneratorOptions]].
@@ -132,23 +135,42 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
     val (site, writer) =
       if ((last ne null) && last._1 == key) (last._2, last._3)
       else {
-        val site = new DocsSite(key.pruning, singleFile = false, key.linkStyle)
+        val site = pageSite(key)
         val writer = PageWriter(site, key)
         prepared = (key, site, writer)
         (site, writer)
       }
     if (path == "index.md") Seq((path = path, content = writer.indexPage))
     else
-      site.elementAt(path).foldFast(Nil) { el =>
-        Seq((path = path, content = writer.elementPage(el, site.pageOf(el).get)))
+      site.elementAt(path) match {
+        case Some(el) => Seq((path = path, content = writer.elementPage(el, site.pageOf(el).get)))
+        case _ =>
+          site.listAt(path).foldFast(Nil) { list =>
+            Seq((path = path, content = writer.listPage(list.kind, list.number)))
+          }
       }
   }
 
+  /** The site of the pages that are files of their own. */
+  private def pageSite(options: DocsGeneratorOptions): DocsSite =
+    new DocsSite(
+      options.pruning,
+      singleFile = false,
+      options.linkStyle,
+      indexLimit = options.indexLimit,
+      listPageSize = options.listPageSize,
+    )
+
   private def pageFiles(options: DocsGeneratorOptions): Seq[(path: String, content: String)] = {
-    val site = new DocsSite(options.pruning, singleFile = false, options.linkStyle)
+    val site = pageSite(options)
     val writer = PageWriter(site, options)
     val files = Seq.newBuilder[(path: String, content: String)]
     files.addOne((path = "index.md", content = writer.indexPage))
+    DocsSite.PageKind.elementKinds.foreach { kind =>
+      site.listPagesOf(kind).iterator.zipWithIndex.foreach { (page, i) =>
+        files.addOne((path = page.path, content = writer.listPage(kind, i + 1)))
+      }
+    }
     def addPages(elements: Seq[ElementView[?, ?]]): Unit =
       elements.foreach { el =>
         val page = site.pageOf(el).get
@@ -250,6 +272,74 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
     def elementPage(el: ElementView[?, ?], page: Page): String =
       render(elementTitle(el, page))(element(_, el, page))
 
+    /** Page [[number]], from 1, of the full list of the elements of [[kind]], as a file of its own.
+      */
+    def listPage(kind: DocsSite.PageKind, number: Int): String = {
+      val (title, column, suffix) = tableOf(kind)
+      render(title)(list(_, kind, number, title, column, suffix))
+    }
+
+    /** Page [[number]] of the full list of [[kind]]: where it is in the list, links to the index
+      * and the pages around it, and a table of its elements.
+      */
+    private def list(
+        md: Markdown,
+        kind: DocsSite.PageKind,
+        number: Int,
+        title: String,
+        column: String,
+        suffix: ElementView[?, ?] => String,
+    ): Unit = {
+      val pages = site.listPagesOf(kind)
+      val page = pages(number - 1)
+      val elements = site.elementsOf(kind)
+      val first = (number - 1) * site.listPageSize
+      val shown = elements.slice(first, first + site.listPageSize)
+      if (!frontMatter) md.heading(1, title)
+      md.append(groupedNumber(first + 1))
+      md.append(" to ")
+      md.append(groupedNumber(first + shown.size))
+      md.append(" of ")
+      md.append(groupedNumber(elements.size))
+      md.append(". [Index](")
+      site.appendListIndexHref(md)
+      md.append(')')
+      if (number > 1) {
+        md.append(" · ")
+        pageLink(md, "Previous", Some(page), pages(number - 2))
+      }
+      if (number < pages.size) {
+        md.append(" · ")
+        pageLink(md, "Next", Some(page), pages(number))
+      }
+      md.endBlock()
+      elementRows(md, column, shown, Some(page))(suffix)
+    }
+
+    /** The heading, the name of the first column and the suffix of each name of the table of
+      * [[kind]] in the index.
+      */
+    private def tableOf(
+        kind: DocsSite.PageKind,
+    ): (title: String, column: String, suffix: ElementView[?, ?] => String) = kind match {
+      case DocsSite.PageKind.classes =>
+        (
+          title = "Classes",
+          column = "Class",
+          suffix = {
+            case cv: ClassView => classSuffix(cv)
+            case _ => ""
+          },
+        )
+      case DocsSite.PageKind.slots => (title = "Slots", column = "Slot", suffix = _ => "")
+      case DocsSite.PageKind.enums => (title = "Enums", column = "Enum", suffix = _ => "")
+      case DocsSite.PageKind.types => (title = "Types", column = "Type", suffix = _ => "")
+      case DocsSite.PageKind.functions =>
+        (title = "Functions", column = "Function", suffix = _ => "")
+      case DocsSite.PageKind.subsets => (title = "Subsets", column = "Subset", suffix = _ => "")
+      case DocsSite.PageKind.lists => (title = "Lists", column = "List", suffix = _ => "")
+    }
+
     /** One page as a string: the front matter, if there is one, then the generated header, unless
       * the page is a concept, then what [[write]] writes.
       */
@@ -318,12 +408,7 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
         elementList(md, "Enums", site.enums)
         prefixTable(md)
       } else {
-        elementTable(md, "Classes", "Class", site.classes)(classSuffix)
-        elementTable(md, "Slots", "Slot", site.slots)(_ => "")
-        elementTable(md, "Enums", "Enum", site.enums)(_ => "")
-        elementTable(md, "Types", "Type", site.types)(_ => "")
-        elementTable(md, "Functions", "Function", site.functions)(_ => "")
-        elementTable(md, "Subsets", "Subset", site.subsets)(_ => "")
+        DocsSite.PageKind.elementKinds.foreach(indexTable(md, _))
         indexSections(md, site)
       }
     }
@@ -331,27 +416,64 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
     private def classSuffix(cv: ClassView): String =
       if (cv.cls.`abstract`) " (abstract)" else if (cv.cls.mixin) " (mixin)" else ""
 
+    /** The table of the elements of [[kind]] in the index, with their descriptions, under its own
+      * heading. When the elements have pages of a full list, only the first [[DocsSite.indexLimit]]
+      * of them, and a link to the first of those pages.
+      */
+    private def indexTable(md: Markdown, kind: DocsSite.PageKind): Unit = {
+      val elements = site.elementsOf(kind)
+      if (elements.nonEmpty) {
+        val (title, column, suffix) = tableOf(kind)
+        val lists = site.listPagesOf(kind)
+        md.heading(2, title)
+        if (lists.isEmpty) elementRows(md, column, elements, None)(suffix)
+        else {
+          val limit = site.indexLimit.get
+          elementRows(md, column, elements.take(limit), None)(suffix)
+          md.append("The first ")
+          md.append(groupedNumber(limit))
+          md.append(" of ")
+          md.append(groupedNumber(elements.size))
+          md.append(' ')
+          md.append(title.toLowerCase(java.util.Locale.ROOT))
+          md.append(". ")
+          pageLink(md, s"All ${title.toLowerCase(java.util.Locale.ROOT)}", None, lists.head)
+          md.endBlock()
+        }
+      }
+    }
+
     /** A table of [[elements]] with their descriptions, under its own heading. */
     private def elementTable[V <: ElementView[?, ?]](
         md: Markdown,
         title: String,
         column: String,
         elements: Seq[V],
-        from: Option[Page] = None,
+        from: Option[Page],
     )(suffix: V => String): Unit =
       if (elements.nonEmpty) {
         md.heading(2, title)
-        md.tableHeader(column, "Description")
-        elements.foreach { el =>
-          md.startRow()
-          link(md, el, from)
-          md.append(suffix(el))
-          md.nextCell()
-          summary(md, meta(el), from)
-          md.endRow()
-        }
-        md.endList()
+        elementRows(md, column, elements, from)(suffix)
       }
+
+    /** A table of [[elements]] with their descriptions, on the page [[from]]. */
+    private def elementRows[V <: ElementView[?, ?]](
+        md: Markdown,
+        column: String,
+        elements: Seq[V],
+        from: Option[Page],
+    )(suffix: V => String): Unit = {
+      md.tableHeader(column, "Description")
+      elements.foreach { el =>
+        md.startRow()
+        link(md, el, from)
+        md.append(suffix(el))
+        md.nextCell()
+        summary(md, meta(el), from)
+        md.endRow()
+      }
+      md.endList()
+    }
 
     /** A table of the prefixes of the CURIEs on the pages written so far, and on this one. */
     private def prefixTable(md: Markdown): Unit =
@@ -1550,6 +1672,18 @@ object DocsGenerator {
   }
 
   /** A list item with a bold label and [[n]]. */
+  /** [[n]] in decimal digits, with a comma between each group of three, such as `25,015`. */
+  private[docs] def groupedNumber(n: Int): String = {
+    val digits = math.abs(n.toLong).toString
+    val out = new StringBuilder
+    if (n < 0) out.append('-')
+    digits.iterator.zipWithIndex.foreach { (c, i) =>
+      if (i > 0 && (digits.length - i) % 3 == 0) out.append(',')
+      out.append(c)
+    }
+    out.result()
+  }
+
   private def numberItem(md: Markdown, label: String, n: Int): Unit = {
     md.startItem(label)
     md.number(n)

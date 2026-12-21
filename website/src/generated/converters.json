@@ -5,46 +5,59 @@
       "kind": "generator",
       "page": "generators/docs",
       "playground": "https://linkml.ohi.dev/playground/?ohi=w3c/prov-o@2013&target=docs",
-      "description": "Generate Markdown documentation. The files are `index.md` plus a page for each class, slot, enum, type and function, such as `classes/<name>.md`, or only `docs.md` with `single_file`. With `only_file`, only that one file.",
+      "description": "Generate Markdown documentation. The files are `index.md` plus a page for each class, slot, enum, type and function, such as `classes/<name>.md`, or only `docs.md` with `single_file`. With `index_limit`, also the pages of the full lists, such as `all/classes-1.md`. With `only_file`, only that one file.",
       "snippets": [
         {
           "sdk": "Cli",
           "label": "CLI",
           "lang": "shell",
-          "code": "ohi get w3c/prov-o\nohi linkml to docs --link-style folder --page-title front_matter --single-file --slot-layout table \\\n  --to prov-o.md prov-o.linkml.yaml"
+          "code": "ohi get w3c/prov-o\nohi linkml to docs --index-limit 100 --link-style folder --list-page-size 500 --page-title front_matter --single-file --slot-layout table \\\n  --to prov-o.md prov-o.linkml.yaml"
         },
         {
           "sdk": "Python",
           "label": "Python",
           "lang": "python",
-          "code": "import ohi_linkml\n\nwith ohi_linkml.load_file(\"prov-o.linkml.yaml\") as schema:\n    files = schema.docs(\n        link_style=\"folder\",\n        page_title=\"front_matter\",\n        single_file=True,\n        slot_layout=\"table\",\n    )"
+          "code": "import ohi_linkml\n\nwith ohi_linkml.load_file(\"prov-o.linkml.yaml\") as schema:\n    files = schema.docs(\n        index_limit=100,\n        link_style=\"folder\",\n        list_page_size=500,\n        page_title=\"front_matter\",\n        single_file=True,\n        slot_layout=\"table\",\n    )"
         },
         {
           "sdk": "JavaScript",
           "label": "JavaScript",
           "lang": "js",
-          "code": "import { readFileSync } from \"node:fs\";\nimport { LinkML } from \"@neverblink/linkml\";\n\nconst yaml = readFileSync(\"prov-o.linkml.yaml\", \"utf8\");\nconst { view, report } = LinkML.loadFromString(yaml, {});\nif (!view) throw new Error(JSON.stringify(report));\nconst files = view.docs(\n  { link_style: \"folder\", page_title: \"front_matter\", single_file: true, slot_layout: \"table\" },\n);"
+          "code": "import { readFileSync } from \"node:fs\";\nimport { LinkML } from \"@neverblink/linkml\";\n\nconst yaml = readFileSync(\"prov-o.linkml.yaml\", \"utf8\");\nconst { view, report } = LinkML.loadFromString(yaml, {});\nif (!view) throw new Error(JSON.stringify(report));\nconst files = view.docs(\n  { index_limit: 100, link_style: \"folder\", list_page_size: 500, page_title: \"front_matter\", single_file: true, slot_layout: \"table\" },\n);"
         },
         {
           "sdk": "Rust",
           "label": "Rust",
           "lang": "rust",
-          "code": "use ohi_linkml::{\n    load_file, DocsGeneratorOptions, DocsLinkStyle, DocsPageTitle, DocsSlotLayout,\n};\n\nlet schema = load_file(\"prov-o.linkml.yaml\", &Default::default())?;\nlet files = schema.docs(&DocsGeneratorOptions {\n    link_style: DocsLinkStyle::Folder,\n    page_title: DocsPageTitle::FrontMatter,\n    single_file: true,\n    slot_layout: DocsSlotLayout::Table,\n    ..Default::default()\n})?;"
+          "code": "use ohi_linkml::{\n    load_file, DocsGeneratorOptions, DocsLinkStyle, DocsPageTitle, DocsSlotLayout,\n};\n\nlet schema = load_file(\"prov-o.linkml.yaml\", &Default::default())?;\nlet files = schema.docs(&DocsGeneratorOptions {\n    index_limit: Some(100),\n    link_style: DocsLinkStyle::Folder,\n    list_page_size: 500,\n    page_title: DocsPageTitle::FrontMatter,\n    single_file: true,\n    slot_layout: DocsSlotLayout::Table,\n    ..Default::default()\n})?;"
         },
         {
           "sdk": "C",
           "label": "C",
           "lang": "c",
-          "code": "#include <stddef.h>\n#include \"ohi_linkml.h\"\n\nchar *report = NULL, *error = NULL;\nlong long schema =\n    linkml_load_file(\"prov-o.linkml.yaml\", NULL, &report, &error);\nchar *files = linkml_docs(\n    schema,\n    \"{\\\"link_style\\\": \\\"folder\\\", \\\"page_title\\\": \\\"front_matter\\\", \\\"single_file\\\": true, \\\"slot_layout\\\": \\\"table\\\"}\",\n    &error\n);\nlinkml_free(files);\nlinkml_free(report);\nlinkml_free(error);\nlinkml_close(schema);"
+          "code": "#include <stddef.h>\n#include \"ohi_linkml.h\"\n\nchar *report = NULL, *error = NULL;\nlong long schema =\n    linkml_load_file(\"prov-o.linkml.yaml\", NULL, &report, &error);\nchar *files = linkml_docs(\n    schema,\n    \"{\\\"index_limit\\\": 100, \\\"link_style\\\": \\\"folder\\\", \\\"list_page_size\\\": 500, \\\"page_title\\\": \\\"front_matter\\\", \\\"single_file\\\": true, \\\"slot_layout\\\": \\\"table\\\"}\",\n    &error\n);\nlinkml_free(files);\nlinkml_free(report);\nlinkml_free(error);\nlinkml_close(schema);"
         },
         {
           "sdk": "Scala",
           "label": "Scala",
           "lang": "scala",
-          "code": "import eu.neverblink.linkml.generator.options.*\nimport eu.neverblink.linkml.generator.docs.DocsGenerator\nimport eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}\n\nval loaded = SchemaView.loadSchemaViewFromUri(\"prov-o.linkml.yaml\")\ngiven SchemaView = SchemaIssues.orThrow(loaded)\nval files = DocsGenerator().generateFiles(\n  DocsGeneratorOptions(linkStyle = DocsLinkStyle.Folder, pageTitle = DocsPageTitle.FrontMatter, singleFile = true, slotLayout = DocsSlotLayout.Table),\n)"
+          "code": "import eu.neverblink.linkml.generator.options.*\nimport eu.neverblink.linkml.generator.docs.DocsGenerator\nimport eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}\n\nval loaded = SchemaView.loadSchemaViewFromUri(\"prov-o.linkml.yaml\")\ngiven SchemaView = SchemaIssues.orThrow(loaded)\nval files = DocsGenerator().generateFiles(\n  DocsGeneratorOptions(indexLimit = Some(100), linkStyle = DocsLinkStyle.Folder, listPageSize = 500, pageTitle = DocsPageTitle.FrontMatter, singleFile = true, slotLayout = DocsSlotLayout.Table),\n)"
         }
       ],
       "options": [
+        {
+          "name": "index_limit",
+          "type": {
+            "kind": "type",
+            "name": "integer",
+            "collection": null
+          },
+          "required": false,
+          "default": null,
+          "description": "The most elements of each kind that the index lists. A kind with more lists only the first ones, with a link to pages that list them all, such as `all/classes-1.md`, `all/classes-2.md` and on, each with `list_page_size` elements. Without it, the index lists every element. For large schemas, whose index would otherwise be megabytes. Has no effect with `single_file`.",
+          "cli": "--index-limit",
+          "scala": "indexLimit"
+        },
         {
           "name": "link_style",
           "type": {
@@ -57,6 +70,19 @@
           "description": "How the pages link to each other. Has no effect with `single_file`.",
           "cli": "--link-style",
           "scala": "linkStyle"
+        },
+        {
+          "name": "list_page_size",
+          "type": {
+            "kind": "type",
+            "name": "integer",
+            "collection": null
+          },
+          "required": false,
+          "default": "1000",
+          "description": "How many elements each page of a full list has, see `index_limit`. Has no effect without `index_limit`.",
+          "cli": "--list-page-size",
+          "scala": "listPageSize"
         },
         {
           "name": "metadata_language",
