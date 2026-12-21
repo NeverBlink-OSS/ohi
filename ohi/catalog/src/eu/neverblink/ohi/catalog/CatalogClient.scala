@@ -4,12 +4,15 @@ import eu.neverblink.linkml.runtime.{LinkmlAny, Uri}
 import eu.neverblink.linkml.yaml.{LinkmlYamlCodec, NodeJson}
 import eu.neverblink.ohi.model.{ModelJson, PublicationJson}
 import eu.neverblink.ohi.model.generated.*
-import java.io.{EOFException, IOException, InputStream}
-import java.net.{HttpURLConnection, SocketTimeoutException, URI, URISyntaxException, URLEncoder}
+import java.net.{URI, URISyntaxException, URLEncoder}
+import java.net.http.{HttpClient, HttpRequest, HttpResponse, HttpTimeoutException}
 import java.nio.ByteBuffer
 import java.nio.charset.{CharacterCodingException, StandardCharsets}
+import java.time.Duration
+import java.util.concurrent.{ExecutionException, TimeUnit, TimeoutException}
+import java.util.concurrent.atomic.AtomicInteger
 import org.virtuslab.yaml.Node
-import scala.util.{Try, Using}
+import scala.util.Try
 
 /** Synchronous HTTP(S) operations. Omitting both search settings selects ohi.dev. */
 final class CatalogClient(config: CatalogConfig = CatalogConfig()) {
@@ -45,6 +48,9 @@ final class CatalogClient(config: CatalogConfig = CatalogConfig()) {
     s"$base/search/collections/packages_latest_revision/documents/search"
   private val domainsUrl = s"$base/files/domains_v1.json"
   private val timeoutMs = settings.timeoutMs.get
+  private val http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1)
+    .followRedirects(HttpClient.Redirect.NEVER)
+    .connectTimeout(Duration.ofMillis(timeoutMs.toLong)).build()
 
   def search(request: SearchRequest): SearchResult =
     searchAt(if (request.allReleases) searchUrl else latestUrl, request)
@@ -217,88 +223,95 @@ final class CatalogClient(config: CatalogConfig = CatalogConfig()) {
   private def utf8(bytes: Array[Byte]): String =
     StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString
 
+  /** Fetches `target` with one deadline for the whole response, and no redirects. */
   private def retrieve(
       target: String,
       operation: CatalogOperation,
       errorUrl: String,
   ): Array[Byte] = {
     val uri = input(operation, Some(errorUrl))(transportUri(target))
-    var status = Option.empty[Int]
-    var connection = Option.empty[HttpURLConnection]
-    try {
-      val http = uri.toURL.openConnection().asInstanceOf[HttpURLConnection]
-      connection = Some(http)
-      http.setInstanceFollowRedirects(false)
-      http.setConnectTimeout(timeoutMs)
-      http.setReadTimeout(timeoutMs)
-      http.setRequestProperty("Accept-Encoding", "identity")
-      val responseCode = http.getResponseCode
-      if (responseCode < 0) throw IOException("server returned no valid HTTP status")
-      status = Some(responseCode)
-      if (status.get != 200) {
-        // Once received, an HTTP failure takes precedence over an unreadable error body.
-        val response = try {
-          val stream = if (status.get >= 400) http.getErrorStream else http.getInputStream
-          Option(stream).flatMap(value =>
-            CatalogClient.responseObject(utf8(Using.resource(value)(readBody(http, _)))),
-          )
-        } catch {
-          case _: IOException => None
-        }
-        throw new CatalogException(
-          CatalogError(
-            code = CatalogErrorCode.HttpError,
-            message = s"HTTP ${status.get} for $errorUrl",
-            operation = operation,
-            targetUrl = Some(errorUrl),
-            status = status,
-            responseJson = response,
-          ),
-        )
-      }
-      Using.resource(http.getInputStream) { stream =>
-        val coding = Option(http.getContentEncoding)
-        if (coding.exists(value => !value.equalsIgnoreCase("identity"))) {
+    val request = HttpRequest.newBuilder(uri).header("Accept-Encoding", "identity").GET().build()
+    val status = AtomicInteger()
+    val future = http.sendAsync(
+      request,
+      info => {
+        status.set(info.statusCode())
+        HttpResponse.BodyHandlers.ofByteArray().apply(info)
+      },
+    )
+    def known = Option(status.get).filter(_ != 0)
+    val response =
+      try future.get(timeoutMs.toLong, TimeUnit.MILLISECONDS)
+      catch {
+        case cause: TimeoutException =>
+          future.cancel(true)
+          // Once received, an HTTP failure takes precedence over an error body that doesn't arrive.
+          if (known.exists(_ != 200)) throw httpError(operation, errorUrl, known.get, None)
           throw failure(
-            CatalogErrorCode.InvalidResponse,
+            CatalogErrorCode.Timeout,
             operation,
             Some(errorUrl),
-            "server returned unsupported content encoding",
-            status,
+            "request timed out",
+            known,
+            Some(cause),
           )
-        }
-        readBody(http, stream)
+        case cause: InterruptedException =>
+          future.cancel(true)
+          Thread.currentThread().interrupt()
+          throw failure(
+            CatalogErrorCode.ConnectionError,
+            operation,
+            Some(errorUrl),
+            "request was interrupted",
+            None,
+            Some(cause),
+          )
+        case wrapper: ExecutionException =>
+          val cause = Option(wrapper.getCause).getOrElse(wrapper)
+          val code =
+            if (cause.isInstanceOf[HttpTimeoutException]) CatalogErrorCode.Timeout
+            else CatalogErrorCode.ConnectionError
+          throw failure(
+            code,
+            operation,
+            Some(errorUrl),
+            Option(cause.getMessage).getOrElse(cause.toString),
+            known,
+            Some(cause),
+          )
       }
-    } catch {
-      case cause: SocketTimeoutException =>
-        throw failure(
-          CatalogErrorCode.Timeout,
-          operation,
-          Some(errorUrl),
-          "request timed out",
-          status,
-          Some(cause),
-        )
-      case cause: IOException =>
-        throw failure(
-          CatalogErrorCode.ConnectionError,
-          operation,
-          Some(errorUrl),
-          cause.getMessage,
-          status,
-          Some(cause),
-        )
-    } finally connection.foreach(_.disconnect())
+    if (response.statusCode() != 200) {
+      val body = Try(utf8(response.body())).toOption.flatMap(CatalogClient.responseObject)
+      throw httpError(operation, errorUrl, response.statusCode(), body)
+    }
+    val coding = response.headers().firstValue("Content-Encoding")
+    if (coding.filter(!_.equalsIgnoreCase("identity")).isPresent) {
+      throw failure(
+        CatalogErrorCode.InvalidResponse,
+        operation,
+        Some(errorUrl),
+        "server returned unsupported content encoding",
+        Some(200),
+      )
+    }
+    response.body()
   }
 
-  private def readBody(http: HttpURLConnection, stream: InputStream): Array[Byte] = {
-    val bytes = stream.readAllBytes()
-    // HttpURLConnection can return early EOF without detecting an incomplete fixed-length body.
-    if (bytes.length.toLong < http.getContentLengthLong) {
-      throw EOFException("response ended before its declared Content-Length")
-    }
-    bytes
-  }
+  private def httpError(
+      operation: CatalogOperation,
+      errorUrl: String,
+      status: Int,
+      response: Option[LinkmlAny],
+  ): CatalogException = new CatalogException(
+    CatalogError(
+      code = CatalogErrorCode.HttpError,
+      message = s"HTTP $status for $errorUrl",
+      operation = operation,
+      targetUrl = Some(errorUrl),
+      status = Some(status),
+      responseJson = response,
+    ),
+  )
 
   private def failure(
       code: CatalogErrorCode,

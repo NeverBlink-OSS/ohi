@@ -672,3 +672,38 @@ class CatalogTests(unittest.TestCase):
         client = self.client(CatalogConfig(timeout_ms=STALL_TIMEOUT_MS))
         error = self.assert_failure(lambda: client.get(url), "HTTP_ERROR", "GET", url, 503)
         self.assertNotIn("response_json", error.model_dump())
+
+    def trickle(self, head, trickle):
+        """Serves `head`, then one more byte of `trickle` every 100 ms, and returns the URL."""
+        listener = socket.create_server(("127.0.0.1", 0))
+        self.addCleanup(listener.close)
+
+        def serve():
+            connection, _ = listener.accept()
+            with connection:
+                while not connection.recv(65536).endswith(b"\r\n\r\n"):
+                    pass
+                try:
+                    connection.sendall(head)
+                    for byte in trickle[:50]:
+                        connection.sendall(bytes([byte]))
+                        time.sleep(0.1)
+                except OSError:
+                    pass  # The client gave up
+
+        threading.Thread(target=serve, daemon=True).start()
+        return f"http://127.0.0.1:{listener.getsockname()[1]}/file"
+
+    def test_slow_body_or_headers_time_out_as_a_whole(self):
+        for label, head, trickle, status in [
+            ("body", b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n", b"a" * 100, 200),
+            ("body without a length", b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n", b"a" * 100, 200),
+            # http.client takes the shut socket as the end of the headers, then the body times out
+            ("headers", b"HTTP/1.1 200 OK\r\n", b"X-Slow: " + b"a" * 100, 200),
+        ]:
+            with self.subTest(label):
+                url = self.trickle(head, trickle)
+                client = self.client(CatalogConfig(timeout_ms=STALL_TIMEOUT_MS))
+                start = time.monotonic()
+                self.assert_failure(lambda: client.get(url), "TIMEOUT", "GET", url, status)
+                self.assertLess(time.monotonic() - start, 4)
