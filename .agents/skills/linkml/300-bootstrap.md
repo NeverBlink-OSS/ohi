@@ -129,7 +129,7 @@ Inference from examples, so state your confidence and get it confirmed.
 
 - Union every record, don't just read the first — optional fields only reveal themselves across
   a sample.
-- A field absent from any record is `required: true`; anything else is optional.
+- A field present in every record can be `required: true`; anything else is optional.
 - Narrow types conservatively: all-integer → `integer`, ISO-8601-looking → `date`/`datetime`,
   `true`/`false` → `boolean`, otherwise `string`. One stray value collapses a column to
   `string` — prefer that over a wrong narrow type.

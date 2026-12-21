@@ -364,6 +364,50 @@ jobs:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
         run: cargo publish --allow-dirty --manifest-path "$RUNNER_TEMP/linkml-rust/neverblink-linkml/Cargo.toml"
 
+  clawhub-publish:
+    name: Publish skills to ClawHub
+    # Off until the CLAWHUB_OWNER repo variable is set to the ClawHub publisher handle. ClawHub has
+    # no prereleases, so those are skipped.
+    if: github.repository == 'NeverBlink-OSS/ohi' && vars.CLAWHUB_OWNER != '' && !contains(github.ref_name, '-')
+    needs: publish
+    runs-on: ubuntu-latest
+    env:
+      CLAWHUB_DISABLE_TELEMETRY: '1'
+      OWNER: ${{ vars.CLAWHUB_OWNER }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Install ClawHub CLI
+        run: npm install -g clawhub@0.28.0
+      - name: Publish skills
+        env:
+          CLAWHUB_TOKEN: ${{ secrets.CLAWHUB_TOKEN }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          clawhub --no-input login --token "$CLAWHUB_TOKEN"
+          for skill in ohi linkml; do
+            case "$skill" in
+              ohi)
+                categories=knowledge,development
+                topics=ontologies,rdf,owl,semantic-web,linked-data ;;
+              linkml)
+                categories=development,knowledge
+                topics=linkml,data-modeling,json-schema,shacl,schemas ;;
+            esac
+            # A version number can't be published twice, so a rerun skips it.
+            if clawhub inspect "@$OWNER/$skill" --version "$version" > /dev/null; then
+              echo "@$OWNER/$skill $version is already on ClawHub"
+              continue
+            fi
+            clawhub --no-input skill publish ".agents/skills/$skill" --owner "$OWNER" \
+              --slug "$skill" --name "$skill" --version "$version" \
+              --changelog "ohi $GITHUB_REF_NAME" --categories "$categories" --topics "$topics" \
+              --source-repo "$GITHUB_REPOSITORY" --source-commit "$GITHUB_SHA" \
+              --source-ref "$GITHUB_REF_NAME" --source-path ".agents/skills/$skill"
+          done
+
   verify-ohi-install:
     name: Verify released ohi on ${{ matrix.os }}
     needs: publish

@@ -1,7 +1,17 @@
 ---
 name: linkml
 description: Author, validate, review and release LinkML schemas using the ohi CLI (`ohi linkml`). Auto-load for any task involving a LinkML schema - writing or editing classes, slots, attributes, enums, ranges, identifiers, inheritance, inlining, imports or prefixes; debugging a schema that fails to validate; generating JSON Schema, SHACL, RDFS, OWL, a Frictionless data package or Scala; importing an OWL ontology, RDFS vocabulary or Apache Ossie ontology into LinkML; converting SHACL shapes, JSON Schema, XSD or sample data into LinkML; validating instance data against a schema; or setting up GitHub Actions for schema validation and releases.
-license: Apache-2.0
+license: Apache-2.0 OR MIT-0
+metadata:
+  openclaw:
+    homepage: https://linkml.ohi.dev
+    requires:
+      bins:
+        - ohi
+    install:
+      - kind: brew
+        formula: neverblink-oss/tap/ohi
+        bins: [ohi]
 ---
 
 # LinkML schemas with ohi
@@ -163,7 +173,8 @@ classes if the graph has it. Without `rdfs:subClassOf`, check the `is_a` of the 
 import, check and finish the result is in [300-bootstrap.md](300-bootstrap.md).
 
 Many published ontologies are already on [ohi.dev](https://ohi.dev) as `linkml-yaml`, ready to
-import or reuse. Use the `ohi` skill to find and download them before converting one yourself.
+import or reuse. Find and download them with `ohi` before converting one yourself. If an `ohi` skill
+is installed, it covers this.
 
 ## Topics
 

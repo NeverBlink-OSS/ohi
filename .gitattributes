@@ -58,7 +58,7 @@ website/src/generated/*.json linguist-generated
 # The TypeScript types of the playground (./mill ui.types)
 ui/src/linkml.d.ts linguist-generated
 
-# The parts of the agent skill written by ./mill agents.generate. The rest of the skill is hand-written.
+# The parts of the agent skills written by ./mill agents.generate. The rest is hand-written.
 .agents/skills/linkml/200-limitations.md linguist-generated
 .agents/skills/linkml/210-slot-usage-inheritance.md linguist-generated
 .agents/skills/linkml/220-import-maps.md linguist-generated
@@ -66,3 +66,4 @@ ui/src/linkml.d.ts linguist-generated
 .agents/skills/linkml/240-langstring.md linguist-generated
 .agents/skills/linkml/900-metaslots.tsv linguist-generated
 .agents/skills/linkml/910-examples.md linguist-generated
+.agents/skills/ohi/references/install.md linguist-generated

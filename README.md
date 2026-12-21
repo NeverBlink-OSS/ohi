@@ -230,6 +230,7 @@ More answers in the [full FAQ](https://ohi.dev/docs/faq/).
 ## License
 
 ohi is licensed under the Apache License 2.0. See [LICENSE](LICENSE) for details.
+The [agent skills](.agents/README.md) are also available under [MIT-0](.agents/LICENSE-MIT-0).
 
 ohi is developed and maintained by [NeverBlink](https://neverblink.eu).
 
