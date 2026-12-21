@@ -59,7 +59,7 @@ For more, see the [documentation](https://ohi.dev/docs/).
 On Linux, macOS, or Windows with Git Bash, MSYS2, Cygwin or WSL:
 
 ```shell
-. <(curl -sSfL https://ohi.dev/install.sh)
+. <(curl --proto '=https' --tlsv1.2 -sSfL https://ohi.dev/install.sh)
 ohi version
 ```
 

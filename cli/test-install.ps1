@@ -172,6 +172,24 @@ try {
         Assert-Refused 'Checksum mismatch'
     }
 
+    Invoke-TestCase 'checksum_absent_allowed' {
+        Remove-Item -LiteralPath (Join-Path $caseDir 'release\releases\download\v0.0.1\SHA256SUMS')
+        Invoke-Case 0 @{ LINKML_SCALA_REQUIRE_CHECKSUM = '0' }
+        Assert-Installed 'ohi'
+        Assert-OutputContains 'publishes no SHA256SUMS'
+    }
+
+    Invoke-TestCase 'checksum_absent_required' {
+        Remove-Item -LiteralPath (Join-Path $caseDir 'release\releases\download\v0.0.1\SHA256SUMS')
+        Invoke-Case 1
+        Assert-Refused 'publishes no SHA256SUMS'
+    }
+
+    Invoke-TestCase 'release_base_without_https' {
+        Invoke-Case 1 @{ LINKML_SCALA_RELEASE_BASE = 'http://example.org/releases' }
+        Assert-Refused 'LINKML_SCALA_RELEASE_BASE must be an https URL'
+    }
+
     # iex runs in the caller's session, so the install directory must be usable at once.
     Invoke-TestCase 'install_updates_session_path' {
         Set-CaseEnvironment

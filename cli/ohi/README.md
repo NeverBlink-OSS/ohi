@@ -9,7 +9,7 @@ under `ohi linkml`.
 ## Install
 
 ```sh
-. <(curl -sSfL https://ohi.dev/install.sh)   # Bash or Zsh
+. <(curl --proto '=https' --tlsv1.2 -sSfL https://ohi.dev/install.sh)   # Bash or Zsh
 irm https://ohi.dev/install.ps1 | iex        # PowerShell
 ```
 

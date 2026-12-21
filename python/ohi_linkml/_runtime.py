@@ -118,6 +118,16 @@ def library_path() -> Path:
     )
 
 
+def _text(text: str) -> bytes:
+    """Encode a text for the library.
+
+    :raises ValueError: if the text contains a NUL character. The library stops reading there.
+    """
+    if "\0" in text:
+        raise ValueError("Text passed to the library contains a NUL character")
+    return text.encode("utf-8")
+
+
 def _options(options: Mapping[str, Any] | None) -> bytes | None:
     """Encode an options mapping, dropping unset values.
 
@@ -167,7 +177,7 @@ class Runtime:
         """
         report, error = _Chars(), _Chars()
         handle = self._lib.linkml_load_file(
-            path.encode("utf-8"),
+            _text(path),
             _options(options),
             ctypes.byref(report),
             ctypes.byref(error),
@@ -189,13 +199,13 @@ class Runtime:
         """
         entries = dict(imports or {})
         count = len(entries)
-        names = (ctypes.c_char_p * count)(*(key.encode("utf-8") for key in entries))
-        bodies = (ctypes.c_char_p * count)(*(value.encode("utf-8") for value in entries.values()))
+        names = (ctypes.c_char_p * count)(*(_text(key) for key in entries))
+        bodies = (ctypes.c_char_p * count)(*(_text(value) for value in entries.values()))
 
         report, error = _Chars(), _Chars()
         handle = self._lib.linkml_load_string(
-            None if path is None else path.encode("utf-8"),
-            None if schema is None else schema.encode("utf-8"),
+            None if path is None else _text(path),
+            None if schema is None else _text(schema),
             names if count else None,
             bodies if count else None,
             count,
@@ -217,7 +227,7 @@ class Runtime:
         """
         not_imported, report, error = _Chars(), _Chars(), _Chars()
         handle = getattr(self._lib, function)(
-            document.encode("utf-8"),
+            _text(document),
             _options(options),
             ctypes.byref(not_imported),
             ctypes.byref(report),
@@ -315,7 +325,7 @@ class Runtime:
         """
         error = _Chars()
         result = getattr(self._lib, function)(
-            document.encode("utf-8"),
+            _text(document),
             _options(options),
             ctypes.byref(error),
         )

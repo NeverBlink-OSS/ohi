@@ -41,7 +41,7 @@ brew install neverblink-oss/tap/ohi
 For a user-level install on Linux, macOS or Windows. Download and read it first:
 
 ```shell
-curl -fsSLO https://ohi.dev/install.sh
+curl --proto '=https' --tlsv1.2 -fsSLO https://ohi.dev/install.sh
 bash install.sh
 ```
 
