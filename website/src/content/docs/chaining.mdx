@@ -1,0 +1,34 @@
+---
+title: Chaining converters
+description: Import a document and generate another format from it in one step, such as SHACL shapes from an OWL ontology.
+head:
+  - tag: title
+    content: 'Chain an importer and a generator | ohi LinkML'
+---
+
+import { Usage } from '../../components/converter';
+import ChainDiagram from '../../components/ChainDiagram.astro';
+
+An [importer](/docs/importers/) turns a document into a LinkML schema. A [generator](/docs/generators/) turns a LinkML schema into another format. Chain the two to convert, for example, OWL to SHACL. The schema in between isn't saved.
+
+<ChainDiagram />
+
+Any importer works with any generator.
+
+## Usage
+
+<Usage chain />
+
+On the command line, add `to <generator>` after the input file. Options before `to` are for the importer, and options after it are for the generator. `-o` is short for `--to`.
+
+In the SDKs, an importer's load function, such as `load_owl`, returns a schema that you can call any generator on.
+
+## Things to check
+
+**Both steps can lose information.** Each importer page lists what it can't convert. To see what was lost from your document, add `--list-not-imported`, or read `not_imported` in the SDKs.
+
+**The schema isn't saved.** To change it before generating, import it to a file, edit it, and generate from that file.
+
+**Schemas from OWL and RDFS are loose.** Their slots are optional, and most are multivalued, so validators generated from them check little.
+
+**SHACL shapes are closed by default.** A closed shape rejects properties that its class doesn't have. For data that uses more properties than the ontology gives a class, add `--open`.

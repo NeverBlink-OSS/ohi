@@ -8,13 +8,19 @@ object SnippetTests {
   private def snippets(schema: OptionsSchema, sdk: Sdk): Seq[(ConverterFunction, Snippet)] =
     schema.functions.map(f => f -> Snippets(f, schema).find(_.sdk == sdk).get)
 
+  /** The chaining example. */
+  private def chain(schema: OptionsSchema, sdk: Sdk): Snippet =
+    Snippets.chain(schema).find(_.sdk == sdk).get
+
   private def indent(code: String, margin: String): String =
     code.linesIterator.map(l => if l.isEmpty then l else margin + l).mkString("\n")
 
   /** `python/test_snippets.py`, which `./mill nativelib.native.pythonTest` runs. */
   def python(schema: OptionsSchema): String = {
-    val tests = snippets(schema, Sdk.Python).map { (f, s) =>
-      s"""    def test_${f.name}(self) -> None:
+    val all = snippets(schema, Sdk.Python).map((f, s) => f.name -> s) :+
+      ("chain" -> chain(schema, Sdk.Python))
+    val tests = all.map { (name, s) =>
+      s"""    def test_$name(self) -> None:
          |${indent(s.code, "        ")}
          |        self.assertTrue(${s.result})
          |""".stripMargin
@@ -58,12 +64,13 @@ object SnippetTests {
 
   /** `generator/npm/snippets.test.mjs`, which `verify-package.mjs` runs and type-checks. */
   def javaScript(schema: OptionsSchema): String = {
-    val all = snippets(schema, Sdk.JavaScript)
-    val tests = all.map { (f, s) =>
-      s"""// ${f.name}
+    val all = snippets(schema, Sdk.JavaScript).map((f, s) => f.name -> s) :+
+      ("chain" -> chain(schema, Sdk.JavaScript))
+    val tests = all.map { (name, s) =>
+      s"""// $name
          |{
          |${indent(s.body, "  ")}
-         |  if (!${s.result}) throw new Error("${f.name} gave nothing");
+         |  if (!${s.result}) throw new Error("$name gave nothing");
          |}
          |""".stripMargin
     }
@@ -80,13 +87,19 @@ object SnippetTests {
     * module that rustfmt skips, as the examples are formatted for the docs.
     */
   def rust(schema: OptionsSchema): String = {
-    val tests = snippets(schema, Sdk.Rust).map { (f, s) =>
+    val all = snippets(schema, Sdk.Rust).map { (f, s) =>
       val check = f.returns match {
         case Returns.Object | Returns.Any if !f.isImporter => s"!${s.result}.is_null()"
         case _ => s"!${s.result}.is_empty()"
       }
+      (f.name, s, check)
+    } :+ {
+      val s = chain(schema, Sdk.Rust)
+      ("chain", s, s"!${s.result}.is_empty()")
+    }
+    val tests = all.map { (name, s, check) =>
       s"""    #[test]
-         |    fn ${f.name}() -> Result<(), Box<dyn std::error::Error>> {
+         |    fn $name() -> Result<(), Box<dyn std::error::Error>> {
          |        in_examples();
          |${indent(s.code, "        ")}
          |        assert!($check);
@@ -127,18 +140,21 @@ object SnippetTests {
     * `model/converter/examples`. Each example reports its result before it frees it.
     */
   def c(schema: OptionsSchema): String = {
-    val all = snippets(schema, Sdk.C)
-    val tests = all.map { (f, s) =>
+    // Each example with the file it reads into `document`, if it reads one
+    val all = snippets(schema, Sdk.C).map { (f, s) =>
+      (f.name, s, Option.when(f.isImporter)(Snippets.input(f)))
+    } :+ ("chain", chain(schema, Sdk.C), Some(Snippets.chainInput(schema)))
+    val tests = all.map { (name, s, document) =>
       val checked = s.body.replace(
         s"linkml_free(${s.result});",
-        s"check(${Code.quoted(f.name)}, ${s.result}, error);\nlinkml_free(${s.result});",
+        s"check(${Code.quoted(name)}, ${s.result}, error);\nlinkml_free(${s.result});",
       )
-      val body =
-        if f.isImporter then s"""char *document = read_file(${Code.quoted(Snippets.input(f))});
-             |$checked
-             |free(document);""".stripMargin
-        else checked
-      s"""static void ${f.name}(void) {
+      val body = document.fold(checked) { file =>
+        s"""char *document = read_file(${Code.quoted(file)});
+           |$checked
+           |free(document);""".stripMargin
+      }
+      s"""static void $name(void) {
          |${indent(body, "    ")}
          |}
          |""".stripMargin
@@ -186,7 +202,7 @@ object SnippetTests {
        |
        |${tests.mkString("\n")}
        |int main(void) {
-       |${all.map((f, _) => s"    ${f.name}();").mkString("\n")}
+       |${all.map((name, _, _) => s"    $name();").mkString("\n")}
        |    return failures == 0 ? 0 : 1;
        |}
        |""".stripMargin
@@ -196,18 +212,19 @@ object SnippetTests {
     * examples.
     */
   def scala(schema: OptionsSchema): String = {
+    def command(cli: Snippet) = cli.body.linesIterator.filterNot(_.startsWith("ohi get "))
+      .map(_.stripSuffix(" \\").trim)
+      .mkString(" ").stripPrefix("ohi linkml ")
     val cli = snippets(schema, Sdk.Cli).toMap
     val tests = snippets(schema, Sdk.Scala).map { (f, s) =>
-      val command = cli(f).body.linesIterator.filterNot(_.startsWith("ohi get "))
-        .map(_.stripSuffix(" \\").trim)
-        .mkString(" ").stripPrefix("ohi linkml ")
+      val cliCommand = command(cli(f))
       val check = f.returns match {
         case Returns.Object | Returns.Any if !f.isImporter => s"${s.result} != null"
         case _ => s"${s.result}.nonEmpty"
       }
       s"""  "the ${f.name} examples" should {
          |    "run on the command line" in {
-         |      ohiLinkml(${Code.quoted(command)})
+         |      ohiLinkml(${Code.quoted(cliCommand)})
          |    }
          |    "run in Scala" in {
          |${indent(s.code, "      ")}
@@ -216,6 +233,22 @@ object SnippetTests {
          |  }
          |""".stripMargin
     }
+    val chained = command(chain(schema, Sdk.Cli))
+    val split = chained.indexOf(" to ")
+    val chainTest =
+      s"""  "the chaining examples" should {
+         |    "run on the command line" in {
+         |      ohiLinkmlChain(
+         |        ${Code.quoted(chained.take(split))},
+         |        ${Code.quoted(chained.drop(split + 1))},
+         |      )
+         |    }
+         |    "run in Scala" in {
+         |${indent(chain(schema, Sdk.Scala).code, "      ")}
+         |      assert(${chain(schema, Sdk.Scala).result}.nonEmpty)
+         |    }
+         |  }
+         |""".stripMargin
     s"""// Generated by generator/optionsgen from model/converter/all_converters.yaml
        |// DO NOT EDIT.
        |
@@ -245,7 +278,31 @@ object SnippetTests {
        |    assert(code == 0, err)
        |  }
        |
-       |${tests.mkString("\n")}}
+       |  /** Run `from … to …` as `ohi linkml` does, with the output of both commands captured. */
+       |  private def ohiLinkmlChain(from: String, to: String): Unit = {
+       |    val fromArgs = from.split(' ').toList
+       |    val toArgs = to.split(' ').toList
+       |    val importer = App().commands.collectFirst {
+       |      case c: From[?, ?] if c.names.exists(fromArgs.startsWith(_)) => c
+       |    }.get
+       |    val generator = App().commands.collectFirst {
+       |      case c: Generate[?] if c.names.contains(List("generate", toArgs(1))) => c
+       |    }.get
+       |    val (_, err, code) = importer.runTestCommandWithExitCode(
+       |      Nil,
+       |      _ => {
+       |        val chained = importer.chained(fromArgs.drop(2)).get
+       |        val (_, err, code) = generator.runTestCommandWithExitCode(
+       |          Nil,
+       |          _ => generator.runChained(toArgs.drop(2), chained),
+       |        )
+       |        assert(code == 0, err)
+       |      },
+       |    )
+       |    assert(code == 0, err)
+       |  }
+       |
+       |${(tests :+ chainTest).mkString("\n")}}
        |""".stripMargin
   }
 }

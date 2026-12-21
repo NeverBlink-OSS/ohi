@@ -243,3 +243,14 @@ import { LinkML } from "@neverblink/linkml";
   const output = view.typescript({ include_null: true });
   if (!output) throw new Error("typescript gave nothing");
 }
+
+// chain
+{
+  const { view, report } = LinkML.loadFromOwl(
+    readFileSync("prov-o.ttl", "utf8"),
+    { schema_id: "https://example.org/prov" },
+  );
+  if (!view) throw new Error(JSON.stringify(report));
+  const output = view.shacl({ open: true });
+  if (!output) throw new Error("chain gave nothing");
+}
