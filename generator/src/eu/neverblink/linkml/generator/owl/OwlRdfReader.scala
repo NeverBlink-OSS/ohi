@@ -11,7 +11,7 @@ import scala.runtime.IntRef
 /** Reads an [[Ontology]] from RDF triples, following the OWL 2 mapping to RDF graphs
   * ([[https://www.w3.org/TR/owl2-mapping-to-rdf/]]). It also accepts some RDFS and OWL 1 patterns:
   *   - `rdfs:Class` is read as `owl:Class`. `rdf:Property` is read as an object property, or as a
-  *     data property when its range is a datatype.
+  *     data property when its range, or else its `schema:rangeIncludes`, is a datatype.
   *   - `owl:unionOf` and the like directly on a named class make the class equivalent to that
   *     expression.
   *   - A triple whose predicate is not a declared object or data property is read as an annotation,
@@ -207,12 +207,24 @@ object OwlRdfReader {
       header
     }
 
-    private def hasDatatypeRange(property: Iri): Boolean = graph.about(property).exists { i =>
-      val t = triples(i)
-      t.pred == Rdfs.range && (t.obj match {
+    /** Whether the `rdfs:range` is a datatype, or else every `schema:rangeIncludes`.
+      * `rdfs:Resource` and `owl:Thing` don't count as a range.
+      */
+    private def hasDatatypeRange(property: Iri): Boolean = {
+      val ranges = mutable.ArrayBuffer.empty[Triple]
+      val included = mutable.ArrayBuffer.empty[Triple]
+      graph.about(property).foreach { i =>
+        val t = triples(i)
+        if (t.pred == Rdfs.range) {
+          if (t.obj != Rdfs.Resource && t.obj != Owl.Thing) ranges.addOne(t)
+        } else if (OwlImporter.rangeIncludes(t.pred.value)) included.addOne(t)
+      }
+      def isDatatypeObject(t: Triple) = t.obj match {
         case r: Iri => isDatatype(r.value)
         case _ => false
-      })
+      }
+      if (ranges.nonEmpty) ranges.exists(isDatatypeObject)
+      else included.nonEmpty && included.forall(isDatatypeObject)
     }
 
     /** Collects `owl:Axiom` nodes, keyed by the triple they annotate. */
