@@ -497,8 +497,12 @@ private[generator] object OwlImportNames {
     catch { case _: IllegalArgumentException => local }
   }
 
+  /** The IRI up to its last `#` or `/`. For an IRI without them, such as a URN, up to its last `:`
+    * other than the one after the scheme.
+    */
   def namespaceOf(iri: String): String = {
-    val i = math.max(iri.lastIndexOf('#'), iri.lastIndexOf('/'))
+    var i = math.max(iri.lastIndexOf('#'), iri.lastIndexOf('/'))
+    if (i < 0 && iri.lastIndexOf(':') > iri.indexOf(':')) i = iri.lastIndexOf(':')
     if (i < 0) iri else iri.substring(0, i + 1)
   }
 
@@ -553,12 +557,15 @@ private[generator] object OwlImportNames {
 
   /** A short lowercase prefix from a namespace's last segment, skipping version numbers. */
   private def prefixFor(namespace: String): String = {
-    // The last segment between `/` and `#` that is not empty, a version, or has a `:`.
+    // The last segment between `/` and `#` that is not empty, a version, or has a `:`. A URN has
+    // no `/` or `#`, so its segments are between `:`.
+    val urn = namespace.indexOf('/') < 0 && namespace.indexOf('#') < 0
+    def isSeparator(c: Char) = c == '/' || c == '#' || (urn && c == ':')
     var end = namespace.length
     var segment: String = null
     while ((segment eq null) && end > 0) {
       var start = end
-      while (start > 0 && { val c = namespace.charAt(start - 1); c != '/' && c != '#' }) start -= 1
+      while (start > 0 && !isSeparator(namespace.charAt(start - 1))) start -= 1
       if (start < end) {
         val s = namespace.substring(start, end)
         if (!isVersion(s) && s.indexOf(':') < 0) segment = s

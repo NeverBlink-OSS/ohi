@@ -73,6 +73,20 @@ class OwlImporterSpec extends AnyWordSpec, Matchers, OwlFixtures {
       schema.prefixes.keySet should not contain ""
     }
 
+    "take the namespace of URN terms, without an ontology IRI" in {
+      val ttl =
+        """@prefix owl: <http://www.w3.org/2002/07/owl#> .
+          |<urn:example:vocab:City> a owl:Class .
+          |<urn:example:vocab:Country> a owl:Class .
+          |<urn:example:vocab:name> a owl:DatatypeProperty .
+          |""".stripMargin
+      val schema = OwlImporter().importSchema(stream(ttl))
+      schema.id.original shouldBe "urn:example:vocab"
+      schema.defaultPrefix shouldBe Some("vocab")
+      schema.prefixes("vocab").prefixReference.original shouldBe "urn:example:vocab:"
+      schema.classes.keySet shouldBe Set("City", "Country")
+    }
+
     "read N-Triples with either parser" in {
       val nt = "<https://example.org/library/Book> " +
         "<http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> .\n"

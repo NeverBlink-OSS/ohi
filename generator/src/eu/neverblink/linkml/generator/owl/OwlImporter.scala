@@ -833,7 +833,7 @@ object OwlImporter {
     private val schemaId =
       if (config.schemaId.isDefined) config.schemaId.get
       else if (ontology.iri.isDefined) ontology.iri.get
-      else naming.defaultNamespace.stripSuffix("#")
+      else naming.defaultNamespace.stripSuffix("#").stripSuffix(":")
 
     private val reader = {
       // Sorted by IRI, so the order of the axioms doesn't matter.
