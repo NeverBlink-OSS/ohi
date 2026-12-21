@@ -482,7 +482,7 @@ private final class Neo4jOntologyConversion(
     group.foreach { (gid, r, c) =>
       // The type of an inlined class is the slot name, or the class name in older models
       val expected = c.flatMap(_.value).fold(
-        Set(upperSnake(name)) ++ custom.slot.filter(_ => held).map(upperSnake),
+        Set(upperSnake(name)) ++ c.flatMap(_.slot).filter(_ => held).map(upperSnake),
       )(v => Set(upperSnake(v)))
       if !expected(r.relationshipType) then
         warn(UnderivableRelationshipType(graphElement = gid, relationshipType = r.relationshipType))
@@ -573,24 +573,26 @@ private final class Neo4jOntologyConversion(
       classUri = first.reference.filter(UriCurieValidator.isValidUri).map(Uri.apply),
       uniqueKeys = read.uniqueKeys,
     )
-    for holder <- custom.slot if custom.subject.isEmpty && custom.nodes.isEmpty do
-      froms.foreach { from =>
-        val end = group.find((_, r, _) => classOf(r.from) == from).get._2.from
-        addAttribute(
-          from,
-          withCounts(
-            SlotDefinition(
-              name = holder,
-              range = Some(Reference(name)),
-              inlined = custom.inlined,
-              inlinedAsList = custom.inlinedAsList,
-              description = custom.slotDescription.map(PlainText.apply),
-              title = custom.slotTitle.map(PlainText.apply),
+    // Each class gets the holder slots of its own relationships
+    if held && custom.nodes.isEmpty then
+      group.flatMap((_, r, c) => c.flatMap(h => h.slot.map(s => (classOf(r.from), s, r, h))))
+        .distinctBy((from, holder, _, _) => (from, holder))
+        .foreach { (from, holder, r, h) =>
+          addAttribute(
+            from,
+            withCounts(
+              SlotDefinition(
+                name = holder,
+                range = Some(Reference(name)),
+                inlined = h.inlined,
+                inlinedAsList = h.inlinedAsList,
+                description = h.slotDescription.map(PlainText.apply),
+                title = h.slotTitle.map(PlainText.apply),
+              ),
+              r.from,
             ),
-            end,
-          ),
-        )
-      }
+          )
+        }
     (froms ++ tos).foreach(labelClass)
   }
 }

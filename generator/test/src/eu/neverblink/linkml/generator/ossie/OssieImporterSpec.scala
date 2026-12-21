@@ -731,6 +731,35 @@ class OssieImporterSpec extends AnyWordSpec, Matchers, OssieFixtures {
         )
     }
 
+    "keep Any a role, as it can hold entities" in {
+      roles("""roles: [{concept: Movie}, {concept: Any}]
+        |        verbalizes: ['{Person} rel {Movie} and {Any}']""") shouldBe
+        Seq(
+          "movie" -> Some(RelationalRoleEnum.OtherRole),
+          "any" -> Some(RelationalRoleEnum.Object),
+        )
+    }
+
+    "rename a property named subject, so that it does not become the subject" in {
+      val ontology = ossie("""
+        |ontology:
+        |  - concept: Person
+        |    type: EntityType
+        |    relationships:
+        |      - name: rel
+        |        roles: [{concept: String, name: subject}, {concept: Movie}]
+        |        verbalizes: ['{Person} rel {String:subject} and {Movie}']
+        |  - concept: Movie
+        |    type: EntityType
+        """)
+      importOf(ontology).classes("PersonRel").attributes("subject_2").alias shouldBe
+        Some("subject")
+      val back = OssieGenerator(using reimport(ontology)).generate()
+      back.ontology.map(_.concept) shouldBe Seq("Person", "Movie")
+      relationship(back, "Person", "rel").roles shouldBe
+        Seq(Role("String", Some("subject")), Role("Movie"))
+    }
+
     "make a relationship with no roles at all a single yes/no value" in {
       val slot = attributeOf(
         """

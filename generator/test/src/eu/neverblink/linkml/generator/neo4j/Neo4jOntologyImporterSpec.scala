@@ -211,6 +211,40 @@ class Neo4jOntologyImporterSpec extends AnyWordSpec, Matchers {
       ).map(_.map(_.plain)) shouldBe
         Seq("Human", "is called", "is fond of", "wrote", "Review of a movie", "stars").map(Some(_))
     }
+
+    "give each class that holds a relationship class its own slot" in {
+      val (back, warnings) = roundTrip("""
+        |  Person:
+        |    attributes:
+        |      reviews:
+        |        title: wrote
+        |        range: Review
+        |        multivalued: true
+        |        inlined_as_list: true
+        |  Critic:
+        |    attributes:
+        |      critiques:
+        |        title: published
+        |        range: Review
+        |        multivalued: true
+        |        inlined_as_list: true
+        |  Movie: {}
+        |  Review:
+        |    represents_relationship: true
+        |    attributes:
+        |      movie:
+        |        range: Movie
+        |        relational_role: OBJECT
+        |      rating:
+        |        range: integer
+        |""")
+      warnings shouldBe empty
+      back.classes("Person").attributes.get("reviews").flatMap(_.title).map(_.plain) shouldBe
+        Some("wrote")
+      back.classes("Critic").attributes.get("critiques").flatMap(_.title).map(_.plain) shouldBe
+        Some("published")
+      back.classes("Critic").attributes.keySet should not contain "reviews"
+    }
   }
 
   "a relationship class inlined in a slot" should {

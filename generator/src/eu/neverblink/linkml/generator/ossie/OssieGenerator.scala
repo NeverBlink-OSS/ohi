@@ -70,7 +70,10 @@ class OssieGenerator(using sv: SchemaView)
         found.groupMapReduce((cv, _, subject) => (subject.name, Case.base(cv.name)))(_ => 1)(_ + _)
       found.filter((cv, _, subject) =>
         counts((subject.name, Case.base(cv.name))) == 1 &&
-          !subject.derivedAttributes.contains(Case.base(cv.name)),
+          !subject.derivedAttributes.contains(Case.base(cv.name)) &&
+          !subject.sortedAttributeViews.exists(av =>
+            relationshipName(subject, av) == Case.base(cv.name),
+          ),
       )
     }
     val edgesBySubject = edges.groupMap(_._3.name)((cv, s, _) => (cv, s))
@@ -285,6 +288,11 @@ class OssieGenerator(using sv: SchemaView)
     }
   }
 
+  /** The name of the relationship for the derived slot `av` of `cv`. */
+  private def relationshipName(cv: ClassView, av: AttributeView): String =
+    if av.slotView.slot.alias.isDefined then slotName(av.slotView)
+    else memberOf(av.slotView.uriStr, cv).map(_._2).getOrElse(slotName(av.slotView))
+
   /** The relationship for the derived slot `av` of `cv`. */
   private def relationship(
       cv: ClassView,
@@ -296,10 +304,7 @@ class OssieGenerator(using sv: SchemaView)
     val slot = av.slotView.slot
     val iri = av.slotView.uriStr
     val member = memberOf(iri, cv)
-    val memberName = member.map(_._2)
-    val name =
-      if slot.alias.isDefined then slotName(av.slotView)
-      else memberName.getOrElse(slotName(av.slotView))
+    val name = relationshipName(cv, av)
 
     heldRelationship(av) match {
       case Some(shape) =>
@@ -359,11 +364,14 @@ class OssieGenerator(using sv: SchemaView)
     case _ => None
   }
 
-  /** Whether the properties can be roles: they are single-valued, and no slot refers to the class.
+  /** Whether the properties can be roles: they are single-valued, their ranges are not relationship
+    * classes, and no slot refers to the class.
     */
   private def propertiesAsRoles(s: RelationshipShape): Boolean =
-    s.properties.forall(!_.slotView.slot.multivalued) &&
-      !sv.referencedRelationships.contains(s.cls.name)
+    s.properties.forall {
+      case c: (AttributeView & ClassAttributeView) if c.classView.representsRelationship => false
+      case av => !av.slotView.slot.multivalued
+    } && !sv.referencedRelationships.contains(s.cls.name)
 
   /** The shape of `cv`, if it becomes a relationship of its subject's concept. The Neo4j importer
     * makes such classes for relationships with properties.

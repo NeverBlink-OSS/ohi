@@ -246,6 +246,43 @@ class OssieGeneratorSpec extends AnyWordSpec, Matchers, OssieFixtures {
       ontologyOf(actedIn(personSlots = "acted_in: {}")).ontology.map(_.concept) should
         contain("ActedIn")
     }
+
+    "keep an edge class a concept if its name clashes with the alias of a slot" in {
+      ontologyOf(actedIn(personSlots = "credit: {alias: acted_in}")).ontology.map(
+        _.concept,
+      ) should
+        contain("ActedIn")
+    }
+
+    "keep an inlined class a concept if a property is another relationship class" in {
+      val o = ontologyOf("""
+        |classes:
+        |  Person:
+        |    attributes:
+        |      outer:
+        |        range: Outer
+        |  Outer:
+        |    represents_relationship: true
+        |    attributes:
+        |      person:
+        |        range: Person
+        |        relational_role: OBJECT
+        |      detail:
+        |        range: Detail
+        |  Detail:
+        |    represents_relationship: true
+        |    attributes:
+        |      person:
+        |        range: Person
+        |        relational_role: OBJECT
+        |      weight:
+        |        range: integer
+        |        relational_role: OTHER_ROLE
+        """)
+      o.ontology.map(_.concept) shouldBe Seq("Outer", "Person")
+      relationship(o, "Outer", "detail").roles shouldBe
+        Seq(Role("Integer", Some("weight")), Role("Person"))
+    }
   }
 
   "constraints" should {
