@@ -246,6 +246,15 @@ ohi linkml validate --help
 ohi linkml to json-schema --help
 ```
 
+To import and generate in one command, add `to <generator>` after the input file. Options before
+`to` go to the importer, options after it to the generator:
+
+```sh
+ohi linkml from owl ontology.ttl --schema-id https://example.org/s to shacl -o shapes.ttl
+```
+
+`-o` is short for `--to`.
+
 ## version
 
 ```sh
