@@ -575,40 +575,34 @@ class FieldInfo:
         return f"FieldInfo(annotation={self.annotation}, required={self.required})"
 
 
-def _dump(value: Any, kind: Kind) -> Any:
-    if isinstance(value, LazySeq):
-        return [_dump(v, kind) for v in value]
-    if isinstance(value, LazyMap):
-        return {k: _dump(v, kind) for k, v in value.items()}
-    if value is None:
-        return None
-    return kind.dump(value)
+def _dump(value: Any) -> Any:
+    """A value read from a model as plain Python: objects as dicts, enums as their values."""
+    if isinstance(value, ModelMixin):
+        return value.model_dump()
+    if isinstance(value, enum.Enum):
+        return value.value
+    if isinstance(value, (str, bytes)) or value is None:
+        return value
+    if isinstance(value, Mapping):
+        return {k: _dump(v) for k, v in value.items()}
+    if isinstance(value, Sequence):
+        return [_dump(v) for v in value]
+    return value
 
 
-Model = TypeVar("Model", bound="BridgeModel")
+Model = TypeVar("Model", bound="ModelMixin")
 
 
-class BridgeModel(_Handle):
-    """A frozen Python view of a Scala object. Reading a field calls into Scala.
-
-    Like a frozen pydantic model: ``model_fields``, ``model_dump()``, ``model_dump_json()``,
-    ``model_validate()`` and ``model_copy(update=...)``. Equality and hashing are those of the Scala
-    case class.
+class ModelMixin:
+    """What makes a bridged class look like a frozen pydantic model: ``model_fields``,
+    ``model_dump()``, ``model_dump_json()``, ``model_validate()``, ``model_validate_json()`` and
+    ``model_copy(update=...)``. Both backends use it: ``BridgeModel`` for ctypes, and the classes
+    of a generated C extension. It holds nothing itself.
     """
 
     __slots__ = ()
 
-    _lib: ClassVar[Library]  # type: ignore[misc]
     model_fields: ClassVar[dict[str, FieldInfo]] = {}
-
-    @classmethod
-    def _wrap(cls: type[Model], h: int) -> Model:
-        obj = object.__new__(cls)
-        object.__setattr__(obj, "_h", h)
-        return obj
-
-    def _set_handle(self, h: int) -> None:
-        object.__setattr__(self, "_h", h)
 
     def __setattr__(self, name: str, value: Any) -> None:
         raise TypeError(f"{type(self).__name__} is frozen, use model_copy(update=...)")
@@ -628,8 +622,8 @@ class BridgeModel(_Handle):
     def model_dump(self, exclude_none: bool = False) -> dict[str, Any]:
         """The whole object as plain Python values. This reads every field from Scala."""
         out: dict[str, Any] = {}
-        for name, info in self.model_fields.items():
-            value = _dump(getattr(self, name), info.kind)
+        for name in self.model_fields:
+            value = _dump(getattr(self, name))
             if exclude_none and value is None:
                 continue
             out[name] = value
@@ -644,6 +638,29 @@ class BridgeModel(_Handle):
         fields = {name: getattr(self, name) for name in self.model_fields}
         fields.update(update or {})
         return type(self)(**fields)
+
+    def __repr__(self) -> str:
+        fields = ", ".join(f"{name}={getattr(self, name)!r}" for name in self.model_fields)
+        return f"{type(self).__name__}({fields})"
+
+
+class BridgeModel(_Handle, ModelMixin):
+    """A frozen Python view of a Scala object, through ctypes. Reading a field calls into Scala.
+    Equality and hashing are those of the Scala case class.
+    """
+
+    __slots__ = ()
+
+    _lib: ClassVar[Library]  # type: ignore[misc]
+
+    @classmethod
+    def _wrap(cls: type[Model], h: int) -> Model:
+        obj = object.__new__(cls)
+        object.__setattr__(obj, "_h", h)
+        return obj
+
+    def _set_handle(self, h: int) -> None:
+        object.__setattr__(self, "_h", h)
 
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, BridgeModel):
@@ -660,5 +677,80 @@ class BridgeModel(_Handle):
     def scala_string(self) -> str | None:
         """The ``toString`` of the Scala object."""
         return self._lib.string(self._lib.dll.pybridge_to_string, self._h)
+
+
+# The C extension backend: Python sides of the types in pybridge_cext.h
+
+
+class SeqMixin(Sequence[Any]):
+    """Mixed into the list type of a generated C extension, which reads the values itself."""
+
+    __slots__ = ()
+
+    _h: int
+    _bulk: str | None
+
+    def _copy_into(self, address: int, start: int, n: int) -> None:
+        raise NotImplementedError
+
+    def to_list(self) -> list[Any]:
+        raise NotImplementedError
+
+    def to_array(self) -> array.array:
+        """The whole numeric list as an ``array.array``, in one call."""
+        if self._bulk is None:
+            raise TypeError("only lists of numbers can be copied in bulk")
+        n = len(self)
+        out = array.array("d" if self._bulk == "f64" else "q", bytes(8 * n))
+        if n:
+            self._copy_into(out.buffer_info()[0], 0, n)
+        return out
+
+    def to_numpy(self) -> Any:
+        """The whole numeric list as a numpy array, in one call."""
+        import numpy as np
+
+        if self._bulk is None:
+            raise TypeError("only lists of numbers can be copied in bulk")
+        n = len(self)
+        out = np.empty(n, dtype=np.float64 if self._bulk == "f64" else np.int64)
+        if n:
+            self._copy_into(out.ctypes.data, 0, n)
+        return out
+
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, Sequence) and not isinstance(other, (str, bytes)):
+            return len(self) == len(other) and all(a == b for a, b in zip(self, other))
+        return NotImplemented
+
+    __hash__ = None  # type: ignore[assignment]
+
+    def __repr__(self) -> str:
+        return repr(self.to_list())
+
+
+class MapMixin(Mapping[str, Any]):
+    """Mixed into the map type of a generated C extension."""
+
+    __slots__ = ()
+
+    def __repr__(self) -> str:
+        return repr(dict(self.items()))
+
+
+def register_cext(seq_class: type, map_class: type) -> None:
+    """Count the list and map types of a C extension as ``LazySeq`` and ``LazyMap``."""
+    LazySeq.register(seq_class)
+    LazyMap.register(map_class)
+
+
+class CextLibrary:
+    """What tests and tools ask of the library, for a module built on a C extension."""
+
+    def __init__(self, module: Any) -> None:
+        self._module = module
+
+    def live_handles(self) -> int:
+        return self._module.live_handles()
 
 

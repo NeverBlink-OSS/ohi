@@ -29,12 +29,13 @@ library.model_dump()          # copy the whole object to plain Python, only when
 
 | Path | What it is |
 |---|---|
-| `generator/.../pybridge/PyBridgeGenerator.scala` | The generator. Emits `<Schema>Bridge.scala` (the C ABI) and `<schema>_bridge.py` (the Python classes). It reads the case classes from `ScalaGenerator.model`, so it uses exactly the field types that the Scala generator emits. |
+| `generator/.../pybridge/PyBridgeGenerator.scala` | The generator. Emits `<Schema>Bridge.scala` (the C ABI) and `<schema>_bridge.py` (the Python classes). With `generateCext`, it emits `_<schema>_cext.c` (a CPython extension) and a `<schema>_bridge.py` built on it instead. It reads the case classes from `ScalaGenerator.model`, so it uses exactly the field types that the Scala generator emits. |
 | `pybridge/runtime/` | The Scala side that is the same for every schema: the handle table, strings, sequences, maps, errors. |
-| `pybridge/python/linkml_bridge/` | The Python side that is the same for every schema: loading, `BridgeModel`, `LazySeq`, `LazyMap`, argument checks. |
+| `pybridge/python/linkml_bridge/` | The Python side that is the same for every schema: loading, `BridgeModel`, `LazySeq`, `LazyMap`, argument checks. `ModelMixin` (`model_dump` and friends) is shared by both backends. |
+| `pybridge/cext/pybridge_cext.h` | The C side of the extension backend that is the same for every schema: the `Model` base type, lazy `Seq` and `Map` types, argument conversion, errors. |
 | `pybridge/gen/` | A small JVM program that runs the Scala generator and the bridge generator on a schema. |
 | `pybridge/example/` | Two schemas (`library.yaml`, `ndarray.yaml`) and their functions, written by hand in Scala. |
-| `pybridge/tests/`, `pybridge/bench/` | pytest tests and the numeric benchmark. |
+| `pybridge/tests/`, `pybridge/bench/` | pytest tests, run against both backends, and the benchmarks. |
 
 ## Running it
 
@@ -43,8 +44,16 @@ library.model_dump()          # copy the whole object to plain Python, only when
 # The Python needs pytest and numpy.
 PYBRIDGE_PYTHON=/path/to/venv/bin/python ./mill-native pybridge.native.pythonTest
 
-# The benchmark, against the package that the build lays out
+# The same tests against the C extension backend. Needs a C compiler and the Python headers
+# (python3-dev on Debian).
+PYBRIDGE_PYTHON=/path/to/venv/bin/python ./mill-native pybridge.native.cextTest
+
+# The numeric benchmark, against the package that the build lays out
 PYTHONPATH=out/pybridge/native/pythonPackage.dest python pybridge/bench/bench_ndarray.py
+
+# ctypes against the C extension, on the same calls
+python pybridge/bench/bench_backends.py \
+    out/pybridge/native/pythonPackage.dest out/pybridge/native/cextPackage.dest
 ```
 
 ## How it works
@@ -140,12 +149,27 @@ thin LTO.
 - So this design suits coarse calls (a function over a whole object graph, or bulk copies). It does
   not suit chatty access, such as walking a large tree field by field from Python.
 
-## A CPython extension instead of ctypes
+## The C extension backend
 
-To measure what a C extension would gain, a CPython extension was written by hand, shaped like
-generated code (it is not in the repository). It covered `Author` (constructor, `name`, `born`),
-`NdArray.values` as a lazy list, and the functions `arange` and `sum`. It called the same Scala
-exports as the ctypes module, so the Scala side doesn't change. The numbers below come from it.
+The ctypes module pays for ctypes on every call: argument conversion, `byref`, and a Python
+function around each getter. The C extension backend replaces that layer. `generateCext` emits:
+
+- `_<schema>_cext.c`: a C type per concrete class, with a getter per field (C getsets) and a
+  constructor (`tp_init`), and a C function per schema function (`METH_FASTCALL`, keyword-only).
+  They call the same Scala exports as the ctypes module, so the Scala side doesn't change. The
+  shared code is in `cext/pybridge_cext.h`.
+- `<schema>_bridge.py`: Python subclasses of those types, mixed with `linkml_bridge.ModelMixin`
+  for `model_dump`, `model_copy` and the rest. It also holds the enums, the exception classes, type
+  annotations for editors, and a `_setup` call that tells the extension which Python classes to
+  create objects of.
+
+Abstract classes and `is_a` work as before: `BookLoan` subclasses both `_library_cext.BookLoan` and
+the Python `Loan`, and a polymorphic value asks Scala for its class. The same 23 tests pass on both
+backends. Look at `out/pybridge/exampleGenerated.dest/cext/` after a build to see the generated
+code.
+
+`cextPackage` compiles each extension with `cc` against the headers of `PYBRIDGE_PYTHON`, links it
+to `libpybridge_examples.so` with an `$ORIGIN` rpath, and lays out a package like `pythonPackage`.
 
 **The managed scope.** Every `@exported` function enters and leaves Scala Native's managed state
 (`externalThreads.c` in Scala Native 0.5.14). In a single-threaded build, the outermost entry
@@ -155,19 +179,31 @@ about 200 ns per call, whoever the caller is. Nested calls skip it. `pybridge_sc
 each call costs only a few atomic operations. The GC keeps working while the scope is held. The
 catch: no other thread can call the library until the scope is released (it would wait forever).
 
+Measured with `bench/bench_backends.py`, on the generated code of both backends:
+
 | operation | ctypes | C ext | ctypes, scope held | C ext, scope held |
 |---|---:|---:|---:|---:|
-| read a string field (author.name) | 1655 ns | 264 ns | 1326 ns | 80 ns |
-| read an optional int (author.born) | 919 ns | 240 ns | 649 ns | 58 ns |
-| read one list value (values[500]) | 779 ns | 234 ns | 562 ns | 53 ns |
-| field, then value (arr.values[500]) | 2713 ns | 832 ns | 1686 ns | 124 ns |
-| build Author(name=..., born=...) | 3005 ns | 734 ns | 2389 ns | 295 ns |
-| call sum(a=arr), n = 1000 | 2345 ns | 1211 ns | 2036 ns | 1027 ns |
-| call arange(n=10) | 2484 ns | 563 ns | 1919 ns | 191 ns |
+| read a string field (author.name) | 1653 ns | 310 ns | 1387 ns | 86 ns |
+| read an optional int (author.born) | 942 ns | 286 ns | 638 ns | 57 ns |
+| read one list value (values[500]) | 811 ns | 289 ns | 552 ns | 52 ns |
+| field, then value (arr.values[500]) | 2721 ns | 1056 ns | 1629 ns | 140 ns |
+| build Author(name=..., born=...) | 3019 ns | 666 ns | 2385 ns | 221 ns |
+| call arange(n=10) | 2521 ns | 656 ns | 1960 ns | 222 ns |
+| call sum(a=arr), n = 1000 | 2395 ns | 1245 ns | 2022 ns | 1043 ns |
+| call search(...) with a dict argument | 7089 ns | 1927 ns | 5670 ns | 1015 ns |
+| read 1000 values one at a time | 804 µs | 279 µs | 528 µs | 42 µs |
+| list(values), n = 1000 | 23.8 µs | 11.5 µs | 23.1 µs | 11.2 µs |
+| values.to_numpy(), n = 1M | 397 µs | 576 µs | 381 µs | 467 µs |
+| NdArray(values=numpy array), n = 1M | 706 µs | 836 µs | 703 µs | 894 µs |
+| call sum(a=arr), n = 1M | 1.00 ms | 1.01 ms | 987 µs | 1.02 ms |
+| library.model_dump(), 100 books | 2.53 ms | 954 µs | 1.99 ms | 515 µs |
+| loans[0], a polymorphic value | 4243 ns | 1527 ns | 2627 ns | 186 ns |
 
-The C extension alone is 3–4× faster. With the scope held, it is 10–20× faster. Reading a field
-then costs 50–80 ns, close to a pydantic attribute. (`sum` stays around 1 µs because the Scala loop
-over 1000 doubles takes most of that.)
+The C extension alone is 3–4× faster on small calls. With the scope held, it is 10–20× faster:
+reading a field costs 50–90 ns, close to a pydantic attribute, and `model_dump()` of 100 books is 5×
+faster. Bulk copies of a million values don't change, because the Scala-side copy is all of their
+cost. The gaps in those rows are noise: the bare Scala call alone varies between 835 and 945 µs
+from one run to the next.
 
 **ScalaPy** (github.com/scalapy/scalapy) goes the other way: Scala starts an embedded CPython and
 calls it. It can't run inside a Python process, and it can't build extension modules. Its last
@@ -183,6 +219,9 @@ Its handle table for Scala objects held by Python is the same idea as ours.
   classes work both ways. Dates, URIs, decimals, references to other objects and `linkml:Any` can
   only be read, as their Scala `toString`. A class with such a field that is required can't be
   built from Python.
+- **Packaging the C extension.** It is built for one Python version, with `cc`, on Linux only. A
+  wheel would need the Limited API (abi3) or one build per version, and Windows and macOS linking.
+  `pybridge_cext.h` uses a few calls outside the Limited API (`PyTuple_GET_ITEM`, static types).
 - **Threads.** The library is single-threaded Scala Native. `PyDLL` keeps the GIL during a call,
   and string results take a lock, so concurrent Python threads don't corrupt anything. But no Scala
   code runs in parallel. Calling from many threads isn't tested, and free-threaded Python isn't

@@ -19,6 +19,8 @@ import eu.neverblink.linkml.schemaview.{FileSystemImporter, SchemaIssues, Schema
   *   the Scala object that implements the functions of the schema, or `-` for none
   * @param library
   *   the file name of the shared library, or `-` for `lib<schema>_bridge.so`
+  * @param cextOut
+  *   where the C extension and the Python module that uses it go, or `-` for none
   */
 @main def generateBridge(
     schema: String,
@@ -27,6 +29,7 @@ import eu.neverblink.linkml.schemaview.{FileSystemImporter, SchemaIssues, Schema
     pkg: String,
     implementation: String,
     library: String,
+    cextOut: String = "-",
 ): Unit = {
   given SchemaView = SchemaIssues.orThrow(
     SchemaView.loadSchemaViewFromUri(schema, FileSystemImporter),
@@ -44,4 +47,7 @@ import eu.neverblink.linkml.schemaview.{FileSystemImporter, SchemaIssues, Schema
     val dir = if name.endsWith(".py") then pythonDir else scalaDir
     os.write.over(dir / name, content, createFolders = true)
   }
+  if cextOut != "-" then
+    for (name, content) <- PyBridgeGenerator().generateCext(options) do
+      os.write.over(os.Path(cextOut, os.pwd) / name, content, createFolders = true)
 }

@@ -45,17 +45,31 @@ final class PyBridgeGenerator(using sv: SchemaView) {
 
   private val scalaGen = ScalaGenerator()
 
+  /** The Scala side, and the Python module that calls it through ctypes. */
   def generate(options: PyBridgeOptions): Seq[(String, String)] = {
-    val scalaOptions = ScalaGeneratorOptions(
-      `package` = options.`package`,
-      errorHandling = ScalaErrorHandling.Annotation,
-    )
-    val model = Model(options, scalaOptions)
+    val model = Model(options, scalaOptions(options))
     Seq(
       s"${model.bridgeObject}.scala" -> ScalaSide(model).file,
       s"${model.prefix}_bridge.py" -> PythonSide(model).file,
     )
   }
+
+  /** The Python side as a CPython extension instead of ctypes: `_<schema>_cext.c`, which includes
+    * `pybridge_cext.h` and links against the shared library, and the `<schema>_bridge.py` that goes
+    * with it. The Scala side is the one [[generate]] makes.
+    */
+  def generateCext(options: PyBridgeOptions): Seq[(String, String)] = {
+    val model = Model(options, scalaOptions(options))
+    Seq(
+      s"_${model.prefix}_cext.c" -> CSide(model).file,
+      s"${model.prefix}_bridge.py" -> PythonCextSide(model).file,
+    )
+  }
+
+  private def scalaOptions(options: PyBridgeOptions) = ScalaGeneratorOptions(
+    `package` = options.`package`,
+    errorHandling = ScalaErrorHandling.Annotation,
+  )
 
   // The model of what is bridged, shared by both sides
 
@@ -73,6 +87,9 @@ final class PyBridgeGenerator(using sv: SchemaView) {
     val functions: Vector[FunctionView] =
       if options.implementation.isEmpty then Vector.empty
       else sv.functions.values.toVector.sortBy(fv => sv.elementOrder(fv.function))
+
+    /** The classes that functions declare as errors, each once. */
+    val errors: Vector[ClassView] = functions.flatMap(_.errors).distinctBy(_.name)
 
     def values(ev: EnumView): Seq[PermissibleValue] = ev._enum.permissibleValues.values.toSeq
 
@@ -446,8 +463,8 @@ final class PyBridgeGenerator(using sv: SchemaView) {
     private def declare(name: String, args: Seq[String], result: String): Unit =
       signatures += s"    \"$name\": ([${args.mkString(", ")}], $result),"
 
-    private def pyClass(cv: ClassView): String = PydanticRenamer.className(cv)
-    private def pyEnum(ev: EnumView): String = PydanticRenamer.enumName(ev)
+    def pyClass(cv: ClassView): String = PydanticRenamer.className(cv)
+    def pyEnum(ev: EnumView): String = PydanticRenamer.enumName(ev)
 
     def file: String = {
       val enums = m.enums.map(enumCode)
@@ -458,15 +475,7 @@ final class PyBridgeGenerator(using sv: SchemaView) {
       val functions = m.functions.map(functionCode)
       val modelFields =
         m.concrete.map(cv => s"${pyClass(cv)}.model_fields = _fields_${pyClass(cv)}()")
-      val errors = m.functions.flatMap(_.errors).distinctBy(_.name).map { cv =>
-        val name = PydanticRenamer.errorName(cv)
-        s"""class $name(Exception):
-           |    \"\"\"The error `${cv.name}`, raised by a function that lists it in its `errors`.\"\"\"
-           |
-           |    def __init__(self, error: ${pyClass(cv)}) -> None:
-           |        super().__init__(error)
-           |        self.error = error""".stripMargin
-      }
+      val errors = errorClasses
       // Every getter, constructor and function, for ctypes
       val concreteList = m.concrete.map(pyClass).mkString(", ")
       val wrappers = m.classes.filter(m.polymorphic).map { cv =>
@@ -542,10 +551,21 @@ final class PyBridgeGenerator(using sv: SchemaView) {
          |""".stripMargin
     }
 
+    /** An exception class for each error that a function declares. */
+    def errorClasses: Vector[String] = m.errors.map { cv =>
+      val name = PydanticRenamer.errorName(cv)
+      s"""class $name(Exception):
+         |    \"\"\"The error `${cv.name}`, raised by a function that lists it in its `errors`.\"\"\"
+         |
+         |    def __init__(self, error: ${pyClass(cv)}) -> None:
+         |        super().__init__(error)
+         |        self.error = error""".stripMargin
+    }
+
     /** The classes in their order, but each after its `is_a` parent and mixins, as Python needs the
       * base classes first.
       */
-    private def parentsFirst(classes: Vector[ClassView]): Vector[ClassView] = {
+    def parentsFirst(classes: Vector[ClassView]): Vector[ClassView] = {
       val done = scala.collection.mutable.LinkedHashSet.empty[String]
       def visit(cv: ClassView): Unit =
         if !done.contains(cv.name) then {
@@ -557,7 +577,7 @@ final class PyBridgeGenerator(using sv: SchemaView) {
       done.toVector.flatMap(byName.get)
     }
 
-    private def enumCode(ev: EnumView): String = {
+    def enumCode(ev: EnumView): String = {
       val members = m.values(ev).map { pv =>
         s"    ${PydanticRenamer.member(pv.text)} = ${pyString(pv.text)}"
       }
@@ -572,7 +592,7 @@ final class PyBridgeGenerator(using sv: SchemaView) {
     private def wrap(cv: ClassView): String =
       if m.polymorphic(cv) then s"_wrap_${pyClass(cv)}" else s"${pyClass(cv)}._wrap"
 
-    private def elemHint(e: Elem): String = e match {
+    def elemHint(e: Elem): String = e match {
       case Elem.Str | Elem.Other => "str"
       case Elem.I32 => "int"
       case Elem.F32 | Elem.F64 => "float"
@@ -582,14 +602,14 @@ final class PyBridgeGenerator(using sv: SchemaView) {
       case Elem.Unit => "None"
     }
 
-    private def readHint(f: Field): String = f.wrap match {
+    def readHint(f: Field): String = f.wrap match {
       case Wrap.Plain => elemHint(f.elem)
       case Wrap.Opt => s"${elemHint(f.elem)} | None"
       case Wrap.List => s"Sequence[${elemHint(f.elem)}]"
       case Wrap.Dict => s"Mapping[str, ${elemHint(f.elem)}]"
     }
 
-    private def argHint(f: Field): String = {
+    def argHint(f: Field): String = {
       val e = f.elem match {
         case Elem.Obj(cv) => s"${pyClass(cv)} | Mapping[str, Any]"
         case Elem.Enum(ev) => s"${pyEnum(ev)} | str"
@@ -690,7 +710,7 @@ final class PyBridgeGenerator(using sv: SchemaView) {
         }
     }
 
-    private def signature(fields: Seq[Field]): String =
+    def signature(fields: Seq[Field]): String =
       fields
         .sortBy(_.hasState)
         .map(f =>
@@ -855,6 +875,614 @@ final class PyBridgeGenerator(using sv: SchemaView) {
          |$call""".stripMargin
     }
   }
+  // The C extension backend
+
+  /** The C extension module `_<schema>_cext.c`, which calls the Scala exports directly. */
+  private final class CSide(m: Model) {
+    private val p = m.prefix
+    private val module = s"_${p}_cext"
+    private val externs = Vector.newBuilder[String]
+    private val kinds = scala.collection.mutable.LinkedHashMap.empty[String, String]
+    private val interned = Vector.newBuilder[String]
+
+    private def pyClass(cv: ClassView): String = PydanticRenamer.className(cv)
+    private def pyEnum(ev: EnumView): String = PydanticRenamer.enumName(ev)
+
+    private def extern(result: String, name: String, params: Seq[String]): Unit =
+      externs += s"extern $result $name(${
+          if params.isEmpty then "void" else params.mkString(", ")
+        });"
+
+    def file: String = {
+      val classSlots = m.classes.map(cv => s"&cls_${pyClass(cv)}")
+      val enumSlots = m.enums.map(ev => s"&enum_${pyEnum(ev)}")
+      val errorSlots = m.errors.map(cv => s"&exc_${PydanticRenamer.errorName(cv)}")
+      extern("int32_t", s"${p}_class_of", Seq("int64_t"))
+      val enums = m.enums.map { ev =>
+        val c = cName(ev.name)
+        extern("int32_t", s"${p}_seq_get_$c", Seq("int64_t", "int64_t"))
+        extern("int64_t", s"${p}_seq_from_$c", Seq("const int64_t *", "int64_t"))
+        s"static PbEnum enum_${pyEnum(ev)} = {NULL, NULL, NULL, ${p}_seq_get_$c, ${p}_seq_from_$c};"
+      }
+      val pointers = m.classes.map(cv => s"static PyTypeObject *cls_${pyClass(cv)};") ++
+        m.errors.map(cv => s"static PyObject *exc_${PydanticRenamer.errorName(cv)};")
+      val wrapDecls = m.classes.map(cv => s"static PyObject *wrap_${pyClass(cv)}(int64_t h);")
+      val wraps = m.classes.map(wrapCode)
+      val classes = m.concrete.map(classCode)
+      val functions = m.functions.map(functionCode)
+      val methods = m.functions.map { fv =>
+        val name = PydanticRenamer.functionName(fv)
+        val sig =
+          m.parameters(fv).sortBy(_.hasState).map(f => if f.hasState then s"${f.py}=..." else f.py)
+        val doc = s"$name($$module, /${
+            if sig.isEmpty then "" else sig.mkString(", *, ", ", ", "")
+          })\n--\n\n" +
+          fv.function.description.fold("")(_.plain)
+        s"    {${cString(name)}, (PyCFunction)(void (*)(void))fn_$name, METH_FASTCALL | METH_KEYWORDS, ${cString(doc)}},"
+      }
+      val types = m.concrete.map { cv =>
+        val name = pyClass(cv)
+        s"""    if (PyType_Ready(&type_$name) < 0 ||
+           |        PyModule_AddObjectRef(module, "$name", (PyObject *)&type_$name) < 0)
+           |        goto error;""".stripMargin
+      }
+      val interns = interned.result().map(n =>
+        s"    if (pb_intern(names_$n, strings_$n, count_$n) < 0)\n        goto error;",
+      )
+      s"""/* Generated by ohi LinkML (Python bridge) from ${sv.root.id.original}
+         | * DO NOT EDIT.
+         | *
+         | * The CPython extension of the `${sv.root.name}` schema. ${p}_bridge.py subclasses its types.
+         | */
+         |#include "pybridge_cext.h"
+         |
+         |/* The exports of ${m.bridgeObject}.scala */
+         |${externs.result().mkString("\n")}
+         |
+         |/* Set by _setup: the Python classes, enums and exceptions */
+         |${(pointers ++ enums).mkString("\n")}
+         |
+         |${wrapDecls.mkString("\n")}
+         |
+         |${kinds.values.mkString("\n")}
+         |
+         |${wraps.mkString("\n\n")}
+         |
+         |${(classes ++ functions).mkString("\n\n")}
+         |
+         |static PyTypeObject **class_slots[] = {${(classSlots :+ "NULL").mkString(", ")}};
+         |static PbEnum *enum_slots[] = {${(enumSlots :+ "NULL").mkString(", ")}};
+         |static PyObject **error_slots[] = {${(errorSlots :+ "NULL").mkString(", ")}};
+         |
+         |/* _setup(seq_class, map_class, BridgeError, UNSET, classes, enums, errors): register the Python
+         | * classes, in the order of the schema, the enums and the exception classes. */
+         |static PyObject *module_setup(PyObject *module, PyObject *args) {
+         |    PyObject *seq, *map, *error, *unset, *classes, *enums, *errors;
+         |    if (!PyArg_ParseTuple(args, "OOOOO!O!O!:_setup", &seq, &map, &error, &unset, &PyTuple_Type,
+         |                          &classes, &PyTuple_Type, &enums, &PyTuple_Type, &errors))
+         |        return NULL;
+         |    if (PyTuple_GET_SIZE(classes) != ${classSlots.size} || PyTuple_GET_SIZE(enums) != ${enumSlots.size} ||
+         |        PyTuple_GET_SIZE(errors) != ${errorSlots.size}) {
+         |        PyErr_SetString(PyExc_TypeError, "_setup: wrong number of classes, enums or errors");
+         |        return NULL;
+         |    }
+         |    if (pb_setup_runtime(seq, map, error, unset) < 0)
+         |        return NULL;
+         |    for (Py_ssize_t i = 0; i < ${classSlots.size}; i++) {
+         |        PyObject *cls = PyTuple_GET_ITEM(classes, i);
+         |        if (!PyType_Check(cls) || !PyType_IsSubtype((PyTypeObject *)cls, &pb_model_type)) {
+         |            PyErr_SetString(PyExc_TypeError, "_setup: a class is not a subclass of Model");
+         |            return NULL;
+         |        }
+         |        Py_XSETREF(*class_slots[i], (PyTypeObject *)Py_NewRef(cls));
+         |    }
+         |    for (Py_ssize_t i = 0; i < ${enumSlots.size}; i++)
+         |        if (pb_enum_setup(enum_slots[i], PyTuple_GET_ITEM(enums, i)) < 0)
+         |            return NULL;
+         |    for (Py_ssize_t i = 0; i < ${errorSlots.size}; i++)
+         |        Py_XSETREF(*error_slots[i], Py_NewRef(PyTuple_GET_ITEM(errors, i)));
+         |    Py_RETURN_NONE;
+         |}
+         |
+         |static PyMethodDef module_methods[] = {
+         |${methods.mkString("\n")}
+         |    {"_setup", module_setup, METH_VARARGS, NULL},
+         |    PB_RUNTIME_METHODS,
+         |    {NULL},
+         |};
+         |
+         |static struct PyModuleDef module_def = {
+         |    PyModuleDef_HEAD_INIT,
+         |    .m_name = "$module",
+         |    .m_doc = ${cString(
+          s"The C extension of the `${sv.root.name}` schema. Use ${p}_bridge instead.",
+        )},
+         |    .m_size = -1,
+         |    .m_methods = module_methods,
+         |};
+         |
+         |PyMODINIT_FUNC PyInit_$module(void) {
+         |    PyObject *module = PyModule_Create(&module_def);
+         |    if (module == NULL)
+         |        return NULL;
+         |    if (pb_add_runtime_types(module, "$module") < 0)
+         |        goto error;
+         |${(interns ++ types).mkString("\n")}
+         |    return module;
+         |error:
+         |    Py_DECREF(module);
+         |    return NULL;
+         |}
+         |""".stripMargin
+    }
+
+    /** The function that makes the Python object of a handle whose range is [[cv]]. */
+    private def wrapCode(cv: ClassView): String = {
+      val name = pyClass(cv)
+      if !m.polymorphic(cv) then
+        s"""static PyObject *wrap_$name(int64_t h) { return pb_wrap(cls_$name, h); }"""
+      else {
+        val cases = m.concrete.zipWithIndex.map((c, i) =>
+          s"    case $i:\n        return pb_wrap(cls_${pyClass(c)}, h);",
+        )
+        s"""static PyObject *wrap_$name(int64_t h) {
+           |    switch (${p}_class_of(h)) {
+           |${cases.mkString("\n")}
+           |    default:
+           |        pybridge_release(h);
+           |        PyErr_SetString(PyExc_RuntimeError, "a Scala value of a class the bridge does not know");
+           |        return NULL;
+           |    }
+           |}""".stripMargin
+      }
+    }
+
+    /** Define the kind of the values of a list or map field, and return its name. */
+    private def kind(owner: String, f: Field): String = {
+      val name = s"kind_${owner}_${f.py}"
+      val (tag, en, cls, wrap) = f.elem match {
+        case Elem.Str => ("PB_STR", "NULL", "NULL", "NULL")
+        case Elem.I32 => ("PB_INT", "NULL", "NULL", "NULL")
+        case Elem.F32 | Elem.F64 => ("PB_FLOAT", "NULL", "NULL", "NULL")
+        case Elem.Bool => ("PB_BOOL", "NULL", "NULL", "NULL")
+        case Elem.Enum(ev) => ("PB_ENUM", s"&enum_${pyEnum(ev)}", "NULL", "NULL")
+        case Elem.Obj(cv) => ("PB_OBJ", "NULL", s"&cls_${pyClass(cv)}", s"wrap_${pyClass(cv)}")
+        case Elem.Other | Elem.Unit => ("PB_OTHER", "NULL", "NULL", "NULL")
+      }
+      kinds(name) = s"static PbKind $name = {$tag, $en, $cls, $wrap};"
+      name
+    }
+
+    /** The C types of the parameters that carry [[f]], as [[ScalaSide.paramDecls]] declares them.
+      */
+    private def cParams(f: Field): Seq[String] =
+      if f.elem == Elem.Other then Nil
+      else {
+        val value = f.wrap match {
+          case Wrap.List | Wrap.Dict => Seq("int64_t")
+          case _ =>
+            f.elem match {
+              case Elem.Str => Seq("const char *", "size_t")
+              case Elem.I32 | Elem.Obj(_) => Seq("int64_t")
+              case Elem.F32 | Elem.F64 => Seq("double")
+              case Elem.Bool | Elem.Enum(_) => Seq("int32_t")
+              case _ => Nil
+            }
+        }
+        value ++ Option.when(f.hasState)("int32_t")
+      }
+
+    private def getterCode(owner: String, c: String, f: Field): String = {
+      val fn = s"${c}_get_${f.c}"
+      val (result, extra, body) = f.wrap match {
+        case Wrap.List => ("int64_t", Nil, s"return pb_seq_new($fn(h), &${kind(owner, f)});")
+        case Wrap.Dict => ("int64_t", Nil, s"return pb_map_new($fn(h), &${kind(owner, f)});")
+        case w =>
+          val opt = w == Wrap.Opt
+          f.elem match {
+            case Elem.Str | Elem.Other =>
+              (
+                "const char *",
+                Seq("size_t *"),
+                s"size_t len = 0;\n    const char *ptr = $fn(h, &len);\n    return pb_str(ptr, len);",
+              )
+            case Elem.I32 | Elem.F32 | Elem.F64 =>
+              val (ct, make) =
+                if f.elem == Elem.I32 then ("int64_t", "PyLong_FromLongLong")
+                else ("double", "PyFloat_FromDouble")
+              if opt then
+                (
+                  ct,
+                  Seq("int32_t *"),
+                  s"int32_t present = 0;\n    $ct value = $fn(h, &present);\n    if (!present)\n        Py_RETURN_NONE;\n    return $make(value);",
+                )
+              else (ct, Nil, s"return $make($fn(h));")
+            case Elem.Bool =>
+              if opt then
+                (
+                  "int32_t",
+                  Nil,
+                  s"int32_t value = $fn(h);\n    if (value < 0)\n        Py_RETURN_NONE;\n    return PyBool_FromLong(value);",
+                )
+              else ("int32_t", Nil, s"return PyBool_FromLong($fn(h));")
+            case Elem.Enum(ev) =>
+              ("int32_t", Nil, s"return pb_enum_member(&enum_${pyEnum(ev)}, $fn(h));")
+            case Elem.Obj(cv) =>
+              if opt then
+                (
+                  "int64_t",
+                  Nil,
+                  s"int64_t value = $fn(h);\n    if (value == 0)\n        Py_RETURN_NONE;\n    return wrap_${pyClass(cv)}(value);",
+                )
+              else ("int64_t", Nil, s"return wrap_${pyClass(cv)}($fn(h));")
+            case Elem.Unit => ("void", Nil, "Py_RETURN_NONE;")
+          }
+      }
+      extern(result, fn, "int64_t" +: extra)
+      s"""static PyObject *get_${owner}_${f.py}(PyObject *self, void *closure) {
+         |    int64_t h = PB_H(self);
+         |    $body
+         |}""".stripMargin
+    }
+
+    /** C code that turns `values[i]` into the arguments of a Scala export: declarations,
+      * conversions, the arguments of the call and what to free after it. A failed conversion jumps
+      * to `done`.
+      */
+    private final case class Args(
+        decls: Seq[String],
+        convert: Seq[String],
+        call: Seq[String],
+        cleanup: Seq[String],
+    )
+
+    private def arguments(owner: String, where: String, fields: Seq[Field]): Args = {
+      val parts = fields.zipWithIndex.map { (f, i) =>
+        val v = s"values[$i]"
+        val (a, s, k, o) = (s"a_$i", s"s_$i", s"k_$i", s"o_$i")
+        if f.elem == Elem.Other then
+          Args(
+            Nil,
+            Seq(
+              s"if ($v != NULL) {\n        PyErr_SetString(PyExc_TypeError, ${cString(s"the bridge cannot send `${f.linkml}` to Scala yet")});\n        goto done;\n    }",
+            ),
+            Nil,
+            Nil,
+          )
+        else {
+          val (decls, conv, call, cleanup) = f.wrap match {
+            case Wrap.List =>
+              (
+                Seq(s"int64_t $a = 0;", s"int $o = 0;"),
+                s"pb_arg_seq($v, &${kind(owner, f)}, &$a, &$o)",
+                Seq(a),
+                Seq(s"if ($o)\n        pybridge_release($a);"),
+              )
+            case Wrap.Dict =>
+              (
+                Seq(s"int64_t $a = 0;", s"int $o = 0;"),
+                s"pb_arg_map($v, &${kind(owner, f)}, &$a, &$o)",
+                Seq(a),
+                Seq(s"if ($o)\n        pybridge_release($a);"),
+              )
+            case _ =>
+              val name = cString(f.py)
+              f.elem match {
+                case Elem.Str =>
+                  (
+                    Seq(s"PbStr $a = {NULL, 0};"),
+                    s"pb_arg_str($v, $name, &$a)",
+                    Seq(s"$a.ptr", s"(size_t)$a.len"),
+                    Nil,
+                  )
+                case Elem.I32 =>
+                  (Seq(s"int64_t $a = 0;"), s"pb_arg_i64($v, $name, &$a)", Seq(a), Nil)
+                case Elem.F32 | Elem.F64 =>
+                  (Seq(s"double $a = 0;"), s"pb_arg_f64($v, $name, &$a)", Seq(a), Nil)
+                case Elem.Bool =>
+                  (Seq(s"int32_t $a = 0;"), s"pb_arg_bool($v, $name, &$a)", Seq(a), Nil)
+                case Elem.Enum(ev) =>
+                  (
+                    Seq(s"int32_t $a = 0;"),
+                    s"pb_arg_enum($v, &enum_${pyEnum(ev)}, &$a)",
+                    Seq(a),
+                    Nil,
+                  )
+                case Elem.Obj(cv) =>
+                  (
+                    Seq(s"int64_t $a = 0;", s"PyObject *$k = NULL;"),
+                    s"pb_arg_obj($v, cls_${pyClass(cv)}, &$k, &$a)",
+                    Seq(a),
+                    Seq(s"Py_XDECREF($k);"),
+                  )
+                case Elem.Other | Elem.Unit => (Nil, "0", Nil, Nil)
+              }
+          }
+          val convert =
+            if !f.hasState then
+              s"if ($v == NULL) {\n        pb_missing(${cString(where)}, ${cString(f.py)});\n        goto done;\n    }\n    if ($conv < 0)\n        goto done;"
+            else {
+              val state = f.wrap match {
+                case Wrap.List | Wrap.Dict => s"$v == NULL || $v == Py_None ? 0 : 2"
+                case Wrap.Opt => s"pb_state($v)"
+                case Wrap.Plain => s"$v == NULL ? 0 : 2"
+              }
+              s"$s = $state;\n    if ($s == 2 && $conv < 0)\n        goto done;"
+            }
+          Args(
+            decls ++ Option.when(f.hasState)(s"int32_t $s = 0;"),
+            Seq(convert),
+            call ++ Option.when(f.hasState)(s),
+            cleanup,
+          )
+        }
+      }
+      Args(
+        parts.flatMap(_.decls),
+        parts.flatMap(_.convert),
+        parts.flatMap(_.call),
+        parts.flatMap(_.cleanup),
+      )
+    }
+
+    /** The interned keyword names of [[fields]], as `names_<id>`. */
+    private def names(id: String, fields: Seq[Field]): String = {
+      interned += id
+      val strings = fields.map(f => cString(f.py))
+      s"""enum { count_$id = ${fields.size} };
+         |static PyObject *names_$id[${fields.size.max(1)}];
+         |static const char *const strings_$id[${fields.size.max(1)}] = {${
+          if strings.isEmpty then "NULL" else strings.mkString(", ")
+        }};""".stripMargin
+    }
+
+    private def classCode(cv: ClassView): String = {
+      val name = pyClass(cv)
+      val c = s"${p}_${cName(cv.name)}"
+      val fields = m.fields(cv)
+      val getters = fields.map(f => getterCode(name, c, f))
+      val getset = fields.map(f =>
+        s"    {${cString(f.py)}, get_${name}_${f.py}, NULL, ${f.description.fold("NULL")(cString)}, NULL},",
+      )
+      val init =
+        if !m.constructible(cv) then
+          s"""static int init_$name(PyObject *self, PyObject *args, PyObject *kwargs) {
+           |    PyErr_SetString(PyExc_TypeError, "the bridge cannot build $name from Python yet");
+           |    return -1;
+           |}""".stripMargin
+        else {
+          val a = arguments(name, name, fields)
+          extern("int64_t", s"${c}_new", fields.flatMap(cParams) ++ Seq("int32_t *", "int64_t *"))
+          val call = (a.call ++ Seq("&code", "&error")).mkString(", ")
+          s"""${names(name, fields)}
+             |
+             |static int init_$name(PyObject *self, PyObject *args, PyObject *kwargs) {
+             |    PyObject *values[${fields.size.max(1)}];
+             |    int result = -1;
+             |${a.decls.map("    " + _).mkString("\n")}
+             |    if (pb_parse_kwargs(args, kwargs, names_$name, count_$name, values, "$name") < 0)
+             |        return -1;
+             |${a.convert.map("    " + _).mkString("\n")}
+             |    {
+             |        int32_t code = 0;
+             |        int64_t error = 0;
+             |        int64_t h = ${c}_new($call);
+             |        if (pb_check(code, error, NULL, 0) == 0) {
+             |            pb_set_handle(self, h);
+             |            result = 0;
+             |        }
+             |    }
+             |    goto done;
+             |done:
+             |${a.cleanup.map("    " + _).mkString("\n")}
+             |    return result;
+             |}""".stripMargin
+        }
+      s"""/* $name */
+         |
+         |${getters.mkString("\n\n")}
+         |
+         |$init
+         |
+         |static PyGetSetDef getset_$name[] = {
+         |${getset.mkString("\n")}
+         |    {NULL},
+         |};
+         |
+         |static PyTypeObject type_$name = {
+         |    PyVarObject_HEAD_INIT(NULL, 0)
+         |    .tp_name = "$module.$name",
+         |    .tp_basicsize = sizeof(PbModel),
+         |    .tp_base = &pb_model_type,
+         |    .tp_getset = getset_$name,
+         |    .tp_init = init_$name,
+         |    .tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE,
+         |    .tp_doc = ${cString(cv.cls.description.fold(name)(_.plain))},
+         |};""".stripMargin
+    }
+
+    private def functionCode(fv: FunctionView): String = {
+      val name = PydanticRenamer.functionName(fv)
+      val c = s"${p}_fn_${cName(fv.name)}"
+      val params = m.parameters(fv)
+      val a = arguments(name, name, params)
+      val returns = m.returns(fv)
+      val stringResult = returns == Elem.Str || returns == Elem.Other
+      val (result, convert) = returns match {
+        case Elem.Obj(cv) => ("int64_t", s"wrap_${pyClass(cv)}(r)")
+        case Elem.Str | Elem.Other => ("const char *", "pb_str(r, len)")
+        case Elem.I32 => ("int64_t", "PyLong_FromLongLong(r)")
+        case Elem.F32 | Elem.F64 => ("double", "PyFloat_FromDouble(r)")
+        case Elem.Bool => ("int32_t", "PyBool_FromLong(r)")
+        case Elem.Enum(ev) => ("int32_t", s"pb_enum_member(&enum_${pyEnum(ev)}, r)")
+        case Elem.Unit => ("void", "Py_NewRef(Py_None)")
+      }
+      extern(
+        result,
+        c,
+        params.flatMap(cParams) ++ Option.when(stringResult)("size_t *") ++ Seq(
+          "int32_t *",
+          "int64_t *",
+        ),
+      )
+      val call =
+        (a.call ++ Option.when(stringResult)("&len") ++ Seq("&code", "&error")).mkString(", ")
+      val errors =
+        fv.errors.map(cv => s"{wrap_${pyClass(cv)}, &exc_${PydanticRenamer.errorName(cv)}}")
+      val (errorsDef, errorsArg) =
+        if errors.isEmpty then ("", "NULL, 0")
+        else
+          (
+            s"static const PbError errors_$name[] = {${errors.mkString(", ")}};\n",
+            s"errors_$name, ${errors.size}",
+          )
+      val invoke = if returns == Elem.Unit then s"$c($call);" else s"$result r = $c($call);"
+      s"""/* $name */
+         |
+         |${names(name, params)}
+         |$errorsDef
+         |static PyObject *fn_$name(PyObject *module, PyObject *const *args, Py_ssize_t nargs,
+         |                          PyObject *kwnames) {
+         |    PyObject *values[${params.size.max(1)}];
+         |    PyObject *result = NULL;
+         |${a.decls.map("    " + _).mkString("\n")}
+         |    if (pb_parse_fastcall(args, nargs, kwnames, names_$name, count_$name, values, "$name") < 0)
+         |        return NULL;
+         |${a.convert.map("    " + _).mkString("\n")}
+         |    {
+         |        int32_t code = 0;
+         |        int64_t error = 0;
+         |${if stringResult then "        size_t len = 0;\n" else ""}        $invoke
+         |        if (code == 0)
+         |            result = $convert;
+         |        else
+         |            pb_check(code, error, $errorsArg);
+         |    }
+         |    goto done;
+         |done:
+         |${a.cleanup.map("    " + _).mkString("\n")}
+         |    return result;
+         |}""".stripMargin
+    }
+  }
+
+  /** `<schema>_bridge.py` for the C extension backend: Python subclasses of the types of the
+    * extension, with the pydantic-like methods of `linkml_bridge.ModelMixin`.
+    */
+  private final class PythonCextSide(m: Model) {
+    private val py = PythonSide(m)
+    private val cx = s"_${m.prefix}_cext"
+
+    def file: String = {
+      import py.{pyClass, pyEnum}
+      def tuple(xs: Seq[String]) = if xs.isEmpty then "()" else xs.mkString("(", ", ", ",)")
+      val enums = m.enums.map(py.enumCode)
+      val classes = py.parentsFirst(m.classes).map(classCode)
+      val functions = m.functions.map(functionCode)
+      val modelFields = m.concrete.map { cv =>
+        val infos = m.fields(cv).map(f =>
+          s"    ${pyString(f.py)}: FieldInfo(${pyString(f.py)}, ${pyString(py.readHint(f))}, ${
+              if f.hasState then "False" else "True"
+            }, ${f.description.fold("None")(pyString)}, None),",
+        )
+        s"${pyClass(cv)}.model_fields = {\n${infos.mkString("\n")}\n}"
+      }
+      val setup = s"_cx._setup(\n    _Seq,\n    _Map,\n    _b.BridgeError,\n    _b.UNSET,\n    ${tuple(
+          m.classes.map(pyClass),
+        )},\n    ${tuple(m.enums.map(pyEnum))},\n    ${tuple(m.errors.map(PydanticRenamer.errorName))},\n)"
+      val body = Seq(
+        enums.mkString("\n\n\n"),
+        classes.mkString("\n\n\n"),
+        py.errorClasses.mkString("\n\n\n"),
+        functions.mkString("\n\n\n"),
+      ).filter(_.nonEmpty).mkString("\n\n\n")
+      s"""# Generated by ohi LinkML (Python bridge) from ${sv.root.id.original}
+         |# DO NOT EDIT.
+         |\"\"\"Python classes for the `${sv.root.name}` schema, backed by its Scala classes through the C
+         |extension `$cx`.\"\"\"
+         |
+         |from __future__ import annotations
+         |
+         |import enum
+         |from collections.abc import Mapping, Sequence
+         |from typing import TYPE_CHECKING, Any
+         |
+         |import $cx as _cx
+         |import linkml_bridge as _b
+         |from linkml_bridge import FieldInfo, number_enum
+         |
+         |
+         |class _Seq(_cx.Seq, _b.SeqMixin):
+         |    __slots__ = ()
+         |
+         |
+         |class _Map(_cx.Map, _b.MapMixin):
+         |    __slots__ = ()
+         |
+         |
+         |_b.register_cext(_Seq, _Map)
+         |_lib = _b.CextLibrary(_cx)
+         |enter_scope = _cx.enter_scope
+         |leave_scope = _cx.leave_scope
+         |
+         |
+         |$body
+         |
+         |
+         |${modelFields.mkString("\n")}
+         |
+         |$setup
+         |""".stripMargin
+    }
+
+    private def classCode(cv: ClassView): String = {
+      val name = py.pyClass(cv)
+      val parents =
+        (cv.cls.isA ++ cv.cls.mixins).flatMap(r => sv.classes.get(r.value)).map(py.pyClass)
+      val doc = docstring(cv.cls.description.map(_.plain), "    ")
+      if !cv.isConcrete then {
+        val bases = if parents.isEmpty then "_cx.Model, _b.ModelMixin" else parents.mkString(", ")
+        s"""class $name($bases):
+           |$doc    __slots__ = ()
+           |
+           |    def __init__(self, **fields: Any) -> None:
+           |        raise TypeError("$name is abstract")""".stripMargin
+      } else {
+        val bases =
+          s"_cx.$name, " + (if parents.isEmpty then "_b.ModelMixin" else parents.mkString(", "))
+        val fields = m.fields(cv)
+        val annotations = fields.map(f => s"    ${f.py}: ${py.readHint(f)}")
+        val sig = py.signature(fields)
+        s"""class $name($bases):
+           |$doc    __slots__ = ()
+           |
+           |${annotations.mkString("\n")}
+           |
+           |    if TYPE_CHECKING:
+           |
+           |        def __init__(self${
+            if sig.isEmpty then "" else s", *, $sig"
+          }) -> None: ...""".stripMargin
+      }
+    }
+
+    private def functionCode(fv: FunctionView): String = {
+      val name = PydanticRenamer.functionName(fv)
+      val sig = py.signature(m.parameters(fv))
+      val hint = m.returns(fv) match {
+        case Elem.Unit => "None"
+        case e => py.elemHint(e)
+      }
+      s"""if TYPE_CHECKING:
+         |
+         |    def $name(${if sig.isEmpty then "" else s"*, $sig"}) -> $hint:
+         |${docstring(fv.function.description.map(_.plain), "        ")}        ...
+         |
+         |else:
+         |    $name = _cx.$name""".stripMargin
+    }
+  }
+
 }
 
 object PyBridgeGenerator {
@@ -914,6 +1542,17 @@ object PyBridgeGenerator {
       case '\n' => "\\n"
       case '\r' => "\\r"
       case '\t' => "\\t"
+      case ch => ch.toString
+    } + "\""
+
+  private def cString(s: String): String =
+    "\"" + s.flatMap {
+      case '\\' => "\\\\"
+      case '"' => "\\\""
+      case '\n' => "\\n"
+      case '\r' => "\\r"
+      case '\t' => "\\t"
+      case '?' => "\\?"
       case ch => ch.toString
     } + "\""
 

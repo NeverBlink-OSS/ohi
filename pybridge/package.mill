@@ -41,6 +41,7 @@ object `package` extends Module, NativeOptional {
           pkg,
           impl,
           libraryName,
+          (Task.dest / "cext").toString,
         ),
       )
     PathRef(Task.dest)
@@ -51,6 +52,12 @@ object `package` extends Module, NativeOptional {
 
   /** The Python runtime of the bridge. */
   def pythonRuntime = Task.Source("python/linkml_bridge")
+
+  /** The C header that every generated C extension includes. */
+  def cextRuntime = Task.Source("cext")
+
+  /** The Python of `PYBRIDGE_PYTHON`, which needs pytest and numpy for the tests, or else `python3`. */
+  private def python = Task.Input(Task.env.getOrElse("PYBRIDGE_PYTHON", "python3"))
 
   object native extends ScalaNativeModule, ScalafmtModule {
     def scalaVersion = Version.scala
@@ -99,19 +106,69 @@ object `package` extends Module, NativeOptional {
       PathRef(out)
     }
 
-    /** Run the tests in `pybridge/tests` against [[pythonPackage]], with the Python of
-      * `PYBRIDGE_PYTHON`, which needs pytest and numpy, or else `python3`.
+    /** The example as Python package on the C extension backend: the runtime, the generated
+      * modules, their extensions compiled against the Python of [[python]], and the library.
       */
-    def pythonTest(args: String*) = Task.Command(exclusive = true) {
-      val pkg = pythonPackage().path
+    def cextPackage = Task {
+      val out = Task.dest
+      val py = python()
+      val config = os
+        .call(
+          Seq(
+            py,
+            "-c",
+            "import sysconfig; print(sysconfig.get_paths()['include']); print(sysconfig.get_config_var('EXT_SUFFIX'))",
+          ),
+        )
+        .out
+        .lines()
+      val (include, suffix) = (config(0), config(1))
+      os.copy(pythonRuntime().path, out / "linkml_bridge")
+      os.copy(nativeLink().path, out / libraryName)
+      for (_, name, _, _) <- examples do {
+        val generated = exampleGenerated().path / "cext"
+        os.copy.into(generated / s"${name}_bridge.py", out)
+        os.call(
+          Seq(
+            Task.env.getOrElse("CC", "cc"),
+            "-O2",
+            "-shared",
+            "-fPIC",
+            "-Wall",
+            "-Wno-unused-variable",
+            "-Wno-unused-function",
+            s"-I$include",
+            s"-I${cextRuntime().path}",
+            (generated / s"_${name}_cext.c").toString,
+            "-o",
+            (out / s"_${name}_cext$suffix").toString,
+            s"-L$out",
+            s"-l:$libraryName",
+            "-Wl,-rpath,$ORIGIN",
+          ),
+          stderr = os.Inherit,
+        )
+      }
+      PathRef(out)
+    }
+
+    private def pytest(pkg: os.Path, py: String, args: Seq[String]): Unit =
       os.call(
-        Seq(Task.env.getOrElse("PYBRIDGE_PYTHON", "python3"), "-m", "pytest", "-q", "-p", "no:cacheprovider") ++ args,
+        Seq(py, "-m", "pytest", "-q", "-p", "no:cacheprovider") ++ args,
         cwd = moduleDir / os.up / "tests",
         env = Map("PYTHONPATH" -> pkg.toString),
         stdout = os.Inherit,
         stderr = os.Inherit,
       )
-      ()
+
+    /** Run the tests in `pybridge/tests` against [[pythonPackage]], the ctypes backend. */
+    def pythonTest(args: String*) = Task.Command(exclusive = true) {
+      pytest(pythonPackage().path, python(), args)
+    }
+
+    /** Run the same tests against [[cextPackage]], the C extension backend. */
+    def cextTest(args: String*) = Task.Command(exclusive = true) {
+      pytest(cextPackage().path, python(), args)
     }
   }
 }
