@@ -251,6 +251,6 @@ import { LinkML } from "@neverblink/linkml";
     { schema_id: "https://example.org/prov" },
   );
   if (!view) throw new Error(JSON.stringify(report));
-  const output = view.shacl({ open: true });
+  const output = view.shacl({ declare_classes: false, open: true });
   if (!output) throw new Error("chain gave nothing");
 }

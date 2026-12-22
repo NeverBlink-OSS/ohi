@@ -241,5 +241,5 @@ class DocSnippetsTest(unittest.TestCase):
             Path("prov-o.ttl").read_text(),
             schema_id="https://example.org/prov",
         ) as schema:
-            output = schema.shacl(open=True)
+            output = schema.shacl(declare_classes=False, open=True)
         self.assertTrue(output)

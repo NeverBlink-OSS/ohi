@@ -400,6 +400,7 @@ mod examples {
             ..Default::default()
         })?;
         let output = schema.shacl(&ShaclGeneratorOptions {
+            declare_classes: false,
             open: true,
             ..Default::default()
         })?;

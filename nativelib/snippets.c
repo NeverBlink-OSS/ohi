@@ -462,7 +462,11 @@ static void chain(void) {
         &report,
         &error
     );
-    char *output = linkml_shacl(schema, "{\"open\": true}", &error);
+    char *output = linkml_shacl(
+        schema,
+        "{\"declare_classes\": false, \"open\": true}",
+        &error
+    );
     check("chain", output, error);
     linkml_free(output);
     linkml_free(not_imported);

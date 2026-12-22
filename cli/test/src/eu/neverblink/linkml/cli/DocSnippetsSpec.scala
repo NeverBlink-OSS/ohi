@@ -526,7 +526,7 @@ class DocSnippetsSpec extends AnyWordSpec {
     "run on the command line" in {
       ohiLinkmlChain(
         "from owl --schema-id https://example.org/prov prov-o.ttl",
-        "to shacl --open -o prov-o.shacl.ttl",
+        "to shacl --declare-classes=false --open -o prov-o.shacl.ttl",
       )
     }
     "run in Scala" in {
@@ -545,7 +545,7 @@ class DocSnippetsSpec extends AnyWordSpec {
       )
       given SchemaView = SchemaIssues.orThrow(importer.load(schema, options))
       val output = ShaclGenerator().serialize(
-        ShaclGeneratorOptions(open = true),
+        ShaclGeneratorOptions(declareClasses = false, open = true),
       )
       assert(output.nonEmpty)
     }
