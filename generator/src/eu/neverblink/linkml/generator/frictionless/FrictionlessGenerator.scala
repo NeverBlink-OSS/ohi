@@ -132,19 +132,21 @@ class FrictionlessGenerator(using sv: SchemaView)
               base.copy(`type` = types.array, rdfType = new Some(ref.classView.uriStr))
             else {
               val (type_, format) = remapType(ref.identifierView.typeView.runtimeType)
-              for
-                resource <- resources.get(ref.classView.name)
-                identifier <- ref.classView.identifier
-              do
-                foreignKeys += ForeignKey(
-                  fields = name,
-                  reference = ForeignKeyReference(
-                    // The spec spells a self-reference as the empty string, not as the table's own
-                    // name.
-                    resource = if ref.classView.name == cv.name then "" else resource,
-                    fields = slotName(identifier),
-                  ),
-                )
+              // A foreign key can only point at one table, and subclass rows are in other tables.
+              if !hasConcreteDescendants(ref.classView.name) then
+                for
+                  resource <- resources.get(ref.classView.name)
+                  identifier <- ref.classView.identifier
+                do
+                  foreignKeys += ForeignKey(
+                    fields = Seq(name),
+                    reference = ForeignKeyReference(
+                      // The spec spells a self-reference as the empty string, not as the table's
+                      // own name.
+                      resource = if ref.classView.name == cv.name then "" else resource,
+                      fields = Seq(slotName(identifier)),
+                    ),
+                  )
               base.copy(`type` = type_, rdfType = new Some(ref.classView.uriStr), format = format)
             }
 
@@ -190,10 +192,22 @@ class FrictionlessGenerator(using sv: SchemaView)
 
     TableDescriptor(
       fields = fields,
-      primaryKey = cv.identifier.map(slotName),
+      primaryKey = cv.identifier
+        .orElse(cv.derivedAttributes.valuesIterator.find(_.slot.key))
+        .map(s => Seq(slotName(s))),
       foreignKeys = if foreignKeys.isEmpty then None else new Some(foreignKeys.toSeq),
     )
   }
+
+  /** Names of the classes with a concrete descendant. */
+  private lazy val withConcreteDescendants: Set[String] =
+    sv.classes.values.iterator
+      .filter(_.isConcrete)
+      .flatMap(_.ancestorsWithSelf.iterator.drop(1).map(_.name))
+      .toSet
+
+  private def hasConcreteDescendants(name: String): Boolean =
+    withConcreteDescendants.contains(name)
 
   /** Generate the data package with every table schema written inline.
     *
