@@ -1,0 +1,117 @@
+package build.pybridge
+
+import mill.*
+import mill.scalalib.*
+import mill.scalalib.scalafmt.ScalafmtModule
+import mill.scalanativelib.*
+import mill.scalanativelib.api.*
+import millbuild.*
+
+/** An experiment: Python bindings for the Scala classes of a LinkML schema, through a Scala Native
+  * shared library, in the style of PyO3. See `pybridge/README.md`.
+  *
+  *   - `gen` runs [[eu.neverblink.linkml.generator.pybridge.PyBridgeGenerator]] on a schema.
+  *   - `native` links the generated classes, the bridge and the hand-written functions of the
+  *     example schema into `liblibrary_bridge.so`. Hidden unless `./mill-native`.
+  */
+object `package` extends Module, NativeOptional {
+
+  object gen extends ScalaModule, ScalafmtModule {
+    def scalaVersion = Version.scala
+    def moduleDeps = Seq(build.generator.jvm)
+  }
+
+  /** The example schemas: file, schema name, Scala package and the object with its functions. */
+  private val examples = Seq(
+    ("library.yaml", "library", "example.library", "example.library.LibraryImpl"),
+    ("ndarray.yaml", "ndarray", "example.ndarray", "example.ndarray.NdArrayImpl"),
+  )
+
+  def exampleSchemas = Task.Sources(examples.map((file, _, _, _) => moduleDir / "example" / file)*)
+
+  /** The generated Scala and Python of the example schemas. */
+  def exampleGenerated = Task {
+    val schemas = exampleSchemas().map(_.path)
+    for ((_, name, pkg, impl), schema) <- examples.zip(schemas) do
+      gen.runner().run(
+        Seq(
+          schema.toString,
+          (Task.dest / "scala" / name).toString,
+          (Task.dest / "python").toString,
+          pkg,
+          impl,
+          libraryName,
+        ),
+      )
+    PathRef(Task.dest)
+  }
+
+  /** The one library that holds every example. Loading two copies would start two runtimes. */
+  private val libraryName = "libpybridge_examples.so"
+
+  /** The Python runtime of the bridge. */
+  def pythonRuntime = Task.Source("python/linkml_bridge")
+
+  object native extends ScalaNativeModule, ScalafmtModule {
+    def scalaVersion = Version.scala
+    def scalaNativeVersion = Version.scalaNative
+    def moduleDeps = Seq(build.runtime.native)
+    def scalacOptions = Seq("-Wunused:imports")
+
+    override def sources = Task.Sources(
+      moduleDir / os.up / "runtime" / "src",
+      moduleDir / os.up / "example" / "scala",
+    )
+
+    override def resources = Task.Sources(moduleDir / os.up / "runtime" / "resources")
+
+    override def generatedSources = Task {
+      Seq(PathRef(exampleGenerated().path / "scala"))
+    }
+
+    override def nativeBuildTarget = BuildTarget.LibraryDynamic
+    override def nativeMultithreading = Task { Some(false) }
+    override def releaseMode = Task { ReleaseMode.ReleaseFast }
+    override def nativeLTO = Task { LTO.Thin }
+
+    override def nativeLinkingOptions = Task {
+      val script = Task.dest / "exports.map"
+      os.write.over(
+        script,
+        examples.map((_, name, _, _) => s"${name}_*;").mkString(
+          "{\n  global:\n    pybridge_*;\n    ScalaNativeInit;\n    ",
+          "\n    ",
+          "\n  local:\n    *;\n};\n",
+        ),
+      )
+      // The soname is what a C extension that links against the library asks for
+      super.nativeLinkingOptions() ++
+        Seq(s"-Wl,--version-script=$script", s"-Wl,-soname,$libraryName")
+    }
+
+    /** The Python package of the example: the runtime, the generated module and the library. */
+    def pythonPackage = Task {
+      val out = Task.dest
+      os.copy(pythonRuntime().path, out / "linkml_bridge")
+      for (_, name, _, _) <- examples do
+        os.copy.into(exampleGenerated().path / "python" / s"${name}_bridge.py", out)
+      os.copy(nativeLink().path, out / libraryName)
+      PathRef(out)
+    }
+
+    /** Run the tests in `pybridge/tests` against [[pythonPackage]], with the Python of
+      * `PYBRIDGE_PYTHON`, which needs pytest and numpy, or else `python3`.
+      */
+    def pythonTest(args: String*) = Task.Command(exclusive = true) {
+      val pkg = pythonPackage().path
+      os.call(
+        Seq(Task.env.getOrElse("PYBRIDGE_PYTHON", "python3"), "-m", "pytest", "-q", "-p", "no:cacheprovider") ++ args,
+        cwd = moduleDir / os.up / "tests",
+        env = Map("PYTHONPATH" -> pkg.toString),
+        stdout = os.Inherit,
+        stderr = os.Inherit,
+      )
+      ()
+    }
+  }
+}

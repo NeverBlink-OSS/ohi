@@ -1,0 +1,664 @@
+"""Runtime of the Python bridge to Scala Native classes generated from a LinkML schema.
+
+The generated module of a schema builds on this. Scala values stay in Scala: a Python object holds a
+handle, a number that stands for the Scala value, and reads its fields one call at a time. Lists and
+maps are lazy views. Passing an object or a list that came from Scala back into it passes only its
+handle.
+
+Calls go through ``ctypes.PyDLL``, which keeps the GIL, so two Python threads never run Scala code at
+once. Scala Native is built single-threaded, so call the library from one thread.
+"""
+
+from __future__ import annotations
+
+import array
+import ctypes
+import enum
+import json
+import os
+import threading
+from collections.abc import Iterable, Iterator, Mapping, Sequence
+from ctypes import POINTER, byref, c_char_p, c_double, c_int, c_int64, c_size_t, c_void_p
+from typing import Any, Callable, ClassVar, TypeVar
+
+__all__ = [
+    "UNSET",
+    "BridgeError",
+    "BridgeModel",
+    "Kind",
+    "LazyMap",
+    "LazySeq",
+    "Library",
+]
+
+
+class _Unset:
+    """The value of an argument that was not given, so that Scala uses its default."""
+
+    _instance: _Unset | None = None
+
+    def __new__(cls) -> _Unset:
+        if cls._instance is None:
+            cls._instance = super().__new__(cls)
+        return cls._instance
+
+    def __repr__(self) -> str:
+        return "UNSET"
+
+    def __bool__(self) -> bool:
+        return False
+
+
+UNSET: Any = _Unset()
+
+# States of an optional argument, as the generated Scala expects them
+STATE_UNSET = 0
+STATE_NONE = 1
+STATE_VALUE = 2
+
+
+class BridgeError(RuntimeError):
+    """An exception thrown in Scala that the function does not declare in its ``errors``."""
+
+
+_RUNTIME_SIGNATURES: dict[str, tuple[list[Any], Any]] = {
+    "pybridge_release": ([c_int64], None),
+    "pybridge_live_handles": ([], c_int64),
+    "pybridge_seq_len": ([c_int64], c_int64),
+    "pybridge_seq_obj": ([c_int64, c_int64], c_int64),
+    "pybridge_seq_i64": ([c_int64, c_int64], c_int64),
+    "pybridge_seq_f64": ([c_int64, c_int64], c_double),
+    "pybridge_seq_bool": ([c_int64, c_int64], c_int),
+    "pybridge_seq_str": ([c_int64, c_int64, POINTER(c_size_t)], c_void_p),
+    "pybridge_seq_copy_f64": ([c_int64, c_int64, c_int64, c_void_p], None),
+    "pybridge_seq_copy_i64": ([c_int64, c_int64, c_int64, c_void_p], None),
+    "pybridge_seq_from_f64": ([c_void_p, c_int64], c_int64),
+    "pybridge_seq_from_i64": ([c_void_p, c_int64], c_int64),
+    "pybridge_seq_from_bool": ([c_void_p, c_int64], c_int64),
+    "pybridge_seq_from_handles": ([c_void_p, c_int64], c_int64),
+    "pybridge_seq_from_strs": ([c_void_p, c_void_p, c_int64], c_int64),
+    "pybridge_map_from": ([c_int64, c_int64], c_int64),
+    "pybridge_map_keys": ([c_int64], c_int64),
+    "pybridge_map_values": ([c_int64], c_int64),
+    "pybridge_map_index": ([c_int64, c_char_p, c_size_t], c_int64),
+    "pybridge_equals": ([c_int64, c_int64], c_int),
+    "pybridge_hash": ([c_int64], c_int64),
+    "pybridge_to_string": ([c_int64, POINTER(c_size_t)], c_void_p),
+    "pybridge_error_message": ([c_int64, POINTER(c_size_t)], c_void_p),
+}
+
+
+class Library:
+    """The loaded shared library, with the signatures of its functions set.
+
+    The generated module passes the signatures of its own functions to ``declare``.
+    """
+
+    def __init__(self, path: str) -> None:
+        self.path = path
+        self.dll = ctypes.PyDLL(path)
+        # A string comes back in one buffer that the next call overwrites, so reading one takes
+        # the call and the copy together.
+        self.lock = threading.RLock()
+        self.declare(_RUNTIME_SIGNATURES)
+        self.release = self.dll.pybridge_release
+
+    def declare(self, signatures: Mapping[str, tuple[list[Any], Any]]) -> None:
+        for name, (argtypes, restype) in signatures.items():
+            fn = getattr(self.dll, name)
+            fn.argtypes = argtypes
+            fn.restype = restype
+
+    def fn(self, name: str) -> Any:
+        return getattr(self.dll, name)
+
+    def string(self, fn: Callable[..., Any], *args: Any) -> str | None:
+        """Call a function that returns a string through the shared buffer."""
+        n = c_size_t()
+        with self.lock:
+            ptr = fn(*args, byref(n))
+            if ptr is None:
+                return None
+            return ctypes.string_at(ptr, n.value).decode("utf-8")
+
+    def live_handles(self) -> int:
+        """How many Scala values Python holds, for checking that nothing leaks."""
+        return self.dll.pybridge_live_handles()
+
+    # Errors
+
+    def error_message(self, handle: int) -> str:
+        try:
+            return self.string(self.dll.pybridge_error_message, handle) or ""
+        finally:
+            self.release(handle)
+
+    def check(self, code: c_int, error: c_int64, errors: Sequence[Any] = ()) -> None:
+        """Raise the error that a constructor or function reported, if any.
+
+        ``errors`` are the wrappers of the function's error classes and their exceptions, in the
+        order of its ``errors``.
+        """
+        c = code.value
+        if c == 0:
+            return
+        if c > 0:
+            wrapper, exception = errors[c - 1]
+            raise exception(wrapper._wrap(error.value))
+        raise BridgeError(self.error_message(error.value))
+
+
+_libraries: dict[str, Library] = {}
+
+
+def load_library(env_var: str, default: str) -> Library:
+    """Load the library from the path in ``env_var``, or else ``default``. Modules that name the
+    same file share one ``Library``."""
+    path = os.path.realpath(os.environ.get(env_var) or default)
+    lib = _libraries.get(path)
+    if lib is None:
+        lib = _libraries[path] = Library(path)
+    return lib
+
+
+# Kinds of values in a list, so a LazySeq knows how to read and build them
+
+
+class Kind:
+    """How to read the values of a list from Scala, and how to send a Python list to it."""
+
+    name = "any"
+    bulk = False
+
+    def read(self, lib: Library, h: int, i: int) -> Any:
+        raise NotImplementedError
+
+    def build(self, lib: Library, values: Any) -> int:
+        """A new handle for a Scala list of ``values``."""
+        raise NotImplementedError
+
+    def dump(self, value: Any) -> Any:
+        return value
+
+
+class _Str(Kind):
+    name = "str"
+
+    def read(self, lib: Library, h: int, i: int) -> Any:
+        return lib.string(lib.dll.pybridge_seq_str, h, i)
+
+    def build(self, lib: Library, values: Any) -> int:
+        encoded = [str_arg(v) for v in values]
+        n = len(encoded)
+        ptrs = (c_char_p * n)(*encoded)
+        lens = (c_size_t * n)(*(len(b) for b in encoded))
+        return lib.dll.pybridge_seq_from_strs(ptrs, lens, n)
+
+
+def _numeric_buffer(values: Any, fmt: str) -> tuple[Any, int]:
+    """The values as a C buffer: ``values`` itself when it is a writable, contiguous buffer of
+    this format, such as a numpy array or an ``array.array``. Anything else is converted to an
+    ``array.array`` first, which converts in C. Scala copies the buffer during the call, so it is
+    only borrowed.
+
+    Returns the buffer, to keep alive during the call, and its length.
+    """
+    try:
+        view = memoryview(values)
+    except TypeError:
+        view = None
+    if view is not None and view.format == fmt and view.ndim == 1 and view.c_contiguous:
+        n = len(view)
+        if n == 0:
+            return None, 0
+        if not view.readonly:
+            return (ctypes.c_char * view.nbytes).from_buffer(view), n
+        return (ctypes.c_char * view.nbytes).from_buffer_copy(view), n
+    converted = array.array(fmt, values)
+    n = len(converted)
+    if n == 0:
+        return None, 0
+    return (ctypes.c_char * (n * converted.itemsize)).from_buffer(converted), n
+
+
+class _Int(Kind):
+    name = "int"
+    bulk = True
+
+    def read(self, lib: Library, h: int, i: int) -> Any:
+        return lib.dll.pybridge_seq_i64(h, i)
+
+    def build(self, lib: Library, values: Any) -> int:
+        buffer, n = _numeric_buffer(values, "q")
+        return lib.dll.pybridge_seq_from_i64(buffer, n)
+
+
+class _Float(Kind):
+    name = "float"
+    bulk = True
+
+    def read(self, lib: Library, h: int, i: int) -> Any:
+        return lib.dll.pybridge_seq_f64(h, i)
+
+    def build(self, lib: Library, values: Any) -> int:
+        buffer, n = _numeric_buffer(values, "d")
+        return lib.dll.pybridge_seq_from_f64(buffer, n)
+
+
+class _Bool(Kind):
+    name = "bool"
+
+    def read(self, lib: Library, h: int, i: int) -> Any:
+        return lib.dll.pybridge_seq_bool(h, i) != 0
+
+    def build(self, lib: Library, values: Any) -> int:
+        data = bytes(1 if v else 0 for v in values)
+        return lib.dll.pybridge_seq_from_bool(data, len(data))
+
+
+STR: Kind = _Str()
+INT: Kind = _Int()
+FLOAT: Kind = _Float()
+BOOL: Kind = _Bool()
+
+
+class ObjKind(Kind):
+    """Values of a class. ``wrap`` turns a handle into the Python object of the right class."""
+
+    name = "obj"
+
+    def __init__(self, cls: type[BridgeModel], wrap: Callable[[int], Any]) -> None:
+        self.cls = cls
+        self.wrap = wrap
+
+    def read(self, lib: Library, h: int, i: int) -> Any:
+        return self.wrap(lib.dll.pybridge_seq_obj(h, i))
+
+    def build(self, lib: Library, values: Any) -> int:
+        objects = [obj_arg(v, self.cls) for v in values]
+        n = len(objects)
+        handles = (c_int64 * n)(*(o._h for o in objects))
+        return lib.dll.pybridge_seq_from_handles(handles, n)
+
+    def dump(self, value: Any) -> Any:
+        return value.model_dump()
+
+
+class EnumKind(Kind):
+    """Values of an enum, which cross as their position among the permissible values."""
+
+    name = "enum"
+
+    def __init__(self, cls: type[enum.Enum], read_fn: Any, build_fn: Any) -> None:
+        self.cls = cls
+        self.members = list(cls)
+        self.read_fn = read_fn
+        self.build_fn = build_fn
+
+    def read(self, lib: Library, h: int, i: int) -> Any:
+        return self.members[self.read_fn(h, i)]
+
+    def build(self, lib: Library, values: Any) -> int:
+        ordinals = [enum_arg(v, self.cls) for v in values]
+        n = len(ordinals)
+        return self.build_fn((c_int64 * n)(*ordinals), n)
+
+    def dump(self, value: Any) -> Any:
+        return value.value
+
+
+class _Other(Kind):
+    """Values the bridge cannot build yet, such as dates. Read as their Scala ``toString``."""
+
+    name = "other"
+
+    def read(self, lib: Library, h: int, i: int) -> Any:
+        obj = lib.dll.pybridge_seq_obj(h, i)
+        try:
+            return lib.string(lib.dll.pybridge_to_string, obj)
+        finally:
+            lib.release(obj)
+
+    def build(self, lib: Library, values: Any) -> int:
+        raise TypeError("the bridge cannot send these values to Scala yet")
+
+
+OTHER: Kind = _Other()
+
+
+# Lazy views of Scala collections
+
+
+class _Handle:
+    """Owns one handle, and releases it when garbage collected."""
+
+    __slots__ = ("_lib", "_h", "__weakref__")
+
+    _lib: Library
+    _h: int
+
+    def __del__(self) -> None:
+        h = getattr(self, "_h", 0)
+        if h:
+            try:
+                self._lib.release(h)
+            except Exception:  # The library may be gone at interpreter shutdown
+                pass
+
+
+_CHUNK = 65536
+
+
+class LazySeq(_Handle, Sequence[Any]):
+    """A Scala list, read one value at a time. ``list(seq)`` or ``seq.to_list()`` copies it.
+
+    Numeric lists also have ``to_numpy()`` and ``to_array()``, and iterate in chunks, so reading
+    all of one costs a few calls instead of one per value.
+    """
+
+    __slots__ = ("_kind", "_len")
+
+    def __init__(self, lib: Library, h: int, kind: Kind) -> None:
+        self._lib = lib
+        self._h = h
+        self._kind = kind
+        self._len = lib.dll.pybridge_seq_len(h)
+
+    @classmethod
+    def build(cls, lib: Library, values: Any, kind: Kind) -> LazySeq:
+        """A Scala list of ``values``, or ``values`` itself if it already is one."""
+        if isinstance(values, LazySeq):
+            return values
+        if isinstance(values, (str, bytes)):
+            raise TypeError("expected a list, got a string")
+        return cls(lib, kind.build(lib, values), kind)
+
+    def __len__(self) -> int:
+        return self._len
+
+    def __getitem__(self, index: Any) -> Any:
+        if isinstance(index, slice):
+            return [self[i] for i in range(*index.indices(self._len))]
+        if index < 0:
+            index += self._len
+        if not 0 <= index < self._len:
+            raise IndexError("list index out of range")
+        return self._kind.read(self._lib, self._h, index)
+
+    def __iter__(self) -> Iterator[Any]:
+        if self._kind.bulk:
+            for start in range(0, self._len, _CHUNK):
+                yield from self._copy(start, min(_CHUNK, self._len - start))
+        else:
+            for i in range(self._len):
+                yield self._kind.read(self._lib, self._h, i)
+
+    def _copy(self, start: int, n: int) -> array.array:
+        if self._kind is FLOAT:
+            out = array.array("d", bytes(8 * n))
+            if n:
+                self._lib.dll.pybridge_seq_copy_f64(self._h, start, n, out.buffer_info()[0])
+        else:
+            out = array.array("q", bytes(8 * n))
+            if n:
+                self._lib.dll.pybridge_seq_copy_i64(self._h, start, n, out.buffer_info()[0])
+        return out
+
+    def to_array(self) -> array.array:
+        """The whole numeric list as an ``array.array``, in one call."""
+        if not self._kind.bulk:
+            raise TypeError("only lists of numbers can be copied in bulk")
+        return self._copy(0, self._len)
+
+    def to_numpy(self) -> Any:
+        """The whole numeric list as a numpy array, in one call."""
+        import numpy as np
+
+        if not self._kind.bulk:
+            raise TypeError("only lists of numbers can be copied in bulk")
+        dtype = np.float64 if self._kind is FLOAT else np.int64
+        out = np.empty(self._len, dtype=dtype)
+        if self._len:
+            fn = (
+                self._lib.dll.pybridge_seq_copy_f64
+                if self._kind is FLOAT
+                else self._lib.dll.pybridge_seq_copy_i64
+            )
+            fn(self._h, 0, self._len, out.ctypes.data)
+        return out
+
+    def to_list(self) -> list[Any]:
+        if self._kind.bulk:
+            return self._copy(0, self._len).tolist()
+        return list(self)
+
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, LazySeq):
+            return self._lib.dll.pybridge_equals(self._h, other._h) == 1
+        if isinstance(other, Sequence) and not isinstance(other, (str, bytes)):
+            return len(self) == len(other) and all(a == b for a, b in zip(self, other))
+        return NotImplemented
+
+    __hash__ = None  # type: ignore[assignment]
+
+    def __repr__(self) -> str:
+        return repr(self.to_list())
+
+
+class LazyMap(_Handle, Mapping[str, Any]):
+    """A Scala map with string keys, for a slot inlined as a dict."""
+
+    __slots__ = ("_kind", "_keys", "_values")
+
+    def __init__(self, lib: Library, h: int, kind: Kind) -> None:
+        self._lib = lib
+        self._h = h
+        self._kind = kind
+        self._keys = LazySeq(lib, lib.dll.pybridge_map_keys(h), STR)
+        self._values: LazySeq | None = None
+
+    @classmethod
+    def build(cls, lib: Library, values: Any, kind: Kind) -> LazyMap:
+        if isinstance(values, LazyMap):
+            return values
+        keys = LazySeq.build(lib, list(values.keys()), STR)
+        vals = LazySeq.build(lib, list(values.values()), kind)
+        return cls(lib, lib.dll.pybridge_map_from(keys._h, vals._h), kind)
+
+    def _vals(self) -> LazySeq:
+        if self._values is None:
+            self._values = LazySeq(self._lib, self._lib.dll.pybridge_map_values(self._h), self._kind)
+        return self._values
+
+    def __len__(self) -> int:
+        return len(self._keys)
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self._keys)
+
+    def __getitem__(self, key: str) -> Any:
+        encoded = str_arg(key)
+        i = self._lib.dll.pybridge_map_index(self._h, encoded, len(encoded))
+        if i < 0:
+            raise KeyError(key)
+        return self._vals()[i]
+
+    def __repr__(self) -> str:
+        return repr(dict(self.items()))
+
+
+# Arguments
+
+
+def str_arg(value: Any) -> bytes:
+    if not isinstance(value, str):
+        raise TypeError(f"expected a string, got {type(value).__name__}")
+    return value.encode("utf-8")
+
+
+def int_arg(value: Any) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        try:
+            import operator
+
+            return operator.index(value)
+        except TypeError:
+            raise TypeError(f"expected an integer, got {type(value).__name__}") from None
+    return value
+
+
+def float_arg(value: Any) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            raise TypeError(f"expected a number, got {type(value).__name__}") from None
+    return float(value)
+
+
+def bool_arg(value: Any) -> bool:
+    if not isinstance(value, bool):
+        raise TypeError(f"expected a boolean, got {type(value).__name__}")
+    return value
+
+
+E = TypeVar("E", bound=enum.Enum)
+
+
+def enum_arg(value: Any, cls: type[enum.Enum]) -> int:
+    """The position of the value among the permissible values of the enum."""
+    member = value if isinstance(value, cls) else cls(value)
+    return cls._ordinals[member]  # type: ignore[attr-defined]
+
+
+def obj_arg(value: Any, cls: type[BridgeModel]) -> BridgeModel:
+    """A Scala object of ``cls``: the value itself, or one built from a mapping of its fields."""
+    if isinstance(value, cls):
+        return value
+    if isinstance(value, Mapping):
+        return cls.model_validate(value)
+    raise TypeError(f"expected {cls.__name__} or a mapping, got {type(value).__name__}")
+
+
+def state(value: Any) -> int:
+    if value is UNSET:
+        return STATE_UNSET
+    if value is None:
+        return STATE_NONE
+    return STATE_VALUE
+
+
+def number_enum(cls: type[E]) -> type[E]:
+    """Record the position of each member, for ``enum_arg``."""
+    cls._ordinals = {m: i for i, m in enumerate(cls)}  # type: ignore[attr-defined]
+    return cls
+
+
+# Models
+
+
+class FieldInfo:
+    """What the bridge knows about a field, in the spirit of pydantic's ``FieldInfo``."""
+
+    __slots__ = ("name", "annotation", "required", "description", "kind")
+
+    def __init__(
+        self, name: str, annotation: str, required: bool, description: str | None, kind: Kind
+    ) -> None:
+        self.name = name
+        self.annotation = annotation
+        self.required = required
+        self.description = description
+        self.kind = kind
+
+    def __repr__(self) -> str:
+        return f"FieldInfo(annotation={self.annotation}, required={self.required})"
+
+
+def _dump(value: Any, kind: Kind) -> Any:
+    if isinstance(value, LazySeq):
+        return [_dump(v, kind) for v in value]
+    if isinstance(value, LazyMap):
+        return {k: _dump(v, kind) for k, v in value.items()}
+    if value is None:
+        return None
+    return kind.dump(value)
+
+
+Model = TypeVar("Model", bound="BridgeModel")
+
+
+class BridgeModel(_Handle):
+    """A frozen Python view of a Scala object. Reading a field calls into Scala.
+
+    Like a frozen pydantic model: ``model_fields``, ``model_dump()``, ``model_dump_json()``,
+    ``model_validate()`` and ``model_copy(update=...)``. Equality and hashing are those of the Scala
+    case class.
+    """
+
+    __slots__ = ()
+
+    _lib: ClassVar[Library]  # type: ignore[misc]
+    model_fields: ClassVar[dict[str, FieldInfo]] = {}
+
+    @classmethod
+    def _wrap(cls: type[Model], h: int) -> Model:
+        obj = object.__new__(cls)
+        object.__setattr__(obj, "_h", h)
+        return obj
+
+    def _set_handle(self, h: int) -> None:
+        object.__setattr__(self, "_h", h)
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        raise TypeError(f"{type(self).__name__} is frozen, use model_copy(update=...)")
+
+    @classmethod
+    def model_validate(cls: type[Model], data: Any) -> Model:
+        if isinstance(data, cls):
+            return data
+        if not isinstance(data, Mapping):
+            raise TypeError(f"expected a mapping for {cls.__name__}")
+        return cls(**data)
+
+    @classmethod
+    def model_validate_json(cls: type[Model], text: str | bytes) -> Model:
+        return cls.model_validate(json.loads(text))
+
+    def model_dump(self, exclude_none: bool = False) -> dict[str, Any]:
+        """The whole object as plain Python values. This reads every field from Scala."""
+        out: dict[str, Any] = {}
+        for name, info in self.model_fields.items():
+            value = _dump(getattr(self, name), info.kind)
+            if exclude_none and value is None:
+                continue
+            out[name] = value
+        return out
+
+    def model_dump_json(self, exclude_none: bool = False, indent: int | None = None) -> str:
+        return json.dumps(self.model_dump(exclude_none=exclude_none), indent=indent)
+
+    def model_copy(self: Model, update: Mapping[str, Any] | None = None) -> Model:
+        """A new Scala object with some fields changed. The other fields are passed as handles,
+        so nothing is read from Scala but the handles."""
+        fields = {name: getattr(self, name) for name in self.model_fields}
+        fields.update(update or {})
+        return type(self)(**fields)
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, BridgeModel):
+            return NotImplemented
+        return self._lib.dll.pybridge_equals(self._h, other._h) == 1
+
+    def __hash__(self) -> int:
+        return self._lib.dll.pybridge_hash(self._h)
+
+    def __repr__(self) -> str:
+        fields = ", ".join(f"{name}={getattr(self, name)!r}" for name in self.model_fields)
+        return f"{type(self).__name__}({fields})"
+
+    def scala_string(self) -> str | None:
+        """The ``toString`` of the Scala object."""
+        return self._lib.string(self._lib.dll.pybridge_to_string, self._h)
+
+

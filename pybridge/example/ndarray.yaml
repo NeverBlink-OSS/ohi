@@ -1,0 +1,76 @@
+id: https://example.org/ndarray
+name: ndarray
+description: >-
+  A one-dimensional array of doubles with a few numpy-style operations, to measure what calling
+  Scala from Python costs.
+prefixes:
+  linkml: https://w3id.org/linkml/
+  nd: https://example.org/ndarray/
+default_prefix: nd
+default_range: string
+imports:
+  - linkml:types
+
+classes:
+  NdArray:
+    description: A one-dimensional array of doubles.
+    attributes:
+      values:
+        range: double
+        multivalued: true
+
+  RangeArgs:
+    attributes:
+      n:
+        range: integer
+        required: true
+
+  UnaryArgs:
+    attributes:
+      a:
+        range: NdArray
+        required: true
+        inlined: true
+
+  BinaryArgs:
+    attributes:
+      a:
+        range: NdArray
+        required: true
+        inlined: true
+      b:
+        range: NdArray
+        required: true
+        inlined: true
+
+  ScaleArgs:
+    attributes:
+      a:
+        range: NdArray
+        required: true
+        inlined: true
+      factor:
+        range: double
+        required: true
+
+functions:
+  arange:
+    description: The array 0, 1, ..., n - 1.
+    parameters: RangeArgs
+    returns: NdArray
+  sum:
+    description: The sum of the values.
+    parameters: UnaryArgs
+    returns: double
+  dot:
+    description: The dot product of two arrays of the same length.
+    parameters: BinaryArgs
+    returns: double
+  add:
+    description: The element-wise sum of two arrays of the same length.
+    parameters: BinaryArgs
+    returns: NdArray
+  scale:
+    description: Every value multiplied by the factor.
+    parameters: ScaleArgs
+    returns: NdArray
