@@ -1,0 +1,5 @@
+@prefix : <https://neverblink.eu/linkml/tests/inheritance/> .
+@base <https://neverblink.eu/linkml/tests/instances/> .
+
+<some_reference> a :RefClass;
+  :id "some_reference" .
