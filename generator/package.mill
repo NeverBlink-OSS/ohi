@@ -372,7 +372,7 @@ object `package` extends Module, NativeOptional {
       build.generator.options.native,
     )
 
-    object test extends ScalaNativeTests, CommonTestModule {
+    object test extends ScalaNativeTests, SingleThreadedNative, CommonTestModule {
       override def moduleDeps = super.moduleDeps ++ Seq(build.tests.native, build.rdf.native.test)
 
       override def mvnDeps = super.mvnDeps() ++ Seq(

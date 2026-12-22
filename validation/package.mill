@@ -39,7 +39,7 @@ object `package` extends Module, NativeOptional, LinkMlModelModule {
       build.yaml.native,
     )
 
-    object test extends ScalaNativeTests, CommonTestModule {
+    object test extends ScalaNativeTests, SingleThreadedNative, CommonTestModule {
       override def mvnDeps: T[Seq[Dep]] = Task {
         super[ScalaNativeTests].mvnDeps() ++ super[CommonTestModule].mvnDeps()
       }

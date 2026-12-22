@@ -26,7 +26,11 @@ object `package` extends Module, NativeOptional {
   }
 
   object native extends CommonModule, NoBspModule, CommonScalaNativeModule {
-    object test extends ScalaNativeTests, CommonTestModule, ResourcesAsStrings("rdf") {
+    object test
+        extends ScalaNativeTests,
+          SingleThreadedNative,
+          CommonTestModule,
+          ResourcesAsStrings("rdf") {
       override def mvnDeps: T[Seq[Dep]] = Task {
         super[ScalaNativeTests].mvnDeps() ++ super[CommonTestModule].mvnDeps()
       }
