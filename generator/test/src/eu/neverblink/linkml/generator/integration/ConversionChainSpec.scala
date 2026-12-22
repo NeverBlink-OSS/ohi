@@ -1,6 +1,13 @@
 package eu.neverblink.linkml.generator.integration
 
-import eu.neverblink.linkml.generator.ossie.{OssieCases, OssieImporter}
+import eu.neverblink.linkml.generator.neo4j.{
+  Neo4jOntology,
+  Neo4jOntologyGenerator,
+  Neo4jOntologyImporter,
+  RelationshipEnd,
+}
+import eu.neverblink.linkml.generator.options.Neo4jOntologyGeneratorOptions
+import eu.neverblink.linkml.generator.ossie.{OssieCases, OssieGenerator, OssieImporter}
 import eu.neverblink.linkml.generator.owl.{Axiom, ClassExpr, EntityKind, OwlGenerator, PropertyRef}
 import eu.neverblink.linkml.generator.rdfs.RdfsGenerator
 import eu.neverblink.linkml.rdf.{CollectingRdfSink, Iri, Rdfs, Triple}
@@ -93,6 +100,104 @@ class ConversionChainSpec extends AnyWordSpec, Matchers {
           ClassExpr.Cardinality(ClassExpr.Bound.Exact, 1, PropertyRef(isbn)),
         ),
       )
+    }
+  }
+
+  private def neo4jOf(sv: SchemaView): Neo4jOntology = Neo4jOntologyGenerator(using
+    sv,
+  ).generate().model
+
+  private def importNeo4j(model: String): SchemaView = {
+    val importer = Neo4jOntologyImporter()
+    SchemaIssues.orThrow(importer.load(importer.importSchemaFromString(model)))
+  }
+
+  private def ossieOf(sv: SchemaView): String = OssieGenerator(using sv).serialize()
+
+  /** An Ossie ontology with relationships with one and two entity roles. */
+  private val people =
+    """version: 0.3.0.dev0
+      |name: people
+      |ontology:
+      |  - concept: Person
+      |    type: EntityType
+      |    relationships:
+      |      - name: name
+      |        roles: [{concept: String}]
+      |        multiplicity: ManyToOne
+      |        verbalizes: ['{Person} is called {String}']
+      |      - name: knows
+      |        roles: [{concept: Person, name: other}, {concept: Date}]
+      |        verbalizes: ['{Person} knows {Person:other} since {Date}']
+      |      - name: nominated
+      |        roles: [{concept: Movie}, {concept: Award}]
+      |        verbalizes: ['{Person} is nominated for {Movie} and {Award}']
+      |  - concept: Movie
+      |    type: EntityType
+      |  - concept: Award
+      |    type: EntityType
+      |""".stripMargin
+
+  "Ossie -> LinkML -> Neo4j" should {
+    lazy val model = neo4jOf(importOssie(people))
+
+    "make a relationship with one entity role an edge with properties" in {
+      val knows = model.relationships("knows")
+      knows.relationshipType shouldBe "KNOWS"
+      (knows.from, knows.to) shouldBe
+        (RelationshipEnd(node = Some("person")), RelationshipEnd(node = Some("person")))
+      knows.properties.keySet shouldBe Set("date")
+    }
+
+    "make a relationship with two entity roles a node" in {
+      model.nodes.keySet should contain("person-nominated")
+    }
+
+    "keep a short verbalization through Neo4j" in {
+      val back = importOssie(
+        ossieOf(
+          importNeo4j(
+            Neo4jOntologyGenerator(using importOssie(people))
+              .serialize(Neo4jOntologyGeneratorOptions()),
+          ),
+        ),
+      )
+      back.classes("Person").attributeViews("name").slotView.slot.title.map(_.plain) shouldBe
+        Some("is called")
+      ossieOf(back) should include("{Person} is called {String}")
+    }
+  }
+
+  "Neo4j -> LinkML -> Ossie -> LinkML -> Neo4j" should {
+    "keep an edge with properties" in {
+      val movies =
+        """schema: https://neo4j.com/docs/ontology-graph-spec/3.0.0/schema.json
+          |version: "1"
+          |id: movies
+          |nodes:
+          |  person:
+          |    label: Person
+          |  movie:
+          |    label: Movie
+          |relationships:
+          |  acted-in:
+          |    type: ACTED_IN
+          |    from:
+          |      node: person
+          |    to:
+          |      node: movie
+          |    properties:
+          |      role:
+          |        type: STRING
+          |""".stripMargin
+      val ossie = ossieOf(importNeo4j(movies))
+      ossie should include("{Person} acted in {Movie} and {String:role}")
+      val back = neo4jOf(importOssie(ossie))
+      back.nodes.keySet shouldBe Set("person", "movie")
+      val actedIn = back.relationships("acted-in")
+      actedIn.relationshipType shouldBe "ACTED_IN"
+      (actedIn.from.node, actedIn.to.node) shouldBe (Some("person"), Some("movie"))
+      actedIn.properties.keySet shouldBe Set("role")
     }
   }
 }

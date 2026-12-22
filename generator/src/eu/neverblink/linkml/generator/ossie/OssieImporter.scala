@@ -386,8 +386,12 @@ object OssieImporter {
 
     private val relationshipClasses = mutable.ArrayBuffer.empty[ClassDefinition]
 
-    /** Adds a class with a slot for each role, and returns the slot that holds it. The last role is
-      * the object. A `ManyToOne` with two roles is a dictionary keyed by the first.
+    /** Adds a class with a slot for each role, and returns the slot that holds it. A `ManyToOne`
+      * with two roles is a dictionary keyed by the first.
+      *
+      * If exactly one role is not a value type, it is the object and the other slots have no role,
+      * as in `{Person} knows {Person:other} since {Date}`. Otherwise the last role is the object
+      * and the others are `OTHER_ROLE`. `Any` is not a value type, as it can hold entities.
       */
     private def heldRelationship(
         owner: String,
@@ -405,14 +409,23 @@ object OssieImporter {
           warn(NaryMultiplicity(owner = owner, multiplicity = m.toString)),
         )
       val taken = mutable.Set.empty[String]
+      val entities = relationship.roles.indices.filterNot { i =>
+        val concept = relationship.roles(i).concept
+        BuiltInConcept.valueTypes(concept) ||
+        conceptsByName.get(concept).exists(_.conceptType == ConceptType.ValueType)
+      }
+      val obj = if entities.sizeIs == 1 then entities.head else relationship.roles.size - 1
       val ends = relationship.roles.zipWithIndex.map { (r, i) =>
         val base = Case.base(r.name.getOrElse(r.concept))
-        val slot =
-          Iterator.from(1).map(n => if n == 1 then base else s"${base}_$n").find(taken.add).get
-        val role = if i == relationship.roles.size - 1 then RelationalRoleEnum.Object
-        else RelationalRoleEnum.OtherRole
-        RelationshipClass.end(slot, rangeOf(r.concept), role)
-          .copy(alias = r.name.filter(_ != slot), key = keyed && i == 0)
+        val role = Option.when(i == obj)(RelationalRoleEnum.Object)
+          .orElse(Option.unless(entities.sizeIs == 1)(RelationalRoleEnum.OtherRole))
+        // A slot without a role that is named subject or predicate would get that role
+        val renamed = role.isEmpty && (base == "subject" || base == "predicate")
+        val slot = Iterator.from(if renamed then 2 else 1)
+          .map(n => if n == 1 then base else s"${base}_$n").find(taken.add).get
+        val alias = (if renamed then Some(r.name.getOrElse(base)) else r.name).filter(_ != slot)
+        RelationshipClass.end(slot, rangeOf(r.concept), RelationalRoleEnum.Object)
+          .copy(relationalRole = role, alias = alias, key = keyed && i == 0)
       }
       val names = elementNames.values.toSet ++ relationshipClasses.map(_.name)
       val base = RelationshipClass.nameOf(className, name)

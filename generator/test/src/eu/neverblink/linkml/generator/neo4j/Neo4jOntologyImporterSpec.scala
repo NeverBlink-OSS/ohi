@@ -164,6 +164,124 @@ class Neo4jOntologyImporterSpec extends AnyWordSpec, Matchers {
       back.classes("Person").slots shouldBe Seq(Reference("directed"))
       load(back).validationProblems shouldBe empty
     }
+
+    /** The schema imported from the model of `classes`, and the import warnings. */
+    def roundTrip(classes: String): (SchemaDefinition, Seq[String]) = {
+      val schema = Neo4jOntologyGeneratorSpec.schemaOf(classes)
+      val text = Neo4jOntologyGenerator(using schema).serialize(Neo4jOntologyGeneratorOptions())
+      (importOf(text), warningsOf(text))
+    }
+
+    "give back the titles of classes, slots and relationship classes" in {
+      val (back, warnings) = roundTrip("""
+        |  Person:
+        |    title: Human
+        |    attributes:
+        |      name:
+        |        title: is called
+        |      likes:
+        |        title: is fond of
+        |        range: Movie
+        |      reviews:
+        |        title: wrote
+        |        range: Review
+        |        multivalued: true
+        |        inlined_as_list: true
+        |  Movie: {}
+        |  Review:
+        |    title: Review of a movie
+        |    represents_relationship: true
+        |    attributes:
+        |      movie:
+        |        range: Movie
+        |        relational_role: OBJECT
+        |      rating:
+        |        title: stars
+        |        range: integer
+        |""")
+      warnings shouldBe empty
+      val (person, review) = (back.classes("Person"), back.classes("Review"))
+      Seq(
+        person.title,
+        person.attributes("name").title,
+        person.attributes("likes").title,
+        person.attributes("reviews").title,
+        review.title,
+        review.attributes("rating").title,
+      ).map(_.map(_.plain)) shouldBe
+        Seq("Human", "is called", "is fond of", "wrote", "Review of a movie", "stars").map(Some(_))
+    }
+
+    "give each class that holds a relationship class its own slot" in {
+      val (back, warnings) = roundTrip("""
+        |  Person:
+        |    attributes:
+        |      reviews:
+        |        title: wrote
+        |        range: Review
+        |        multivalued: true
+        |        inlined_as_list: true
+        |  Critic:
+        |    attributes:
+        |      critiques:
+        |        title: published
+        |        range: Review
+        |        multivalued: true
+        |        inlined_as_list: true
+        |  Movie: {}
+        |  Review:
+        |    represents_relationship: true
+        |    attributes:
+        |      movie:
+        |        range: Movie
+        |        relational_role: OBJECT
+        |      rating:
+        |        range: integer
+        |""")
+      warnings shouldBe empty
+      back.classes("Person").attributes.get("reviews").flatMap(_.title).map(_.plain) shouldBe
+        Some("wrote")
+      back.classes("Critic").attributes.get("critiques").flatMap(_.title).map(_.plain) shouldBe
+        Some("published")
+      back.classes("Critic").attributes.keySet should not contain "reviews"
+    }
+  }
+
+  "a relationship class inlined in a slot" should {
+    "accept the slot name or the class name as type" in {
+      val (id, relationship) = (
+        "reviews",
+        """
+        |    from:
+        |      node: person
+        |    to:
+        |      node: movie
+        |    properties:
+        |      rating:
+        |        type: INTEGER
+        |    extensions:
+        |      custom:
+        |        linkml:
+        |          slot: reviews
+        |          class: Review
+        |          object: movie
+        |""",
+      )
+      for relType <- Seq("REVIEWS", "REVIEW") do {
+        val text = model(s"""
+          |nodes:
+          |  person:
+          |    label: Person
+          |  movie:
+          |    label: Movie
+          |relationships:
+          |  $id:
+          |    type: $relType$relationship""")
+        warningsOf(text) shouldBe empty
+        importOf(text).classes("Person").attributes("reviews").range shouldBe
+          Some(Reference("Review"))
+      }
+    }
   }
 
   "models of other versions" should {

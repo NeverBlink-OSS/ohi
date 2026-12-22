@@ -58,8 +58,27 @@ class OssieGenerator(using sv: SchemaView)
       .flatMap(_.sortedAttributeViews)
       .flatMap(av => heldRelationship(av).map(_.cls.name))
       .toSet
-    val classes =
+    val candidates =
       sv.sortedClasses.filter(cv => query.reachable(cv) && !cv.isAny && !held(cv.name))
+    // Edge classes become relationships of their subject's concept, unless the names clash
+    val edges = {
+      val names = candidates.map(_.name).toSet
+      val found = candidates.flatMap(cv =>
+        subjectEdge(cv).flatMap(s => subjectClass(s).filter(c => names(c.name)).map((cv, s, _))),
+      )
+      val counts =
+        found.groupMapReduce((cv, _, subject) => (subject.name, Case.base(cv.name)))(_ => 1)(_ + _)
+      found.filter((cv, _, subject) =>
+        counts((subject.name, Case.base(cv.name))) == 1 &&
+          !subject.derivedAttributes.contains(Case.base(cv.name)) &&
+          !subject.sortedAttributeViews.exists(av =>
+            relationshipName(subject, av) == Case.base(cv.name),
+          ),
+      )
+    }
+    val edgesBySubject = edges.groupMap(_._3.name)((cv, s, _) => (cv, s))
+    val edgeNames = edges.map(_._1.name).toSet
+    val classes = candidates.filterNot(cv => edgeNames(cv.name))
     val enums = sv.enums.values.toVector
       .filter(ev => query.reachable(ev._enum))
       .sortBy(ev => sv.elementOrder(ev._enum))
@@ -82,7 +101,7 @@ class OssieGenerator(using sv: SchemaView)
     val concepts = (classes ++ thing).iterator.map(_.name).toSet
 
     val classConcepts = classes.map { cv =>
-      val concept = classConcept(cv, conceptOf, concepts)
+      val concept = classConcept(cv, conceptOf, concepts, edgesBySubject.getOrElse(cv.name, Nil))
       if thing.isEmpty || concept.extendsConcepts.nonEmpty then concept
       else concept.copy(extendsConcepts = Seq(thing.get.name))
     }
@@ -134,14 +153,16 @@ class OssieGenerator(using sv: SchemaView)
       out,
     )
 
-  /** A class, plus the relationships it declares rather than inherits. */
+  /** A class with the relationships it declares, and a relationship for each class in `edges`. */
   private def classConcept(
       cv: ClassView,
       conceptOf: Map[String, String],
       concepts: Set[String],
+      edges: Seq[(ClassView, RelationshipShape)] = Nil,
   )(using options: OssieGeneratorOptions): Concept = {
     val name = conceptOf(cv.name)
-    val own = ownRelationships(cv, conceptOf, concepts)
+    val own = ownRelationships(cv, conceptOf, concepts) ++
+      edges.map((edge, shape) => edgeRelationship(edge, shape, name, conceptOf))
     Concept(
       concept = name,
       conceptType = ConceptType.EntityType,
@@ -267,6 +288,11 @@ class OssieGenerator(using sv: SchemaView)
     }
   }
 
+  /** The name of the relationship for the derived slot `av` of `cv`. */
+  private def relationshipName(cv: ClassView, av: AttributeView): String =
+    if av.slotView.slot.alias.isDefined then slotName(av.slotView)
+    else memberOf(av.slotView.uriStr, cv).map(_._2).getOrElse(slotName(av.slotView))
+
   /** The relationship for the derived slot `av` of `cv`. */
   private def relationship(
       cv: ClassView,
@@ -278,10 +304,7 @@ class OssieGenerator(using sv: SchemaView)
     val slot = av.slotView.slot
     val iri = av.slotView.uriStr
     val member = memberOf(iri, cv)
-    val memberName = member.map(_._2)
-    val name =
-      if slot.alias.isDefined then slotName(av.slotView)
-      else memberName.getOrElse(slotName(av.slotView))
+    val name = relationshipName(cv, av)
 
     heldRelationship(av) match {
       case Some(shape) =>
@@ -329,17 +352,75 @@ class OssieGenerator(using sv: SchemaView)
     }
   }
 
-  /** The shape of the class that `av` inlines, if it has an object and other roles only. */
+  /** The shape of the class that `av` inlines, if the class becomes an n-ary relationship: it has
+    * an object, and other roles or properties that can be roles.
+    */
   private def heldRelationship(av: AttributeView): Option[RelationshipShape] = av match {
     case held: ClassInlineAttributeView =>
       held.classView.relationshipShape.filter(s =>
-        s.subject.isEmpty && s.obj.isDefined && s.others.nonEmpty && s.nodes.isEmpty &&
-          s.predicate.isEmpty && s.properties.isEmpty,
+        s.subject.isEmpty && s.obj.isDefined && s.nodes.isEmpty && s.predicate.isEmpty &&
+          (if s.properties.isEmpty then s.others.nonEmpty else propertiesAsRoles(s)),
       )
     case _ => None
   }
 
-  /** Roles: the concept with `av`, then the other roles, then the object. */
+  /** Whether the properties can be roles: they are single-valued, their ranges are not relationship
+    * classes, and no slot refers to the class.
+    */
+  private def propertiesAsRoles(s: RelationshipShape): Boolean =
+    s.properties.forall {
+      case c: (AttributeView & ClassAttributeView) if c.classView.representsRelationship => false
+      case av => !av.slotView.slot.multivalued
+    } && !sv.referencedRelationships.contains(s.cls.name)
+
+  /** The shape of `cv`, if it becomes a relationship of its subject's concept. The Neo4j importer
+    * makes such classes for relationships with properties.
+    */
+  private def subjectEdge(cv: ClassView): Option[RelationshipShape] =
+    cv.relationshipShape.filter(s =>
+      cv.isEdge && cv.isConcrete && cv.parents.isEmpty && !cv.hasDescendants &&
+        cv.identifier.isEmpty && cv.cls.uniqueKeys.isEmpty && !sv.slotsWithRange.contains(
+          cv.name,
+        ) &&
+        subjectClass(s).exists(c => !c.isAny && !c.representsRelationship) &&
+        s.predicate.isEmpty && propertiesAsRoles(s),
+    )
+
+  private def subjectClass(s: RelationshipShape): Option[ClassView] = s.subject.collect {
+    case c: (AttributeView & ClassAttributeView) if c.rangeAlternatives.isEmpty => c.classView
+  }
+
+  /** The slots of the roles after the first. With properties, in rank order. Without, the other
+    * roles and then the object.
+    */
+  private def roleSlots(shape: RelationshipShape): Seq[AttributeView] =
+    if shape.properties.isEmpty then shape.others :+ shape.obj.get
+    else {
+      val subject = shape.subject.map(_.slotView.name)
+      orderedViews(shape.cls).filterNot(av => subject.contains(av.slotView.name))
+    }
+
+  /** The roles after the first, and the verbalizations: the `aliases` of the class, or a default
+    * one with `phrase`.
+    */
+  private def naryRoles(
+      shape: RelationshipShape,
+      phrase: String,
+      conceptName: String,
+      conceptOf: Map[String, String],
+  )(using options: OssieGeneratorOptions): (roles: Seq[Role], verbalizes: Seq[String]) = {
+    val roles = roleSlots(shape).map { end =>
+      val concept = rangeOf(end, conceptOf)
+      val roleName = end.slotView.slot.alias.getOrElse(end.slotView.name)
+      Role(concept, Option.when(roleName != Case.base(concept))(roleName))
+    }
+    val refs = conceptName +: roles.map(r => r.name.fold(r.concept)(n => s"${r.concept}:$n"))
+    val default = s"{$conceptName} $phrase " + refs.tail.map(r => s"{$r}").mkString(" and ")
+    val read = shape.cls.cls.aliases.localized.flatMap(Verbalization.fromPlainRoles(_, refs))
+    (roles = roles, verbalizes = if read.isEmpty then Seq(default) else read)
+  }
+
+  /** The relationship for `av`, whose range is the class of `shape`. */
   private def naryRelationship(
       av: AttributeView,
       shape: RelationshipShape,
@@ -349,19 +430,10 @@ class OssieGenerator(using sv: SchemaView)
       conceptOf: Map[String, String],
   )(using options: OssieGeneratorOptions): Rel = {
     val slot = av.slotView.slot
-    val ends = shape.others :+ shape.obj.get
-    val roles = ends.map { end =>
-      val concept = rangeOf(end, conceptOf)
-      val roleName = end.slotView.slot.alias.getOrElse(end.slotView.name)
-      Role(concept, Option.when(roleName != Case.base(concept))(roleName))
-    }
-    val refs = conceptName +: roles.map(r => r.name.fold(r.concept)(n => s"${r.concept}:$n"))
-    val default =
-      s"{$conceptName} ${slot.title.localized.getOrElse(Case.base(name).replace('_', ' '))} " +
-        refs.tail.map(r => s"{$r}").mkString(" and ")
-    val read = shape.cls.cls.aliases.localized.flatMap(Verbalization.fromPlainRoles(_, refs))
+    val phrase = slot.title.localized.getOrElse(Case.base(name).replace('_', ' '))
+    val (roles, verbalizes) = naryRoles(shape, phrase, conceptName, conceptOf)
     // The OWL importer turns a key into the identifier
-    val first = ends.head.slotView.slot
+    val first = roleSlots(shape).head.slotView.slot
     val keyed = roles.sizeIs == 2 && !slot.inlinedAsList && (first.key || first.identifier)
     Rel(
       relationship = Relationship(
@@ -369,13 +441,36 @@ class OssieGenerator(using sv: SchemaView)
         iri = Option.unless(member.exists(_._1.defaultPrefixUri == importedNamespace))(
           av.slotView.uriStr,
         ),
-        verbalizes = if read.isEmpty then Seq(default) else read,
+        verbalizes = verbalizes,
         description = slot.description.localized,
         roles = roles,
         multiplicity = Option.when(keyed)(Multiplicity.ManyToOne),
       ),
       required = slot.required,
       slotName = slot.name,
+    )
+  }
+
+  /** The relationship of the subject's concept for the edge class `cv`. */
+  private def edgeRelationship(
+      cv: ClassView,
+      shape: RelationshipShape,
+      conceptName: String,
+      conceptOf: Map[String, String],
+  )(using options: OssieGeneratorOptions): Rel = {
+    val name = Case.base(cv.name)
+    val phrase = cv.cls.title.localized.getOrElse(name.replace('_', ' '))
+    val (roles, verbalizes) = naryRoles(shape, phrase, conceptName, conceptOf)
+    Rel(
+      relationship = Relationship(
+        name = name,
+        iri = cv.cls.classUri.map(_ => cv.uriStr),
+        verbalizes = verbalizes,
+        description = cv.cls.description.localized,
+        roles = roles,
+      ),
+      required = false,
+      slotName = name,
     )
   }
 

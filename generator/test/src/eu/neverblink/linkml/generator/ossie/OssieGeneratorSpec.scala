@@ -174,6 +174,117 @@ class OssieGeneratorSpec extends AnyWordSpec, Matchers, OssieFixtures {
     }
   }
 
+  "relationship classes" should {
+    "make an inlined class with an object and properties an n-ary relationship" in {
+      val o = ontologyOf("""
+        |classes:
+        |  Person:
+        |    attributes:
+        |      knows:
+        |        range: Knows
+        |        multivalued: true
+        |        inlined_as_list: true
+        |  Knows:
+        |    represents_relationship: true
+        |    attributes:
+        |      other:
+        |        range: Person
+        |        relational_role: OBJECT
+        |      since:
+        |        range: date
+        """)
+      o.ontology.map(_.concept) shouldBe Seq("Person")
+      val knows = relationship(o, "Person", "knows")
+      knows.roles shouldBe Seq(Role("Person", Some("other")), Role("Date", Some("since")))
+      knows.verbalizes shouldBe Seq("{Person} knows {Person:other} and {Date:since}")
+    }
+
+    /** Person, Movie and an edge class ActedIn between them, with a `role` property. */
+    def actedIn(personSlots: String = "name: {}", role: String = "{}") = s"""
+      |classes:
+      |  Person:
+      |    attributes:
+      |      $personSlots
+      |  Movie:
+      |    attributes:
+      |      title: {}
+      |  ActedIn:
+      |    description: A role in a movie.
+      |    represents_relationship: true
+      |    attributes:
+      |      person:
+      |        range: Person
+      |        relational_role: SUBJECT
+      |      movie:
+      |        range: Movie
+      |        relational_role: OBJECT
+      |      role: $role
+      """
+
+    "make an edge class a relationship of its subject's concept" in {
+      val o = ontologyOf(actedIn())
+      o.ontology.map(_.concept) shouldBe Seq("Movie", "Person")
+      val r = relationship(o, "Person", "acted_in")
+      r.roles shouldBe Seq(Role("Movie"), Role("String", Some("role")))
+      r.verbalizes shouldBe Seq("{Person} acted in {Movie} and {String:role}")
+      r.description shouldBe Some("A role in a movie.")
+    }
+
+    "keep an edge class a concept if a property is multivalued" in {
+      ontologyOf(actedIn(role = "{multivalued: true}")).ontology.map(_.concept) should
+        contain("ActedIn")
+    }
+
+    "keep an edge class a concept if a slot has it as range" in {
+      ontologyOf(actedIn(personSlots = "favourite: {range: ActedIn}")).ontology.map(
+        _.concept,
+      ) should
+        contain("ActedIn")
+    }
+
+    "keep an edge class a concept if its name clashes with a slot of its subject" in {
+      ontologyOf(actedIn(personSlots = "acted_in: {}")).ontology.map(_.concept) should
+        contain("ActedIn")
+    }
+
+    "keep an edge class a concept if its name clashes with the alias of a slot" in {
+      ontologyOf(actedIn(personSlots = "credit: {alias: acted_in}")).ontology.map(
+        _.concept,
+      ) should
+        contain("ActedIn")
+    }
+
+    "keep an inlined class a concept if a property is another relationship class" in {
+      val o = ontologyOf("""
+        |classes:
+        |  Person:
+        |    attributes:
+        |      outer:
+        |        range: Outer
+        |  Outer:
+        |    represents_relationship: true
+        |    attributes:
+        |      person:
+        |        range: Person
+        |        relational_role: OBJECT
+        |      detail:
+        |        range: Detail
+        |  Detail:
+        |    represents_relationship: true
+        |    attributes:
+        |      person:
+        |        range: Person
+        |        relational_role: OBJECT
+        |      weight:
+        |        range: integer
+        |        relational_role: OTHER_ROLE
+        """)
+      o.ontology.map(_.concept) shouldBe Seq("Outer", "Person")
+      relationship(o, "Outer", "detail").roles shouldBe
+        Seq(Role("Integer", Some("weight")), Role("Person"))
+    }
+  }
+
   "constraints" should {
     "put a slot's own bounds on the relationship, as expressions over the role" in {
       relationship(ontologyOf(numericBounds), "Thing", "n").requires shouldBe

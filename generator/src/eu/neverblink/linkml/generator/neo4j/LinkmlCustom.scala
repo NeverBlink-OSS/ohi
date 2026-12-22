@@ -37,6 +37,7 @@ final case class ClassCustom(
     @named("tree_root")
     treeRoot: Boolean = false,
     description: Option[String] = None,
+    title: Option[String] = None,
 )
 
 object ClassCustom {
@@ -83,6 +84,7 @@ final case class PropertyCustom(
     maximumCardinality: Option[Int] = None,
     @named("relational_role")
     relationalRole: Option[String] = None,
+    title: Option[String] = None,
 )
 
 object PropertyCustom {
@@ -97,6 +99,10 @@ object PropertyCustom {
   *   Whether the slot is on the `to` class, as for the subject slot of a class that stays a node.
   * @param value
   *   The predicate value of this relationship type.
+  * @param title
+  *   The title of the slot or the relationship class.
+  * @param slotTitle
+  *   The title of the slot that inlines the relationship class.
   */
 final case class RelationshipCustom(
     slot: Option[String] = None,
@@ -120,6 +126,9 @@ final case class RelationshipCustom(
     inlinedAsList: Boolean = false,
     @named("slot_description")
     slotDescription: Option[String] = None,
+    title: Option[String] = None,
+    @named("slot_title")
+    slotTitle: Option[String] = None,
 )
 
 object RelationshipCustom {
