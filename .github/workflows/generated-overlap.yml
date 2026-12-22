@@ -1,0 +1,41 @@
+name: Generated sources overlap
+# When main moves, marks each open PR that changed some of the same generated files as the new
+# commits on main. Git merges such a PR without a conflict, but its generated files were made
+# from an older main, so after the merge they can differ from what ./mill regenerate gives.
+# The "Generated sources" job in test.yml only sees the main it ran against, so it misses commits
+# that land on main after it ran.
+#
+# The PR gets a failing "Generated sources overlap" status, with no Mill build, in seconds.
+# Rebasing the PR on main and running ./mill regenerate clears it: the status belongs to the old
+# head commit, and the new head runs the full "Generated sources" job against the new main.
+
+on:
+  push:
+    branches: ["main"]
+
+# No concurrency group: each run checks only the commits of its own push, so none may be skipped.
+
+permissions:
+  contents: read
+  pull-requests: read
+  statuses: write
+
+jobs:
+  overlap:
+    name: Mark open PRs that change the same generated files
+    runs-on: ubuntu-latest
+    steps:
+      # Full history for the merge bases, but no file contents, which git fetches when it needs
+      - name: Checkout sources
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
+
+      - name: Mark the open PRs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python3 .github/scripts/generated_overlap.py

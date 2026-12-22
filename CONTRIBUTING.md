@@ -147,6 +147,8 @@ To regenerate one model, run these as separate commands:
 
 If you join them with `+`, mill can format the files before they are written.
 
+The "Generated sources" job only checks your PR against main as it was when the job ran. Each time something is merged into main, [`generated-overlap.yml`](.github/workflows/generated-overlap.yml) looks for open PRs that changed some of the same generated files. Git merges such a PR without a conflict, but its generated files can still be out of date afterwards. The workflow gives the PR a failing "Generated sources overlap" status, with the files listed in the run's summary. To clear it, rebase on main, run `./mill regenerate` and push.
+
 ### Hiding generated files in pull requests
 
 Generated files are marked `linguist-generated` in [`.gitattributes`](.gitattributes), so GitHub collapses them in pull request diffs and leaves them out of the language stats. A file counts as generated when one of its first 15 lines is a comment saying "do not edit" (any case). The generated JSON files of the docs site are listed by name in `mill-build/src/LinguistGenerated.scala`, as JSON has no comments.
