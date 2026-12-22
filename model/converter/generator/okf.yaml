@@ -6,6 +6,17 @@ default_prefix: converter
 imports:
   - ../shared
 
+enums:
+  OkfInheritedSlots:
+    description: How a class lists the slots it inherits.
+    permissible_values:
+      full:
+        description: In full.
+      link:
+        description: >-
+          By name, under a link to the class they come from. Slots changed with `slot_usage` stay
+          in full.
+
 classes:
   OkfGeneratorOptions:
     description: Options of the Open Knowledge Format (OKF) generator.
@@ -24,6 +35,15 @@ classes:
           Whether the output is a bundle of its own, so `index.md` has front matter with
           `okf_version` and the schema's title, description and license. Turn it off to use the output as a folder of a larger bundle, such as
           `ontology/`, as only the `index.md` at the root of a bundle can have front matter.
+      inherited_slots:
+        examples:
+          - value: full
+        range: OkfInheritedSlots
+        required: true
+        ifabsent: OkfInheritedSlots(link)
+        description: >-
+          How a class lists the slots it inherits. `link` roughly halves bundles of deep
+          hierarchies.
 
 functions:
   okf:

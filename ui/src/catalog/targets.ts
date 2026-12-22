@@ -213,6 +213,7 @@ export const TARGETS: Target[] = [
       { key: "pruning_mode", type: "select", label: "Pruning", choices: ["tree_root", "schema", "skip"], default: "schema" },
       TREE_ROOT,
       { key: "bundle_root", type: "checkbox", label: "Bundle root", default: true, title: "Write okf_version and the schema's title in index.md. Turn it off for a folder of a larger bundle" },
+      { key: "inherited_slots", type: "select", label: "Inherited slots", choices: ["link", "full"], default: "link", title: "List inherited slots by name, or in full" },
       { key: "metadata_language", type: "text", label: "Language", placeholder: "en", title: "Language of titles and descriptions given in more than one language" },
     ],
     call: (_, v, o) => v.okf(converterOptions(o)),

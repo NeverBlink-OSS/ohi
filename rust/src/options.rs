@@ -322,6 +322,7 @@ pub mod slots {
     pub type generate_emit_prefixes = bool;
     pub type handwritten_lib = bool;
     pub type imports = Vec<ImportMapping>;
+    pub type inherited_slots = OkfInheritedSlots;
     pub type input_format = RdfFormat;
     pub type kind = String;
     pub type link_style = DocsLinkStyle;
@@ -541,6 +542,27 @@ impl core::fmt::Display for Neo4jSpecVersion {
         match self {
             Neo4jSpecVersion::V1_1_0 => f.write_str("v1_1_0"),
             Neo4jSpecVersion::V3_0_0 => f.write_str("v3_0_0"),
+        }
+    }
+}
+
+/// How a class lists the slots it inherits.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize)]
+pub enum OkfInheritedSlots {
+    /// In full.
+    #[serde(rename = "full")]
+    Full,
+    /// By name, under a link to the class they come from. Slots changed with `slot_usage` stay in full.
+    #[serde(rename = "link")]
+    Link,
+}
+
+impl core::fmt::Display for OkfInheritedSlots {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            OkfInheritedSlots::Full => f.write_str("full"),
+            OkfInheritedSlots::Link => f.write_str("link"),
         }
     }
 }
@@ -1968,6 +1990,9 @@ pub struct OkfGeneratorOptions {
     /// Whether the output is a bundle of its own, so `index.md` has front matter with `okf_version` and the schema's title, description and license. Turn it off to use the output as a folder of a larger bundle, such as `ontology/`, as only the `index.md` at the root of a bundle can have front matter.
     #[serde(default = "OkfGeneratorOptions::default_bundle_root")]
     pub bundle_root: bool,
+    /// How a class lists the slots it inherits. `link` roughly halves bundles of deep hierarchies.
+    #[serde(default = "OkfGeneratorOptions::default_inherited_slots")]
+    pub inherited_slots: OkfInheritedSlots,
     /// The language of the titles and descriptions in the output, for schemas with text in more than one language.
     #[serde(default = "OkfGeneratorOptions::default_metadata_language")]
     pub metadata_language: String,
@@ -1982,14 +2007,18 @@ pub struct OkfGeneratorOptions {
 
 impl OkfGeneratorOptions {
     /// A `OkfGeneratorOptions` with the given required fields, and the optional ones set to `None`.
-    pub fn new(bundle_root: bool, metadata_language: String, pruning_mode: PruningMode) -> Self {
-        OkfGeneratorOptions { bundle_root, metadata_language, pruning_mode, tree_root: None }
+    pub fn new(bundle_root: bool, inherited_slots: OkfInheritedSlots, metadata_language: String, pruning_mode: PruningMode) -> Self {
+        OkfGeneratorOptions { bundle_root, inherited_slots, metadata_language, pruning_mode, tree_root: None }
     }
 }
 
 impl OkfGeneratorOptions {
     fn default_bundle_root() -> bool {
         true
+    }
+
+    fn default_inherited_slots() -> OkfInheritedSlots {
+        OkfInheritedSlots::Link
     }
 
     fn default_metadata_language() -> String {
@@ -2005,6 +2034,7 @@ impl Default for OkfGeneratorOptions {
     fn default() -> Self {
         OkfGeneratorOptions {
             bundle_root: true,
+            inherited_slots: OkfInheritedSlots::Link,
             metadata_language: "en".to_owned(),
             pruning_mode: PruningMode::Schema,
             tree_root: None,

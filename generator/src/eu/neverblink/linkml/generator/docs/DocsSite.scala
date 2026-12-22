@@ -221,6 +221,16 @@ final class DocsSite private[docs] (
   /** The rows of the slot table of [[cv]], a documented class, in the common order. */
   def slotRowsOf(cv: ClassView): Seq[SlotRow] = slotRows.getOrElse(cv.name, Nil)
 
+  /** Whether [[row]] of [[cv]] matches the page of the class it comes from: that class has a page,
+    * and no class in between changes the slot with `slot_usage`.
+    */
+  def isAsInherited(cv: ClassView, row: SlotRow): Boolean = row.inheritedFrom.exists { declarer =>
+    val name = row.attribute.slotView.name
+    val shown = declarer.ancestorsWithSelf.map(_.name).toSet
+    classPages.contains(declarer.name) &&
+    cv.ancestorsWithSelf.forall(c => shown(c.name) || !c.cls.slotUsage.contains(name))
+  }
+
   /** Write the link from the page [[from]] to [[to]], the target of a Markdown link. `None` stands
     * for the index page.
     */

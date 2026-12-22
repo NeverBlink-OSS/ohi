@@ -12,6 +12,8 @@ import eu.neverblink.linkml.runtime.*
   *   and the schema's title, description and license. Turn it off to use the output as a folder of
   *   a larger bundle, such as `ontology/`, as only the `index.md` at the root of a bundle can have
   *   front matter.
+  * @param inheritedSlots
+  *   How a class lists the slots it inherits. `link` roughly halves bundles of deep hierarchies.
   * @param metadataLanguage
   *   The language of the titles and descriptions in the output, for schemas with text in more than
   *   one language.
@@ -27,6 +29,9 @@ final case class OkfGeneratorOptions(
     @named("bundle_root")
     @serializeDefault
     bundleRoot: Boolean = true,
+    @named("inherited_slots")
+    @serializeDefault
+    inheritedSlots: OkfInheritedSlots = OkfInheritedSlots.Link,
     @named("metadata_language")
     @serializeDefault
     metadataLanguage: String = "en",

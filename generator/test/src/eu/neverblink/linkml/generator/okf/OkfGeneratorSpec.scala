@@ -1,6 +1,6 @@
 package eu.neverblink.linkml.generator.okf
 
-import eu.neverblink.linkml.generator.options.OkfGeneratorOptions
+import eu.neverblink.linkml.generator.options.{OkfGeneratorOptions, OkfInheritedSlots}
 import eu.neverblink.linkml.schemaview.buildinfo.BuildConstants
 import eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}
 import eu.neverblink.linkml.tests.ModelCatalogue
@@ -79,6 +79,45 @@ class OkfGeneratorSpec extends AnyWordSpec, Matchers {
       |      active: {}
       |""".stripMargin
 
+  /** Agent inherits `label` from a mixin, and Robot changes `role` with `slot_usage`. */
+  private val hierarchy =
+    """id: https://neverblink.eu/test/
+      |name: test
+      |prefixes:
+      |  ex: https://neverblink.eu/test/
+      |default_prefix: ex
+      |default_range: string
+      |types:
+      |  string:
+      |    base: str
+      |classes:
+      |  Named:
+      |    mixin: true
+      |    attributes:
+      |      label: {}
+      |  Agent:
+      |    mixins: [Named]
+      |    attributes:
+      |      knows:
+      |        range: Agent
+      |        multivalued: true
+      |      role:
+      |        range: Status
+      |  Robot:
+      |    is_a: Agent
+      |    slot_usage:
+      |      role:
+      |        description: What the robot does.
+      |  Android:
+      |    is_a: Robot
+      |enums:
+      |  Status:
+      |    permissible_values:
+      |      active: {}
+      |  RobotStatus:
+      |    inherits: [Status]
+      |""".stripMargin
+
   private def files(
       text: String = schema,
       options: OkfGeneratorOptions = OkfGeneratorOptions(),
@@ -147,6 +186,8 @@ class OkfGeneratorSpec extends AnyWordSpec, Matchers {
            |  - resource: "https://neverblink.eu/test/"
            |    title: "Test schema"
            |    last_modified: "2026-12-01"
+           |x-linkml-slots:
+           |  "status": "../enums/status.md"
            |---
            |
            |# Class: Person""".stripMargin,
@@ -186,6 +227,54 @@ class OkfGeneratorSpec extends AnyWordSpec, Matchers {
       page should not include "<!--"
     }
 
+    "list inherited slots by name under their class" in {
+      val page = files(hierarchy)("classes/android.md")
+      page should include(
+        """## Slots
+          |
+          |- **role** · [Status](../enums/status.md) · inherited from [Agent](agent.md)
+          |
+          |    What the robot does.
+          |""".stripMargin,
+      )
+      page should include(
+        """### Inherited slots
+          |
+          |- From [Agent](agent.md): knows
+          |- From [Named](named.md): label
+          |""".stripMargin,
+      )
+    }
+
+    "list inherited slots in full with inherited_slots: full" in {
+      val options = OkfGeneratorOptions(inheritedSlots = OkfInheritedSlots.Full)
+      val page = files(hierarchy, options)("classes/android.md")
+      page should include("- **knows** · list of [Agent](agent.md)")
+      page should include("- **label** · `string`")
+      page should not include "Inherited slots"
+    }
+
+    "link a concept to its parents and to the ranges of its own slots" in {
+      val all = files(hierarchy)
+      all("classes/agent.md") should include(
+        """x-linkml-mixins: ["named.md"]
+          |x-linkml-slots:
+          |  "knows": "agent.md"
+          |  "role": "../enums/status.md"
+          |---
+          |""".stripMargin,
+      )
+      all("classes/robot.md") should include(
+        """x-linkml-is_a: "agent.md"
+          |x-linkml-slots:
+          |  "role": "../enums/status.md"
+          |---
+          |""".stripMargin,
+      )
+      all("classes/android.md") should include("x-linkml-is_a: \"robot.md\"\n---\n")
+      all("enums/robot_status.md") should include("x-linkml-inherits: [\"status.md\"]\n---\n")
+    }
+
     "link only to the files it writes" in {
       ModelCatalogue.all.foreach { entry =>
         withClue(s"${entry.name}: ") {
@@ -195,8 +284,11 @@ class OkfGeneratorSpec extends AnyWordSpec, Matchers {
           written.foreach { (path, content) =>
             val dir = path.substring(0, path.lastIndexOf('/') + 1)
             // The generated links, whose file names are in lower case
-            """\]\(([a-z0-9_./]+\.md)\)""".r.findAllMatchIn(content).foreach { m =>
-              paths should contain(java.net.URI.create(dir + m.group(1)).normalize.getPath)
+            // And the paths in the front matter
+            """\]\(([a-z0-9_./]+\.md)\)|"([a-z0-9_./]+\.md)"""".r.findAllMatchIn(content).foreach {
+              m =>
+                val link = Option(m.group(1)).getOrElse(m.group(2))
+                paths should contain(java.net.URI.create(dir + link).normalize.getPath)
             }
           }
         }

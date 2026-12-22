@@ -148,7 +148,7 @@ import { LinkML } from "@neverblink/linkml";
   const yaml = readFileSync("prov-o.linkml.yaml", "utf8");
   const { view, report } = LinkML.loadFromString(yaml, {});
   if (!view) throw new Error(JSON.stringify(report));
-  const files = view.okf({ bundle_root: false });
+  const files = view.okf({ bundle_root: false, inherited_slots: "full" });
   if (!files) throw new Error("okf gave nothing");
 }
 
