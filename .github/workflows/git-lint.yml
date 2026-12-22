@@ -67,30 +67,10 @@ jobs:
       # `LNK-1: Make the repo` or `LNK-1, ABC-2: Make the repo`.
       - name: Check the PR title
         id: title
-        shell: python3 {0}
         env:
           BRANCH_TAG: ${{ needs.git-lint.outputs.issue-tag }}
           PR_TITLE: ${{ github.event.pull_request.title }}
-        run: |
-          import os, re, sys
-
-          branch_tag = os.environ["BRANCH_TAG"]
-          title = os.environ["PR_TITLE"]
-
-          match = re.match(r"([A-Z]+-[0-9]+(?:,\s*[A-Z]+-[0-9]+)*):\s+\S", title)
-          if not match:
-              print(f"::error::Bad PR title: '{title}'. Use '{branch_tag}: Title' or '{branch_tag}, ABC-123: Title'.")
-              sys.exit(1)
-
-          tags = re.split(r",\s*", match.group(1))
-          if branch_tag not in tags:
-              print(f"::error::The PR title tags ({', '.join(tags)}) don't include the branch's issue tag {branch_tag}.")
-              sys.exit(1)
-
-          # The branch's own tag is already searched for in the `git-lint` job.
-          other_tags = [tag for tag in tags if tag != branch_tag]
-          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
-              print(f"other-tags={' '.join(other_tags)}", file=output)
+        run: python3 .github/scripts/pr_title.py
 
       - name: Search for title issue tags
         if: steps.title.outputs.other-tags != ''
