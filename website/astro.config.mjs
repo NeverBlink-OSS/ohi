@@ -17,13 +17,14 @@ const repoUrl = 'https://github.com/NeverBlink-OSS/ohi';
 const sidebar = [
   { label: 'Overview', link: '/' },
   { label: 'Schemas', items: ['validation', 'curies', 'import-maps', 'slot-usage-inheritance', 'property-graphs'] },
+  { label: 'Using ohi LinkML', items: ['python-bindings', 'rust-bindings', 'chaining', 'verifying-downloads'] },
   {
     label: 'Generators',
     items: [
       'generators',
       { label: 'Schemas', items: ['generators/json-schema', 'generators/graphql', 'generators/frictionless', 'generators/shacl', 'generators/jsonld-context'] },
       { label: 'Ontologies', items: ['generators/owl', 'generators/rdfs', 'generators/ossie', 'generators/neo4j-ontology', 'generators/okf'] },
-      { label: 'Code', items: ['generators/pydantic', 'generators/typescript', 'generators/java', 'generators/rust', 'generators/scala'] },
+      { label: 'Code', items: ['generators/pydantic', 'generators/typescript', 'generators/java', 'generators/kotlin', 'generators/rust', 'generators/scala'] },
       { label: 'Docs', items: ['generators/docs', 'generators/er-diagram'] },
       { label: 'Schema tools', items: ['generators/linkml', 'generators/stats', 'generators/translation'] },
       'langstring',
@@ -31,7 +32,6 @@ const sidebar = [
     ],
   },
   { label: 'Importers', items: ['importers', 'importers/owl', 'importers/ossie', 'importers/neo4j-ontology', 'importers/shacl'] },
-  { label: 'Using ohi LinkML', items: ['python-bindings', 'rust-bindings', 'verifying-downloads'] },
   {
     label: 'Reference',
     items: [

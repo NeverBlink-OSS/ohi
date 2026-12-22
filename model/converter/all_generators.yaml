@@ -18,6 +18,7 @@ imports:
   - generator/typescript
   - generator/pydantic
   - generator/java
+  - generator/kotlin
   - generator/rust
   - generator/er-diagram
   - generator/docs

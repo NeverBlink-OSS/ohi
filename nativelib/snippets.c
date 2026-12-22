@@ -235,6 +235,22 @@ static void jsonld_context(void) {
     linkml_close(schema);
 }
 
+static void kotlin(void) {
+    char *report = NULL, *error = NULL;
+    long long schema =
+        linkml_load_file("prov-o.linkml.yaml", NULL, &report, &error);
+    char *output = linkml_kotlin(
+        schema,
+        "{\"package\": \"org.example.prov\"}",
+        &error
+    );
+    check("kotlin", output, error);
+    linkml_free(output);
+    linkml_free(report);
+    linkml_free(error);
+    linkml_close(schema);
+}
+
 static void linkml(void) {
     char *report = NULL, *error = NULL;
     long long schema =
@@ -431,6 +447,27 @@ static void typescript(void) {
     linkml_close(schema);
 }
 
+static void chain(void) {
+    char *document = read_file("prov-o.ttl");
+    /* document is the text of prov-o.ttl. */
+    char *not_imported = NULL, *report = NULL, *error = NULL;
+    long long schema = linkml_load_owl(
+        document,
+        "{\"schema_id\": \"https://example.org/prov\"}",
+        &not_imported,
+        &report,
+        &error
+    );
+    char *output = linkml_shacl(schema, "{\"open\": true}", &error);
+    check("chain", output, error);
+    linkml_free(output);
+    linkml_free(not_imported);
+    linkml_free(report);
+    linkml_free(error);
+    linkml_close(schema);
+    free(document);
+}
+
 int main(void) {
     docs();
     er_diagram();
@@ -443,6 +480,7 @@ int main(void) {
     java();
     json_schema();
     jsonld_context();
+    kotlin();
     linkml();
     neo4j_ontology();
     okf();
@@ -456,5 +494,6 @@ int main(void) {
     stats();
     translation();
     typescript();
+    chain();
     return failures == 0 ? 0 : 1;
 }

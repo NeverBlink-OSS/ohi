@@ -13,7 +13,7 @@ head:
 A list of terms from different schemas or terminology systems that have identical meaning.
 
 - **Title:** exact mappings
-- **Names in code:** `exactMappings` (Scala, Java), `exact_mappings` (TypeScript, Python, Rust, GraphQL)
+- **Names in code:** `exactMappings` (Scala, Java, Kotlin), `exact_mappings` (TypeScript, Python, Rust, GraphQL)
 - **URI:** `skos:exactMatch` (`http://www.w3.org/2004/02/skos/core#exactMatch`)
 - **Range:** [uriorcurie](../../types/uriorcurie/)
 - **Cardinality:** 0..*

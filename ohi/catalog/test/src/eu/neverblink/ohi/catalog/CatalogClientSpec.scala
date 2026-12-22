@@ -128,7 +128,11 @@ class CatalogClientSpec extends AnyWordSpec, Matchers {
   // stalled-body tests see the HTTP status. The test server waits for 5 seconds.
   private val stallTimeoutMs = 1000
 
-  private def withSocketResponse(response: String, endBody: Boolean = false)(
+  private def withSocketResponse(
+      response: String,
+      endBody: Boolean = false,
+      closes: Boolean = true,
+  )(
       check: String => Unit,
   ): Unit = {
     val listener = ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1"))
@@ -155,8 +159,37 @@ class CatalogClientSpec extends AnyWordSpec, Matchers {
     })
     try {
       check(s"http://127.0.0.1:${listener.getLocalPort}/file")
-      closed.get(5, TimeUnit.SECONDS) shouldBe -1
+      if (closes) closed.get(5, TimeUnit.SECONDS) shouldBe -1
     } finally {
+      listener.close()
+      executor.shutdownNow()
+    }
+  }
+
+  /** Serves `head`, then one more byte of `trickle` every 100 ms, for 5 seconds at most. */
+  private def withTrickle(head: String, trickle: String)(check: String => Unit): Unit = {
+    val listener = ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1"))
+    val executor = Executors.newSingleThreadExecutor()
+    executor.submit(new Runnable {
+      override def run(): Unit = {
+        val socket = listener.accept()
+        try {
+          val reader = BufferedReader(InputStreamReader(socket.getInputStream, UTF_8))
+          while (reader.readLine() != "") {}
+          val out = socket.getOutputStream
+          out.write(head.getBytes(UTF_8))
+          for (byte <- trickle.getBytes(UTF_8).take(50)) {
+            out.write(byte)
+            out.flush()
+            Thread.sleep(100)
+          }
+        } catch {
+          case _: java.io.IOException => ()
+        } finally socket.close()
+      }
+    })
+    try check(s"http://127.0.0.1:${listener.getLocalPort}/file")
+    finally {
       listener.close()
       executor.shutdownNow()
     }
@@ -744,8 +777,31 @@ class CatalogClientSpec extends AnyWordSpec, Matchers {
       }
     }
 
+    for (
+      (label, head, trickle, status) <- Seq(
+        (
+          "body",
+          "HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n",
+          "a" * 100,
+          Some(200),
+        ),
+        ("header", "HTTP/1.1 200 OK\r\n", "X-Slow: " + "a" * 100, None),
+      )
+    ) {
+      s"end a request at its timeout while the $label arrives slowly" in {
+        withTrickle(head, trickle) { url =>
+          val start = System.nanoTime()
+          error(CatalogErrorCode.Timeout, CatalogOperation.Get, Some(url), status)(
+            new CatalogClient(CatalogConfig(timeoutMs = Some(stallTimeoutMs))).get(url),
+          )
+          (System.nanoTime() - start) / 1_000_000 should be < 4000L
+        }
+      }
+    }
+
     "report an invalid HTTP response without a fabricated status" in {
-      withSocketResponse("broken protocol\r\n\r\n", endBody = true) { url =>
+      // java.net.http keeps the socket after an invalid status line.
+      withSocketResponse("broken protocol\r\n\r\n", endBody = true, closes = false) { url =>
         error(CatalogErrorCode.ConnectionError, CatalogOperation.Get, Some(url), None)(
           new CatalogClient().get(url),
         )

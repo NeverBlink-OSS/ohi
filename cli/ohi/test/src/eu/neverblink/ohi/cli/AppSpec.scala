@@ -26,6 +26,7 @@ class AppSpec extends AnyWordSpec, Matchers {
     ("linkml to graphql", GraphQl, "Generate a GraphQL schema"),
     ("linkml to typescript", TypeScript, "Generate TypeScript types"),
     ("linkml to pydantic", Pydantic, "Generate Python classes based on pydantic"),
+    ("linkml to kotlin", Kotlin, "Generate Kotlin data classes"),
     ("linkml to java", Java, "Generate Java classes"),
     ("linkml to rust", Rust, "Generate a Rust crate"),
     ("linkml to ossie", Ossie, "Generate an Apache Ossie ontology"),
@@ -65,6 +66,44 @@ class AppSpec extends AnyWordSpec, Matchers {
       out.close()
       err.close()
     }
+  }
+
+  /** Like [[runApp]] for `linkml from … to …`, with the streams of both commands. */
+  private def runChain(
+      args: List[String],
+      from: BaseCommand[?],
+      to: BaseCommand[?],
+  ): (String, String, Int) = {
+    val app = new OhiApp(testMode = true, outStream = System.out, errStream = System.err)
+    var fromOut, fromErr = ""
+    val (out, err, code) = to.runTestCommandWithExitCode(
+      args,
+      args => {
+        val (out, err, code) = from.runTestCommandWithExitCode(args.toList, app.main)
+        fromOut = out
+        fromErr = err
+        if code != 0 then throw ExitException(code)
+      },
+    )
+    (fromOut + out, fromErr + err, code)
+  }
+
+  private def withBook(test: os.Path => Unit): Unit = {
+    val dir = os.temp.dir(prefix = "ohi-chain")
+    try {
+      val path = dir / "book.ttl"
+      os.write(
+        path,
+        """@prefix ex: <https://example.org/> .
+          |@prefix owl: <http://www.w3.org/2002/07/owl#> .
+          |@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+          |@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+          |ex:Book a owl:Class .
+          |ex:title a owl:DatatypeProperty ; rdfs:domain ex:Book ; rdfs:range xsd:string .
+          |""".stripMargin,
+      )
+      test(path)
+    } finally os.remove.all(dir)
   }
 
   private def plain(out: String): String = out.replaceAll("\u001b\\[[0-9;]*m", "")
@@ -411,6 +450,119 @@ class AppSpec extends AnyWordSpec, Matchers {
         scalar(schema("id")) shouldBe "https://example.org/ohi-test"
         fields(schema("classes")).keySet should contain("Book")
       } finally os.remove.all(dir)
+    }
+  }
+
+  "ohi linkml from … to …" should {
+    "give the options before `to` to the importer and the rest to the generator" in {
+      withBook { path =>
+        val dest = path / os.up / "out.yaml"
+        val (out, err, code) = runChain(
+          List(
+            "linkml",
+            "from",
+            "owl",
+            "--schema-id",
+            "https://example.org/ohi-test",
+            path.toString,
+            "to",
+            "linkml",
+            "-o",
+            dest.toString,
+          ),
+          FromOwl,
+          LinkMl,
+        )
+        withClue(s"stderr was: $err\n") { code shouldBe 0 }
+        out shouldBe empty
+        val schema = fields(parsed(os.read(dest)))
+        scalar(schema("id")) shouldBe "https://example.org/ohi-test"
+        fields(schema("classes")).keySet should contain("Book")
+      }
+    }
+
+    "write to stdout without -o" in {
+      withBook { path =>
+        val (out, err, code) =
+          runChain(
+            List("linkml", "from", "owl", path.toString, "to", "shacl", "--open"),
+            FromOwl,
+            Shacl,
+          )
+        withClue(s"stderr was: $err\n") { code shouldBe 0 }
+        out should include("ex:Book a sh:NodeShape")
+        out should not include "sh:closed true"
+      }
+    }
+
+    "turn OWL with Schema.org domains and ranges into SHACL" in {
+      val dir = os.temp.dir(prefix = "ohi-chain")
+      try {
+        val path = dir / "sensors.ttl"
+        os.write(
+          path,
+          """@prefix ex: <https://example.org/> .
+            |@prefix owl: <http://www.w3.org/2002/07/owl#> .
+            |@prefix schema: <http://schema.org/> .
+            |@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+            |ex:Observation a owl:Class .
+            |ex:Sensor a owl:Class .
+            |ex:madeBySensor a owl:ObjectProperty ;
+            |  schema:domainIncludes ex:Observation ; schema:rangeIncludes ex:Sensor .
+            |ex:resultTime a owl:DatatypeProperty ;
+            |  schema:domainIncludes ex:Observation ; schema:rangeIncludes xsd:dateTime .
+            |""".stripMargin,
+        )
+        val (out, err, code) = runChain(
+          List("linkml", "from", "owl", path.toString, "to", "shacl", "--open"),
+          FromOwl,
+          Shacl,
+        )
+        withClue(s"stderr was: $err\n") { code shouldBe 0 }
+        out should include("ex:Observation a sh:NodeShape")
+        out should include("sh:path ex:madeBySensor")
+        out should include("sh:class ex:Sensor")
+        out should include("sh:path ex:resultTime")
+        out should include("sh:datatype xsd:dateTime")
+      } finally os.remove.all(dir)
+    }
+
+    "reject --to before to" in {
+      withBook { path =>
+        val (out, err, code) = runChain(
+          List("linkml", "from", "owl", "--to", "x.yaml", path.toString, "to", "shacl"),
+          FromOwl,
+          Shacl,
+        )
+        code shouldBe 1
+        out shouldBe empty
+        err should include("Give --to after the generator.")
+      }
+    }
+
+    "reject an input file after the generator" in {
+      withBook { path =>
+        val (_, err, code) = runChain(
+          List("linkml", "from", "owl", path.toString, "to", "shacl", "other.yaml"),
+          FromOwl,
+          Shacl,
+        )
+        code shouldBe 1
+        err should include("Unexpected arguments after `to shacl`: other.yaml.")
+      }
+    }
+
+    "show the generator's help" in {
+      withBook { path =>
+        val (out, err, code) = runChain(
+          List("linkml", "from", "owl", path.toString, "to", "shacl", "--help"),
+          FromOwl,
+          Shacl,
+        )
+        code shouldBe 0
+        err shouldBe empty
+        plain(out) should include("Usage: ohi linkml to shacl")
+      }
     }
   }
 }

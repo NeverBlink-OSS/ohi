@@ -30,4 +30,17 @@ class StringUtilsSpec extends AnyWordSpec, Matchers {
       StringUtils.hexDigit(0x2028 >> 4) shouldBe '2'
     }
   }
+
+  "wellFormed" should {
+    "replace each lone surrogate with U+FFFD" in {
+      StringUtils.wellFormed("a\uD800b\uDC00") shouldBe "a\uFFFDb\uFFFD"
+      StringUtils.wellFormed("\uDC00\uD800") shouldBe "\uFFFD\uFFFD"
+    }
+
+    "keep surrogate pairs" in {
+      val text = "a\uD83D\uDE00b"
+      StringUtils.wellFormed(text) should be theSameInstanceAs text
+      StringUtils.wellFormed(null) shouldBe null
+    }
+  }
 }

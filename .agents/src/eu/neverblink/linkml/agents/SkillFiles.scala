@@ -8,12 +8,13 @@ import scala.collection.immutable.ListMap
 import scala.collection.mutable
 import scala.math.Ordering.Implicits.seqOrdering
 
-/** The derived files of the `linkml` agent skill, so it cannot drift from the implementation it
-  * describes. Sources:
+/** The derived files of the agent skills, so they cannot drift from the implementation they
+  * describe. Sources:
   *
   *   - the LinkML metamodel bundled with the `metamodel` module;
   *   - guides from `website/src/content/docs/`, published at https://linkml.ohi.dev/docs/;
-  *   - the example schemas in `tests/resources/models/`.
+  *   - the example schemas in `tests/resources/models/`;
+  *   - the `linkml` skill's install guide, copied into the `ohi` skill so each skill works alone.
   *
   * Deliberately not generated: a CLI reference, or a catalogue of validator issues. The CLI's
   * `--help` and its validation messages are self-describing, so a bundled copy would only rot.
@@ -25,28 +26,32 @@ object SkillFiles {
   /** Writes the files that changed. The only argument is the repository root. */
   def main(args: Array[String]): Unit = {
     val repo = os.Path(args(0))
-    for (name, content) <- generate(repo) do
-      val target = skillDir(repo) / name
+    for (path, content) <- generate(repo) do
+      val target = skillsDir(repo) / path
       if !os.isFile(target) || os.read(target) != content then
         os.write.over(target, content)
         println(s"wrote ${target.relativeTo(repo)} (${content.length} chars)")
   }
 
-  def skillDir(repo: os.Path): os.Path = repo / ".agents" / "skills" / "linkml"
+  def skillsDir(repo: os.Path): os.Path = repo / ".agents" / "skills"
 
-  /** The content of each generated file, by its name in [[skillDir]]. */
-  def generate(repo: os.Path): ListMap[String, String] = ListMap(
-    "900-metaslots.tsv" -> metaslots,
-    "200-limitations.md" -> (banner + source("implementation-differences") +
+  /** The content of each generated file, by its path in [[skillsDir]]. */
+  def generate(repo: os.Path): ListMap[os.SubPath, String] = ListMap(
+    os.sub / "linkml" / "900-metaslots.tsv" -> metaslots,
+    os.sub / "linkml" / "200-limitations.md" -> (banner + source("implementation-differences") +
       "> **Read this before using any LinkML feature you have not used with ohi LinkML\n" +
       "> before.** Everything under *Limitations* is ignored or rejected. The semantics\n" +
       "> sections diverge from linkml-python, so a schema can behave differently here.\n\n" +
       guide(repo, "implementation-differences")),
-    "210-slot-usage-inheritance.md" -> copiedGuide(repo, "slot-usage-inheritance"),
-    "220-import-maps.md" -> copiedGuide(repo, "import-maps"),
-    "230-curies.md" -> copiedGuide(repo, "curies"),
-    "240-langstring.md" -> copiedGuide(repo, "langstring"),
-    "910-examples.md" -> examples(repo),
+    os.sub / "linkml" / "210-slot-usage-inheritance.md" ->
+      copiedGuide(repo, "slot-usage-inheritance"),
+    os.sub / "linkml" / "220-import-maps.md" -> copiedGuide(repo, "import-maps"),
+    os.sub / "linkml" / "230-curies.md" -> copiedGuide(repo, "curies"),
+    os.sub / "linkml" / "240-langstring.md" -> copiedGuide(repo, "langstring"),
+    os.sub / "linkml" / "910-examples.md" -> examples(repo),
+    os.sub / "ohi" / "references" / "install.md" -> (banner +
+      "<!-- Source: .agents/skills/linkml/990-install.md -->\n\n" +
+      os.read(skillsDir(repo) / "linkml" / "990-install.md")),
   )
 
   // The guides the skill has a copy of, and the skill files they are copied to

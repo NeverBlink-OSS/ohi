@@ -7,20 +7,23 @@ import eu.neverblink.linkml.cli.options.{
   FromOwlCliOptions,
   FromShaclCliOptions,
 }
-import eu.neverblink.linkml.generator.ImportWarnings
-import eu.neverblink.linkml.generator.importwarnings.{Codec, ImportReport}
+import eu.neverblink.linkml.generator.{ImportWarnings, SchemaImporter}
+import eu.neverblink.linkml.generator.importwarnings.Codec
 import eu.neverblink.linkml.generator.neo4j.Neo4jOntologyImporter
 import eu.neverblink.linkml.generator.ossie.OssieImporter
 import eu.neverblink.linkml.generator.owl.OwlImporter
+import eu.neverblink.linkml.generator.options.*
 import eu.neverblink.linkml.generator.shacl.ShaclImporter
+import eu.neverblink.linkml.metamodel.SchemaDefinition
+import eu.neverblink.linkml.schemaview.SchemaView
 
-import java.io.{InputStream, OutputStream}
 import scala.util.control.NonFatal
 
 final case class FromOptions(
     @HelpMessage(
       "Destination file. If not specified, output will be written to stdout.",
     )
+    @ExtraName("o")
     to: Option[String] = None,
 )
 object FromOptions:
@@ -30,30 +33,19 @@ object FromOptions:
 trait HasFromOptions:
   @Recurse
   val common: FromOptions
+  val listNotImported: Boolean
+  val importReport: Option[String]
 
 /** A `from <format>` command: reads a document in some other format and returns the corresponding
   * LinkML schema. The opposite of `generate <name>`.
   */
-abstract class From[T <: HasFromOptions: {Parser, Help}] extends BaseCommand[T] {
+abstract class From[T <: HasFromOptions: {Parser, Help}, O <: SchemaOutputOptions]
+    extends BaseCommand[T] {
   protected def formatName: String
 
-  /** Read the document from `in`, and return what writes the LinkML schema. */
-  protected def convert(options: T, in: InputStream): OutputStream => Unit
+  protected def importer(options: T): SchemaImporter[O]
 
-  /** List what could not be imported on stderr, one line for each kind, and write the report to
-    * `importReport` as JSON, if they are given.
-    */
-  protected final def notImported(
-      report: ImportReport,
-      listNotImported: Boolean,
-      importReport: Option[String],
-  ): Unit = {
-    if listNotImported then
-      ImportWarnings.lines(report).foreach(w => printLine(s"Not imported: $w", toStderr = true))
-    importReport.foreach { file =>
-      os.write.over(os.Path(file, os.pwd), Codec.toJson(report) + "\n", createFolders = true)
-    }
-  }
+  protected def importerOptions(options: T): O
 
   override final def group = "from"
 
@@ -69,16 +61,64 @@ abstract class From[T <: HasFromOptions: {Parser, Help}] extends BaseCommand[T] 
           s"${inputs.mkString(", ")}.",
       )
     val input = inputs.headOption.getOrElse(err("Input file is required."))
-    val path = os.Path(input, os.pwd)
-    if !os.exists(path) then err(s"No such file: $input")
     // The whole document is imported before anything is written, so a document that can't be
     // imported prints only the reason, and leaves no empty file behind.
+    val (importer, schema, opts) = importFile(options, input)
+    writeToFileOrStdout(
+      options.common.to,
+      out => importer.writeSchema(schema, out, opts.format, opts.fullUris),
+    )
+
+  /** Parses `args`, the words after `from <format>`, as the first half of `from … to …`. None
+    * unless they parse with exactly one input file.
+    */
+  final def chained(args: List[String]): Option[From.Chained] =
+    parser.detailedParse(args) match {
+      case Right((options, rest)) if rest.all.sizeIs == 1 =>
+        val input = rest.all.head
+        Some(From.Chained(input, () => load(options, input)))
+      case _ => None
+    }
+
+  /** Imports and loads the schema, without writing it. */
+  private def load(options: T, input: String): SchemaView = {
+    val o = importerOptions(options)
+    if options.common.to.isDefined || o.format != JsonOutputFormat.Yaml || o.fullUris then
+      err(
+        "--to, --format and --full-uris can't be used before `to`. Give --to after the generator.",
+      )
+    val (importer, schema, opts) = importFile(options, input)
+    importer.load(schema, opts) match {
+      case Right(sv) => sv
+      case Left(problems) => err("Cannot load the imported schema: " + formatProblems(problems))
+    }
+  }
+
+  private def importFile(options: T, input: String): (SchemaImporter[O], SchemaDefinition, O) = {
+    val path = os.Path(input, os.pwd)
+    if !os.exists(path) then err(s"No such file: $input")
+    val imp = importer(options)
+    val opts = importerOptions(options)
     val in = os.read.inputStream(path)
-    val write =
-      try convert(options, in)
+    val result =
+      try imp.importWithWarnings(in, opts)
       catch { case NonFatal(e) => err(s"Cannot import $input", e) }
       finally in.close()
-    writeToFileOrStdout(options.common.to, write)
+    if options.listNotImported then
+      ImportWarnings.lines(result.report).foreach(w =>
+        printLine(s"Not imported: $w", toStderr = true),
+      )
+    options.importReport.foreach { file =>
+      os.write.over(os.Path(file, os.pwd), Codec.toJson(result.report) + "\n", createFolders = true)
+    }
+    (imp, result.schema, opts)
+  }
+}
+
+object From {
+
+  /** The input file of a `from` command, and a function that imports and loads it. */
+  final case class Chained(input: String, load: () => SchemaView)
 }
 
 // Ossie
@@ -99,20 +139,10 @@ final case class FromOssieOptions(
     importReport: Option[String] = None,
 ) extends HasFromOptions
 
-object FromOssie extends From[FromOssieOptions] {
+object FromOssie extends From[FromOssieOptions, OssieImporterOptions] {
   override protected def formatName: String = "ossie"
-
-  override protected def convert(
-      options: FromOssieOptions,
-      in: InputStream,
-  ): OutputStream => Unit = {
-    val importer = OssieImporter()
-    val importerOptions = options.importer.toOptions
-    val result = importer.importWithWarnings(in, importerOptions)
-    notImported(result.report, options.listNotImported, options.importReport)
-    out =>
-      importer.writeSchema(result.schema, out, importerOptions.format, importerOptions.fullUris)
-  }
+  override protected def importer(options: FromOssieOptions) = OssieImporter()
+  override protected def importerOptions(options: FromOssieOptions) = options.importer.toOptions
 }
 
 // Neo4j ontology
@@ -137,20 +167,11 @@ final case class FromNeo4jOntologyOptions(
     importReport: Option[String] = None,
 ) extends HasFromOptions
 
-object FromNeo4jOntology extends From[FromNeo4jOntologyOptions] {
+object FromNeo4jOntology extends From[FromNeo4jOntologyOptions, Neo4jOntologyImporterOptions] {
   override protected def formatName: String = "neo4j-ontology"
-
-  override protected def convert(
-      options: FromNeo4jOntologyOptions,
-      in: InputStream,
-  ): OutputStream => Unit = {
-    val importer = Neo4jOntologyImporter()
-    val importerOptions = options.importer.toOptions
-    val result = importer.importWithWarnings(in, importerOptions)
-    notImported(result.report, options.listNotImported, options.importReport)
-    out =>
-      importer.writeSchema(result.schema, out, importerOptions.format, importerOptions.fullUris)
-  }
+  override protected def importer(options: FromNeo4jOntologyOptions) = Neo4jOntologyImporter()
+  override protected def importerOptions(options: FromNeo4jOntologyOptions) =
+    options.importer.toOptions
 }
 
 // OWL
@@ -174,24 +195,16 @@ final case class FromOwlOptions(
     importReport: Option[String] = None,
 ) extends HasFromOptions
 
-object FromOwl extends From[FromOwlOptions] {
+object FromOwl extends From[FromOwlOptions, OwlImporterOptions] {
   override protected def formatName: String = "owl"
 
-  override protected def convert(
-      options: FromOwlOptions,
-      in: InputStream,
-  ): OutputStream => Unit = {
-    // Relative imports are relative to where the schema is written.
-    val base = options.common.to.fold("")(to => (os.Path(to, os.pwd) / os.up).toString)
-    val importer = OwlImporter(base = base)
-    val importerOptions =
-      try options.importer.toOptions
-      catch { case e: IllegalArgumentException => err(e.getMessage) }
-    val result = importer.importWithWarnings(in, importerOptions)
-    notImported(result.report, options.listNotImported, options.importReport)
-    out =>
-      importer.writeSchema(result.schema, out, importerOptions.format, importerOptions.fullUris)
-  }
+  // Relative imports are relative to where the schema is written.
+  override protected def importer(options: FromOwlOptions) =
+    OwlImporter(base = options.common.to.fold("")(to => (os.Path(to, os.pwd) / os.up).toString))
+
+  override protected def importerOptions(options: FromOwlOptions) =
+    try options.importer.toOptions
+    catch { case e: IllegalArgumentException => err(e.getMessage) }
 }
 
 // SHACL
@@ -215,18 +228,8 @@ final case class FromShaclOptions(
     importReport: Option[String] = None,
 ) extends HasFromOptions
 
-object FromShacl extends From[FromShaclOptions] {
+object FromShacl extends From[FromShaclOptions, ShaclImporterOptions] {
   override protected def formatName: String = "shacl"
-
-  override protected def convert(
-      options: FromShaclOptions,
-      in: InputStream,
-  ): OutputStream => Unit = {
-    val importer = ShaclImporter()
-    val importerOptions = options.importer.toOptions
-    val result = importer.importWithWarnings(in, importerOptions)
-    notImported(result.report, options.listNotImported, options.importReport)
-    out =>
-      importer.writeSchema(result.schema, out, importerOptions.format, importerOptions.fullUris)
-  }
+  override protected def importer(options: FromShaclOptions) = ShaclImporter()
+  override protected def importerOptions(options: FromShaclOptions) = options.importer.toOptions
 }

@@ -39,6 +39,7 @@ class GenerateSpec extends AnyWordSpec, Matchers {
     (GraphQl, "graphql", Seq("type Root", "name: String")),
     (TypeScript, "typescript", Seq("export interface Root {", "name?: string;")),
     (Pydantic, "pydantic", Seq("class Root(LinkMLModel):", "name: str | None = None")),
+    (Kotlin, "kotlin", Seq("data class Root(", "val name: String? = null,")),
     (Java, "java", Seq("public class Root {", "private String name;")),
     (Rust, "rust", Seq("pub struct Root {", "pub name: Option<String>")),
     (ErDiagram, "er-diagram", Seq("erDiagram", "Root {", "string? name")),
@@ -393,6 +394,28 @@ class GenerateSpec extends AnyWordSpec, Matchers {
       }
     }
 
+    "given an invalid ifabsent" should {
+      "print the reason without a stack trace" in {
+        val schema = validSchema + "        range: integer\n        ifabsent: int(x)\n"
+        withSchemas(1, schema) { paths =>
+          for (
+            (command, generator) <- Seq(
+              (Scala, "scala"),
+              (Rust, "rust"),
+              (TypeScript, "typescript"),
+            )
+          ) {
+            val (_, err, code) =
+              command.runTestCommandWithExitCode(List("generate", generator) ++ paths)
+            code shouldBe 1
+            err.trim shouldBe s"Cannot generate $generator from ${paths.head}: Invalid ifabsent " +
+              "of slot 'name': Invalid integer constructor expression: 'int(x)'. Expected, e.g., " +
+              "'int(42)'"
+          }
+        }
+      }
+    }
+
     "generating documentation" should {
       def docs(to: os.Path): (String, String, Int) =
         withSchemas(1, prunableSchema) { paths =>
@@ -644,6 +667,26 @@ class GenerateSpec extends AnyWordSpec, Matchers {
           err should include("The shacl generator takes a single input file, but 3 were given")
         }
       }
+    }
+
+    "given a directory as --to for a single file" should {
+      for to <- Seq("an existing directory" -> "", "a path ending in /" -> "new/") do
+        s"fail with a message for ${to._1}" in {
+          withSchemas(1) { paths =>
+            val dir = os.temp.dir(prefix = "linkml-generate-dir")
+            try {
+              val dest = dir.toString + "/" + to._2
+              val (out, err, code) = Pydantic.runTestCommandWithExitCode(
+                List("generate", "pydantic", "--to", dest) ++ paths,
+              )
+              code shouldBe 1
+              out shouldBe empty
+              err.trim shouldBe
+                s"--to $dest is a directory, but this command writes a single file. Provide a file path."
+              os.list(dir) shouldBe empty
+            } finally os.remove.all(dir)
+          }
+        }
     }
 
     "given no input file" should {

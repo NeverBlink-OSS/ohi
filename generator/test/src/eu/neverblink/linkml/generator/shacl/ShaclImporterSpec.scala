@@ -226,6 +226,18 @@ class ShaclImporterSpec extends AnyWordSpec, Matchers {
       result.report.warnings.collect { case w: NonShaclRdf => w.predicate } shouldBe
         Seq("ex:reviewed")
     }
+
+    "include `sh:not` nested too deep" in {
+      def chain(n: Int) = (0 until n).map(i => s"_:n$i sh:not _:n${i + 1} .").mkString("\n")
+      def unread(n: Int) = importOf(s"""
+        |ex:Box a sh:NodeShape ;
+        |  sh:property [ sh:path ex:size ; sh:not _:n0 ] ;
+        |  sh:not [ sh:property [ sh:path ex:size ; sh:not _:n0 ] ] .
+        |${chain(n)}
+        |""").report.warnings.collect { case w: UnreadShacl => w.predicate }
+      unread(30) shouldBe empty
+      unread(20_000) shouldBe Seq("sh:not")
+    }
   }
 
   "The schema" should {

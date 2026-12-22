@@ -13,7 +13,7 @@ head:
 an expression that constrains the range of values a slot can take
 
 - **Canonical name:** `SlotExpression`
-- **Names in code:** `SlotExpression` (Scala, TypeScript, Python, Java, Rust, GraphQL)
+- **Names in code:** `SlotExpression` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL)
 - **URI:** `linkml:SlotExpression` (`https://w3id.org/linkml/SlotExpression`)
 - **Mixin:** yes, so other classes can add its slots with `mixins`
 - **Parent:** [expression](../expression/)

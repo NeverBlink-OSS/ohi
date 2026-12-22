@@ -1,6 +1,13 @@
 package eu.neverblink.linkml.generator.util
 
+import com.github.plokhotnyuk.jsoniter_scala.core.{
+  JsonKeyCodec,
+  JsonReader,
+  JsonValueCodec,
+  JsonWriter,
+}
 import eu.neverblink.linkml.generator.options.JsonOutputFormat
+import eu.neverblink.linkml.runtime.StringUtils
 import eu.neverblink.linkml.metamodel.SchemaDefinition
 import eu.neverblink.linkml.schemaview.SchemaCodec
 import eu.neverblink.linkml.yaml.{NodeJson, NodeSink, NodeYaml}
@@ -9,6 +16,26 @@ import org.virtuslab.yaml.Node
 import java.io.OutputStream
 
 object JsonUtil {
+
+  /** Writes strings and keys with lone surrogates replaced, see [[StringUtils.wellFormed]]. Import
+    * it where `JsonCodecMaker` builds a codec for schema text.
+    */
+  given wellFormedStrings: (JsonValueCodec[String] & JsonKeyCodec[String]) =
+    new JsonValueCodec[String] with JsonKeyCodec[String] {
+      override def encodeValue(x: String, out: JsonWriter): Unit =
+        out.writeVal(StringUtils.wellFormed(x))
+
+      override def encodeKey(x: String, out: JsonWriter): Unit =
+        out.writeKey(StringUtils.wellFormed(x))
+
+      override def decodeValue(in: JsonReader, default: String): String =
+        throw UnsupportedOperationException("This codec only encodes")
+
+      override def decodeKey(in: JsonReader): String =
+        throw UnsupportedOperationException("This codec only encodes")
+
+      override def nullValue: String = null
+    }
 
   /** Serialize scala-yaml [[Node]] to pretty JSON string
     */

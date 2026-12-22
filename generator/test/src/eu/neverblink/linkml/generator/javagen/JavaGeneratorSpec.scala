@@ -94,6 +94,30 @@ class JavaGeneratorSpec extends AnyWordSpec, Matchers {
       basic should include("void remove(String title) throws NotFoundError;")
     }
 
+    "escape a function description, but not its tags" in {
+      val files = generate(
+        """classes:
+          |  Request:
+          |    attributes:
+          |      id:
+          |        description: The id.
+          |functions:
+          |  fetch:
+          |    description: "@deprecated Fetches one."
+          |    parameters: Request
+          |""".stripMargin,
+      )
+      val functions = files.collectFirst { case (n, c) if n.endsWith("Functions.java") => c }.get
+      functions should include(
+        """    /**
+          |     * &#64;deprecated Fetches one.
+          |     *
+          |     * @param id The id.
+          |     */
+          |""".stripMargin,
+      )
+    }
+
     "map slot ranges to Java types" in {
       val code = file(
         """classes:

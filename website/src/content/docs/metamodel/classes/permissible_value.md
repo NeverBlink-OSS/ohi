@@ -14,7 +14,7 @@ a permissible value, accompanied by intended text and an optional mapping to a c
 
 - **Canonical name:** `PermissibleValue`
 - **Other names:** PV
-- **Names in code:** `PermissibleValue` (Scala, TypeScript, Python, Java, Rust, GraphQL)
+- **Names in code:** `PermissibleValue` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL)
 - **URI:** `linkml:PermissibleValue` (`https://w3id.org/linkml/PermissibleValue`)
 - **Mixins:** [extensible](../extensible/), [annotatable](../annotatable/), [common_metadata](../common_metadata/)
 - **Close mappings:** `skos:Concept`

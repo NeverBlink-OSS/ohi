@@ -1,6 +1,7 @@
 package eu.neverblink.linkml.cli
 
 import caseapp.*
+import eu.neverblink.linkml.schemaview.expression.ConstructorExpression
 import eu.neverblink.linkml.schemaview.{
   FileSystemImporter,
   ImportMap,
@@ -12,6 +13,7 @@ import eu.neverblink.linkml.schemaview.{
 import eu.neverblink.linkml.rdf.RdfParseException
 import eu.neverblink.linkml.runtime.FastUtils.*
 import eu.neverblink.linkml.runtime.SchemaConversionException
+import eu.neverblink.linkml.validation.SchemaFatal
 
 import java.io.{ByteArrayOutputStream, OutputStream, PrintStream}
 import java.nio.file.{FileAlreadyExistsException, Files}
@@ -50,12 +52,15 @@ abstract class BaseCommand[T: {Parser, Help}] extends Command[T] {
     exit(1)
 
   /** Prints `message` with the reason for `e`, without a stack trace, and exits with 1, if `e` is a
-    * problem with the input that the user can fix: a [[SchemaConversionException]] or an
-    * [[RdfParseException]]. Any other exception, such as a bug, is thrown again, so its stack trace
-    * is printed. So is an [[ExitException]], as the command has already printed why it stopped.
+    * problem with the input that the user can fix: a [[SchemaConversionException]], an
+    * [[RdfParseException]] or an invalid `ifabsent`. Any other exception, such as a bug, is thrown
+    * again, so its stack trace is printed. So is an [[ExitException]], as the command has already
+    * printed why it stopped.
     */
   protected final def err(message: String, e: Throwable): Nothing = e match {
-    case _: SchemaConversionException | _: RdfParseException => err(s"$message: ${e.getMessage}")
+    case _: SchemaConversionException | _: RdfParseException |
+        _: ConstructorExpression.EvaluationException =>
+      err(s"$message: ${e.getMessage}")
     case _ => throw e
   }
 
@@ -77,16 +82,12 @@ abstract class BaseCommand[T: {Parser, Help}] extends Command[T] {
     } { inputName =>
       SchemaView.loadSchemaViewFromUri(inputName, importer(importMapFile)) match {
         case Right(sv) => sv
-        case Left(problems) =>
-          val formatted = SchemaIssues.format(
-            problems.map(_.infer()),
-            maxProblems = 5,
-            verbose = true,
-            showLevel = false,
-          )
-          err("Cannot load schema: " + formatted)
+        case Left(problems) => err("Cannot load schema: " + formatProblems(problems))
       }
     }
+
+  protected final def formatProblems(problems: Seq[SchemaFatal]): String =
+    SchemaIssues.format(problems.map(_.infer()), maxProblems = 5, verbose = true, showLevel = false)
 
   /** Write to `file`, or to the command's stdout when there is none.
     *
@@ -107,6 +108,10 @@ abstract class BaseCommand[T: {Parser, Help}] extends Command[T] {
       outStream.flush()
     } { value =>
       val path = os.Path(value, os.pwd)
+      if (os.isDir(path) || value.endsWith("/") || value.endsWith(java.io.File.separator))
+        err(
+          s"--to $value is a directory, but this command writes a single file. Provide a file path.",
+        )
       val exists = os.exists(path, followLinks = false)
       val temp =
         if (exists && !os.isFile(path, followLinks = false)) null

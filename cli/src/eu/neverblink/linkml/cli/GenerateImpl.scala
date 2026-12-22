@@ -21,6 +21,7 @@ import eu.neverblink.linkml.generator.util.GeneratedHeader
 import eu.neverblink.linkml.generator.WarningGenerator
 import eu.neverblink.linkml.generator.rdfs.RdfsGenerator
 import eu.neverblink.linkml.generator.scala.ScalaGenerator
+import eu.neverblink.linkml.generator.kotlin.KotlinGenerator
 import eu.neverblink.linkml.generator.pydantic.PydanticGenerator
 import eu.neverblink.linkml.generator.shacl.ShaclGenerator
 import eu.neverblink.linkml.generator.stats.StatsGenerator
@@ -362,6 +363,34 @@ object Java extends ManyFilesGenerate[JavaOptions] {
       options: JavaOptions,
   )(using SchemaView): Iterable[(String, String)] =
     JavaGenerator().generate(options.generator.toOptions)
+}
+
+// Kotlin
+
+@HelpMessage(
+  "Generate Kotlin data classes, in one file\n" +
+    "The classes load and dump the same JSON as the generated JSON Schema describes, on every " +
+    "Kotlin platform: load data with Json.decodeFromString<X>(text), dump it with " +
+    "Json.encodeToString(x).",
+)
+@ArgsName("<input-file>")
+final case class KotlinOptions(
+    @Recurse
+    common: GenerateOptions,
+    @Recurse
+    generator: KotlinCliOptions = KotlinCliOptions(),
+) extends HasGenerateOptions
+
+object Kotlin extends StreamGenerate[KotlinOptions] {
+  override protected def generatorName: String = "kotlin"
+
+  override protected[cli] def generate(options: KotlinOptions, out: OutputStream)(using
+      SchemaView,
+  ): Unit =
+    KotlinGenerator().writeTo(
+      out,
+      options.generator.toOptions,
+    )
 }
 
 // Rust

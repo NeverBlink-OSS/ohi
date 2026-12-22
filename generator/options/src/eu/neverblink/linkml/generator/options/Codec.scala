@@ -28,6 +28,7 @@ object Codec {
   given LinkmlYamlDecoder[OwlGeneratorOptions] = LinkmlYamlCodec.derivedDecoder
   given LinkmlYamlDecoder[ScalaGeneratorOptions] = LinkmlYamlCodec.derivedDecoder
   given LinkmlYamlDecoder[JavaGeneratorOptions] = LinkmlYamlCodec.derivedDecoder
+  given LinkmlYamlDecoder[KotlinGeneratorOptions] = LinkmlYamlCodec.derivedDecoder
   given LinkmlYamlDecoder[RustGeneratorOptions] = LinkmlYamlCodec.derivedDecoder
   given LinkmlYamlDecoder[TranslationGeneratorOptions] = LinkmlYamlCodec.derivedDecoder
   given LinkmlYamlDecoder[OssieImporterOptions] = LinkmlYamlCodec.derivedDecoder

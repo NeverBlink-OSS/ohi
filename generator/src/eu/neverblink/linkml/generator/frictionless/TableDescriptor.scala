@@ -2,6 +2,7 @@ package eu.neverblink.linkml.generator.frictionless
 
 import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
 import com.github.plokhotnyuk.jsoniter_scala.macros.{CodecMakerConfig, JsonCodecMaker}
+import eu.neverblink.linkml.generator.util.JsonUtil.wellFormedStrings
 
 /** Frictionless Table Schema table descriptor model. This is the root of the Table Schema.
   *
@@ -19,7 +20,7 @@ import com.github.plokhotnyuk.jsoniter_scala.macros.{CodecMakerConfig, JsonCodec
   */
 final case class TableDescriptor(
     fields: Seq[FieldDescriptor] = Seq(),
-    primaryKey: Option[String] = None,
+    primaryKey: Option[Seq[String]] = None,
     foreignKeys: Option[Seq[ForeignKey]] = None,
 )
 
@@ -40,12 +41,12 @@ object TableDescriptor:
   *   https://specs.frictionlessdata.io/table-schema/#foreign-keys
   *
   * @param fields
-  *   The field in this table that holds the reference.
+  *   The field in this table that contains the reference. Always one field, written as an array.
   * @param reference
   *   What it points at.
   */
 final case class ForeignKey(
-    fields: String,
+    fields: Seq[String],
     reference: ForeignKeyReference,
 )
 
@@ -59,5 +60,5 @@ final case class ForeignKey(
   */
 final case class ForeignKeyReference(
     resource: String,
-    fields: String,
+    fields: Seq[String],
 )

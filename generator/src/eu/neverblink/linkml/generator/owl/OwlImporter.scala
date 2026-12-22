@@ -150,8 +150,21 @@ object OwlImporter {
 
   private val notationProperty = "http://www.w3.org/2004/02/skos/core#notation"
 
-  private val rangeIncludes =
-    Set("http://schema.org/rangeIncludes", "https://schema.org/rangeIncludes")
+  /** Namespaces with a `domainIncludes` and a `rangeIncludes` like Schema.org's: Schema.org, DCMI,
+    * gist, CWRC and OLCA.
+    */
+  private val includesNamespaces = Seq(
+    "http://schema.org/",
+    "https://schema.org/",
+    "http://purl.org/dc/dcam/",
+    "https://w3id.org/semanticarts/ns/ontology/gist/",
+    "http://sparql.cwrc.ca/ontologies/cwrc#",
+    "http://www.lingvoj.org/olca#",
+  )
+
+  private[owl] val rangeIncludes = includesNamespaces.map(_ + "rangeIncludes").toSet
+
+  private val domainIncludes = includesNamespaces.map(_ + "domainIncludes").toSet
 
   /** The datatype facets LinkML can express, on a type or in a range. */
   private val typeFacets: Set[String] = Set(
@@ -295,7 +308,41 @@ object OwlImporter {
         case _ =>
       }
       expressions.foreach(e => foreachClassIn(e)(add))
+      // Classes named by `schema:domainIncludes` and `schema:rangeIncludes`
+      axioms.foreach {
+        case AnnotationAssertion(p, a, _) =>
+          if (domainIncludes(a.property)) {
+            if (entriesOf(domains, p).forall(e => isVacuous(e.domain))) {
+              included(p, domainIncludes).foreach(add)
+            }
+          } else if (rangeIncludes(a.property)) {
+            if (entriesOf(ranges, p).forall(e => isVacuous(e.range))) {
+              included(p, rangeIncludes).foreach(add)
+            }
+          }
+        case _ =>
+      }
       out
+    }
+
+    /** The values of `includes` on `p`. None if one is an RDF, RDFS or OWL term other than a
+      * datatype, such as `owl:Ontology`: OWL 2 DL can't use it as a class.
+      */
+    private def included(p: String, includes: Set[String]): Seq[String] = {
+      val out = Vector.newBuilder[String]
+      var usable = true
+      entriesOf(annotationsOf, p).foreach { a =>
+        if (includes(a.property)) a.value match {
+          case i: Iri =>
+            val iri = i.value
+            if (isStandardVocabulary(iri) && !isDatatype(iri) && !wellKnownClasses(iri)) {
+              usable = false
+            }
+            out.addOne(iri)
+          case _ =>
+        }
+      }
+      if (usable) out.result() else Nil
     }
 
     /** The ontology IRI without a trailing `#` or `/`, or `null` if it has none. */
@@ -833,7 +880,7 @@ object OwlImporter {
     private val schemaId =
       if (config.schemaId.isDefined) config.schemaId.get
       else if (ontology.iri.isDefined) ontology.iri.get
-      else naming.defaultNamespace.stripSuffix("#")
+      else naming.defaultNamespace.stripSuffix("#").stripSuffix(":")
 
     private val reader = {
       // Sorted by IRI, so the order of the axioms doesn't matter.
@@ -1106,8 +1153,12 @@ object OwlImporter {
       val out = mutable.HashMap.empty[String, SlotRange]
       properties.foreach { p =>
         val stated = entriesOf(ranges, p)
+        val included = if (stated.forall(e => isVacuous(e.range))) includedRange(p) else null
         var range: SlotRange = null
-        if (stated.length == 1) {
+        if (included ne null) {
+          stated.foreach(e => take(e.axiom))
+          range = included
+        } else if (stated.length == 1) {
           val e = stated.head
           if (isVacuous(e.range) && hasKnownParent(p)) {
             // Drop it: the subproperty inherits its parent's range, which this repeats or widens.
@@ -1140,6 +1191,10 @@ object OwlImporter {
           range = slotRange(stated.head.range)
         }
         val data = propertyKinds(p).kind == EntityKind.DataProperty
+        if (
+          (range eq null) && !data && stated.forall(e => isVacuous(e.range)) && !hasKnownParent(p)
+        )
+          range = inverseRange(p)
         out.update(
           p,
           if (range ne null) range
@@ -1149,6 +1204,33 @@ object OwlImporter {
         )
       }
       out
+    }
+
+    /** The range from the domain of the property's inverse, or `null`. */
+    private def inverseRange(p: String): SlotRange = {
+      val inverse = inverseOf.getOrElse(p, null)
+      if (inverse eq null) null
+      else
+        classesInDomain(inverse) match {
+          case Seq() => null
+          case Seq(one) => slotRange(ClassExpr.Named(one))
+          case several => unionRange(several.map(ClassExpr.Named(_)), data = false)
+        }
+    }
+
+    /** The range from `schema:rangeIncludes`, read like a union in `rdfs:range`, or `null`. The
+      * generated OWL has the annotation too.
+      */
+    private def includedRange(p: String): SlotRange = {
+      val alternatives = included(p, rangeIncludes).map { iri =>
+        if (isDatatype(iri)) DataRange.Datatype(iri) else ClassExpr.Named(iri)
+      }
+      alternatives match {
+        case Seq() => null
+        case Seq(one) => slotRange(one)
+        case several =>
+          unionRange(several, data = several.forall(_.isInstanceOf[DataRange.Datatype]))
+      }
     }
 
     /** Whether any ancestor of the property gives it a range other than `Any`. All parents count,
@@ -1560,9 +1642,10 @@ object OwlImporter {
       if (info ne null) info.order else Int.MaxValue
     }
 
-    /** Slots attached to a class through `rdfs:domain`. A property without a domain uses the domain
-      * of its nearest superproperty. We don't set the slot's `domain` in that case, so the
-      * generated OWL stays the same.
+    /** Slots attached to a class through `rdfs:domain`, or `schema:domainIncludes` for a property
+      * without one. A property without either uses the range of its inverse, or else the domain of
+      * its nearest superproperty. We don't set the slot's `domain` in those cases, so the generated
+      * OWL stays the same.
       */
     private lazy val slotsByDomain: mutable.HashMap[String, mutable.ArrayBuffer[String]] = {
       val out = mutable.HashMap.empty[String, mutable.ArrayBuffer[String]]
@@ -1594,6 +1677,17 @@ object OwlImporter {
               warn(InexpressibleDomain(property = slotNames(p), domainExpression = render(other)))
           }
         }
+        // Read like a union in `rdfs:domain`
+        if (stated.forall(e => isVacuous(e.domain))) {
+          included(p, domainIncludes).foreach(c => if (!wellKnownClasses(c)) attach(c, p))
+        }
+      }
+      // The range of a property is the domain of its inverse.
+      properties.foreach { p =>
+        val inverse = inverseOf.getOrElse(p, null)
+        if ((inverse ne null) && !ownDomains.contains(p)) {
+          classesInRange(inverse).foreach(c => attach(c, p))
+        }
       }
       properties.foreach { p =>
         if (!ownDomains.contains(p)) {
@@ -1603,6 +1697,34 @@ object OwlImporter {
         }
       }
       out
+    }
+
+    /** The named classes in the `rdfs:range` of `p`, or else in its `schema:rangeIncludes`. Of
+      * several ranges, the first, as in `slotRanges`.
+      */
+    private def classesInRange(p: String): Seq[String] = {
+      val stated = entriesOf(ranges, p)
+      if (stated.forall(e => isVacuous(e.range))) {
+        included(p, rangeIncludes).filter(c => !isDatatype(c) && !wellKnownClasses(c))
+      } else namedClasses(stated.head.range)
+    }
+
+    /** The named classes in the `rdfs:domain` of `p`, or else in its `schema:domainIncludes`. Of
+      * several domains, the first named class or union of them, as for the slot's `domain`.
+      */
+    private def classesInDomain(p: String): Seq[String] = {
+      val stated = entriesOf(domains, p)
+      if (stated.forall(e => isVacuous(e.domain))) {
+        included(p, domainIncludes).filter(c => !isDatatype(c) && !wellKnownClasses(c))
+      } else stated.iterator.map(e => namedClasses(e.domain)).find(_.nonEmpty).getOrElse(Nil)
+    }
+
+    /** The class, or the classes of a union of named classes. None for anything else. */
+    private def namedClasses(f: Filler): Seq[String] = f match {
+      case n: ClassExpr.Named if !wellKnownClasses(n.iri) => Seq(n.iri)
+      case u: ClassExpr.UnionOf if u.operands.forall(_.isInstanceOf[ClassExpr.Named]) =>
+        u.operands.map(_.asInstanceOf[ClassExpr.Named].iri)
+      case _ => Nil
     }
 
     /** Domain classes of the nearest superproperties of `p` that have a domain. */
@@ -1671,7 +1793,15 @@ object OwlImporter {
         attach(p)
         val n = slotNames(p)
         val before = usage.getOrElse(n, null)
-        val after = f(if (before ne null) before else SlotDefinition(name = n))
+        val changed = f(if (before ne null) before else SlotDefinition(name = n))
+        // A cardinality of at least one says that it is required, and the generator writes only
+        // the cardinality.
+        val after =
+          if (
+            changed.required && (changed.exactCardinality.exists(_ > 0) ||
+              changed.minimumCardinality.exists(_ > 0))
+          ) changed.copy(required = false)
+          else changed
         if (after != SlotDefinition(name = n)) {
           if (before eq null) usageOrder.addOne(n)
           usage.update(n, after)
@@ -1740,13 +1870,16 @@ object OwlImporter {
                     pattern = r.pattern,
                   ),
               )
-            } else
+            } else {
+              // The class has the slot, even if LinkML can't say what the restriction says.
+              attach(p)
               unsupported(
                 expr,
                 unimplementedFeature(e.filler),
                 (e, f) => UnimplementedRestriction(className = name, expression = e, feature = f),
                 e => InexpressibleRestriction(className = name, expression = e),
               )
+            }
           }
         case e: ClassExpr.SomeValuesFrom
             if !e.property.inverse && propertyKinds.contains(e.property.iri) =>
@@ -1760,13 +1893,15 @@ object OwlImporter {
               restrict(p, _.copy(required = true, range = r.range.map(Reference(_))))
             } else if ((r ne null) && style == SomeValuesFrom.Required && r.range.isDefined) {
               restrict(p, withMember(_, r.range))
-            } else
+            } else {
+              attach(p)
               unsupported(
                 expr,
                 if (r ne null) hasMember else unimplementedFeature(e.filler),
                 (e, f) => UnimplementedRestriction(className = name, expression = e, feature = f),
                 e => InexpressibleRestriction(className = name, expression = e),
               )
+            }
           }
         // The slot is single-valued already, see `singleTexts`
         case _ if plainTextLimit(expr) ne null =>
@@ -1782,7 +1917,11 @@ object OwlImporter {
               restrict(p, _.copy(range = r.range.map(Reference(_))))
             } else if ((r ne null) && e.bound == Bound.Min && e.n == 1 && r.range.isDefined) {
               restrict(p, withMember(_, r.range))
-            } else
+            } else if (e.bound == Bound.Min && e.n == 0) {
+              // `min 0` says nothing about the values.
+              attach(p)
+            } else {
+              attach(p)
               unsupported(
                 expr,
                 // At least one is `has_member`. LinkML can't count the values of one class.
@@ -1793,6 +1932,7 @@ object OwlImporter {
                   UnimplementedQualifiedCardinality(className = name, expression = e, feature = f),
                 e => InexpressibleQualifiedCardinality(className = name, expression = e),
               )
+            }
           } else cardinality(p, e.bound, e.n, singleValuedSlot(p), restrict)
         case e: ClassExpr.HasValue
             if !e.property.inverse && propertyKinds.contains(e.property.iri) =>

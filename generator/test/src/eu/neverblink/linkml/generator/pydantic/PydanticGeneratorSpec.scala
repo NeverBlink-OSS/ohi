@@ -234,6 +234,21 @@ class PydanticGeneratorSpec extends AnyWordSpec, Matchers {
       py should include("    day: JsonDate | None = None\n")
     }
 
+    "leave out bounds with too many digits" in {
+      val py = generate(
+        """classes:
+          |  C:
+          |    attributes:
+          |      big: {range: integer, minimum_value: 1e999999999, maximum_value: 1e999}
+          |      tiny: {range: float, minimum_value: 1e-999999999}
+          |""".stripMargin,
+      )
+      py should include(
+        "    big: Annotated[StrictInt, Field(le=1" + "0" * 999 + ")] | None = None\n",
+      )
+      py should include("    tiny: StrictFloat | None = None\n")
+    }
+
     "use the JSON keys, aliasing the ones that are not usable Python names" in {
       val py = generate(
         """classes:

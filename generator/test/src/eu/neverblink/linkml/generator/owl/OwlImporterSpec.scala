@@ -8,6 +8,7 @@ import eu.neverblink.linkml.generator.options.{
   RdfFormat,
 }
 import eu.neverblink.linkml.generator.util.JsonUtil
+import eu.neverblink.linkml.runtime.Reference
 
 import eu.neverblink.linkml.schemaview.{SchemaCodec, SchemaView}
 import eu.neverblink.linkml.tests.ModelCatalogue
@@ -71,6 +72,20 @@ class OwlImporterSpec extends AnyWordSpec, Matchers, OwlFixtures {
       schema.classes.keySet shouldBe Set("Book", "Volume")
       // LinkML doesn't allow an empty prefix.
       schema.prefixes.keySet should not contain ""
+    }
+
+    "take the namespace of URN terms, without an ontology IRI" in {
+      val ttl =
+        """@prefix owl: <http://www.w3.org/2002/07/owl#> .
+          |<urn:example:vocab:City> a owl:Class .
+          |<urn:example:vocab:Country> a owl:Class .
+          |<urn:example:vocab:name> a owl:DatatypeProperty .
+          |""".stripMargin
+      val schema = OwlImporter().importSchema(stream(ttl))
+      schema.id.original shouldBe "urn:example:vocab"
+      schema.defaultPrefix shouldBe Some("vocab")
+      schema.prefixes("vocab").prefixReference.original shouldBe "urn:example:vocab:"
+      schema.classes.keySet shouldBe Set("City", "Country")
     }
 
     "read N-Triples with either parser" in {
@@ -351,6 +366,229 @@ class OwlImporterSpec extends AnyWordSpec, Matchers, OwlFixtures {
       ) shouldBe Seq("UnimplementedInverseFunctionalProperty")
       warningTypes(""":p a owl:ObjectProperty, owl:InverseFunctionalProperty .""") shouldBe
         Seq("InexpressibleInverseFunctionalProperty")
+    }
+  }
+
+  "importing schema:domainIncludes" should {
+    "add the slot to each class it names" in {
+      val s = importing(
+        """@prefix schema: <http://schema.org/> .
+          |:A a owl:Class .
+          |:B a owl:Class .
+          |:p a owl:ObjectProperty ; schema:domainIncludes :A, :B .""",
+      ).schema
+      s.classes("A").slots shouldBe Seq(Reference("p"))
+      s.classes("B").slots shouldBe Seq(Reference("p"))
+    }
+
+    "be ignored when there is an rdfs:domain" in {
+      val s = importing(
+        """@prefix schema: <http://schema.org/> .
+          |:A a owl:Class .
+          |:B a owl:Class .
+          |:p a owl:ObjectProperty ; rdfs:domain :A ; schema:domainIncludes :B .""",
+      ).schema
+      s.classes("A").slots shouldBe Seq(Reference("p"))
+      s.classes("B").slots shouldBe empty
+    }
+  }
+
+  "importing schema:rangeIncludes" should {
+    "give the slot the class it names as range" in {
+      val s = importing(
+        """@prefix schema: <http://schema.org/> .
+          |:A a owl:Class .
+          |:p a owl:ObjectProperty ; schema:rangeIncludes :A .""",
+      ).schema
+      s.slotDefinitions("p").range shouldBe Some(Reference("A"))
+    }
+
+    "give the slot any of several classes" in {
+      val s = importing(
+        """@prefix schema: <http://schema.org/> .
+          |:A a owl:Class .
+          |:B a owl:Class .
+          |:p a owl:ObjectProperty ; schema:rangeIncludes :A, :B .""",
+      ).schema
+      s.slotDefinitions("p").range shouldBe None
+      s.slotDefinitions("p").anyOf.flatMap(_.range) shouldBe Seq(Reference("A"), Reference("B"))
+    }
+
+    "import a class it names that isn't declared" in {
+      val s = importing(
+        """@prefix schema: <http://schema.org/> .
+          |:p a owl:ObjectProperty ; schema:rangeIncludes <https://example.org/other/Thing> .""",
+      ).schema
+      s.classes.keySet should contain("Thing")
+      s.slotDefinitions("p").range shouldBe Some(Reference("Thing"))
+    }
+
+    "give the slot a type for a datatype" in {
+      val s = importing(
+        """@prefix schema: <http://schema.org/> .
+          |:p a owl:DatatypeProperty ; schema:rangeIncludes xsd:dateTime .""",
+      ).schema
+      s.slotDefinitions("p").range shouldBe Some(Reference("datetime"))
+    }
+
+    "replace an rdfs:range of rdfs:Resource" in {
+      val s = importing(
+        """@prefix schema: <http://schema.org/> .
+          |:A a owl:Class .
+          |:p a owl:ObjectProperty ; rdfs:range rdfs:Resource ; schema:rangeIncludes :A .""",
+      ).schema
+      s.slotDefinitions("p").range shouldBe Some(Reference("A"))
+    }
+
+    "make an rdf:Property with datatypes a data property" in {
+      val s = importing(
+        """@prefix schema: <http://schema.org/> .
+          |@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+          |:p a rdf:Property ; schema:rangeIncludes rdf:langString .""",
+      ).schema
+      s.slotDefinitions("p").range shouldBe Some(Reference("langstring"))
+    }
+
+    "be left out when it names OWL vocabulary" in {
+      val s = importing(
+        """@prefix schema: <http://schema.org/> .
+          |:A a owl:Class .
+          |:p a owl:ObjectProperty ; schema:rangeIncludes :A, owl:Ontology .""",
+      ).schema
+      s.slotDefinitions("p").range shouldBe Some(Reference("Any"))
+      s.slotDefinitions("p").anyOf shouldBe empty
+    }
+
+    "be ignored when there is an rdfs:range" in {
+      val s = importing(
+        """@prefix schema: <http://schema.org/> .
+          |:A a owl:Class .
+          |:B a owl:Class .
+          |:p a owl:ObjectProperty ; rdfs:range :A ; schema:rangeIncludes :B .""",
+      ).schema
+      s.slotDefinitions("p").range shouldBe Some(Reference("A"))
+      s.slotDefinitions("p").anyOf shouldBe empty
+    }
+  }
+
+  "importing domainIncludes and rangeIncludes of other vocabularies" should {
+    "read gist's" in {
+      val s = importing(
+        """@prefix gist: <https://w3id.org/semanticarts/ns/ontology/gist/> .
+          |:A a owl:Class .
+          |:B a owl:Class .
+          |:p a owl:ObjectProperty ; gist:domainIncludes :A ; gist:rangeIncludes :B .""",
+      ).schema
+      s.classes("A").slots shouldBe Seq(Reference("p"))
+      s.slotDefinitions("p").range shouldBe Some(Reference("B"))
+    }
+
+    "read DCMI's" in {
+      val s = importing(
+        """@prefix dcam: <http://purl.org/dc/dcam/> .
+          |:A a owl:Class .
+          |:B a owl:Class .
+          |:p a owl:ObjectProperty ; dcam:domainIncludes :A ; dcam:rangeIncludes :B .""",
+      ).schema
+      s.classes("A").slots shouldBe Seq(Reference("p"))
+      s.slotDefinitions("p").range shouldBe Some(Reference("B"))
+    }
+  }
+
+  "importing a restriction LinkML can't express" should {
+    "still add the slot to the class" in {
+      val result = importing(
+        """:A a owl:Class ; rdfs:subClassOf [ a owl:Restriction ; owl:onProperty :p ;
+          |    owl:someValuesFrom [ a owl:Restriction ; owl:onProperty :q ; owl:hasValue :x ] ] .
+          |:p a owl:ObjectProperty .
+          |:q a owl:ObjectProperty .""",
+      )
+      result.schema.classes("A").slots shouldBe Seq(Reference("p"))
+      result.schema.classes("A").notes should have length 1
+      result.report.warnings.map(_.warningType) should contain("UnimplementedRestriction")
+    }
+
+    "add the slot for a qualified cardinality above one" in {
+      val s = importing(
+        """:A a owl:Class ; rdfs:subClassOf [ a owl:Restriction ; owl:onProperty :p ;
+          |    owl:qualifiedCardinality "2"^^xsd:nonNegativeInteger ; owl:onClass :B ] .
+          |:B a owl:Class .
+          |:p a owl:ObjectProperty .""",
+      ).schema
+      s.classes("A").slots shouldBe Seq(Reference("p"))
+    }
+
+    "only add the slot for a qualified minimum of zero" in {
+      val result = importing(
+        """:A a owl:Class ; rdfs:subClassOf [ a owl:Restriction ; owl:onProperty :p ;
+          |    owl:minQualifiedCardinality "0"^^xsd:nonNegativeInteger ; owl:onClass :B ] .
+          |:B a owl:Class .
+          |:p a owl:ObjectProperty .""",
+      )
+      result.schema.classes("A").slots shouldBe Seq(Reference("p"))
+      result.schema.classes("A").notes shouldBe empty
+      result.report.warnings shouldBe empty
+    }
+  }
+
+  "importing owl:inverseOf" should {
+    "add the slot to the classes in the range of its inverse" in {
+      val s = importing(
+        """:A a owl:Class .
+          |:B a owl:Class .
+          |:p a owl:ObjectProperty ; rdfs:domain :A ; rdfs:range :B .
+          |:q a owl:ObjectProperty ; owl:inverseOf :p .""",
+      ).schema
+      s.classes("B").slots shouldBe Seq(Reference("q"))
+      s.slotDefinitions("q").domain shouldBe None
+    }
+
+    "give the slot the domain of its inverse as range" in {
+      val s = importing(
+        """:A a owl:Class .
+          |:B a owl:Class .
+          |:p a owl:ObjectProperty ; rdfs:domain :A ; rdfs:range :B .
+          |:q a owl:ObjectProperty ; owl:inverseOf :p .""",
+      ).schema
+      s.slotDefinitions("q").range shouldBe Some(Reference("A"))
+      s.slotDefinitions("q").inverse shouldBe Some(Reference("p"))
+    }
+
+    "work in both directions" in {
+      val s = importing(
+        """:A a owl:Class .
+          |:B a owl:Class .
+          |:p a owl:ObjectProperty ; owl:inverseOf :q .
+          |:q a owl:ObjectProperty ; rdfs:domain :B ; rdfs:range :A .""",
+      ).schema
+      s.classes("A").slots shouldBe Seq(Reference("p"))
+      s.slotDefinitions("p").range shouldBe Some(Reference("B"))
+    }
+
+    "use the schema:domainIncludes and schema:rangeIncludes of its inverse" in {
+      val s = importing(
+        """@prefix schema: <http://schema.org/> .
+          |:A a owl:Class .
+          |:B a owl:Class .
+          |:C a owl:Class .
+          |:p a owl:ObjectProperty ; schema:domainIncludes :A, :B ; schema:rangeIncludes :C .
+          |:q a owl:ObjectProperty ; owl:inverseOf :p .""",
+      ).schema
+      s.classes("C").slots shouldBe Seq(Reference("q"))
+      s.slotDefinitions("q").anyOf.flatMap(_.range) shouldBe Seq(Reference("A"), Reference("B"))
+    }
+
+    "be ignored when the slot has its own domain and range" in {
+      val s = importing(
+        """:A a owl:Class .
+          |:B a owl:Class .
+          |:C a owl:Class .
+          |:p a owl:ObjectProperty ; rdfs:domain :A ; rdfs:range :B .
+          |:q a owl:ObjectProperty ; owl:inverseOf :p ; rdfs:domain :C ; rdfs:range :C .""",
+      ).schema
+      s.classes("B").slots shouldBe empty
+      s.classes("C").slots shouldBe Seq(Reference("q"))
+      s.slotDefinitions("q").range shouldBe Some(Reference("C"))
     }
   }
 

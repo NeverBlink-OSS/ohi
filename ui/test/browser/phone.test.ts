@@ -12,13 +12,13 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/");
 });
 
-/** Picks a direction from the narrow layout's direction list. */
-async function pickDirection(page: Page, label: string): Promise<void> {
-  await page.locator("#dirButton").click();
-  await page.getByRole("option", { name: label }).click();
+/** Picks an input format. */
+async function pickInput(page: Page, label: string): Promise<void> {
+  await page.locator("#inputButton").click();
+  await page.getByRole("option", { name: label, exact: true }).click();
 }
 
-/** Picks a target from the target picker. */
+/** Picks an output format. */
 async function pickTarget(page: Page, label: string): Promise<void> {
   await page.locator("#targetButton").click();
   await page.getByRole("option", { name: label, exact: true }).click();
@@ -49,9 +49,10 @@ function expectToolbarInOneRow(page: Page): Promise<void> {
   return expectInOneRow(page, ".toolbar", ".toolbar > :visible, .toolbar-right > :visible");
 }
 
-test("the toolbar fits in one row in both directions, with Auto on and off", async ({ page }) => {
-  for (const dir of ["From LinkML", "To LinkML"]) {
-    await pickDirection(page, dir);
+test("the toolbar fits in one row with an importer, a generator or both, with Auto on and off", async ({ page }) => {
+  for (const [input, output] of [["LinkML", "Documentation"], ["OWL 2 / RDFS", "LinkML"], ["OWL 2 / RDFS", "JSON-LD context"]]) {
+    await pickInput(page, input!);
+    await pickTarget(page, output!);
     await expectToolbarInOneRow(page);
 
     await page.locator("#settingsToggle").click();
@@ -67,21 +68,93 @@ test("the toolbar fits in one row in both directions, with Auto on and off", asy
   }
 });
 
-test("the direction is a list like the target picker", async ({ page }) => {
-  await expect(page.locator("#dirToggle")).toBeHidden();
-  const button = page.locator("#dirButton");
-  await expect(button).toHaveText("From LinkML");
-  await pickDirection(page, "To LinkML");
-  await expect(button).toHaveText("To LinkML");
+test("picking an importer sets the output to LinkML, picking LinkML restores the last generator", async ({ page }) => {
+  const input = page.locator("#inputButton");
+  const output = page.locator("#targetButton");
+  await expect(input).toHaveText("LinkML");
+  await expect(output).toHaveText("Documentation");
+  await pickTarget(page, "SHACL");
+  await pickInput(page, "OWL 2 / RDFS");
+  await expect(output).toHaveText("LinkML");
   await expect(page.locator("#loadFrom")).toHaveText("Load ontology…");
 
-  // And from the keyboard.
-  await button.focus();
+  // With the keyboard, the arrow keys wrap from the last importer to LinkML.
+  await input.focus();
   await page.keyboard.press("ArrowDown");
-  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
-  await expect(button).toHaveText("From LinkML");
-  await expect(button).toBeFocused();
+  await expect(input).toHaveText("LinkML");
+  await expect(input).toBeFocused();
+  await expect(output).toHaveText("SHACL");
+
+  // Typing in the search box narrows the list.
+  await input.click();
+  await page.keyboard.type("shac");
+  await page.keyboard.press("Enter");
+  await expect(input).toHaveText("SHACL");
+});
+
+test("an importer followed by a generator has an Intermediate LinkML tab, closed by default", async ({ page }) => {
+  await pickInput(page, "OWL 2 / RDFS");
+  await pickTarget(page, "JSON Schema");
+  const toggle = page.locator("#intermediateToggle");
+  const tabs = page.locator("#fileTabs");
+  const editor = page.locator("#outputEditor");
+  await expect(editor).toContainText("$schema");
+  await expect(tabs).toBeHidden();
+
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(tabs.getByRole("button", { name: "Intermediate LinkML", exact: true })).toHaveClass(/file-tab--active/);
+  await expect(editor).toContainText("classes:");
+  await expect(editor).not.toContainText("$schema");
+
+  await tabs.getByRole("button", { name: "JSON Schema" }).click();
+  await expect(editor).toContainText("$schema");
+  await expect(tabs.getByRole("button", { name: "Intermediate LinkML", exact: true })).toBeVisible();
+
+  await tabs.getByRole("button", { name: "Close the intermediate LinkML" }).click();
+  await expect(tabs).toBeHidden();
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+
+  // The button is only there when a generator follows an importer.
+  await pickTarget(page, "LinkML");
+  await expect(toggle).toBeHidden();
+});
+
+test("the address sets the importer and the generator, and accepts snake case importer ids", async ({ page }) => {
+  // Any file works. The test only checks the pickers.
+  const url = "url=http://localhost:4174/favicon.svg";
+  for (const [query, input, output] of [
+    ["target=owl", "LinkML", "OWL 2"],
+    ["input=owl", "OWL 2 / RDFS", "LinkML"],
+    ["input=neo4j_ontology", "Neo4j ontology", "LinkML"],
+    ["input=owl&target=shacl", "OWL 2 / RDFS", "SHACL"],
+  ]) {
+    await page.goto(`/?${url}&${query}`);
+    await expect(page.locator("#inputButton")).toHaveText(input!);
+    await expect(page.locator("#targetButton")).toHaveText(output!);
+  }
+});
+
+test("a share link restores the importer, the generator and their options", async ({ page }) => {
+  await pickInput(page, "SHACL");
+  await pickTarget(page, "OWL 2");
+  await page.locator("#settingsToggle").click();
+  await page.getByLabel("Schema id").fill("https://example.org/shapes");
+  await page.locator("#settingsToggle").click();
+  await page.locator("#share").click();
+  await expect(page.locator("#shareLink")).toHaveValue(/#s=/);
+  const link = await page.locator("#shareLink").inputValue();
+
+  // A fragment change alone doesn't reload the page, so leave it first.
+  await page.goto("about:blank");
+  await page.goto(link);
+  await expect(page.locator("#inputButton")).toHaveText("SHACL");
+  await expect(page.locator("#targetButton")).toHaveText("OWL 2");
+  await page.locator("#settingsToggle").click();
+  await expect(page.getByLabel("Schema id")).toHaveValue("https://example.org/shapes");
 });
 
 test("a pair of views is a switch in the Output bar", async ({ page }) => {
@@ -149,14 +222,22 @@ test("Copy is left out while a page, a diagram or tables are showing, and back f
   await expect(copy).toBeVisible();
 });
 
-test("the help button links to the docs page of what is on screen", async ({ page }) => {
+test("the help buttons link to the docs pages of the importer and the generator", async ({ page }) => {
+  const inputHelp = page.locator("#inputHelp");
   const help = page.locator("#outputHelp");
+  await expect(inputHelp).toBeHidden();
   await expect(help).toHaveAttribute("href", "https://linkml.ohi.dev/docs/generators/docs/");
   await pickTarget(page, "ER diagram");
   await expect(help).toHaveAttribute("href", "https://linkml.ohi.dev/docs/generators/er-diagram/");
   await expect(help).toHaveAccessibleName("ER diagram documentation (opens in a new tab)");
-  await pickDirection(page, "To LinkML");
-  await expect(help).toHaveAttribute("href", /\/docs\/importers\//);
+
+  await pickInput(page, "OWL 2 / RDFS");
+  await expect(inputHelp).toHaveAttribute("href", "https://linkml.ohi.dev/docs/importers/owl/");
+  await expect(inputHelp).toHaveAccessibleName("OWL 2 / RDFS documentation (opens in a new tab)");
+  await expect(help).toBeHidden();
+  await pickTarget(page, "SHACL");
+  await expect(help).toHaveAttribute("href", "https://linkml.ohi.dev/docs/generators/shacl/");
+  await expect(inputHelp).toBeVisible();
 });
 
 test("the help dialog opens with a link to the docs", async ({ page }) => {
@@ -204,13 +285,22 @@ test("the fork count and the footer are left out", async ({ page }) => {
 test.describe("on a wide screen", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  test("the toggle, options and Auto stay in the toolbar", async ({ page }) => {
-    await expect(page.locator("#dirToggle")).toBeVisible();
-    await expect(page.locator("#dirCombo")).toBeHidden();
+  test("the options and Auto stay in the toolbar", async ({ page }) => {
     await expect(page.locator("#settingsToggle")).toBeHidden();
     await expect(page.getByLabel("Auto")).toBeVisible();
     await expect(page.locator("#repoForks")).toBeVisible();
     await expect(page.locator(".app-footer")).toBeVisible();
+  });
+
+  test("the importer's options come first, then the generator's", async ({ page }) => {
+    await pickInput(page, "SHACL");
+    await expect(page.locator("#opt-importer-shacl-format")).toBeVisible();
+    await expect(page.locator(".opt-divider")).toHaveCount(0);
+    await pickTarget(page, "OWL 2");
+    await expect(page.locator("#opt-importer-shacl-schema_id")).toBeVisible();
+    await expect(page.locator(".opt-divider")).toBeVisible();
+    // The imported text isn't shown, so its options are hidden.
+    await expect(page.locator("#opt-importer-shacl-format")).toHaveCount(0);
   });
 
   test("a pair of views stays in the tab bar", async ({ page }) => {

@@ -53,6 +53,14 @@ object EnumParsers {
     ),
   )
 
+  given ArgParser[KotlinDateType] = parser(
+    "kotlin date type",
+    Seq(
+      KotlinDateType._String -> Seq("string"),
+      KotlinDateType.KotlinxDatetime -> Seq("kotlinx_datetime"),
+    ),
+  )
+
   given ArgParser[NameStyle] = parser(
     "name style",
     Seq(

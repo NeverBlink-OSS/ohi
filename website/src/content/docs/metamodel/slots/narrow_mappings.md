@@ -13,7 +13,7 @@ head:
 A list of terms from different schemas or terminology systems that have narrower meaning.
 
 - **Title:** narrow mappings
-- **Names in code:** `narrowMappings` (Scala, Java), `narrow_mappings` (TypeScript, Python, Rust, GraphQL)
+- **Names in code:** `narrowMappings` (Scala, Java, Kotlin), `narrow_mappings` (TypeScript, Python, Rust, GraphQL)
 - **URI:** `skos:narrowMatch` (`http://www.w3.org/2004/02/skos/core#narrowMatch`)
 - **Range:** [uriorcurie](../../types/uriorcurie/)
 - **Cardinality:** 0..*

@@ -79,41 +79,36 @@
 
   <main class="workspace">
     <div class="toolbar">
-      <div class="dir-toggle" id="dirToggle" role="group" aria-label="Conversion direction">
-        <button type="button" class="dir-btn" data-dir="fromLinkml">From LinkML</button>
-        <button type="button" class="dir-btn" data-dir="toLinkml">To LinkML</button>
-      </div>
-      <!-- The same choice as the toggle above, for narrow screens, where the toggle takes too much
-           of the row. styles.css shows one or the other. A list like the target picker's, without
-           the search box. -->
-      <div class="combo dir-combo" id="dirCombo">
-        <button type="button" id="dirButton" class="combo-button" aria-haspopup="listbox"
-                aria-expanded="false" aria-controls="dirList" aria-label="Conversion direction">
-          <span id="dirLabel" class="combo-label"></span>
+      <div class="combo" id="inputCombo">
+        <button type="button" id="inputButton" class="combo-button" aria-haspopup="listbox"
+                aria-expanded="false" aria-controls="inputPopup" aria-label="Input format">
+          <span class="combo-label"></span>
           <svg class="combo-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button>
-        <ul id="dirList" class="combo-popup combo-list" role="listbox" aria-label="Conversion direction"
-            tabindex="-1" hidden>
-          <li id="dir-opt-fromLinkml" class="combo-option" role="option" data-dir="fromLinkml">From LinkML</li>
-          <li id="dir-opt-toLinkml" class="combo-option" role="option" data-dir="toLinkml">To LinkML</li>
-        </ul>
+        <div id="inputPopup" class="combo-popup" hidden>
+          <input id="inputSearch" class="combo-search" type="text" role="combobox" aria-expanded="true"
+                 aria-controls="inputList" aria-autocomplete="list" aria-label="Search input formats"
+                 autocomplete="off" spellcheck="false" placeholder="Search…">
+          <ul id="inputList" class="combo-list" role="listbox" aria-label="Input format"></ul>
+        </div>
       </div>
+      <svg class="chain-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
       <div class="combo" id="targetCombo">
         <button type="button" id="targetButton" class="combo-button" aria-haspopup="listbox"
-                aria-expanded="false" aria-controls="targetPopup" aria-label="Conversion target">
-          <span id="targetLabel" class="combo-label"></span>
+                aria-expanded="false" aria-controls="targetPopup" aria-label="Output format">
+          <span class="combo-label"></span>
           <svg class="combo-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button>
         <div id="targetPopup" class="combo-popup" hidden>
           <input id="targetSearch" class="combo-search" type="text" role="combobox" aria-expanded="true"
-                 aria-controls="targetList" aria-autocomplete="list" aria-label="Search conversion targets"
+                 aria-controls="targetList" aria-autocomplete="list" aria-label="Search output formats"
                  autocomplete="off" spellcheck="false" placeholder="Search…">
-          <ul id="targetList" class="combo-list" role="listbox" aria-label="Conversion target"></ul>
+          <ul id="targetList" class="combo-list" role="listbox" aria-label="Output format"></ul>
         </div>
       </div>
       <!-- Only on narrow screens, where the options and Auto move into a popup that this opens. -->
-      <button type="button" id="settingsToggle" class="icon-btn settings-toggle" title="Generator settings"
-              aria-label="Generator settings" aria-expanded="false" aria-controls="settingsPanel">
+      <button type="button" id="settingsToggle" class="icon-btn settings-toggle" title="Settings"
+              aria-label="Settings" aria-expanded="false" aria-controls="settingsPanel">
         <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
       </button>
       <div class="toolbar-right">
@@ -139,6 +134,10 @@
         <div class="panel-head">
           <span class="panel-title">Input <span class="panel-title-sub" id="inputSub">LinkML YAML</span></span>
           <div class="panel-actions">
+            <!-- The importer's docs page. panel.ts sets the link and label. -->
+            <a id="inputHelp" class="icon-btn panel-help" target="_blank" rel="noopener" hidden>
+              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.82 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
+            </a>
             <button id="share" class="btn btn-secondary btn-sm" aria-haspopup="dialog" aria-label="Share" title="Share">
               <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>
               <!-- In a span so the narrow layout can drop it and leave the icon behind. -->
@@ -169,8 +168,12 @@
             <button id="reverseOutput" class="icon-btn reverse-btn" hidden>
               <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2.5 20.5 6 17 9.5"/><path d="M3.5 11v-2A3 3 0 0 1 6.5 6h14"/><path d="M7 21.5 3.5 18 7 14.5"/><path d="M20.5 13v2a3 3 0 0 1-3 3h-14"/></svg>
             </button>
-            <!-- The docs page of the generator or importer on screen; app.ts sets the link and label. -->
-            <a id="outputHelp" class="icon-btn output-help" target="_blank" rel="noopener">
+            <!-- Opens and closes the Intermediate LinkML tab, when an importer and a generator are picked. -->
+            <button id="intermediateToggle" class="icon-btn reverse-btn" aria-pressed="false" hidden>
+              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg>
+            </button>
+            <!-- The generator's docs page. panel.ts sets the link and label. -->
+            <a id="outputHelp" class="icon-btn panel-help" target="_blank" rel="noopener">
               <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.82 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
             </a>
             <button id="copyOutput" class="btn btn-secondary btn-sm">Copy</button>
@@ -323,10 +326,11 @@
           lint report, derived/pruned LinkML, key translations (how names appear in each target), and
           Markdown documentation with a page for each class, slot, enum and type</li>
       </ul>
-      <p>Switch the toolbar to <strong>To LinkML</strong> to go the other way: paste an OWL&nbsp;2
-        or RDFS ontology (Turtle) or an Apache Ossie ontology and get a LinkML schema. For these pairs, the
-        <strong>&#8646;</strong> button next to <em>Copy</em> turns the output into the other
-        side's input. The From/To toggle itself keeps each side's input as it was.</p>
+      <p>Pick another input in the toolbar to go the other way: paste an OWL&nbsp;2 or RDFS
+        ontology (Turtle), SHACL shapes, an Apache Ossie ontology or a Neo4j ontology model to get a
+        LinkML schema. Pick an output too to convert it further, for example from OWL to SHACL. The
+        <strong>&#8646;</strong> button next to <em>Copy</em> makes the output the input and converts
+        it back. Each input format keeps its own document.</p>
     </section>
     <section>
       <h3>How does it work?</h3>

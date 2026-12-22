@@ -23,10 +23,10 @@ class SkillSpec extends AnyWordSpec, Matchers {
   private def docs(skillDir: os.Path) = os.list(skillDir).filter(_.ext == "md").sorted
 
   "The generated skill files" should {
-    for (name, content) <- SkillFiles.generate(repo) do
-      s"be up to date: $name" in {
+    for (path, content) <- SkillFiles.generate(repo) do
+      s"be up to date: $path" in {
         withClue("Regenerate with ./mill agents.generate:") {
-          os.read(SkillFiles.skillDir(repo) / name) shouldBe content
+          os.read(SkillFiles.skillsDir(repo) / path) shouldBe content
         }
       }
   }

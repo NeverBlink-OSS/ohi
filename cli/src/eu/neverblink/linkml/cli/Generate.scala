@@ -13,6 +13,7 @@ final case class GenerateOptions(
     @HelpMessage(
       "Destination file or directory. If not specified, output will be written to stdout.",
     )
+    @ExtraName("o")
     to: Option[String] = None,
     @HelpMessage(BaseCommand.importMapHelp)
     importMap: Option[String] = None,
@@ -45,6 +46,23 @@ sealed abstract class Generate[T <: HasGenerateOptions: {Parser, Help}] extends 
           "Generate one schema at a time, or point at a schema that `imports` the others.",
       )
     val sv = loadSchema(inputs.headOption, options.common.importMap)
+    generate(options, inputs.head, sv)
+
+  /** Generates from the schema of a `from` command. `args` are the words after `to <generator>`. */
+  final def runChained(args: List[String], chained: From.Chained): Unit =
+    parser.detailedParse(args) match {
+      case Left(e) => error(e)
+      case Right((options, rest)) =>
+        if rest.all.nonEmpty then
+          err(
+            s"Unexpected arguments after `to $generatorName`: ${rest.all.mkString(", ")}. " +
+              "The input file goes before `to`.",
+          )
+        if options.common.importMap.isDefined then err("--import-map can't be used after `from`.")
+        generate(options, chained.input, chained.load())
+    }
+
+  private def generate(options: T, input: String, sv: SchemaView): Unit =
     val to = options.common.to
     // A schema that can't be generated, such as one with a URI that can't be written, prints
     // only the reason
@@ -67,7 +85,7 @@ sealed abstract class Generate[T <: HasGenerateOptions: {Parser, Help}] extends 
             )
           else writeToFileOrStdout(to, out => g.generateSingle(options, out)(using sv))
       }
-    catch { case NonFatal(e) => err(s"Cannot generate $generatorName from ${inputs.head}", e) }
+    catch { case NonFatal(e) => err(s"Cannot generate $generatorName from $input", e) }
 
   private def writeManyFiles(
       to: Option[String],

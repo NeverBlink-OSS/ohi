@@ -4,6 +4,15 @@ import eu.neverblink.ohi.model.generated.{LockFileResult, LockFileStatus}
 import java.nio.file.Path
 
 private[cli] object LockDownloadOutput {
+
+  /** What `ohi get` prints: whether it downloaded or verified the file, and the file's path. */
+  def delivered(file: LockFileResult, colored: Boolean): String = {
+    val path = CliFormatting.displayPath(Path.of(file.path))
+    if file.status == LockFileStatus.Downloaded then
+      CliFormatting.action("Downloaded", path, colored)
+    else CliFormatting.action("Verified existing file", path, colored)
+  }
+
   def summary(
       files: Seq[LockFileResult],
       colored: Boolean = false,

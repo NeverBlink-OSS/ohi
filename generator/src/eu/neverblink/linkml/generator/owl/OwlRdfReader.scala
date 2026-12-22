@@ -11,7 +11,7 @@ import scala.runtime.IntRef
 /** Reads an [[Ontology]] from RDF triples, following the OWL 2 mapping to RDF graphs
   * ([[https://www.w3.org/TR/owl2-mapping-to-rdf/]]). It also accepts some RDFS and OWL 1 patterns:
   *   - `rdfs:Class` is read as `owl:Class`. `rdf:Property` is read as an object property, or as a
-  *     data property when its range is a datatype.
+  *     data property when its range, or else its `schema:rangeIncludes`, is a datatype.
   *   - `owl:unionOf` and the like directly on a named class make the class equivalent to that
   *     expression.
   *   - A triple whose predicate is not a declared object or data property is read as an annotation,
@@ -74,6 +74,9 @@ object OwlRdfReader {
   /** Stands for a missing or unreadable cardinality. */
   private val noCount: Int = Int.MinValue
 
+  /** Maximum nesting depth of class expressions and data ranges. Deeper ones are left unparsed. */
+  private final val MaxDepth = 200
+
   private final class Reader(graph: Graph) {
 
     private val triples = graph.triples
@@ -96,6 +99,9 @@ object OwlRdfReader {
 
     /** The triples read for the axiom being built. They are marked as used once it is complete. */
     private val touched = new IntBuffer
+
+    /** The blank nodes of the expressions being read. */
+    private val open = mutable.HashSet.empty[AnyBlankNode]
 
     def read(): Result = {
       // Read axiom annotations first, because declarations can have them too.
@@ -201,12 +207,24 @@ object OwlRdfReader {
       header
     }
 
-    private def hasDatatypeRange(property: Iri): Boolean = graph.about(property).exists { i =>
-      val t = triples(i)
-      t.pred == Rdfs.range && (t.obj match {
+    /** Whether the `rdfs:range` is a datatype, or else every `schema:rangeIncludes`.
+      * `rdfs:Resource` and `owl:Thing` don't count as a range.
+      */
+    private def hasDatatypeRange(property: Iri): Boolean = {
+      val ranges = mutable.ArrayBuffer.empty[Triple]
+      val included = mutable.ArrayBuffer.empty[Triple]
+      graph.about(property).foreach { i =>
+        val t = triples(i)
+        if (t.pred == Rdfs.range) {
+          if (t.obj != Rdfs.Resource && t.obj != Owl.Thing) ranges.addOne(t)
+        } else if (OwlImporter.rangeIncludes(t.pred.value)) included.addOne(t)
+      }
+      def isDatatypeObject(t: Triple) = t.obj match {
         case r: Iri => isDatatype(r.value)
         case _ => false
-      })
+      }
+      if (ranges.nonEmpty) ranges.exists(isDatatypeObject)
+      else included.nonEmpty && included.forall(isDatatypeObject)
     }
 
     /** Collects `owl:Axiom` nodes, keyed by the triple they annotate. */
@@ -657,9 +675,19 @@ object OwlRdfReader {
 
     private def isDataRange(node: Node): Boolean = node match {
       case i: Iri => isDatatype(i.value)
-      case b: AnyBlankNode => graph.about(b).exists(i => describesDataRange(triples(i)))
+      case b: AnyBlankNode =>
+        nested(b, false)(graph.about(b).exists(i => describesDataRange(triples(i))))
       case _ => false
     }
+
+    /** Reads the expression at `b` with `read`. Returns `cycle` if `b` contains itself or is nested
+      * deeper than [[MaxDepth]].
+      */
+    private def nested[A](b: AnyBlankNode, cycle: A)(read: => A): A =
+      if (open.size >= MaxDepth || !open.add(b)) cycle
+      else
+        try read
+        finally open.remove(b)
 
     /** Whether a triple about a blank node shows that the node is a data range. */
     private def describesDataRange(t: Triple): Boolean = t.pred match {
@@ -680,26 +708,29 @@ object OwlRdfReader {
         skip: Int = -1,
     ): ClassExpr = node match {
       case i: Iri => ClassExpr.Named(i.value)
-      case b: AnyBlankNode =>
-        val mark = touched.length
-        val indices = graph.about(b)
-        var isRestriction = false
-        var j = 0
-        while (j < indices.length) {
-          val i = indices(j)
-          if (i != skip) {
-            val t = triples(i)
-            // `rdf:type owl:Class` and `rdf:type owl:Restriction` add nothing, so just mark them.
-            if (t.pred == Rdf.`type`) {
-              if (t.obj == Owl.Class || t.obj == Owl.Restriction) touched.add(i)
-            } else if (t.pred == Owl.onProperty) isRestriction = true
-          }
-          j += 1
-        }
-        val result = if (isRestriction) restriction(b, touched) else booleanClassExpr(b, touched)
-        if (result eq null) undo(touched, mark)
-        result
+      case b: AnyBlankNode => nested(b, null)(blankClassExpr(b, touched, skip))
       case _ => null
+    }
+
+    private def blankClassExpr(b: AnyBlankNode, touched: IntBuffer, skip: Int): ClassExpr = {
+      val mark = touched.length
+      val indices = graph.about(b)
+      var isRestriction = false
+      var j = 0
+      while (j < indices.length) {
+        val i = indices(j)
+        if (i != skip) {
+          val t = triples(i)
+          // `rdf:type owl:Class` and `rdf:type owl:Restriction` add nothing, so just mark them.
+          if (t.pred == Rdf.`type`) {
+            if (t.obj == Owl.Class || t.obj == Owl.Restriction) touched.add(i)
+          } else if (t.pred == Owl.onProperty) isRestriction = true
+        }
+        j += 1
+      }
+      val result = if (isRestriction) restriction(b, touched) else booleanClassExpr(b, touched)
+      if (result eq null) undo(touched, mark)
+      result
     }
 
     private def booleanClassExpr(node: Node, touched: IntBuffer): ClassExpr =
@@ -785,24 +816,27 @@ object OwlRdfReader {
     private def dataRange(node: Node, touched: IntBuffer): DataRange =
       node match {
         case i: Iri => DataRange.Datatype(i.value)
-        case b: AnyBlankNode =>
-          val mark = touched.length
-          graph.about(b).foreach { i =>
-            val t = triples(i)
-            if (t.pred == Rdf.`type` && t.obj == Rdfs.Datatype) touched.add(i)
-          }
-          val result =
-            if (has(b, Owl.onDatatype)) datatypeRestriction(b, touched)
-            else if (has(b, Owl.datatypeComplementOf)) {
-              val r = dataRange(objectOf(b, Owl.datatypeComplementOf, touched), touched)
-              if (r ne null) DataRange.ComplementOf(r) else null
-            } else if (has(b, Owl.equivalentClass)) {
-              dataRange(objectOf(b, Owl.equivalentClass, touched), touched)
-            } else booleanDataRange(b, touched)
-          if (result eq null) undo(touched, mark)
-          result
+        case b: AnyBlankNode => nested(b, null)(blankDataRange(b, touched))
         case _ => null
       }
+
+    private def blankDataRange(b: AnyBlankNode, touched: IntBuffer): DataRange = {
+      val mark = touched.length
+      graph.about(b).foreach { i =>
+        val t = triples(i)
+        if (t.pred == Rdf.`type` && t.obj == Rdfs.Datatype) touched.add(i)
+      }
+      val result =
+        if (has(b, Owl.onDatatype)) datatypeRestriction(b, touched)
+        else if (has(b, Owl.datatypeComplementOf)) {
+          val r = dataRange(objectOf(b, Owl.datatypeComplementOf, touched), touched)
+          if (r ne null) DataRange.ComplementOf(r) else null
+        } else if (has(b, Owl.equivalentClass)) {
+          dataRange(objectOf(b, Owl.equivalentClass, touched), touched)
+        } else booleanDataRange(b, touched)
+      if (result eq null) undo(touched, mark)
+      result
+    }
 
     /** `owl:onDatatype` with its `owl:withRestrictions`. */
     private def datatypeRestriction(node: Node, touched: IntBuffer): DataRange =

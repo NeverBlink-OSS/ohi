@@ -114,6 +114,15 @@ import { LinkML } from "@neverblink/linkml";
   if (!output) throw new Error("jsonld_context gave nothing");
 }
 
+// kotlin
+{
+  const yaml = readFileSync("prov-o.linkml.yaml", "utf8");
+  const { view, report } = LinkML.loadFromString(yaml, {});
+  if (!view) throw new Error(JSON.stringify(report));
+  const output = view.kotlin({ package: "org.example.prov" });
+  if (!output) throw new Error("kotlin gave nothing");
+}
+
 // linkml
 {
   const yaml = readFileSync("prov-o.linkml.yaml", "utf8");
@@ -233,4 +242,15 @@ import { LinkML } from "@neverblink/linkml";
   if (!view) throw new Error(JSON.stringify(report));
   const output = view.typescript({ include_null: true });
   if (!output) throw new Error("typescript gave nothing");
+}
+
+// chain
+{
+  const { view, report } = LinkML.loadFromOwl(
+    readFileSync("prov-o.ttl", "utf8"),
+    { schema_id: "https://example.org/prov" },
+  );
+  if (!view) throw new Error(JSON.stringify(report));
+  const output = view.shacl({ open: true });
+  if (!output) throw new Error("chain gave nothing");
 }

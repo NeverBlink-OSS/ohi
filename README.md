@@ -1,9 +1,6 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./ohi/docs/src/assets/ohi-logo-dark.svg">
-  <img alt="ohi.dev" src="./ohi/docs/src/assets/ohi-logo.svg" width="400">
-</picture>
+<img alt="ohi.dev" src="./ohi/docs/src/assets/ohi-logo-panel.svg" width="400">
 
 <br>
 <br>
@@ -59,7 +56,7 @@ For more, see the [documentation](https://ohi.dev/docs/).
 On Linux, macOS, or Windows with Git Bash, MSYS2, Cygwin or WSL:
 
 ```shell
-. <(curl -sSfL https://ohi.dev/install.sh)
+. <(curl --proto '=https' --tlsv1.2 -sSfL https://ohi.dev/install.sh)
 ohi version
 ```
 
@@ -179,6 +176,7 @@ Run `ohi linkml --help` for the full list of generators and importers, or read
 Contributions are welcome and highly appreciated. To get started, check out the
 [contributing guidelines](CONTRIBUTING.md). Contributors need to sign our
 [Contributor License Agreement](CLA.md). The project follows our [Code of Conduct](CODE_OF_CONDUCT.md).
+To report a vulnerability, see the [security policy](SECURITY.md).
 
 Missing an ontology? [Request it](https://github.com/NeverBlink-OSS/ohi-index/issues/new?template=ontology-request.yml)
 or [contribute it](https://ohi.dev/docs/guides/contributing-ontologies/) to the
@@ -230,6 +228,7 @@ More answers in the [full FAQ](https://ohi.dev/docs/faq/).
 ## License
 
 ohi is licensed under the Apache License 2.0. See [LICENSE](LICENSE) for details.
+The [agent skills](.agents/README.md) are also available under [MIT-0](.agents/LICENSE-MIT-0).
 
 ohi is developed and maintained by [NeverBlink](https://neverblink.eu).
 

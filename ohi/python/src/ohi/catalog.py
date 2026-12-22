@@ -2,10 +2,12 @@
 
 import json
 import re
+import socket
+import threading
 from http.client import HTTPException
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode, urlsplit
-from urllib.request import HTTPRedirectHandler, Request, build_opener
+from urllib.request import HTTPHandler, HTTPRedirectHandler, HTTPSHandler, Request, build_opener
 
 from .generated import (
     CatalogConfig,
@@ -94,6 +96,62 @@ class _NoRedirect(HTTPRedirectHandler):
         return None
 
 
+class _Deadline:
+    """Shuts down a request's socket when its time runs out. Socket timeouts only limit each read, so
+    a server that keeps sending slowly needs this to end the request."""
+
+    def __init__(self, seconds):
+        self.expired = False
+        self._socket = None
+        self._lock = threading.Lock()
+        self._timer = threading.Timer(seconds, self._expire)
+        self._timer.daemon = True
+        self._timer.start()
+
+    def _expire(self):
+        with self._lock:
+            self.expired = True
+            if self._socket is not None:
+                self._shut(self._socket)
+
+    def attach(self, sock):
+        with self._lock:
+            self._socket = sock
+            if self.expired:
+                self._shut(sock)
+        return sock
+
+    def cancel(self):
+        self._timer.cancel()
+
+    @staticmethod
+    def _shut(sock):
+        try:
+            sock.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass  # Already closed
+
+
+class _Timed:
+    """Gives each connection's socket to the request's deadline."""
+
+    def do_open(self, http_class, req, **kwargs):
+        def connection(host, **options):
+            result = http_class(host, **options)
+            create = result._create_connection
+            result._create_connection = lambda *args: req.deadline.attach(create(*args))
+            return result
+        return super().do_open(connection, req, **kwargs)
+
+
+class _TimedHTTP(_Timed, HTTPHandler):
+    pass
+
+
+class _TimedHTTPS(_Timed, HTTPSHandler):
+    pass
+
+
 class CatalogClient:
     """Synchronous HTTP operations. Omitting both search settings selects ohi.dev."""
 
@@ -117,7 +175,7 @@ class CatalogClient:
         self._domains_url = base + "/files/domains_v1.json"
         self._query_by = data.get("query_by", "title,name,description,namespace")
         self._timeout = data.get("timeout_ms", 30000) / 1000
-        self._opener = build_opener(_NoRedirect())
+        self._opener = build_opener(_NoRedirect(), _TimedHTTP(), _TimedHTTPS())
 
     def search(self, request: SearchRequest) -> SearchResult:
         url = self._search_url if request.all_releases else self._latest_url
@@ -225,11 +283,11 @@ class CatalogClient:
 
     def _get(self, url, operation, error_url):
         status = None
+        request = Request(url, headers={"Accept-Encoding": "identity"})
+        request.deadline = deadline = _Deadline(self._timeout)
         try:
             try:
-                response = self._opener.open(
-                    Request(url, headers={"Accept-Encoding": "identity"}), timeout=self._timeout,
-                )
+                response = self._opener.open(request, timeout=self._timeout)
             except HTTPError as error:
                 response = error
             with response:
@@ -238,18 +296,24 @@ class CatalogClient:
                     response_json = None
                     try:
                         value = json.loads(response.read().decode("utf-8"))
-                        if isinstance(value, dict):
+                        if isinstance(value, dict) and not deadline.expired:
                             response_json = value
                     except (OSError, HTTPException, ValueError):
                         pass  # The known HTTP status takes precedence over body failures.
                     raise _failure("HTTP_ERROR", operation, f"HTTP status {status}",
                                    error_url, status, response_json)
                 body = response.read()
+                # A body without a length ends early, without an error, when the deadline shuts it.
+                if deadline.expired:
+                    raise TimeoutError("the request exceeded timeout_ms")
                 if response.headers.get("Content-Encoding", "identity").strip().lower() != "identity":
                     raise _failure("INVALID_RESPONSE", operation, "unsupported HTTP content encoding",
                                    error_url, status)
                 return body
         except (OSError, HTTPException) as error:
             reason = error.reason if isinstance(error, URLError) else error
-            code = "TIMEOUT" if isinstance(reason, TimeoutError) else "CONNECTION_ERROR"
+            timed_out = isinstance(reason, TimeoutError) or deadline.expired
+            code = "TIMEOUT" if timed_out else "CONNECTION_ERROR"
             raise _failure(code, operation, str(error), error_url, status) from error
+        finally:
+            deadline.cancel()

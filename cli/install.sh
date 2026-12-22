@@ -4,11 +4,11 @@
 #
 # Source it, so that the install directory lands on the PATH of the current shell:
 #
-#   . <(curl -sSfL https://ohi.dev/install.sh)
+#   . <(curl --proto '=https' --tlsv1.2 -sSfL https://ohi.dev/install.sh)
 #
 # Or download it, read it, and run it - PATH changes then only apply to new shells:
 #
-#   curl -fsSLO https://ohi.dev/install.sh
+#   curl --proto '=https' --tlsv1.2 -fsSLO https://ohi.dev/install.sh
 #   bash install.sh
 #
 # On Windows this needs a bash: Git Bash, MSYS2, Cygwin or WSL. For PowerShell, use
@@ -17,7 +17,7 @@
 # linkml-scala is deprecated and will be removed in 0.20. `ohi linkml` runs the same commands.
 # Until then, select it through the environment in either form:
 #
-#   LINKML_SCALA_TOOL=linkml-scala . <(curl -sSfL https://ohi.dev/install.sh)
+#   LINKML_SCALA_TOOL=linkml-scala . <(curl --proto '=https' --tlsv1.2 -sSfL https://ohi.dev/install.sh)
 #
 # Environment variables:
 #   LINKML_SCALA_TOOL              CLI to install: ohi (default) or linkml-scala (deprecated).
@@ -44,13 +44,18 @@ _linkml_scala_sha256() {
   fi
 }
 
+# Runs curl with HTTPS and TLS 1.2 or newer only, also after redirects.
+_linkml_scala_curl() {
+  curl --proto '=https' --tlsv1.2 "$@"
+}
+
 _linkml_scala_install() {
   local repo_base="NeverBlink-OSS/ohi"
   local install_dir="${LINKML_SCALA_INSTALL_DIR:-$HOME/.local/bin}"
   local tag="${LINKML_SCALA_VERSION:-}"
   local name="${LINKML_SCALA_TOOL:-ohi}"
   local tool os arch arch_suffix ext binary_name asset release_url tmp_dir
-  local latest_url expected actual attestation signer_repo profile path_line answer
+  local latest_url sums_status expected actual attestation signer_repo profile path_line answer
 
   case "$name" in
     ohi) ;;
@@ -81,7 +86,7 @@ _linkml_scala_install() {
   # /releases/latest issues, rather than asking api.github.com, which rate-limits
   # unauthenticated callers to 60 requests per hour per IP.
   if [ -z "$tag" ]; then
-    latest_url=$(curl -fsSLI -o /dev/null -w '%{url_effective}' \
+    latest_url=$(_linkml_scala_curl -fsSLI -o /dev/null -w '%{url_effective}' \
       "https://github.com/$repo_base/releases/latest") || {
       echo "Error: could not reach GitHub to determine the latest release." >&2
       echo "Set LINKML_SCALA_VERSION to install a specific release instead." >&2
@@ -140,15 +145,25 @@ _linkml_scala_install() {
 
   echo "Installing $name $tag ($asset)"
 
-  if ! curl -fL --progress-bar "$release_url/$asset.gz" -o "$tmp_dir/$asset.gz"; then
+  if ! _linkml_scala_curl -fL --progress-bar "$release_url/$asset.gz" -o "$tmp_dir/$asset.gz"; then
     echo "Error: failed to download $release_url/$asset.gz" >&2
     rm -rf "$tmp_dir"
     return 1
   fi
 
-  # Verify the download against the release's checksum manifest. A 404 here is an
-  # expected, handled case for older releases, so curl stays quiet about it (no -S).
-  if curl -fsL "$release_url/SHA256SUMS" -o "$tmp_dir/SHA256SUMS"; then
+  # Verify the download against the release's SHA256SUMS. Older releases have none and give a
+  # 404. Any other failure stops the install.
+  sums_status=$(_linkml_scala_curl -sSL -w '%{http_code}' "$release_url/SHA256SUMS" \
+    -o "$tmp_dir/SHA256SUMS") || sums_status=
+  case "$sums_status" in
+    200 | 404) ;;
+    *)
+      echo "Error: could not download $release_url/SHA256SUMS${sums_status:+ (HTTP $sums_status)}." >&2
+      rm -rf "$tmp_dir"
+      return 1
+      ;;
+  esac
+  if [ "$sums_status" = 200 ]; then
     expected=$(awk -v want="$asset.gz" \
       '{ name = $2; sub(/^\*/, "", name); if (name == want) { print $1; exit } }' \
       "$tmp_dir/SHA256SUMS")

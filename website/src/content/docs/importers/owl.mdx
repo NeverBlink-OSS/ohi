@@ -35,7 +35,7 @@ Prefix names come from `sh:declare` (which the generator writes), the document's
 The importer also reads vocabularies written in plain RDFS, such as DC terms or Schema.org:
 
 - `rdfs:Class` is imported as a LinkML class, and `rdf:Property` as a slot.
-- Schema.org's `schema:domainIncludes` and `schema:rangeIncludes` are read as well.
+- `domainIncludes` and `rangeIncludes` work like a union in `rdfs:domain` and `rdfs:range`, when the property has none or only `rdfs:Resource`. The importer reads those of Schema.org, DCMI (`dcam:`), gist, CWRC and OLCA.
 - RDFS can't express that a property has one value, so every slot is multivalued.
 - A range of `rdfs:Literal` or `rdfs:Resource` says nothing, so the slot gets no range.
 - A vocabulary without an `owl:Ontology` gets the namespace of most of its terms as the schema `id`. Set it with `--schema-id`.
@@ -69,6 +69,7 @@ The importer also reads vocabularies written in plain RDFS, such as DC terms or 
 | `owl:maxQualifiedCardinality 1` on `xsd:string`, for a property with range `rdf:PlainLiteral` or `rdf:langString` | single-valued `langstring` slot                                         |
 | `rdfs:subPropertyOf`                                        | `is_a` and `mixins`. A parent from another ontology becomes a slot that stands for it, of the same kind as the child |
 | `owl:inverseOf`, characteristics, `owl:equivalentProperty`  | `inverse`, `transitive` and friends, `exact_mappings`                                                               |
+| property without a domain or range, and an `owl:inverseOf` | the slot is added to the classes in the inverse's range, and gets the inverse's domain as `range`                  |
 | class defined by `owl:oneOf`                                | enum. The text of a value is its `skos:notation`, else its local name                                               |
 | class with only individuals, used as a range                | enum (turn off with `enums_from_individuals: false`). The class, or one of its parents, can be a range through `schema:rangeIncludes` too; its named equivalents become `exact_mappings`; and its parents become `is_a` and `mixins`, as for classes |
 | XSD and RDF datatypes                                       | LinkML's types, plus a type for each other one that is declared or used (`int`, `gYear`, `anyURI`, …). A datatype defined as another, at the IRI LinkML would give it, gets no `uri`: it is a type that inherits its `uri`, as the OWL generator writes one |
@@ -78,7 +79,7 @@ The importer also reads vocabularies written in plain RDFS, such as DC terms or 
 | annotations                                                 | the metaslots in the config's `metadata` table, then LinkML `annotations` for the rest, with IRI values written as full IRIs. The default table means the usual vocabularies, whatever prefixes the ontology declares |
 | language tags                                               | the schema's `in_language` when nearly all text written for people (titles, descriptions, comments and so on, not code examples or identifiers) is in one language. Text in another language, or in any language when the schema has none, keeps it, such as `title: {en: Minute}`. This holds for titles, descriptions, aliases, comments, notes and keywords. In a list (`comments` and so on), texts with a different language each are one entry; otherwise each text is an entry of its own. Annotations lose their tags |
 
-**Not imported:** individuals that are not part of an enum, property values of individuals, property chains, restrictions on inverse properties, general class axioms, inverse functional properties, disjoint properties, `owl:imports` that the config does not map, what the ontology says about terms of an imported schema, and subproperties of annotation properties and of RDF, RDFS and OWL's own. Restrictions that do not fit `slot_usage` are kept in the class's `notes`, like `OWL: inverse ssn:hasInput min 1`.
+**Not imported:** individuals that are not part of an enum, property values of individuals, property chains, restrictions on inverse properties, general class axioms, inverse functional properties, disjoint properties, `owl:imports` that the config does not map, what the ontology says about terms of an imported schema, and subproperties of annotation properties and of RDF, RDFS and OWL's own. Restrictions that do not fit `slot_usage` are kept in the class's `notes`, like `OWL: inverse ssn:hasInput min 1`. The class still gets the slot, unless the restriction is on an inverse property.
 
 ## Imports
 

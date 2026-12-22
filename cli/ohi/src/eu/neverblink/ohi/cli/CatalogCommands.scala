@@ -375,7 +375,7 @@ private[cli] class GetCommand extends CatalogCommand[GetOptions] {
       val files = LockDownload.install(plan, client.get)
       if options.common.json then
         CatalogOutput.delivery(DeliveryResultImpl(files.head.path, files.head.url))
-      else LockDownloadOutput.summary(files, colored, options.to)
+      else LockDownloadOutput.delivered(files.head, colored)
     } catch {
       case failure: ProjectException => correction(failure.getMessage)
       case failure: LockDownload.InstallationException => throw failure.cause

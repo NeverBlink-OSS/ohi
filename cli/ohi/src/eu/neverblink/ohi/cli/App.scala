@@ -4,9 +4,10 @@ import caseapp.*
 import caseapp.core.Error
 import caseapp.core.help.HelpFormat
 import caseapp.core.util.fansi
-import eu.neverblink.linkml.cli.{App, Generate, Version, VersionCommand, VersionOptions}
+import eu.neverblink.linkml.cli.{App, From, Generate, Version, VersionCommand, VersionOptions}
 
 import java.io.PrintStream
+import scala.reflect.ClassTag
 
 object Main {
   def main(args: Array[String]): Unit = OhiApp().main(args)
@@ -48,7 +49,43 @@ final class OhiApp private[cli] (
     case command => Seq(new PrefixedCommand(command))
   } ++ Seq(Search, Inspect, Domains, Get, Init, Add, Lock, Sync)
 
-  override def main(args: Array[String]): Unit = {
+  override def main(args: Array[String]): Unit = chain(args.toList) match {
+    case Some((chained, toWords)) =>
+      engineCommand[Generate[?]]("generate", toWords) match {
+        case Some(generator) if !toWords.exists(helpFlags.contains) =>
+          generator.runChained(toWords.tail, chained)
+        // Help, a missing or an unknown generator
+        case _ => main((enginePrefix ++ ("to" :: toWords)).toArray)
+      }
+    case None => unchained(args)
+  }
+
+  /** Splits `linkml from … to …` at the first `to` that follows valid `from` options and one input
+    * file. Returns the `from` input and the words after `to`.
+    */
+  private def chain(words: List[String]): Option[(From.Chained, List[String])] = words match {
+    case "linkml" :: "from" :: format :: rest =>
+      engineCommand[From[?, ?]]("from", List(format)).flatMap { from =>
+        rest.indices.iterator
+          .filter(rest(_) == "to")
+          .flatMap(i => from.chained(rest.take(i)).map(_ -> rest.drop(i + 1)))
+          .nextOption()
+      }
+    case _ => None
+  }
+
+  /** The engine command named by `verb` and the first of `words`. */
+  private def engineCommand[C <: Command[?]: ClassTag](
+      verb: String,
+      words: List[String],
+  ): Option[C] =
+    super.commands.collectFirst {
+      case command: C
+          if words.headOption.exists(name => command.names.contains(List(verb, name))) =>
+        command
+    }
+
+  private def unchained(args: Array[String]): Unit = {
     val words = args.toList
     val group = (if words.lastOption.exists(helpFlags.contains) then words.init else words) match {
       case `enginePrefix` :+ "generate" => enginePrefix :+ "to"

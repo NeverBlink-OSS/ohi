@@ -27,6 +27,30 @@ class DocSnippetsSpec extends AnyWordSpec {
     assert(code == 0, err)
   }
 
+  /** Run `from … to …` as `ohi linkml` does, with the output of both commands captured. */
+  private def ohiLinkmlChain(from: String, to: String): Unit = {
+    val fromArgs = from.split(' ').toList
+    val toArgs = to.split(' ').toList
+    val importer = App().commands.collectFirst {
+      case c: From[?, ?] if c.names.exists(fromArgs.startsWith(_)) => c
+    }.get
+    val generator = App().commands.collectFirst {
+      case c: Generate[?] if c.names.contains(List("generate", toArgs(1))) => c
+    }.get
+    val (_, err, code) = importer.runTestCommandWithExitCode(
+      Nil,
+      _ => {
+        val chained = importer.chained(fromArgs.drop(2)).get
+        val (_, err, code) = generator.runTestCommandWithExitCode(
+          Nil,
+          _ => generator.runChained(toArgs.drop(2), chained),
+        )
+        assert(code == 0, err)
+      },
+    )
+    assert(code == 0, err)
+  }
+
   "the docs examples" should {
     "run on the command line" in {
       ohiLinkml(
@@ -229,6 +253,24 @@ class DocSnippetsSpec extends AnyWordSpec {
       given SchemaView = SchemaIssues.orThrow(loaded)
       val output = JsonLdContextGenerator().serialize(
         JsonLdContextGeneratorOptions(fullUris = true),
+      )
+      assert(output.nonEmpty)
+    }
+  }
+
+  "the kotlin examples" should {
+    "run on the command line" in {
+      ohiLinkml("to kotlin --package org.example.prov --to ProvO.kt prov-o.linkml.yaml")
+    }
+    "run in Scala" in {
+      import eu.neverblink.linkml.generator.options.KotlinGeneratorOptions
+      import eu.neverblink.linkml.generator.kotlin.KotlinGenerator
+      import eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}
+
+      val loaded = SchemaView.loadSchemaViewFromUri("prov-o.linkml.yaml")
+      given SchemaView = SchemaIssues.orThrow(loaded)
+      val output = KotlinGenerator().serialize(
+        KotlinGeneratorOptions(`package` = Some("org.example.prov")),
       )
       assert(output.nonEmpty)
     }
@@ -475,6 +517,35 @@ class DocSnippetsSpec extends AnyWordSpec {
       given SchemaView = SchemaIssues.orThrow(loaded)
       val output = TypeScriptGenerator().serialize(
         TypeScriptGeneratorOptions(includeNull = true),
+      )
+      assert(output.nonEmpty)
+    }
+  }
+
+  "the chaining examples" should {
+    "run on the command line" in {
+      ohiLinkmlChain(
+        "from owl --schema-id https://example.org/prov prov-o.ttl",
+        "to shacl --open -o prov-o.shacl.ttl",
+      )
+    }
+    "run in Scala" in {
+      import eu.neverblink.linkml.generator.options.*
+      import eu.neverblink.linkml.generator.owl.OwlImporter
+      import eu.neverblink.linkml.generator.shacl.ShaclGenerator
+      import eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}
+
+      import java.nio.file.{Files, Path}
+
+      val options = OwlImporterOptions(schemaId = Some("https://example.org/prov"))
+      val importer = OwlImporter()
+      val schema = importer.importSchemaFromString(
+        Files.readString(Path.of("prov-o.ttl")),
+        options,
+      )
+      given SchemaView = SchemaIssues.orThrow(importer.load(schema, options))
+      val output = ShaclGenerator().serialize(
+        ShaclGeneratorOptions(open = true),
       )
       assert(output.nonEmpty)
     }

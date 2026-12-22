@@ -14,7 +14,7 @@ an element whose instances are complex objects that may have slot-value assignme
 
 - **Canonical name:** `ClassDefinition`
 - **Other names:** table, record, template, message, observation
-- **Names in code:** `ClassDefinition` (Scala, TypeScript, Python, Java, Rust, GraphQL)
+- **Names in code:** `ClassDefinition` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL)
 - **URI:** `linkml:ClassDefinition` (`https://w3id.org/linkml/ClassDefinition`)
 - **Parent:** [definition](../definition/)
 - **Mixins:** [class_expression](../class_expression/)

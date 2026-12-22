@@ -14,8 +14,9 @@ import scala.util.control.NonFatal
 object FileSystemImporter extends StringImporter {
   def read(path: String): String = {
     Importer.refuseUrl(path)
-    val file = if (LinktimeInfo.isWindows) Importer.windowsFilePath(path) else path
-    new String(Files.readAllBytes(Paths.get(file)), UTF_8)
+    val file = Paths.get(if (LinktimeInfo.isWindows) Importer.windowsFilePath(path) else path)
+    Importer.refuseIrregularFile(Files.exists(file), Files.isRegularFile(file))
+    new String(Files.readAllBytes(file), UTF_8)
   }
 
   /** Identify the file by its device and inode, so symbolic and hard links to one file share a key.

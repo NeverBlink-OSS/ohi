@@ -5,6 +5,7 @@ import com.github.plokhotnyuk.jsoniter_scala.core.*
 import com.github.plokhotnyuk.jsoniter_scala.macros.{CodecMakerConfig, JsonCodecMaker}
 import eu.neverblink.linkml
 import eu.neverblink.linkml.generator.JsonDocumentGenerator
+import eu.neverblink.linkml.generator.util.JsonUtil.wellFormedStrings
 import eu.neverblink.linkml.generator.util.metadataLanguage
 import eu.neverblink.linkml.metamodel.{Element, SlotDefinition, SlotExpression}
 import eu.neverblink.linkml.schemaview
@@ -584,8 +585,9 @@ object JsonSchemaGenerator {
         throw UnsupportedOperationException("This codec only encodes")
 
       override def encodeValue(x: ExampleValue, out: JsonWriter): Unit = x match {
-        case s: ExampleSingleValue => out.writeVal(s.value.toString)
-        case m: ExampleMultipleValue => m.values.foreach(a => out.writeVal(a.toString))
+        case s: ExampleSingleValue => wellFormedStrings.encodeValue(s.value.toString, out)
+        case m: ExampleMultipleValue =>
+          m.values.foreach(a => wellFormedStrings.encodeValue(a.toString, out))
       }
 
       override def nullValue: ExampleValue =

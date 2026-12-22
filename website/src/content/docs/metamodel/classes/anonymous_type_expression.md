@@ -13,7 +13,7 @@ head:
 A type expression that is not a top-level named type definition. Used for nesting.
 
 - **Canonical name:** `AnonymousTypeExpression`
-- **Names in code:** `AnonymousTypeExpression` (Scala, TypeScript, Python, Java, Rust, GraphQL)
+- **Names in code:** `AnonymousTypeExpression` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL)
 - **URI:** `linkml:AnonymousTypeExpression` (`https://w3id.org/linkml/AnonymousTypeExpression`)
 - **Mixins:** [type_expression](../type_expression/)
 
