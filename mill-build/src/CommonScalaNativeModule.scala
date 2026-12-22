@@ -7,7 +7,8 @@ import mill.*
 /** Scala Native modules must be compiled one at a time. Otherwise, race conditions in scalac cause
   * random crashes.
   */
-trait CommonScalaNativeModule extends ScalaNativeModule, JvmDocsOnly, mill.api.DynamicModule {
+trait CommonScalaNativeModule
+    extends ScalaNativeModule, SingleThreadedNative, JvmDocsOnly, mill.api.DynamicModule {
   def scalaNativeVersion = Version.scalaNative
 
   override def javaHome = Task {
