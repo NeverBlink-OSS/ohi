@@ -10,6 +10,10 @@ import eu.neverblink.linkml.generator.options.*
 /** The command line options of [[ShaclGeneratorOptions]]. */
 final case class ShaclCliOptions(
     @HelpMessage(
+      "Whether each class shape is also an `rdfs:Class`, with `rdfs:subClassOf` for its parent and mixins, instead of having `sh:targetClass`. Default: true",
+    )
+    declareClasses: Boolean = true,
+    @HelpMessage(
       "The RDF serialization of the output. `ttl`: Turtle, with prefixes and pretty-printed. `nt`: N-Triples, one statement per line. Default: ttl",
     )
     format: RdfFormat = RdfFormat.Ttl,
@@ -26,6 +30,7 @@ final case class ShaclCliOptions(
   /** The same options, for the generator. */
   def toOptions: ShaclGeneratorOptions =
     ShaclGeneratorOptions(
+      declareClasses = declareClasses,
       format = format,
       onlyClassesFromRootSchema = onlyClassesFromRootSchema,
       open = open,

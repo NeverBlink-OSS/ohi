@@ -107,11 +107,11 @@ object Shacl extends StreamGenerate[ShaclOptions] {
 
   override protected[cli] def generate(options: ShaclOptions, out: OutputStream)(using
       SchemaView,
-  ): Unit =
-    ShaclGenerator().writeTo(
-      out,
-      options.generator.toOptions,
-    )
+  ): Unit = {
+    val warnings = ShaclGenerator().writeWithWarnings(out, options.generator.toOptions)
+    WarningGenerator.lines(warnings)
+      .foreach(w => printLine(s"Not expressible in SHACL: $w", toStderr = true))
+  }
 }
 
 // RDFS

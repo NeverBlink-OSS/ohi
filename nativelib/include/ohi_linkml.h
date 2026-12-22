@@ -35,7 +35,7 @@ extern "C" {
 #endif
 
 /* Bumped whenever a change to the exported functions or to the options JSON breaks callers. */
-#define LINKML_ABI_VERSION 7
+#define LINKML_ABI_VERSION 8
 
 /* The ABI version this library was built with. Compare against LINKML_ABI_VERSION. */
 int linkml_abi_version(void);
@@ -101,6 +101,8 @@ char *linkml_jsonld_context_with_warnings(long long handle, const char *options,
                                           char **error);
 char *linkml_neo4j_ontology_with_warnings(long long handle, const char *options, char **warnings,
                                           char **error);
+char *linkml_shacl_with_warnings(long long handle, const char *options, char **warnings,
+                                char **error);
 
 /* Importers, deprecated: use the loaders below and linkml_serialize instead. Each takes a document
  * and returns an ImportResult in JSON: the LinkML schema it describes in "schema", and what could

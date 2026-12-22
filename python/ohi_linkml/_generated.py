@@ -46,6 +46,7 @@ DOCUMENT_FUNCTIONS = (
 WARNING_FUNCTIONS = (
     "linkml_jsonld_context_with_warnings",
     "linkml_neo4j_ontology_with_warnings",
+    "linkml_shacl_with_warnings",
 )
 
 # Every exported function taking (document, options) and returning a document or NULL.
@@ -603,12 +604,15 @@ class Generators:
     def shacl(
         self,
         *,
+        declare_classes: bool = True,
         format: Literal["ttl", "nt"] = "ttl",
         only_classes_from_root_schema: bool = False,
         open: bool = False,
     ) -> str:
         """Generate SHACL shapes, serialized as N-Triples or Turtle.
 
+        :param declare_classes: Whether each class shape is also an `rdfs:Class`, with
+            `rdfs:subClassOf` for its parent and mixins, instead of having `sh:targetClass`.
         :param format: The RDF serialization of the output.
         :param only_classes_from_root_schema: Whether to include only the classes and enums of
             the root schema. This is useful for one output file per schema file, without the
@@ -618,6 +622,7 @@ class Generators:
         """
         return self._document(
             "linkml_shacl",
+            declare_classes=declare_classes,
             format=format,
             only_classes_from_root_schema=only_classes_from_root_schema,
             open=open,
@@ -763,6 +768,33 @@ class Generators:
             "linkml_neo4j_ontology_with_warnings",
             format=format,
             spec_version=spec_version,
+        )
+
+    def shacl_with_warnings(
+        self,
+        *,
+        declare_classes: bool = True,
+        format: Literal["ttl", "nt"] = "ttl",
+        only_classes_from_root_schema: bool = False,
+        open: bool = False,
+    ) -> GeneratedDocument:
+        """Like :meth:`shacl`, and also returns what it could not express.
+
+        :param declare_classes: Whether each class shape is also an `rdfs:Class`, with
+            `rdfs:subClassOf` for its parent and mixins, instead of having `sh:targetClass`.
+        :param format: The RDF serialization of the output.
+        :param only_classes_from_root_schema: Whether to include only the classes and enums of
+            the root schema. This is useful for one output file per schema file, without the
+            imported classes in each.
+        :param open: Whether every shape is open, allowing properties beyond the ones in the
+            schema. Shapes of classes whose `extra_slots` allows them are open anyway.
+        """
+        return self._document_with_warnings(
+            "linkml_shacl_with_warnings",
+            declare_classes=declare_classes,
+            format=format,
+            only_classes_from_root_schema=only_classes_from_root_schema,
+            open=open,
         )
 
 

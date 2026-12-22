@@ -14,7 +14,7 @@ use serde_json::Value;
 use crate::Error;
 
 /// Bumped in lockstep with `LinkMlNativeApi.abiVersion` on the Scala side.
-const EXPECTED_ABI_VERSION: c_int = 7;
+const EXPECTED_ABI_VERSION: c_int = 8;
 
 #[cfg(target_os = "macos")]
 const LIBRARY_NAME: &str = "libohi_linkml.dylib";

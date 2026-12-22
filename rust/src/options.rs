@@ -311,6 +311,7 @@ pub mod slots {
     pub type datatype = String;
     pub type datatypes = Vec<DatatypeMapping>;
     pub type date_type = KotlinDateType;
+    pub type declare_classes = bool;
     pub type default_prefix = String;
     pub type derived_attributes = bool;
     pub type document = String;
@@ -2890,6 +2891,9 @@ impl Default for SerializeOptions {
 #[derive(Debug, Clone, PartialEq)]
 #[derive(Serialize, Deserialize)]
 pub struct ShaclGeneratorOptions {
+    /// Whether each class shape is also an `rdfs:Class`, with `rdfs:subClassOf` for its parent and mixins, instead of having `sh:targetClass`.
+    #[serde(default = "ShaclGeneratorOptions::default_declare_classes")]
+    pub declare_classes: bool,
     /// The RDF serialization of the output.
     #[serde(default = "ShaclGeneratorOptions::default_format")]
     pub format: RdfFormat,
@@ -2903,12 +2907,16 @@ pub struct ShaclGeneratorOptions {
 
 impl ShaclGeneratorOptions {
     /// A `ShaclGeneratorOptions` with the given required fields, and the optional ones set to `None`.
-    pub fn new(format: RdfFormat, only_classes_from_root_schema: bool, open: bool) -> Self {
-        ShaclGeneratorOptions { format, only_classes_from_root_schema, open }
+    pub fn new(declare_classes: bool, format: RdfFormat, only_classes_from_root_schema: bool, open: bool) -> Self {
+        ShaclGeneratorOptions { declare_classes, format, only_classes_from_root_schema, open }
     }
 }
 
 impl ShaclGeneratorOptions {
+    fn default_declare_classes() -> bool {
+        true
+    }
+
     fn default_format() -> RdfFormat {
         RdfFormat::Ttl
     }
@@ -2925,6 +2933,7 @@ impl ShaclGeneratorOptions {
 impl Default for ShaclGeneratorOptions {
     fn default() -> Self {
         ShaclGeneratorOptions {
+            declare_classes: true,
             format: RdfFormat::Ttl,
             only_classes_from_root_schema: false,
             open: false,

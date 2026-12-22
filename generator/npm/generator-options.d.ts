@@ -529,6 +529,11 @@ export interface SerializeOptions {
 /** Options of the SHACL generator. */
 export interface ShaclGeneratorOptions {
   /**
+   * Whether each class shape is also an `rdfs:Class`, with `rdfs:subClassOf` for its parent and mixins, instead of having `sh:targetClass`.
+   * @defaultValue true
+   */
+  declare_classes?: boolean;
+  /**
    * The RDF serialization of the output.
    * @defaultValue "ttl"
    */

@@ -22,7 +22,7 @@ with ohi_linkml.load_file("model.yaml") as schema:
 
 `load_file()` will automatically resolve imports and parse the schema. You can reuse the `Schema` object for multiple generator calls, and it will automatically cache the parsed form of any imported schemas.
 
-Generators available on a `Schema`: `json_schema()`, `shacl()`, `rdfs()`, `jsonld_context()`,
+Generators available on a `Schema`: `json_schema()`, `shacl()`, `shacl_with_warnings()`, `rdfs()`, `jsonld_context()`,
 `jsonld_context_with_warnings()`, `linkml()`,
 `frictionless()`, `graphql()`, `typescript()`, `pydantic()`, `java()`, `kotlin()`, `rust()`, `er_diagram()`, `docs()`, `okf()`, `translation()`,
 `ossie()`, `neo4j_ontology()`, `neo4j_ontology_with_warnings()`, `owl()`, `scala()` and `stats()`,

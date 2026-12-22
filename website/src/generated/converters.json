@@ -2302,40 +2302,53 @@
           "sdk": "Cli",
           "label": "CLI",
           "lang": "shell",
-          "code": "ohi get w3c/prov-o\nohi linkml to shacl --open --to prov-o.shacl.ttl prov-o.linkml.yaml"
+          "code": "ohi get w3c/prov-o\nohi linkml to shacl --declare-classes=false --open \\\n  --to prov-o.shacl.ttl prov-o.linkml.yaml"
         },
         {
           "sdk": "Python",
           "label": "Python",
           "lang": "python",
-          "code": "import ohi_linkml\n\nwith ohi_linkml.load_file(\"prov-o.linkml.yaml\") as schema:\n    output = schema.shacl(open=True)"
+          "code": "import ohi_linkml\n\nwith ohi_linkml.load_file(\"prov-o.linkml.yaml\") as schema:\n    output = schema.shacl(declare_classes=False, open=True)"
         },
         {
           "sdk": "JavaScript",
           "label": "JavaScript",
           "lang": "js",
-          "code": "import { readFileSync } from \"node:fs\";\nimport { LinkML } from \"@neverblink/linkml\";\n\nconst yaml = readFileSync(\"prov-o.linkml.yaml\", \"utf8\");\nconst { view, report } = LinkML.loadFromString(yaml, {});\nif (!view) throw new Error(JSON.stringify(report));\nconst output = view.shacl({ open: true });"
+          "code": "import { readFileSync } from \"node:fs\";\nimport { LinkML } from \"@neverblink/linkml\";\n\nconst yaml = readFileSync(\"prov-o.linkml.yaml\", \"utf8\");\nconst { view, report } = LinkML.loadFromString(yaml, {});\nif (!view) throw new Error(JSON.stringify(report));\nconst output = view.shacl({ declare_classes: false, open: true });"
         },
         {
           "sdk": "Rust",
           "label": "Rust",
           "lang": "rust",
-          "code": "use ohi_linkml::{load_file, ShaclGeneratorOptions};\n\nlet schema = load_file(\"prov-o.linkml.yaml\", &Default::default())?;\nlet output = schema.shacl(&ShaclGeneratorOptions {\n    open: true,\n    ..Default::default()\n})?;"
+          "code": "use ohi_linkml::{load_file, ShaclGeneratorOptions};\n\nlet schema = load_file(\"prov-o.linkml.yaml\", &Default::default())?;\nlet output = schema.shacl(&ShaclGeneratorOptions {\n    declare_classes: false,\n    open: true,\n    ..Default::default()\n})?;"
         },
         {
           "sdk": "C",
           "label": "C",
           "lang": "c",
-          "code": "#include <stddef.h>\n#include \"ohi_linkml.h\"\n\nchar *report = NULL, *error = NULL;\nlong long schema =\n    linkml_load_file(\"prov-o.linkml.yaml\", NULL, &report, &error);\nchar *output = linkml_shacl(schema, \"{\\\"open\\\": true}\", &error);\nlinkml_free(output);\nlinkml_free(report);\nlinkml_free(error);\nlinkml_close(schema);"
+          "code": "#include <stddef.h>\n#include \"ohi_linkml.h\"\n\nchar *report = NULL, *error = NULL;\nlong long schema =\n    linkml_load_file(\"prov-o.linkml.yaml\", NULL, &report, &error);\nchar *output = linkml_shacl(\n    schema,\n    \"{\\\"declare_classes\\\": false, \\\"open\\\": true}\",\n    &error\n);\nlinkml_free(output);\nlinkml_free(report);\nlinkml_free(error);\nlinkml_close(schema);"
         },
         {
           "sdk": "Scala",
           "label": "Scala",
           "lang": "scala",
-          "code": "import eu.neverblink.linkml.generator.options.ShaclGeneratorOptions\nimport eu.neverblink.linkml.generator.shacl.ShaclGenerator\nimport eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}\n\nval loaded = SchemaView.loadSchemaViewFromUri(\"prov-o.linkml.yaml\")\ngiven SchemaView = SchemaIssues.orThrow(loaded)\nval output = ShaclGenerator().serialize(\n  ShaclGeneratorOptions(open = true),\n)"
+          "code": "import eu.neverblink.linkml.generator.options.ShaclGeneratorOptions\nimport eu.neverblink.linkml.generator.shacl.ShaclGenerator\nimport eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}\n\nval loaded = SchemaView.loadSchemaViewFromUri(\"prov-o.linkml.yaml\")\ngiven SchemaView = SchemaIssues.orThrow(loaded)\nval output = ShaclGenerator().serialize(\n  ShaclGeneratorOptions(declareClasses = false, open = true),\n)"
         }
       ],
       "options": [
+        {
+          "name": "declare_classes",
+          "type": {
+            "kind": "type",
+            "name": "boolean",
+            "collection": null
+          },
+          "required": false,
+          "default": "true",
+          "description": "Whether each class shape is also an `rdfs:Class`, with `rdfs:subClassOf` for its parent and mixins, instead of having `sh:targetClass`.",
+          "cli": "--declare-classes",
+          "scala": "declareClasses"
+        },
         {
           "name": "format",
           "type": {

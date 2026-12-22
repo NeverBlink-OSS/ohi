@@ -1,7 +1,11 @@
 package eu.neverblink.linkml.generator.shacl
 
-import eu.neverblink.linkml.generator.options.ShaclGeneratorOptions
-import eu.neverblink.linkml.generator.RdfGeneratorBase
+import eu.neverblink.linkml.generator.options.{
+  GeneratedDocument,
+  GeneratorWarning,
+  ShaclGeneratorOptions,
+}
+import eu.neverblink.linkml.generator.{RdfGeneratorBase, WarningGenerator}
 import eu.neverblink.linkml.rdf.*
 import eu.neverblink.linkml.metamodel.SlotExpression
 import eu.neverblink.linkml.runtime.FastUtils.*
@@ -12,9 +16,33 @@ import scala.collection.mutable
 
 import ShaclGenerator.Check
 
-class ShaclGenerator(using sv: SchemaView) extends RdfGeneratorBase[ShaclGeneratorOptions] {
+class ShaclGenerator(using sv: SchemaView)
+    extends RdfGeneratorBase[ShaclGeneratorOptions],
+      WarningGenerator[ShaclGeneratorOptions] {
 
   override protected def defaultOptions: ShaclGeneratorOptions = ShaclGeneratorOptions()
+
+  // Places of each kind of warning from the last `generate`
+  private val warnings = mutable.LinkedHashMap.empty[String, mutable.LinkedHashSet[String]]
+
+  private def warn(where: String, kind: String): Unit =
+    warnings.getOrElseUpdate(kind, mutable.LinkedHashSet.empty) += where
+
+  def writeWithWarnings(
+      out: java.io.OutputStream,
+      options: ShaclGeneratorOptions = defaultOptions,
+  ): Seq[GeneratorWarning] = {
+    writeTo(out, options)
+    generatorWarnings
+  }
+
+  def serializeWithWarnings(options: ShaclGeneratorOptions = defaultOptions): GeneratedDocument = {
+    val document = serialize(options)
+    GeneratedDocument(document, generatorWarnings)
+  }
+
+  private def generatorWarnings: Seq[GeneratorWarning] =
+    warnings.toSeq.map((kind, places) => GeneratorWarning(kind, places.toSeq))
 
   /** Emit the slot's range on its PropertyShape. A slot without `range` gets the schema's
     * `default_range`.
@@ -528,6 +556,7 @@ class ShaclGenerator(using sv: SchemaView) extends RdfGeneratorBase[ShaclGenerat
   ): Unit = {
     val s = attributeView.slotView
     val slot = s.slot
+    sink.triple(property, Rdf.`type`, Shacl.PropertyShape)
     slot.title.foreachFast { t =>
       langStringProperty(sink, property, Shacl.name, t)
     }
@@ -540,14 +569,9 @@ class ShaclGenerator(using sv: SchemaView) extends RdfGeneratorBase[ShaclGenerat
         sink.triple(property, Shacl.group, new Iri(groupView.uriStr))
       }
     }
-    // An IRI identifier is the node's IRI, so stating it as a property is optional.
-    val iriIdentifier = slot.identifier && (attributeView match {
-      case t: TypeAttributeView => t.subjectType.isIri
-      case _ => false
-    })
     processCardinality(
       sink,
-      if (iriIdentifier) slot.copy(required = false) else slot,
+      if (isIriIdentifier(attributeView)) slot.copy(required = false) else slot,
       if (slot.multivalued || isSingleText(attributeView)) None else ShaclGenerator.one,
       property,
     )
@@ -559,6 +583,26 @@ class ShaclGenerator(using sv: SchemaView) extends RdfGeneratorBase[ShaclGenerat
     order.foreachFast(o =>
       sink.triple(property, Shacl.order, Literal(o.toString, XmlSchema.integer)),
     )
+  }
+
+  /** Whether the slot is an identifier whose values are IRIs. The identifier is then the node's
+    * IRI, so stating it as a property is optional.
+    */
+  private def isIriIdentifier(attributeView: AttributeView): Boolean =
+    attributeView.slotView.slot.identifier && (attributeView match {
+      case t: TypeAttributeView => t.subjectType.isIri
+      case _ => false
+    })
+
+  /** Whether the PropertyShape of the slot has `sh:minCount` above 0. */
+  private def requiresValue(attributeView: AttributeView): Boolean = {
+    val slot = attributeView.slotView.slot
+    slot.minimumCardinality
+      .orElseFast(slot.exactCardinality)
+      .orElseFast(
+        if (slot.required && !isIriIdentifier(attributeView)) ShaclGenerator.one else None,
+      )
+      .exists(_ > 0)
   }
 
   /** Declare the slots used as `slot_group` targets as sh:PropertyGroup instances, so that the
@@ -593,7 +637,8 @@ class ShaclGenerator(using sv: SchemaView) extends RdfGeneratorBase[ShaclGenerat
       sink: RdfSink,
       options: ShaclGeneratorOptions,
   ): Unit = {
-    import options.{onlyClassesFromRootSchema, open}
+    import options.{declareClasses, onlyClassesFromRootSchema, open}
+    warnings.clear()
     addNamespaces(sink, defaultPrefixes)
     val classes =
       if (onlyClassesFromRootSchema) sv.classes.filter {
@@ -649,17 +694,59 @@ class ShaclGenerator(using sv: SchemaView) extends RdfGeneratorBase[ShaclGenerat
       val from = sharedFrom(c, name)
       if (from ne null) shapeIri(from, name) else ownShapeIrisOf(c)(name)
     }
+    // A class can give a parent's slot another `slot_uri`, which SHACL can't express. If the parent
+    // requires the slot, its shape rejects every instance of the class, so the class doesn't get
+    // `rdfs:subClassOf` that parent. Returns the IRIs of these parents.
+    def conflictingParents(c: ClassView): Set[String] = {
+      val views = c.attributeViews
+      c.parents.filter { p =>
+        var requires = false
+        p.attributeViews.foreach { (name, parentView) =>
+          views.get(name).foreachFast { view =>
+            if (
+              !view.slotView.slot.designatesType && view.slotView.uriStr != parentView.slotView.uriStr
+            ) {
+              warn(s"${c.name}.$name", ShaclGenerator.ChangedSlotUri)
+              if (declareClasses && requiresValue(parentView)) requires = true
+            }
+          }
+        }
+        if (requires) warn(s"${c.name} (${p.name})", ShaclGenerator.ConflictingParent)
+        requires
+      }.map(_.uriStr).toSet
+    }
+    // With `declare_classes`, the shape is also the class, so it applies to the class's instances
+    // without `sh:targetClass`.
+    def declareClass(c: ClassView, iri: Iri, conflicting: Set[String]): Unit = {
+      sink.triple(iri, Rdf.`type`, Rdfs.Class)
+      // `is_a` first, as the SHACL importer reads the first parent as `is_a`. A parent can have the
+      // same `class_uri`.
+      (c.cls.isA.toList ++ c.cls.mixins)
+        .flatMap(r => sv.resolve(r.asInstanceOf[Reference[ClassView]]))
+        .map(_.uriStr)
+        .distinct
+        .filter(p => p != c.uriStr && !conflicting(p))
+        .foreach(p => sink.triple(iri, Rdfs.subClassOf, Iri(p)))
+    }
     classes.values.foreach { c =>
-      // `sh:targetClass` also selects instances of subclasses when the data graph has the
+      // The shape also applies to instances of subclasses when the data graph has the
       // `rdfs:subClassOf` triples, and these instances can have more slots. So a class with
       // subclasses gets an open shape.
       val closed = !open && c.isConcrete && !c.allowsExtraSlots && !parentNames.contains(c.name)
       val views = viewsOf(c)
+      val classNameIri = new Iri(c.uriStr)
+      val conflicting = conflictingParents(c)
       // A shape that checks nothing is left out, such as one for `rdf:List`, which an ontology
-      // only uses as a range.
-      if (closed || views.nonEmpty) {
-        val classNameIri = new Iri(c.uriStr)
+      // only uses as a range. The class still gets its `rdfs:subClassOf`.
+      if (!closed && views.isEmpty) {
+        if (declareClasses && c.parents.exists(_.uriStr != c.uriStr))
+          declareClass(c, classNameIri, conflicting)
+      } else {
         sink.triple(classNameIri, Rdf.`type`, Shacl.NodeShape)
+        if (declareClasses) declareClass(c, classNameIri, conflicting)
+        c.cls.title.foreachFast { t =>
+          langStringProperty(sink, classNameIri, Rdfs.label, t)
+        }
         c.cls.description.foreachFast { d =>
           langStringProperty(sink, classNameIri, Rdfs.comment, d)
         }
@@ -674,7 +761,7 @@ class ShaclGenerator(using sv: SchemaView) extends RdfGeneratorBase[ShaclGenerat
         views.foreach { av =>
           processSlotOnClass(sink, av, classNameIri, shapeIri(c, av.slotView.name))
         }
-        sink.triple(classNameIri, Shacl.targetClass, classNameIri)
+        if (!declareClasses) sink.triple(classNameIri, Shacl.targetClass, classNameIri)
         views.foreach { av =>
           own.get(av.slotView.name).foreachFast { iri =>
             processSlot(sink, av, ordersOf(c).get(av.slotView.name), iri, groups)
@@ -744,6 +831,14 @@ object ShaclGenerator {
 
   /** Classes that hold any value. */
   private[shacl] val anyValue: Set[Iri] = Set(Rdfs.Resource, Owl.Thing, Rdfs.Literal)
+
+  /** Warning about a class that gives a slot of a parent another `slot_uri`. */
+  val ChangedSlotUri = "Slot with another `slot_uri` than in a parent class"
+
+  /** Warning about a parent that the class doesn't get `rdfs:subClassOf` for. */
+  val ConflictingParent =
+    "Parent class that requires a slot that the class gives another `slot_uri`, so it isn't in " +
+      "the class's `rdfs:subClassOf`"
 
   /** The implied cardinality of a `required` / single-valued slot. */
   private val one: Option[Int] = new Some(1)

@@ -758,6 +758,7 @@ private final class ShaclConversion(
     }) listOf(ignored, read)
     facts.title = facts.title.orElse(textOf(take(shape, Shacl.name, read)))
     facts.description = facts.description.orElse(textOf(take(shape, Shacl.description, read)))
+    if (facts.iri == anyClassIri) takeTriple(shape, Rdf.`type`, Rdfs.Class, read)
     // A shape that is also its class has the class's annotations, which `documentation` reads.
     // `Any` isn't a class of the schema, so its shape is read here.
     if (shape != Iri(facts.iri) || facts.iri == anyClassIri) {
@@ -993,17 +994,20 @@ private final class ShaclConversion(
   private var statesHierarchy = false
 
   /** Parents by class IRI: those of `rdfs:subClassOf`, or else the classes whose property shapes
-    * the class uses. Parents of other parents are left out.
+    * the class uses, without the parents of other parents.
     */
   private val parents: Map[String, Seq[String]] = {
     val direct = classFacts.values.map { f =>
       val read = BitSet()
       val stated = mutable.ArrayBuffer.empty[String]
       // Restrictions and other class expressions are left unread. A parent that holds any value
-      // says nothing.
+      // says nothing. A parent with a property that the closed shape of the class rejects is left
+      // unread too, as the class would inherit the property.
       unread(Iri(f.iri), Rdfs.subClassOf, read).foreach { i =>
         triples(i).obj match {
-          case Iri(p) if classFacts.contains(p) && p != f.iri =>
+          case Iri(p)
+              if classFacts.contains(p) && p != f.iri &&
+                (!f.closed || classFacts(p).slots.keysIterator.forall(f.slots.contains)) =>
             read.set(i)
             stated.addOne(p)
           case Iri(p) if anyValue(p) => read.set(i)
@@ -1016,14 +1020,14 @@ private final class ShaclConversion(
         if (stated.nonEmpty) stated
         else
           f.shapeIris.flatMap(ownerOf).filter(o => o != f.iri && classFacts(o).shapeIris.nonEmpty)
-      f.iri -> ps.distinct.toSeq
+      f.iri -> (ps.distinct.toSeq, stated.nonEmpty)
     }.toMap
     def ancestors(c: String, seen: Set[String]): Set[String] =
-      direct.getOrElse(c, Nil).filterNot(seen).flatMap(p => ancestors(p, seen + p) + p).toSet
-    direct.map { (c, ps) =>
-      // A parent that is also the ancestor of another parent, or of the class itself in a cycle,
-      // is left out
-      val above = ps.flatMap(p => ancestors(p, Set(p, c))).toSet
+      direct.get(c).fold(Nil)(_._1).filterNot(seen).flatMap(p => ancestors(p, seen + p) + p).toSet
+    direct.map { case (c, (ps, stated)) =>
+      // Parents in a cycle with the class are dropped. Without `rdfs:subClassOf`, so is a parent
+      // that is an ancestor of another parent, as the class shares its property shapes with both.
+      val above = if (stated) Set.empty[String] else ps.flatMap(p => ancestors(p, Set(p, c))).toSet
       c -> ps.filterNot(p => above(p) || ancestors(p, Set(p)).contains(c))
     }
   }

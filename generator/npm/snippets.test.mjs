@@ -213,7 +213,7 @@ import { LinkML } from "@neverblink/linkml";
   const yaml = readFileSync("prov-o.linkml.yaml", "utf8");
   const { view, report } = LinkML.loadFromString(yaml, {});
   if (!view) throw new Error(JSON.stringify(report));
-  const output = view.shacl({ open: true });
+  const output = view.shacl({ declare_classes: false, open: true });
   if (!output) throw new Error("shacl gave nothing");
 }
 

@@ -452,7 +452,7 @@ class DocSnippetsSpec extends AnyWordSpec {
 
   "the shacl examples" should {
     "run on the command line" in {
-      ohiLinkml("to shacl --open --to prov-o.shacl.ttl prov-o.linkml.yaml")
+      ohiLinkml("to shacl --declare-classes=false --open --to prov-o.shacl.ttl prov-o.linkml.yaml")
     }
     "run in Scala" in {
       import eu.neverblink.linkml.generator.options.ShaclGeneratorOptions
@@ -462,7 +462,7 @@ class DocSnippetsSpec extends AnyWordSpec {
       val loaded = SchemaView.loadSchemaViewFromUri("prov-o.linkml.yaml")
       given SchemaView = SchemaIssues.orThrow(loaded)
       val output = ShaclGenerator().serialize(
-        ShaclGeneratorOptions(open = true),
+        ShaclGeneratorOptions(declareClasses = false, open = true),
       )
       assert(output.nonEmpty)
     }

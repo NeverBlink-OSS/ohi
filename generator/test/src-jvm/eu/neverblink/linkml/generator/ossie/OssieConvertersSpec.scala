@@ -386,10 +386,10 @@ class OssieConvertersSpec extends AnyWordSpec, Matchers {
     def peopleShapes(options: ShaclGeneratorOptions) =
       ShaclGenerator(using people).serialize(options)
 
-    "make a node shape for each entity type, which targets its class" in {
+    "make a node shape for each entity type, which is also its class" in {
       val nodeShapes = shapes.filter(null, RDF.TYPE, SHACL.NODE_SHAPE).subjects().asScala.toSet
       nodeShapes shouldBe (flightsEntityTypes ++ flightsRelationships).map(flight)
-      nodeShapes.foreach(s => objectOf(shapes, s, SHACL.TARGET_CLASS) shouldBe Some(s))
+      nodeShapes.foreach(s => shapes.contains(s, RDF.TYPE, RDFS.CLASS) shouldBe true)
     }
 
     "make a relationship a property shape, with its counts and range" in {

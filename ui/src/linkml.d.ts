@@ -43,6 +43,8 @@ export interface SchemaView extends GeneratorFunctions {
   jsonldContextWithWarnings(...args: Parameters<GeneratorFunctions["jsonldContext"]>): GeneratedDocument;
   /** Like {@link GeneratorFunctions.neo4jOntology}, and also returns what it could not express. */
   neo4jOntologyWithWarnings(...args: Parameters<GeneratorFunctions["neo4jOntology"]>): GeneratedDocument;
+  /** Like {@link GeneratorFunctions.shacl}, and also returns what it could not express. */
+  shaclWithWarnings(...args: Parameters<GeneratorFunctions["shacl"]>): GeneratedDocument;
 }
 
 /**

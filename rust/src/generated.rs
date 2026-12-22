@@ -204,6 +204,14 @@ impl Schema {
     ) -> Result<GeneratedDocument> {
         self.document_with_warnings("linkml_neo4j_ontology_with_warnings", options)
     }
+
+    /// Like [`Schema::shacl`], and also returns what it could not express.
+    pub fn shacl_with_warnings(
+        &self,
+        options: &ShaclGeneratorOptions,
+    ) -> Result<GeneratedDocument> {
+        self.document_with_warnings("linkml_shacl_with_warnings", options)
+    }
 }
 
 /// The options of an importer that only shape the text of a schema, which a loader ignores.

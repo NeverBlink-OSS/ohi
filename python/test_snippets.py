@@ -208,7 +208,7 @@ class DocSnippetsTest(unittest.TestCase):
         import ohi_linkml
 
         with ohi_linkml.load_file("prov-o.linkml.yaml") as schema:
-            output = schema.shacl(open=True)
+            output = schema.shacl(declare_classes=False, open=True)
         self.assertTrue(output)
 
     def test_stats(self) -> None:

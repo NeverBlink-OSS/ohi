@@ -48,8 +48,9 @@ Node shapes with the same target class become one class.
 | `rdfs:subPropertyOf` between two slots   | The slot's `is_a`                              |
 | Labels, comments and other annotations   | The metaslots of the [OWL importer](/docs/importers/owl/) |
 
-Without `rdfs:subClassOf`, a class gets as parents the classes whose property shapes it uses, as
-the generator names a property shape after its class: `<class IRI>-<slot>`.
+A class doesn't get a parent whose property its closed shape rejects, as the class would inherit the
+property. Without `rdfs:subClassOf`, a class gets as parents the classes whose property
+shapes it uses, as the generator names a property shape after its class: `<class IRI>-<slot>`.
 
 ### Property shapes
 
@@ -89,7 +90,8 @@ the Turtle and from `sh:declare`.
 SHACL has no names, `tree_root`, `abstract`, `inlined` or `identifier`. From the SHACL generator's
 output, these also don't come back:
 
-- a parent whose slots the subclass all changes with `slot_usage`,
+- a parent with a slot that the subclass replaces with one of another `slot_uri`,
+- with `declare_classes: false`, a parent whose slots the subclass all changes with `slot_usage`,
 - classes with the same `class_uri`, which become one class,
 - slots of a class with the same `slot_uri`, which become one slot,
 - a multivalued slot with at most one value, which becomes single-valued.
@@ -97,4 +99,5 @@ output, these also don't come back:
 Not read: paths that aren't one property, `sh:minExclusive`, `sh:maxExclusive`, `sh:lessThan`,
 `sh:equals`, `sh:disjoint`, `sh:qualifiedValueShape`, `sh:uniqueLang`, `sh:languageIn`,
 `sh:hasValue`, `sh:flags`, SPARQL constraints, SHACL rules, `sh:message`, `sh:deactivated`, other
-targets than `sh:targetClass`, and `rdfs:domain`, `rdfs:range` and OWL restrictions.
+targets than `sh:targetClass` and shapes that are classes, and `rdfs:domain`, `rdfs:range` and OWL
+restrictions.

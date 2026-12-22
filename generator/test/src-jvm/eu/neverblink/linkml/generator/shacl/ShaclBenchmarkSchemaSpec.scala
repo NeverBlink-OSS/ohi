@@ -13,7 +13,7 @@ import java.nio.charset.StandardCharsets.UTF_8
   * back, like [[ShaclRoundTripSpec]] does for the catalogue models.
   */
 class ShaclBenchmarkSchemaSpec extends AnyWordSpec, Matchers {
-  import ShaclRoundTripSpec.canonical
+  import ShaclRoundTripSpec.{canonical, inexpressible}
   import ShaclBenchmarkSchemaSpec.*
 
   for dataset <- BenchmarkSchemaSpec.datasets do
@@ -21,7 +21,8 @@ class ShaclBenchmarkSchemaSpec extends AnyWordSpec, Matchers {
     s"The SHACL of the benchmark schema '$name'" when {
       lazy val sv =
         SchemaIssues.orThrow(SchemaView.loadSchemaViewFromUri((dataset / "main.yaml").toString))
-      lazy val ttl = ShaclGenerator(using sv).serialize()
+      lazy val generated = ShaclGenerator(using sv).serializeWithWarnings()
+      lazy val ttl = generated.document
       lazy val imported =
         ShaclImporter().importWithWarnings(ByteArrayInputStream(ttl.getBytes(UTF_8)))
       lazy val reimported = ShaclImporter().load(imported.schema) match {
@@ -32,6 +33,7 @@ class ShaclBenchmarkSchemaSpec extends AnyWordSpec, Matchers {
       "imported" should {
         "be read in full" in {
           skip.get((name, "read")).foreach(cancel(_))
+          inexpressible(generated).foreach(cancel(_))
           imported.report.warnings.filterNot(_.isInstanceOf[RenamedTerm]).map(_.detail.get) shouldBe
             empty
         }
@@ -47,6 +49,7 @@ class ShaclBenchmarkSchemaSpec extends AnyWordSpec, Matchers {
         // of another parent, so the shapes are compared by what they check
         "give shapes that check the same on a second trip" in {
           skip.get((name, "second trip")).foreach(cancel(_))
+          inexpressible(generated).foreach(cancel(_))
           val back = ShaclGenerator(using reimported).serialize()
           val (same, all) = (canonical(ttl) intersect canonical(back), canonical(ttl))
           info(s"${same.size} of ${all.size} triples are the same")
@@ -78,8 +81,8 @@ object ShaclBenchmarkSchemaSpec {
     ("chem-dcat-ap", "problems") -> sameClassUri,
     ("chem-dcat-ap", "second trip") -> sameClassUri,
     ("fluxnova-bpm", "second trip") -> sameSlotUri,
-    ("tc57cim", "second trip") ->
-      ("Some subclasses replace an attribute of their parent with one of the same name but another " +
-        "`slot_uri`. SHACL has only the URIs, so the subclasses get both slots"),
+    ("nmdc_microbiome", "second trip") ->
+      ("Some subclasses change the range of a slot to a class that isn't a subclass of the " +
+        "inherited range. SHACL checks both ranges, so the importer keeps both, with `all_of`"),
   )
 }

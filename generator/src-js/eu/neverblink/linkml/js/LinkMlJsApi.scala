@@ -66,6 +66,10 @@ final class SchemaViewJs private[js] (private[js] val underlying: SchemaView) {
   def shacl(params: Params = js.undefined): String =
     ShaclGenerator().serialize(decode[ShaclGeneratorOptions](params))
 
+  /** Like [[shacl]], and also returns what it could not express. */
+  def shaclWithWarnings(params: Params = js.undefined): GeneratedDocument =
+    withWarnings(ShaclGenerator().serializeWithWarnings(decode[ShaclGeneratorOptions](params)))
+
   def rdfs(params: Params = js.undefined): String =
     RdfsGenerator().serialize(decode[RdfsGeneratorOptions](params))
 
