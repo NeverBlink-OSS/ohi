@@ -996,8 +996,18 @@ body { background: var(--bg); }
   cursor: grab;
   /* Let the browser hand us the touch gestures instead of scrolling the panel. */
   touch-action: none;
+  /* A drag on empty space pans the diagram, so it must not also start a text selection there. */
+  -webkit-user-select: none;
+  user-select: none;
 }
 .diagram--interactive.diagram--panning { cursor: grabbing; }
+/* The labels stay selectable: a drag that starts on one selects text instead of panning (see
+   diagram-pan-zoom.ts). The span hugs the text, unlike the foreignObject around it. */
+.diagram--interactive foreignObject span {
+  -webkit-user-select: text;
+  user-select: text;
+  cursor: text;
+}
 .diagram-canvas {
   transform-origin: 0 0;
   will-change: transform;
