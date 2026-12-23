@@ -98,7 +98,7 @@ ohi sync   # on another machine, after cloning
 
 `ohi.yaml` lists what you asked for, and `ohi.lock.json` lists the exact files and their checksums.
 Commit both. See **[the ohi docs](https://ohi.dev/docs/)** for the
-[first-ontology walkthrough](https://ohi.dev/docs/getting-started/first-ontology/),
+[first steps](https://ohi.dev/docs/getting-started/first-steps/),
 [projects](https://ohi.dev/docs/guides/projects/) and the [full CLI reference](https://ohi.dev/docs/reference/cli/).
 
 ## Getting started with LinkML

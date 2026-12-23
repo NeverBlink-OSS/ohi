@@ -23,8 +23,9 @@ Leave out that option to use LinkML YAML instead.
 ohi add w3c/dcat@3
 ```
 
-You'll find DCAT at `.ohi/w3c/dcat/3/dcat.owl.ttl`. Its dependencies, Dublin Core Terms,
-SKOS and PROV-O, are downloaded into their own folders under `.ohi/`.
+You'll find DCAT at `.ohi/w3c/dcat/3-revision-2026-12-21/dcat.owl.ttl`. The folder name ends with
+the [revision](#revisions) ohi locked, so yours may have a later date. Its dependencies, Dublin Core
+Terms, SKOS and PROV-O, are downloaded into their own folders under `.ohi/`.
 ohi records your choice in `ohi.yaml` and the exact files and checksums in `ohi.lock.json`.
 
 Run `ohi add` again to add more ontologies. Leave out `@3` to choose the latest version.
@@ -126,12 +127,15 @@ With the default `.ohi/` download folder, use:
 
 ```yaml
 imports:
-  - .ohi/w3c/dcat/3/dcat.linkml
+  - .ohi/w3c/dcat/3-revision-2026-12-21/dcat.linkml
 ```
 
-If you chose `ontologies/` as your download folder, use `ontologies/w3c/dcat/3/dcat.linkml` instead.
-Import paths start from the schema containing them. A schema in `models/` would therefore use
-`../.ohi/w3c/dcat/3/dcat.linkml` for the default download folder.
+Use the folder name from your project. It changes when you move to another version or revision, so
+update the import after `ohi lock --upgrade`.
+
+If you chose `ontologies/` as your download folder, start the path with `ontologies/` instead of `.ohi/`.
+Import paths start from the schema containing them. A schema in `models/` would therefore start
+the path with `../.ohi/` for the default download folder.
 
 A downloaded schema may import dependencies using other paths or URLs. If ohi LinkML cannot
 find one, use an [import map](https://linkml.ohi.dev/docs/import-maps/) to point that import to

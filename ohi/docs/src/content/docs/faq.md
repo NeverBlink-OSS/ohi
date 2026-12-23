@@ -84,7 +84,7 @@ checks its checksum and replaces your current `ohi`. If you installed it with Ho
 Find it with `ohi search` or on [ohi.dev](https://ohi.dev/search), then download it in the
 format you want with `ohi get <ontology> --format <format>`. To also get its dependencies and
 record the version for your project, use `ohi add` instead.
-[Download your first ontology](/docs/getting-started/first-ontology/) walks you through it.
+[First steps](/docs/getting-started/first-steps/) walks you through it.
 
 ### Are the generated formats the same as the original ontology?
 
@@ -127,7 +127,7 @@ don't match, or `ohi lock --check` to check the lock without downloading anythin
 ### Where does ohi save downloaded files, and should I commit them?
 
 ohi saves downloads in `.ohi/`, grouped by namespace, ontology and version, such as
-`.ohi/w3c/dcat/3/dcat.owl.ttl`. You can choose another folder with `ohi init --to`. ohi creates a
+`.ohi/w3c/dcat/3-revision-2026-12-21/dcat.owl.ttl`. You can choose another folder with `ohi init --to`. ohi creates a
 `.gitignore` in that folder to keep downloads out of Git, since `ohi sync` can download them
 again. Edit it if you want to commit the downloads too, and keep files you write yourself outside
 that folder. See [Project files](/docs/reference/project-files/#downloaded-files).
@@ -207,7 +207,8 @@ has step-by-step guides for specific tools, such as [Cognee](/docs/integrations/
 
 ### Where can I get help or report a problem?
 
-Ask questions on [Discord](https://discord.gg/HGksVAJ6ss). To report a bug or ask for a feature,
+If ohi printed an error, look it up in [Errors](/docs/reference/errors/). Ask questions on
+[Discord](https://discord.gg/HGksVAJ6ss). To report a bug or ask for a feature,
 use the [issue templates on GitHub](https://github.com/NeverBlink-OSS/ohi/issues/new/choose). For
 other questions, email [contact@neverblink.eu](mailto:contact@neverblink.eu).
 

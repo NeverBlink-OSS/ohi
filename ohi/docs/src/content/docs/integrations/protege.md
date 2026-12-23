@@ -41,7 +41,7 @@ To use other ontologies, search on [ohi.dev](/docs/guides/search/) or use `ohi s
    ohi add foaf/foaf@2014-01-14
    ```
 
-   Each one lands in its own folder, such as `ontologies/w3c/org/2014/`, along with any ontologies it depends on.
+   Each one lands in its own folder, such as `ontologies/w3c/org/2014-revision-2026-12-21/`, along with any ontologies it depends on. The folder name ends with the [revision](/docs/reference/revisions/) ohi locked, so yours may have a later date.
 
 3. Check that the files are there:
 
@@ -59,7 +59,7 @@ To use other ontologies, search on [ohi.dev](/docs/guides/search/) or use `ohi s
 
 2. Choose **File > Save as**, pick **Turtle Syntax**, and save it as `acme.ttl` in the project folder.
 
-3. Import the ontologies ohi downloaded. In the **Active ontology** tab, under **Ontology imports**, click **+** next to **Direct Imports**. Choose **Import an ontology contained in a specific file**, and pick `ontologies/w3c/org/2014/org.owl.ttl`. Do the same for `ontologies/foaf/foaf/2014-01-14/foaf.owl.ttl`.
+3. Import the ontologies ohi downloaded. In the **Active ontology** tab, under **Ontology imports**, click **+** next to **Direct Imports**. Choose **Import an ontology contained in a specific file**, go to `ontologies/w3c/org` and its version folder, and pick `org.owl.ttl`. Do the same for `foaf.owl.ttl` in `ontologies/foaf/foaf`.
 
    You should see both ontologies listed under **Direct Imports**.
 

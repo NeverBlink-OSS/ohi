@@ -42,7 +42,7 @@ To use other ontologies, search on [ohi.dev](/docs/guides/search/) or use `ohi s
    ohi add foaf/foaf@2014-01-14
    ```
 
-   Each one lands in its own folder, such as `ontologies/foaf/foaf/2014-01-14/`, along with any ontologies it depends on.
+   Each one lands in its own folder, such as `ontologies/foaf/foaf/2014-01-14-revision-2026-12-21/`, along with any ontologies it depends on. The folder name ends with the [revision](/docs/reference/revisions/) ohi locked, so yours may have a later date.
 
 3. Check that the files are there:
 
@@ -58,9 +58,9 @@ To use other ontologies, search on [ohi.dev](/docs/guides/search/) or use `ohi s
 
 1. Open the [AWS Context console](https://console.aws.amazon.com/context/) in the Region of your Agent Context.
 
-2. Choose **Ontologies**, then **Import ontology**. Name it `goodrelations-2011-10-01`, pick `ontologies/goodrelations/gr/2011-10-01/gr.owl.ttl` under **Definition file**, and choose **Import**.
+2. Choose **Ontologies**, then **Import ontology**. Name it `goodrelations-2011-10-01`, then under **Definition file**, go to `ontologies/goodrelations/gr` and its version folder, and pick `gr.owl.ttl`. Choose **Import**.
 
-3. Do the same for `ontologies/foaf/foaf/2014-01-14/foaf.owl.ttl`, and name it `foaf-2014-01-14`.
+3. Do the same for `foaf.owl.ttl` in `ontologies/foaf/foaf`, and name it `foaf-2014-01-14`.
 
    You should see both ontologies on the **Ontologies** page.
 

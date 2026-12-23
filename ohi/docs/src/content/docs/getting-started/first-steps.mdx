@@ -1,0 +1,185 @@
+---
+title: First steps
+description: Install ohi, find an ontology, add it to a project with its dependencies and get the same files on any computer.
+head:
+  - tag: title
+    content: 'First steps with ohi: download and pin an ontology | ohi.dev'
+---
+
+import { CardGrid, LinkCard, Tabs, TabItem } from '@astrojs/starlight/components';
+
+In this guide, you'll set up a small project that uses [DCAT 3](https://ohi.dev/o/w3c/dcat@3), an
+ontology for describing data catalogs. By the end, you'll have DCAT and the ontologies it builds on,
+and two small files that let anyone download exactly the same ones.
+
+## Install ohi
+
+<Tabs>
+  <TabItem label="Bash / Zsh">
+    ```sh
+    . <(curl --proto '=https' --tlsv1.2 -sSfL https://ohi.dev/install.sh)
+    ```
+  </TabItem>
+  <TabItem label="PowerShell">
+    ```powershell
+    irm https://ohi.dev/install.ps1 | iex
+    ```
+  </TabItem>
+  <TabItem label="Homebrew">
+    ```sh
+    brew install neverblink-oss/tap/ohi
+    ```
+  </TabItem>
+</Tabs>
+
+Check that it works:
+
+```sh
+ohi version
+```
+
+You should see the installed version. If not, see
+[command not found](/docs/reference/errors/#ohi-command-not-found). For other ways to install, see
+[Install ohi](/docs/getting-started/install/).
+
+## Find an ontology
+
+```sh
+ohi search dcat
+```
+
+The first result is the one we need:
+
+```text
+Data Catalog Vocabulary 3  [★ Bronze]
+  Ontology: w3c/dcat | Version: 3-revision-2026-12-21
+  Description: W3C vocabulary for describing datasets and data services in
+    catalogs.
+  Elements: 48 native, 76 in LinkML
+  License: CC-BY-4.0
+  Keywords: data catalogs, datasets, metadata
+  Domains: data-and-metadata
+  URL: https://ohi.dev/o/w3c/dcat@3-revision-2026-12-21
+```
+
+`w3c/dcat` is the ontology's full name, and `3` is its version. The rest of the version is a
+[revision](/docs/reference/revisions/), a corrected copy of version 3. You may see a newer one.
+
+## Create a project
+
+A project keeps track of the ontologies you use. Create one and go to its folder:
+
+```sh
+ohi init city-catalog --default_format owl-turtle
+cd city-catalog
+```
+
+`owl-turtle` means OWL in Turtle syntax, a common format for ontologies. ohi has
+[other formats](/docs/reference/cli/#ontology-references-and-formats) too, such as SHACL and LinkML.
+
+## Add the ontology
+
+```sh
+ohi add w3c/dcat@3
+```
+
+```text
+Added w3c/dcat@3 (owl-turtle)
+Downloaded 4 ontology files.
+```
+
+You asked for one ontology and got four files. DCAT builds on Dublin Core Terms, SKOS and PROV-O, so
+ohi downloaded those as well.
+
+## Look at what you have
+
+Your project now looks like this:
+
+```text
+city-catalog/
+├── ohi.yaml
+├── ohi.lock.json
+└── .ohi/
+    ├── dcmi/dcterms/2026-10-20/dcterms.owl.ttl
+    └── w3c/
+        ├── dcat/3-revision-2026-12-21/dcat.owl.ttl
+        ├── prov-o/2013/prov-o.owl.ttl
+        └── skos/2009/skos.owl.ttl
+```
+
+- `ohi.yaml` lists the ontologies you chose. You can edit it.
+- `ohi.lock.json` lists the exact files, with their checksums. ohi updates it for you.
+- `.ohi/` has the downloaded files. Its folder names include the revision, if there is one.
+
+Open `dcat.owl.ttl` in a text editor and search for `dcat:Dataset`. You'll find its definition, with
+descriptions in several languages. This is part of it:
+
+```turtle
+dcat:Dataset
+  a rdfs:Class ;
+  a owl:Class ;
+  rdfs:comment "A collection of data, published or curated by a single source, and available for access or download in one or more representations."@en ;
+  rdfs:label "Dataset"@en ;
+```
+
+The files are ready to use in any tool that reads OWL, such as
+[Protégé](/docs/integrations/protege/) or [Neo4j](/docs/integrations/neo4j/).
+
+## Get the same files on another computer
+
+Commit `ohi.yaml` and `ohi.lock.json` to Git. You don't need to commit `.ohi/`, and ohi already tells
+Git to ignore it.
+
+After cloning the project, your teammates run one command in its folder:
+
+```sh
+ohi sync
+```
+
+```text
+Downloaded 4 ontology files.
+```
+
+They get the same four files as you, even if a newer version or revision of DCAT is out by then. If
+you run `ohi sync` yourself now, ohi checks the files you already have instead:
+
+```text
+Verified 4 existing ontology files.
+```
+
+## Download a single file
+
+If you only need one file, you can skip the project. Outside a project folder, run:
+
+```sh
+ohi get foaf/foaf --format owl-turtle
+```
+
+This saves the latest version of [FOAF](https://ohi.dev/o/foaf/foaf), an ontology for people and their
+relationships, under `.ohi/foaf/foaf/`. Add `--to ontologies` to save it in an `ontologies` folder
+instead. `ohi get` does not download dependencies.
+
+## Next steps
+
+<CardGrid>
+  <LinkCard
+    title="Manage ontology projects"
+    description="Change versions and formats, and use your project in CI."
+    href="/docs/guides/projects/"
+  />
+  <LinkCard
+    title="Find and inspect ontologies"
+    description="Search by topic, and check an ontology before you use it."
+    href="/docs/guides/search/"
+  />
+  <LinkCard
+    title="Use an SDK"
+    description="Use ohi from Python, TypeScript, Java or Rust."
+    href="/docs/reference/sdks/"
+  />
+  <LinkCard
+    title="Fix an error"
+    description="What ohi's error messages mean and what to do."
+    href="/docs/reference/errors/"
+  />
+</CardGrid>

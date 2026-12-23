@@ -63,11 +63,12 @@ Use [`ohi sync`](/docs/reference/cli/#sync) after cloning a project or receiving
 
 ## Downloaded files
 
-Downloads are grouped by namespace, ontology and version. For example, DCAT 3 in two formats:
+Downloads are grouped by namespace, ontology and version. The version includes the
+[revision](/docs/reference/revisions/), if there is one. For example, DCAT 3 in two formats:
 
 ```text
-.ohi/w3c/dcat/3/dcat.linkml.yaml
-.ohi/w3c/dcat/3/dcat.owl.ttl
+.ohi/w3c/dcat/3-revision-2026-12-21/dcat.linkml.yaml
+.ohi/w3c/dcat/3-revision-2026-12-21/dcat.owl.ttl
 ```
 
 The [format table](/docs/reference/cli/#ontology-references-and-formats) lists filename suffixes.

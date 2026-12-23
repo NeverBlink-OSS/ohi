@@ -44,7 +44,7 @@ To use other ontologies, search on [ohi.dev](/docs/guides/search/) or use `ohi s
    ohi add foaf/foaf@2014-01-14
    ```
 
-   Each one lands in its own folder, such as `ontologies/w3c/org/2014/`, along with any ontologies it depends on.
+   Each one lands in its own folder, such as `ontologies/w3c/org/2014-revision-2026-12-21/`, along with any ontologies it depends on. The folder name ends with the [revision](/docs/reference/revisions/) ohi locked, so yours may have a later date.
 
 3. Check that the files are there:
 
@@ -124,7 +124,7 @@ asyncio.run(cognee.visualize_graph("graph.html"))
 
 ![Cognee graph where Winnie the Pooh is linked to person, the eco-honey program to project, and Tesla to formalorganization](../../../assets/integrations/cognee-graph.png)
 
-Pink nodes with a green ring come from your ontologies. Here, Winnie the Pooh is linked to `person` and the eco-honey program to `project`, both from FOAF. Tesla is linked to `formalorganization` from W3C Organization. That term comes from `ontologies/w3c/org/2014/org.owl`, the file ohi downloaded.
+Pink nodes with a green ring come from your ontologies. Here, Winnie the Pooh is linked to `person` and the eco-honey program to `project`, both from FOAF. Tesla is linked to `formalorganization` from W3C Organization. That term comes from `org.owl.ttl`, the file ohi downloaded.
 
 Click a node with a green ring to see where it came from. Here, `person` groups Winnie the Pooh and is marked **ontology valid**, so Cognee took it from FOAF.
 
