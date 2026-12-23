@@ -320,7 +320,7 @@ class AttributeViewSpec extends AnyWordSpec, Matchers {
 
     lazy val sv = SchemaIssues.orThrow(SchemaView.loadSchemaViewFromString(schema))
     def alternatives(cls: String, slot: String): Seq[AttributeView] =
-      sv.classes(cls).attributeViews(slot).rangeAlternatives
+      sv.classes(ClassName(cls)).attributeViews(SlotName(slot)).rangeAlternatives
 
     "be empty without any_of" in {
       alternatives("Base", "plain") shouldBe empty

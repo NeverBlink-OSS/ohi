@@ -1,7 +1,7 @@
 package eu.neverblink.linkml.generator.pydantic
 
 import eu.neverblink.linkml.generator.options.{PruningMode, PydanticGeneratorOptions}
-import eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}
+import eu.neverblink.linkml.schemaview.{FunctionName, SchemaIssues, SchemaView}
 import eu.neverblink.linkml.tests.ModelCatalogue
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
@@ -38,7 +38,7 @@ class PydanticGeneratorSpec extends AnyWordSpec, Matchers {
           val name = PydanticRenamer.functionsProtocolName(entry.model)
           code should include(s"class $name(Protocol):")
           entry.model.root.functions.keys.foreach { fn =>
-            val fv = entry.model.functions(fn)
+            val fv = entry.model.functions(FunctionName(fn))
             code should include(s"    def ${PydanticRenamer.functionName(fv)}(")
             fv.errors.foreach { cls =>
               val error = PydanticRenamer.errorName(cls)

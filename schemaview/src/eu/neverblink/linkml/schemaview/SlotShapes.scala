@@ -23,11 +23,11 @@ import scala.collection.mutable
 final class SlotShapes(sameShape: (SlotView, SlotView) => Boolean)(using sv: SchemaView) {
 
   /** The results of [[shapesOf]], by slot name. */
-  private val shapes = mutable.HashMap.empty[String, collection.Map[String, SlotView]]
+  private val shapes = mutable.HashMap.empty[SlotName, collection.Map[ClassName, SlotView]]
 
   /** The classes with each slot, by slot name, in the order of `sv.classes`. */
-  private lazy val classesWithSlot: collection.Map[String, collection.Seq[ClassView]] = {
-    val result = mutable.HashMap.empty[String, mutable.ArrayBuffer[ClassView]]
+  private lazy val classesWithSlot: collection.Map[SlotName, collection.Seq[ClassView]] = {
+    val result = mutable.HashMap.empty[SlotName, mutable.ArrayBuffer[ClassView]]
     sv.classes.values.foreach(cls =>
       cls.derivedAttributes.keys.foreach(name =>
         result.getOrElseUpdate(name, mutable.ArrayBuffer.empty).addOne(cls),
@@ -45,7 +45,7 @@ final class SlotShapes(sameShape: (SlotView, SlotView) => Boolean)(using sv: Sch
     * @return
     *   The class's own version of the slot if the class doesn't have the slot
     */
-  def of(cls: ClassView, name: String): SlotView = {
+  def of(cls: ClassView, name: SlotName): SlotView = {
     val byClass = shapes.getOrElseUpdate(name, shapesOf(name))
     val shape = byClass.getOrElse(cls.name, null)
     if (shape ne null) shape else cls.derivedAttributes(name)
@@ -54,8 +54,8 @@ final class SlotShapes(sameShape: (SlotView, SlotView) => Boolean)(using sv: Sch
   /** The version of a slot that sets the shape of its field in each class with the slot, by class
     * name.
     */
-  private def shapesOf(name: String): collection.Map[String, SlotView] = {
-    val result = mutable.HashMap.empty[String, SlotView]
+  private def shapesOf(name: SlotName): collection.Map[ClassName, SlotView] = {
+    val result = mutable.HashMap.empty[ClassName, SlotView]
     classesWithSlot.getOrElse(name, Nil).foreach { start =>
       if (!result.contains(start.name)) {
         // The classes with the slot that inheritance links to `start`

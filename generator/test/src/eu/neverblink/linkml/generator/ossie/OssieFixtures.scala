@@ -36,13 +36,13 @@ trait OssieFixtures {
   def yamlOf(c: Case): String = yamlOf(c.body)
 
   def concept(o: OssieOntology, name: String): Concept =
-    o.ontology.find(_.concept == name).getOrElse(
-      throw AssertionError(s"no concept '$name' in ${o.ontology.map(_.concept)}"),
+    o.ontology.find(_.concept.verbatim == name).getOrElse(
+      throw AssertionError(s"no concept '$name' in ${o.ontology.map(_.concept.verbatim)}"),
     )
 
   def relationship(o: OssieOntology, conceptName: String, name: String): Relationship = {
     val c = concept(o, conceptName)
-    c.relationships.find(_.name == name).getOrElse(
+    c.relationships.find(_.name.verbatim == name).getOrElse(
       throw AssertionError(s"no relationship '$name' on '$conceptName' in ${names(o, conceptName)}"),
     )
   }
@@ -55,5 +55,5 @@ trait OssieFixtures {
     }
 
   def names(o: OssieOntology, conceptName: String): Seq[String] =
-    concept(o, conceptName).relationships.map(_.name)
+    concept(o, conceptName).relationships.map(_.name.verbatim)
 }

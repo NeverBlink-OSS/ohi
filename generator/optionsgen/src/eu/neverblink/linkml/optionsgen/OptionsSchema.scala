@@ -73,7 +73,9 @@ final case class ConverterFunction(fv: FunctionView) {
 
   /** The variant that also returns the warnings, for a generator with the `warns` extension. */
   def withWarnings: Option[WithWarnings] =
-    Option.when(fv.function.extensions.get("warns").exists(_.extensionValue.value.strip == "true")) {
+    Option.when(
+      fv.function.extensions.get("warns").exists(_.extensionValue.value.strip == "true"),
+    ) {
       if isImporter || returns != Returns.Document then
         sys.error(s"Function $name: only a generator of one document can have `warns`")
       WithWarnings(this)
@@ -85,7 +87,7 @@ final case class ConverterFunction(fv: FunctionView) {
     case Some(cv: ClassView) if cv.derivedAttributes.nonEmpty => Returns.Object
     case Some(cv: ClassView) =>
       cv.cls.extraSlots.flatMap(_.rangeExpression).flatMap(_.range)
-        .flatMap(r => fv.sv.types.get(r.value))
+        .flatMap(r => fv.sv.types.get(TypeName(r.value)))
         .fold(Returns.Any)(Returns.Map(_))
     case other => sys.error(s"Function $name returns an unsupported element: $other")
   }

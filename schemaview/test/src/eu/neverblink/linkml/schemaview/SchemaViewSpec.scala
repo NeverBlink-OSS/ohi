@@ -408,7 +408,7 @@ class SchemaViewSpec extends AnyWordSpec, Matchers {
       )
       for attrName <- cases do
         withClue("for derived attribute " + attrName) {
-          val attr = attrs(attrName)
+          val attr = attrs(SlotName(attrName))
           attr.derivedRange.value shouldBe "integer"
           attr.defaultPrefixUri shouldBe "https://neverblink.eu/imported#"
           attr.uriStr shouldBe s"https://neverblink.eu/imported#$attrName"
@@ -875,6 +875,18 @@ class SchemaViewSpec extends AnyWordSpec, Matchers {
         "abc",
         "def",
       )
+    }
+
+    "give an enum the same IRI as its values start with" in {
+      val sv = SchemaIssues.orThrow(SchemaView.loadSchemaViewFromString("""
+        |id: https://example.org/e
+        |name: e
+        |enums:
+        |  ISO 3166 A code: {permissible_values: {PL: {}}}
+        |""".stripMargin))
+      val ev = sv.enums("ISO 3166 A code")
+      ev.uri shouldBe ev.modelUri
+      ev.derivedValues.head.uriStr shouldBe ev.uriStr + ".PL"
     }
 
     "load wąż and report its name as non-ASCII" in {

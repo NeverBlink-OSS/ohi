@@ -131,6 +131,196 @@ class Neo4jOntologyImporterSpec extends AnyWordSpec, Matchers {
     }
   }
 
+  "names" should {
+    "keep a property and a relationship with the same name apart" in {
+      val person = importOf(model("""
+        |nodes:
+        |  person:
+        |    label: Person
+        |    properties:
+        |      friend: {type: STRING}
+        |relationships:
+        |  friend: {type: FRIEND, from: {node: person}, to: {node: person}}
+        |""")).classes("Person")
+      person.attributes.view.mapValues(_.range.map(_.value)).toMap shouldBe
+        Map("friend" -> Some("string"), "friend_2" -> Some("Person"))
+    }
+
+    "in other scripts be given back, without warnings" in {
+      val text = model("""
+        |nodes:
+        |  customer: {labels: {identifier: 고객, implied: [人]}}
+        |  product: {label: Product}
+        |relationships:
+        |  r1: {type: 購入, from: {node: customer}, to: {node: product}}
+        |  r2: {type: 販売, from: {node: customer}, to: {node: product}}
+        |""")
+      warningsOf(text) shouldBe empty
+      val schema = importOf(text)
+      load(schema).validationProblems shouldBe empty
+      schema.classes("uace0uac1d").attributes.values.flatMap(_.alias).toSeq shouldBe
+        Seq("購入", "販売")
+
+      val back = Neo4jOntologyGenerator(using load(schema)).generate().model
+      back.nodes.values.flatMap(_.identifierLabel).map(_.verbatim).toSet shouldBe Set(
+        "고객",
+        "Product",
+      )
+      back.nodes.values.flatMap(_.labels).flatMap(_.implied).toSeq shouldBe Seq("人")
+      back.relationships.values.map(_.relationshipType.verbatim).toSet shouldBe Set("購入", "販売")
+    }
+
+    "in custom data refer to the renamed classes" in {
+      val schema = Neo4jOntologyGeneratorSpec.schemaOf("""
+        |  Größe: {}
+        |  Teil:
+        |    is_a: Größe
+        |""")
+      val back =
+        importOf(Neo4jOntologyGenerator(using schema).serialize(Neo4jOntologyGeneratorOptions()))
+      back.classes("Teil").isA shouldBe Some(Reference("Gru00f6u00dfe"))
+      load(back).validationProblems shouldBe empty
+    }
+
+    "of relationship types apply to relationships without custom data too" in {
+      val schema = importOf(model("""
+        |nodes: {person: {label: Person}, dog: {label: Dog}}
+        |relationships:
+        |  k1:
+        |    type: KNOWS
+        |    from: {node: person}
+        |    to: {node: person}
+        |    extensions: {custom: {linkml: {slot: knows}}}
+        |  k2: {type: KNOWS, from: {node: person}, to: {node: dog}}
+        |  w1:
+        |    type: WALKED
+        |    from: {node: person}
+        |    to: {node: dog}
+        |    extensions: {custom: {linkml: {class: Walked, subject: person, object: dog}}}
+        |  w2:
+        |    type: WALKED
+        |    from: {node: dog}
+        |    to: {node: dog}
+        |    properties: {since: {type: DATE}}
+        |"""))
+      schema.classes.keySet shouldBe Set("Person", "Dog", "Walked")
+      val person = schema.classes("Person")
+      person.attributes.keySet shouldBe Set("knows")
+      person.attributes("knows").anyOf.flatMap(_.range).map(_.value) shouldBe Seq("Person", "Dog")
+    }
+
+    "of a relationship class and a label for it be the same" in {
+      val schema = Neo4jOntologyGeneratorSpec.schemaOf("""
+        |  Person:
+        |    attributes: {about: {range: Cameo}}
+        |  ActedIn:
+        |    represents_relationship: true
+        |    attributes:
+        |      subj: {range: Person, relational_role: SUBJECT}
+        |      obj: {range: Person, relational_role: OBJECT}
+        |  Cameo:
+        |    is_a: ActedIn
+        |    attributes: {id: {identifier: true}}
+        |""")
+      val back =
+        importOf(Neo4jOntologyGenerator(using schema).serialize(Neo4jOntologyGeneratorOptions()))
+      back.classes.keySet shouldBe Set("Person", "ActedIn", "Cameo")
+    }
+
+    "be different for a property and a relationship of a parent and a child" in {
+      val text = model("""
+        |nodes:
+        |  animal: {label: Animal, properties: {owner: {type: STRING}}}
+        |  dog: {labels: {identifier: Dog, implied: [Animal]}}
+        |  cat: {labels: {identifier: Cat, implied: [Animal]}, properties: {home: {type: STRING}}}
+        |  person: {label: Person, properties: {home: {type: STRING}}}
+        |  house: {label: House}
+        |relationships:
+        |  animal-owner: {type: OWNER, from: {node: animal}, to: {node: person}}
+        |  dog-owner: {type: OWNER, from: {node: dog}, to: {node: person}}
+        |  dog-home: {type: HOME, from: {node: dog}, to: {node: house}}
+        |""")
+      val schema = importOf(text)
+      schema.classes("Animal").attributes.keySet shouldBe Set("owner", "owner_2")
+      schema.classes("Dog").attributes.keySet shouldBe Set("owner_2", "home")
+      load(schema).validationProblems shouldBe empty
+      warningsOf(text).head shouldBe "Renamed to avoid a clash (2): " +
+        "animal-owner is named 'owner_2'; dog-owner is named 'owner_2'"
+    }
+
+    "of a relationship type not be the alias of the slot that holds predicates" in {
+      val schema = Neo4jOntologyGeneratorSpec.schemaOf(
+        """
+        |  Thing: {}
+        |  Order:
+        |    attributes: {links: {range: Link, multivalued: true, inlined_as_list: true}}
+        |  Link:
+        |    represents_relationship: true
+        |    attributes:
+        |      kind: {range: Kind, relational_role: PREDICATE}
+        |      target: {range: Thing, relational_role: OBJECT}
+        |enums:
+        |  Kind: {permissible_values: {weighs: {alias: 重量}, follows: {}}}
+        |""",
+      )
+      val text = Neo4jOntologyGenerator(using schema).serialize(Neo4jOntologyGeneratorOptions())
+      warningsOf(text) shouldBe empty
+      val back = importOf(text)
+      back.classes("Order").attributes("links").alias shouldBe None
+      back.enums("Kind").permissibleValues("weighs").alias shouldBe Some("重量")
+    }
+
+    "of labels that differ in case be reported when one is renamed" in {
+      val text = model("""
+        |nodes: {a: {label: Person}, b: {label: person}}
+        |relationships:
+        |  r:
+        |    type: REVIEW
+        |    from: {node: a}
+        |    to: {label: Review}
+        |    properties: {stars: {type: INTEGER}}
+        |""")
+      importOf(text).classes.keySet shouldBe Set("Person", "person_2", "Review", "Review_2")
+      warningsOf(text).head shouldBe "Renamed to avoid a clash (2): " +
+        "person is named 'person_2'; REVIEW is named 'Review_2'"
+    }
+
+    "of a slot and its inverse survive a round trip" in {
+      val schema = Neo4jOntologyGeneratorSpec.schemaOf(
+        """
+        |  Person: {slots: [employer]}
+        |  Company: {slots: [employees]}
+        |""",
+        slots = """
+        |  employer: {alias: 雇用主, range: Company, inverse: employees}
+        |  employees: {alias: 従業員, range: Person, multivalued: true, inverse: employer}
+        |""",
+      )
+      val back =
+        importOf(Neo4jOntologyGenerator(using schema).serialize(Neo4jOntologyGeneratorOptions()))
+      back.slotDefinitions.view.mapValues(_.alias).toMap shouldBe
+        Map("employer" -> Some("雇用主"), "employees" -> Some("従業員"))
+    }
+
+    "of a class with an authored alias survive a round trip" in {
+      val schema = Neo4jOntologyGeneratorSpec.schemaOf("""
+        |  Size:
+        |    alias: Größe
+        |  Thing:
+        |    abstract: true
+        |    alias: 物
+        |  Item:
+        |    is_a: Thing
+        |""")
+      val text = Neo4jOntologyGenerator(using schema).serialize(Neo4jOntologyGeneratorOptions())
+      text should include("label: Größe")
+      val back = importOf(text)
+      back.classes.view.mapValues(_.alias).toMap shouldBe
+        Map("Size" -> Some("Größe"), "Thing" -> Some("物"), "Item" -> None)
+      back.classes("Item").isA shouldBe Some(Reference("Thing"))
+    }
+  }
+
   "a model the generator wrote" should {
     "give back a slot and its inverse" in {
       val schema = Neo4jOntologyGeneratorSpec.schemaOf(

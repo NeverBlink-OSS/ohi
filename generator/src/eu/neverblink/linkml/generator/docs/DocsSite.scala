@@ -5,7 +5,7 @@ import eu.neverblink.linkml.generator.util.Pruning
 import eu.neverblink.linkml.metamodel.{Element, SlotDefinition}
 import eu.neverblink.linkml.rdf.io.CharSink
 import eu.neverblink.linkml.runtime.FastUtils.*
-import eu.neverblink.linkml.runtime.Reference
+import eu.neverblink.linkml.runtime.{FullIri, Reference}
 import eu.neverblink.linkml.schemaview.*
 
 import scala.collection.mutable
@@ -198,20 +198,20 @@ final class DocsSite private[docs] (
   }
 
   /** The page about the documented element whose URI is [[uri]], in full. */
-  private[generator] def pageAtUri(uri: String): Option[Page] = pagesByUri.get(uri)
+  private[generator] def pageAtUri(uri: FullIri): Option[Page] = pagesByUri.get(uri)
 
-  private lazy val pagesByUri: Map[String, Page] = {
-    val pages = Map.newBuilder[String, Page]
+  private lazy val pagesByUri: Map[FullIri, Page] = {
+    val pages = Map.newBuilder[FullIri, Page]
     // An element is known by its URI, and also by its name in the default prefix, which is its URI
     // without a `class_uri`, `slot_uri` and so on. Schemas often link to that, and subsets have no
     // URI of their own. The URIs come last, so that they win over a name like that.
     val documented = classes ++ slots ++ enums ++ types ++ functions ++ subsets
     documented.foreach(el =>
       pageOf(el).foreachFast(page =>
-        pages.addOne((sv.getDefaultPrefix(el.definingSchema) + el.name, page)),
+        pages.addOne((FullIri(sv.getDefaultPrefix(el.definingSchema) + el.name), page)),
       ),
     )
-    documented.foreach(el => pageOf(el).foreachFast(page => pages.addOne((el.uri.original, page))))
+    documented.foreach(el => pageOf(el).foreachFast(page => pages.addOne((el.uriStr, page))))
     pages.result()
   }
 
@@ -293,7 +293,7 @@ final class DocsSite private[docs] (
   }
 
   /** Whether the slot [[name]] of [[cv]] is a top-level slot, rather than an attribute. */
-  private[docs] def isTopLevelSlot(cv: ClassView, name: String): Boolean =
+  private[docs] def isTopLevelSlot(cv: ClassView, name: SlotName): Boolean =
     sv.slotDefinitions.contains(name) && !cv.isSlotFromAttributes(
       new Reference[SlotDefinition](name),
     )
@@ -302,8 +302,8 @@ final class DocsSite private[docs] (
     * `exactly_one_of` and `all_of`.
     */
   private def addRangeUsage(slot: SlotView, usage: Usage): Unit = {
-    val seen = mutable.HashSet.empty[String]
-    def addRange(name: String): Unit =
+    val seen = mutable.HashSet.empty[ElementName]
+    def addRange(name: ElementName): Unit =
       if (seen.add(name)) {
         sv.elements.get(name).foreachFast {
           case cv: ClassView => if (!cv.isAny) add(classUsages, name, usage)
@@ -312,10 +312,10 @@ final class DocsSite private[docs] (
           case _ =>
         }
       }
-    addRange(slot.derivedRange.value)
-    slot.slot.anyOf.foreach(expr => expr.range.foreachFast(r => addRange(r.value)))
-    slot.slot.exactlyOneOf.foreach(expr => expr.range.foreachFast(r => addRange(r.value)))
-    slot.slot.allOf.foreach(expr => expr.range.foreachFast(r => addRange(r.value)))
+    addRange(ElementName.of(slot.derivedRange))
+    slot.slot.anyOf.foreach(expr => expr.range.foreachFast(r => addRange(ElementName.of(r))))
+    slot.slot.exactlyOneOf.foreach(expr => expr.range.foreachFast(r => addRange(ElementName.of(r))))
+    slot.slot.allOf.foreach(expr => expr.range.foreachFast(r => addRange(ElementName.of(r))))
   }
 
   private def add[V](map: mutable.HashMap[String, mutable.ListBuffer[V]], key: String, v: V): Unit =

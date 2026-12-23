@@ -1,8 +1,9 @@
 package eu.neverblink.linkml.generator.owl
 
-import eu.neverblink.linkml.generator.util.PrefixDeclarations
+import eu.neverblink.linkml.generator.util.{PrefixDeclarations, full}
 import eu.neverblink.linkml.generator.owl.Axiom.*
 import eu.neverblink.linkml.rdf.*
+import eu.neverblink.linkml.runtime.FullIri
 
 import scala.collection.mutable
 
@@ -33,8 +34,8 @@ final class OwlRdfWriter(sink: RdfSink) {
 
     writeHeader(ontology)
     // Axioms grouped by subject entity, in first-seen order, and the rest separately.
-    val bySubject = mutable.HashMap.empty[String, mutable.ArrayBuffer[Axiom]]
-    val subjects = mutable.ArrayBuffer.empty[String]
+    val bySubject = mutable.HashMap.empty[FullIri, mutable.ArrayBuffer[Axiom]]
+    val subjects = mutable.ArrayBuffer.empty[FullIri]
     val general = mutable.ArrayBuffer.empty[Axiom]
     ontology.axioms.foreach { axiom =>
       val subject = subjectOf(axiom)
@@ -181,7 +182,7 @@ final class OwlRdfWriter(sink: RdfSink) {
     }
   }
 
-  private def iris(values: Seq[String]): Seq[Node] = {
+  private def iris(values: Seq[FullIri]): Seq[Node] = {
     val out = Vector.newBuilder[Node]
     values.foreach(v => out.addOne(Iri(v)))
     out.result()
@@ -403,10 +404,10 @@ object OwlRdfWriter {
 
   /** Returns a test for whether a namespace is used. Only annotations and subjects are checked. */
   private def usedNamespaces(ontology: Ontology): String => Boolean = {
-    val iris = mutable.HashSet.empty[String]
+    val iris = mutable.HashSet.empty[FullIri]
     def node(n: Node): Unit = n match {
-      case i: Iri => iris.addOne(i.value)
-      case l: Literal => iris.addOne(l.datatype.value)
+      case i: Iri => iris.addOne(i.full)
+      case l: Literal => iris.addOne(l.datatype.full)
       case _ =>
     }
     ontology.annotations.foreach { a =>
@@ -421,7 +422,7 @@ object OwlRdfWriter {
         val subject = subjectOf(other)
         if (subject ne null) iris.addOne(subject)
     }
-    if (ontology.prefixes.nonEmpty) iris.addOne(Shacl.declare.value)
+    if (ontology.prefixes.nonEmpty) iris.addOne(Shacl.declare.full)
     ns => iris.exists(_.startsWith(ns))
   }
 
@@ -435,7 +436,7 @@ object OwlRdfWriter {
   }
 
   /** The subject of an axiom's main triple if it is a named entity, or `null` otherwise. */
-  private def subjectOf(axiom: Axiom): String = axiom match {
+  private def subjectOf(axiom: Axiom): FullIri = axiom match {
     case a: Declaration => a.iri
     case a: SubClassOf =>
       a.sub match {
@@ -467,7 +468,7 @@ object OwlRdfWriter {
   }
 
   /** The first named class, or `null` if there is none. */
-  private def firstNamed(operands: Seq[ClassExpr]): String = {
+  private def firstNamed(operands: Seq[ClassExpr]): FullIri = {
     val it = operands.iterator
     while (it.hasNext) {
       it.next() match {

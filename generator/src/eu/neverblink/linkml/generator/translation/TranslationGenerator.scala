@@ -22,7 +22,7 @@ import eu.neverblink.linkml.generator.rust.RustRenamer
 import eu.neverblink.linkml.generator.scala.ScalaRenamer
 import eu.neverblink.linkml.generator.translation.TranslationGenerator.Translation
 import eu.neverblink.linkml.generator.typescript.TypeScriptRenamer
-import eu.neverblink.linkml.generator.util.Renamer
+import eu.neverblink.linkml.generator.util.{Renamer, TargetName}
 import eu.neverblink.linkml.schemaview.*
 import eu.neverblink.linkml.metamodel.{PermissibleValue, SlotDefinition}
 
@@ -105,40 +105,40 @@ object TranslationGenerator {
   )
 
   object UriRenamer extends Renamer {
-    def className(el: ClassView): String = el.uriStr
+    def className(el: ClassView): TargetName = TargetName(el.uriStr)
 
-    override def classAttributeName(el: ClassView, attr: SlotDefinition): String =
-      el.derivedAttributes(attr.name).uriStr
+    override def classAttributeName(el: ClassView, attr: SlotDefinition): TargetName =
+      TargetName(el.derivedAttributes(SlotName(attr.name)).uriStr)
 
-    def enumName(el: EnumView): String = el.uriStr
+    def enumName(el: EnumView): TargetName = TargetName(el.uriStr)
 
     def permissibleValueName(
         el: EnumView,
         pv: PermissibleValue,
-    ): String = PermissibleValueView(pv, el).uriStr
+    ): TargetName = TargetName(PermissibleValueView(pv, el).uriStr)
 
-    def slotName(el: SlotView): String = el.uriStr
+    def slotName(el: SlotView): TargetName = TargetName(el.uriStr)
 
-    def typeName(el: TypeView): String = el.uriStr
+    def typeName(el: TypeView): TargetName = TargetName(el.uriStr)
 
-    def functionName(el: FunctionView): String = el.uriStr
+    def functionName(el: FunctionView): TargetName = TargetName(el.uriStr)
   }
 
   object BaseRenamer extends Renamer {
-    override def className(el: ClassView): String = el.baseName
+    override def className(el: ClassView): TargetName = TargetName(el.baseName)
 
-    override def classAttributeName(el: ClassView, attr: SlotDefinition): String =
-      el.derivedAttributes(attr.name).baseName
+    override def classAttributeName(el: ClassView, attr: SlotDefinition): TargetName =
+      TargetName(el.derivedAttributes(SlotName(attr.name)).baseName)
 
-    override def slotName(el: SlotView): String = el.baseName
+    override def slotName(el: SlotView): TargetName = TargetName(el.baseName)
 
-    override def typeName(el: TypeView): String = el.baseName
+    override def typeName(el: TypeView): TargetName = TargetName(el.baseName)
 
-    override def enumName(el: EnumView): String = el.baseName
+    override def enumName(el: EnumView): TargetName = TargetName(el.baseName)
 
-    override def permissibleValueName(el: EnumView, pv: PermissibleValue): String =
-      Case.base(pv.text)
+    override def permissibleValueName(el: EnumView, pv: PermissibleValue): TargetName =
+      TargetName(Case.base(pv.text))
 
-    override def functionName(el: FunctionView): String = el.baseName
+    override def functionName(el: FunctionView): TargetName = TargetName(el.baseName)
   }
 }

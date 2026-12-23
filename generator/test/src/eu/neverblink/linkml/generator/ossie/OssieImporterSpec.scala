@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.ossie
 
+import eu.neverblink.linkml.generator.util.SourceName
 import eu.neverblink.linkml.generator.options.{
   JsonOutputFormat,
   OssieGeneratorOptions,
@@ -9,7 +10,7 @@ import eu.neverblink.linkml.generator.options.{
 import eu.neverblink.linkml.generator.ossie.OssieCases.*
 import eu.neverblink.linkml.generator.ossie.expression.{Expression, Literal}
 import eu.neverblink.linkml.metamodel.{RelationalRoleEnum, SchemaDefinition, SlotDefinition}
-import eu.neverblink.linkml.runtime.{PlainText, Reference, Uri}
+import eu.neverblink.linkml.runtime.{PlainText, Reference, SchemaConversionException, Uri}
 import eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}
 import eu.neverblink.linkml.tests.ModelCatalogue
 import org.scalatest.matchers.should.Matchers
@@ -372,6 +373,28 @@ class OssieImporterSpec extends AnyWordSpec, Matchers, OssieFixtures {
       val out = OssieGenerator(using reimport(ontology)).serialize()
       out should include("concept: HttpThing")
       out should include("concept: HttpStatus")
+    }
+
+    "give a concept with a non-ASCII name a key, and its name back" in {
+      for name <- Seq("實際重量", "東京都", "고객") do {
+        val ontology = ossie(s"""
+          |ontology:
+          |  - concept: $name
+          |    type: EntityType
+          |  - concept: ${name}コード
+          |    type: ValueType
+          |    extends: [String]
+          |    requires:
+          |      - ${name}コード IN ('赤', 'blue')
+          """)
+        val sv = reimport(ontology)
+        sv.validationProblems shouldBe empty
+        sv.root.classes.values.map(_.alias).toSeq shouldBe Seq(Some(name))
+        sv.root.enums.values.head.permissibleValues.keys.toSeq shouldBe Seq("u8d64", "blue")
+        val out = OssieGenerator(using sv).generate()
+        out.ontology.map(_.concept.verbatim) shouldBe Seq(name, name + "コード")
+        out.ontology.last.requires shouldBe Seq(s"\"${name}コード\" IN ('赤', 'blue')")
+      }
     }
 
     "refuse two concepts that differ only in naming style" in {
@@ -755,9 +778,9 @@ class OssieImporterSpec extends AnyWordSpec, Matchers, OssieFixtures {
       importOf(ontology).classes("PersonRel").attributes("subject_2").alias shouldBe
         Some("subject")
       val back = OssieGenerator(using reimport(ontology)).generate()
-      back.ontology.map(_.concept) shouldBe Seq("Person", "Movie")
+      back.ontology.map(_.concept.verbatim) shouldBe Seq("Person", "Movie")
       relationship(back, "Person", "rel").roles shouldBe
-        Seq(Role("String", Some("subject")), Role("Movie"))
+        Seq(Role(ConceptName("String"), Some(SourceName("subject"))), Role(ConceptName("Movie")))
     }
 
     "make a relationship with no roles at all a single yes/no value" in {
@@ -795,6 +818,28 @@ class OssieImporterSpec extends AnyWordSpec, Matchers, OssieFixtures {
         """,
         "x",
       ).range shouldBe Some(Reference("NeverDeclared"))
+    }
+
+    "not take an unknown concept for the element that has its name" in {
+      val parent = "    extends: [%s]"
+      val role = """    relationships:
+        |      - name: x
+        |        roles: [{concept: %s}]
+        |        multiplicity: ManyToOne
+        |        verbalizes: ['{Thing} x {%s}']"""
+      for
+        (declared, unknown) <- Seq("重量" -> "U91cdu91cf", "some thing" -> "SomeThing")
+        use <- Seq(parent, role)
+        thingFirst <- Seq(true, false)
+      do {
+        val thing = "  - concept: Thing\n    type: EntityType\n" + use.replace("%s", unknown) + "\n"
+        val other = s"  - concept: $declared\n    type: EntityType\n"
+        val concepts = if thingFirst then thing + other else other + thing
+        val error = the[SchemaConversionException] thrownBy
+          importOf(ossie("\nontology:\n" + concepts))
+        error.getMessage should include(s"the concept '$unknown' but doesn't declare it")
+        error.getMessage should include(s"the concept '$declared'")
+      }
     }
   }
 

@@ -18,11 +18,17 @@ import eu.neverblink.linkml.generator.owl.{
 import eu.neverblink.linkml.generator.owl.OwlImportNames.NameGroup
 import eu.neverblink.linkml.generator.owl.config.OwlImportConfigs.metadataSources
 import eu.neverblink.linkml.generator.util.Datatypes.{builtInTypes, derivedTypes}
-import eu.neverblink.linkml.generator.util.PrefixDeclarations
+import eu.neverblink.linkml.generator.util.{
+  IriNode,
+  PrefixDeclarations,
+  SourceName,
+  UniqueNames,
+  full,
+}
 import eu.neverblink.linkml.metamodel.*
 import eu.neverblink.linkml.rdf.*
 import eu.neverblink.linkml.runtime.*
-import eu.neverblink.linkml.schemaview.{Case, SchemaView}
+import eu.neverblink.linkml.schemaview.{Case, ClassName, ElementName, SchemaView, SlotName}
 import eu.neverblink.linkml.validation.SchemaFatal
 
 import java.io.InputStream
@@ -217,26 +223,26 @@ private final class ShaclConversion(
     * with the prefixes of SHACL-SPARQL, the subject of `sh:declare` or the value of `sh:prefixes`.
     * Its annotations are the schema's.
     */
-  private val ontologyIri: Option[String] = {
+  private val ontologyIri: Option[FullIri] = {
     def subjects = (0 until graph.subjectCount).iterator.map(graph.subjectAt(_).subject)
-    subjects.collectFirst { case i: Iri if has(i, Rdf.`type`, Owl.Ontology) => i.value }
+    subjects.collectFirst { case i: Iri if has(i, Rdf.`type`, Owl.Ontology) => i.full }
       .orElse(subjects.collectFirst {
-        case i: Iri if objects(i, Shacl.declare).nonEmpty => i.value
+        case i: Iri if objects(i, Shacl.declare).nonEmpty => i.full
       })
-      .orElse(triples.collectFirst { case Triple(_, Shacl.prefixes, Iri(i)) => i })
+      .orElse(triples.collectFirst { case Triple(_, Shacl.prefixes, IriNode(i)) => i })
   }
 
   /** IRIs that `sh:path`, `sh:class`, `sh:datatype` and `sh:group` refer to. */
   private val (pathIris, referencedClasses, datatypes, groupIris) = {
-    val paths = mutable.LinkedHashSet.empty[String]
-    val classes = mutable.LinkedHashSet.empty[String]
-    val datatypes = mutable.LinkedHashSet.empty[String]
-    val groups = mutable.LinkedHashSet.empty[String]
+    val paths = mutable.LinkedHashSet.empty[FullIri]
+    val classes = mutable.LinkedHashSet.empty[FullIri]
+    val datatypes = mutable.LinkedHashSet.empty[FullIri]
+    val groups = mutable.LinkedHashSet.empty[FullIri]
     triples.foreach {
-      case Triple(_, Shacl.path, Iri(p)) => paths.addOne(p)
-      case Triple(_, Shacl.`class`, Iri(c)) => classes.addOne(c)
-      case Triple(_, Shacl.datatype, Iri(d)) => datatypes.addOne(d)
-      case Triple(_, Shacl.group, Iri(g)) => groups.addOne(g)
+      case Triple(_, Shacl.path, IriNode(p)) => paths.addOne(p)
+      case Triple(_, Shacl.`class`, IriNode(c)) => classes.addOne(c)
+      case Triple(_, Shacl.datatype, IriNode(d)) => datatypes.addOne(d)
+      case Triple(_, Shacl.group, IriNode(g)) => groups.addOne(g)
       case _ =>
     }
     (paths.toSeq, classes.toSeq, datatypes.toSeq, groups.toSeq)
@@ -246,30 +252,30 @@ private final class ShaclConversion(
     * `sh:class xsd:duration` or `sh:targetClass xsd:hexBinary`. A datatype can also be a subclass
     * of an XSD one.
     */
-  private def isDatatype(iri: String): Boolean =
+  private def isDatatype(iri: FullIri): Boolean =
     datatypeIris.getOrElseUpdate(iri, findDatatype(iri))
 
-  private val datatypeIris = mutable.HashMap.empty[String, Boolean]
+  private val datatypeIris = mutable.HashMap.empty[FullIri, Boolean]
 
-  private def findDatatype(iri: String): Boolean =
+  private def findDatatype(iri: FullIri): Boolean =
     datatypes.contains(iri) || iri.startsWith(XmlSchema.prefix) || iri == Rdf.langString.value ||
       has(Iri(iri), Rdf.`type`, Rdfs.Datatype) ||
       objects(Iri(iri), Rdfs.subClassOf).exists {
-        case Iri(p) => p.startsWith(XmlSchema.prefix)
+        case IriNode(p) => p.startsWith(XmlSchema.prefix)
         case _ => false
       }
 
   /** The node shapes that become classes, with the IRI of their class: the first `sh:targetClass`,
     * or the shape itself.
     */
-  private val nodeShapes: Seq[(Resource, String)] =
+  private val nodeShapes: Seq[(Resource, FullIri)] =
     (0 until graph.subjectCount).flatMap { k =>
       val s = graph.subjectAt(k).subject
       if (!isTopLevel(s) || !isNodeShape(s)) None
       else
-        objects(s, Shacl.targetClass).collectFirst { case Iri(c) => c }
+        objects(s, Shacl.targetClass).collectFirst { case IriNode(c) => c }
           .orElse(s match {
-            case Iri(i) => Some(i)
+            case IriNode(i) => Some(i)
             case _ => None
           })
           .map(s -> _)
@@ -278,41 +284,42 @@ private final class ShaclConversion(
   /** The class IRIs of the shapes, in order of their first shape. A shape that targets a datatype
     * checks nothing, as literals can't be targets, so it is left unread.
     */
-  private val shapeClassIris: Seq[String] =
+  private val shapeClassIris: Seq[FullIri] =
     nodeShapes.map(_._2).filterNot(c => anyValue(c) || isDatatype(c)).distinct
 
-  private val shapeClassSet: Set[String] = shapeClassIris.toSet
+  private val shapeClassSet: Set[FullIri] = shapeClassIris.toSet
 
   /** Classes without a shape: those that the graph types as `rdfs:Class` or `owl:Class`, and their
     * parents by `rdfs:subClassOf`.
     */
-  private val rdfsClassIris: Seq[String] = {
+  private val rdfsClassIris: Seq[FullIri] = {
     val known = mutable.LinkedHashSet.from(shapeClassIris)
     triples.foreach {
-      case Triple(Iri(c), Rdf.`type`, Rdfs.Class | Owl.Class) if !anyValue(c) && !isDatatype(c) =>
+      case Triple(IriNode(c), Rdf.`type`, Rdfs.Class | Owl.Class)
+          if !anyValue(c) && !isDatatype(c) =>
         known.addOne(c)
       case _ =>
     }
     val queue = mutable.Queue.from(known)
     while (queue.nonEmpty)
       objects(Iri(queue.dequeue()), Rdfs.subClassOf).foreach {
-        case Iri(p) if !anyValue(p) && !isDatatype(p) && known.add(p) => queue.enqueue(p)
+        case IriNode(p) if !anyValue(p) && !isDatatype(p) && known.add(p) => queue.enqueue(p)
         case _ =>
       }
     known.toSeq.drop(shapeClassIris.size)
   }
 
-  private val classIris: Seq[String] = shapeClassIris ++ rdfsClassIris
+  private val classIris: Seq[FullIri] = shapeClassIris ++ rdfsClassIris
 
-  private val classIriSet: Set[String] = classIris.toSet
+  private val classIriSet: Set[FullIri] = classIris.toSet
 
   /** The class of each node shape that is an IRI, for `sh:node`. */
-  private val classOfShape: Map[Resource, String] = nodeShapes.toMap
+  private val classOfShape: Map[Resource, FullIri] = nodeShapes.toMap
 
   private val naming: OwlImportNames = {
     val ownTerms = classIris ++ pathIris
     // Gives the warnings CURIEs, also for N-Triples
-    val vocabularies = Seq(Shacl.path, Rdf.`type`, Rdfs.label, Owl.Class).map(_.value)
+    val vocabularies = Seq(Shacl.path, Rdf.`type`, Rdfs.label, Owl.Class).map(_.full)
     OwlImportNames(
       Ontology(iri = ontologyIri, prefixes = prefixes),
       OwlImportConfig(),
@@ -328,25 +335,26 @@ private final class ShaclConversion(
   )
   naming.name(pathIris ++ groupIris, NameGroup.Slot, NameStyle.Keep)
 
-  private def className(iri: String): String =
-    if (anyValue(iri)) anyClass else naming.names(iri)
+  private def className(iri: FullIri): ClassName =
+    if (anyValue(iri)) anyClass else ClassName.narrow(naming.names(iri))
 
-  private def slotName(iri: String): String = naming.slotNames(iri)
+  private def slotName(iri: FullIri): SlotName = naming.slotNames(iri)
 
   // ---- Ranges
 
   /** Classes that `sh:class` refers to, which have no shape, by IRI. */
-  private val declaredClasses = mutable.LinkedHashMap.empty[String, ClassDefinition]
+  private val declaredClasses = mutable.LinkedHashMap.empty[FullIri, ClassDefinition]
 
-  private val types = mutable.LinkedHashMap.empty[String, TypeDefinition]
+  private val types = mutable.LinkedHashMap.empty[FullIri, TypeDefinition]
 
   /** The class of `sh:class`. */
-  private def classRange(iri: String): String = {
+  private def classRange(iri: FullIri): ClassName = {
     val name = className(iri)
     if (name != anyClass && !classIriSet(iri) && !declaredClasses.contains(iri))
       // Nothing is known about it, so it allows any slot
       declaredClasses(iri) = ClassDefinition(
         name = name,
+        alias = naming.alias(iri, NameGroup.Class),
         classUri = naming.explicitIri(iri, NameGroup.Class),
         extraSlots = Some(ExtraSlotsExpression(allowed = Some(true))),
       )
@@ -359,7 +367,7 @@ private final class ShaclConversion(
     *   The datatype of `sh:minInclusive` or `sh:maxInclusive` of the same shape, if it has one. The
     *   generator writes bounds with the XSD datatype of the type's base.
     */
-  private def typeRange(iri: String, bounds: Option[String] = None): String =
+  private def typeRange(iri: FullIri, bounds: Option[FullIri] = None): String =
     builtInTypes.getOrElse(
       iri, {
         if (!types.contains(iri)) {
@@ -367,18 +375,19 @@ private final class ShaclConversion(
           takeTriple(Iri(iri), Rdf.`type`, Rdfs.Datatype, read)
           // The built-in type that the datatype is a subclass of
           val parent = takeIf(Iri(iri), Rdfs.subClassOf, read) {
-            case Iri(p) => builtInTypes.contains(p) || derivedTypes.contains(p)
+            case IriNode(p) => builtInTypes.contains(p) || derivedTypes.contains(p)
             case _ => false
           }
           commit(read)
           naming.name(Seq(iri), NameGroup.Type, NameStyle.Keep)
-          val parentType = Option(parent).collect { case Iri(p) => p }
+          val parentType = Option(parent).collect { case IriNode(p) => p }
             .flatMap(p => builtInTypes.get(p).orElse(derivedTypes.get(p)))
           val base =
             derivedTypes.get(iri).orElse(parentType).orElse(bounds.flatMap(builtInTypes.get))
               .getOrElse("string")
           types(iri) = TypeDefinition(
             name = naming.names(iri),
+            alias = naming.alias(iri, NameGroup.Type),
             typeof = Some(Reference(base)),
             typeUri = Some(naming.uri(iri)),
           )
@@ -388,18 +397,18 @@ private final class ShaclConversion(
     )
 
   /** Enums by the IRIs of their values. */
-  private val enums = mutable.LinkedHashMap.empty[Seq[String], EnumDefinition]
+  private val enums = mutable.LinkedHashMap.empty[Seq[FullIri], EnumDefinition]
 
   /** The enum with these values. The generator writes a value without a `meaning` as
     * `<default namespace><Enum>.<VALUE>`, so the name and the texts come from there if they can,
     * and else from the slot's name and the local names of the IRIs.
     */
-  private def enumRange(values: Seq[String], slot: String): String =
+  private def enumRange(values: Seq[FullIri], slot: String): String =
     enums.getOrElseUpdate(
       values, {
         val ns = naming.defaultNamespace
         // Only if LinkML derives the same IRI from the two parts
-        def synthetic(iri: String): Option[(String, String)] =
+        def synthetic(iri: FullIri): Option[(String, String)] =
           if (!iri.startsWith(ns)) None
           else
             iri.substring(ns.length) match {
@@ -413,28 +422,24 @@ private final class ShaclConversion(
           .getOrElse(Case.baseToPascal(Case.base(slot)).concat("Enum"))
         // Name it like a class, with an IRI of its own, so its name clashes with no other.
         var n = 1
-        var iri = ns.concat(wanted)
+        var iri = FullIri(ns.concat(wanted))
         while (naming.names.contains(iri)) {
           n += 1
-          iri = s"$ns${wanted}_$n"
+          iri = FullIri(s"$ns${wanted}_$n")
         }
         naming.name(Seq(iri), NameGroup.Class, NameStyle.Keep)
         val name = naming.names(iri)
-        val texts = mutable.HashSet.empty[String]
+        val texts = UniqueNames()
         val pvs = values.map { v =>
           val own = synthetic(v).filter(_._1 == name).map(_._2)
-          var text =
-            own.getOrElse(OwlImportNames.styled(OwlImportNames.localName(v), NameStyle.Keep))
-          if (text.isEmpty) text = "value"
-          var k = 1
-          val base = text
-          while (!texts.add(text)) {
-            k += 1
-            text = s"${base}_$k"
-          }
+          val local = OwlImportNames.localName(v)
+          val wanted = own.fold(OwlImportNames.styled(local, NameStyle.Keep))(ElementName.apply)
+          val text = texts(wanted)
+          val alias =
+            Option.when(own.isEmpty && text == wanted && local.isEncoded)(local.verbatim)
           // A value whose IRI LinkML derives from its text keeps no `meaning`
           val meaning = if (own.contains(text)) None else Some(naming.uri(v))
-          text -> PermissibleValue(text = text, meaning = meaning)
+          text -> PermissibleValue(text = text, alias = alias, meaning = meaning)
         }
         EnumDefinition(name = name, permissibleValues = VectorMap.from(pvs))
       },
@@ -479,16 +484,16 @@ private final class ShaclConversion(
     val in = takeIf(node, Shacl.in, read) { n =>
       graph.list(n, null).exists { vs =>
         vs.forall(_.isInstanceOf[Iri]) || vs.forall {
-          case l: Literal => holdsStrings(l.datatype.value)
+          case l: Literal => holdsStrings(l.datatype.full)
           case _ => false
         } || (vs match {
-          case Seq(Literal(v, d)) => integerTypes(d.value) && v.strip.toIntOption.isDefined
+          case Seq(Literal(v, d)) => integerTypes(d.full) && v.strip.toIntOption.isDefined
           case _ => false
         })
       }
     }
     val inValues = if (in eq null) Nil else listOf(in, read).get
-    val inIris = inValues.collect { case Iri(v) => v }
+    val inIris = inValues.collect { case IriNode(v) => v }
     val inLiterals = inValues.collect { case l: Literal => l }
     def kind(expected: Iri): Unit = takeTriple(node, Shacl.nodeKind, expected, read)
     // A class reference in LinkML is an IRI, or a blank node if inlined
@@ -500,13 +505,13 @@ private final class ShaclConversion(
       if (datatype ne null) {
         kind(Shacl.Literal)
         val bounds = (objects(node, Shacl.minInclusive) ++ objects(node, Shacl.maxInclusive))
-          .collectFirst { case l: Literal => l.datatype.value }
-        typeRange(datatype.asInstanceOf[Iri].value, bounds)
+          .collectFirst { case l: Literal => l.datatype.full }
+        typeRange(datatype.asInstanceOf[Iri].full, bounds)
       } else if (langOr ne null) {
         kind(Shacl.Literal)
         "langstring"
       } else if (cls ne null) {
-        val c = cls.asInstanceOf[Iri].value
+        val c = cls.asInstanceOf[Iri].full
         if (isDatatype(c)) typeRange(c)
         else {
           referenceKind()
@@ -521,7 +526,7 @@ private final class ShaclConversion(
         kind(Shacl.IRI)
         "uriorcurie"
       } else if (inLiterals.nonEmpty && inLiterals.map(_.datatype).distinct.sizeIs == 1)
-        typeRange(inLiterals.head.datatype.value)
+        typeRange(inLiterals.head.datatype.full)
       else null
     if (range ne null) e = e.copy(range = Some(Reference(range)))
     // Values of a type: `equals_string_in`, or `equals_string` for one
@@ -529,7 +534,7 @@ private final class ShaclConversion(
       if (inLiterals.nonEmpty && inIris.isEmpty) inLiterals.map(_.value)
       else if (nodeKind == Shacl.IRI && inIris.nonEmpty) inIris
       else Nil
-    if (inLiterals.sizeIs == 1 && integerTypes(inLiterals.head.datatype.value))
+    if (inLiterals.sizeIs == 1 && integerTypes(inLiterals.head.datatype.full))
       e = e.copy(equalsNumber = inLiterals.head.value.strip.toIntOption)
     else if (allowed.sizeIs == 1) e = e.copy(equalsString = Some(allowed.head))
     else if (allowed.nonEmpty) e = e.copy(equalsStringIn = allowed)
@@ -581,15 +586,15 @@ private final class ShaclConversion(
     if (plainScalar.matches(l.value.strip)) LinkmlAny(l.value.strip) else LinkmlAny.text(l.value)
 
   /** Property shapes read as slots, with their path. None if the shape could not be read. */
-  private val propertyShapes = mutable.HashMap.empty[Resource, Option[(String, SlotDefinition)]]
+  private val propertyShapes = mutable.HashMap.empty[Resource, Option[(FullIri, SlotDefinition)]]
 
-  private def propertyShape(ps: Resource): Option[(String, SlotDefinition)] =
+  private def propertyShape(ps: Resource): Option[(FullIri, SlotDefinition)] =
     propertyShapes.getOrElseUpdate(ps, readPropertyShape(ps))
 
-  private def readPropertyShape(ps: Resource): Option[(String, SlotDefinition)] = {
+  private def readPropertyShape(ps: Resource): Option[(FullIri, SlotDefinition)] = {
     val read = BitSet()
     takeOne(ps, Shacl.path, read) match {
-      case Iri(path) =>
+      case IriNode(path) =>
         takeTriple(ps, Rdf.`type`, Shacl.PropertyShape, read)
         val name = slotName(path)
         // A shape that only warns says what a slot should have. LinkML can say that a slot is
@@ -634,7 +639,7 @@ private final class ShaclConversion(
         if (order ne null) slot = slot.copy(rank = intOf(order))
         val group = takeIf(ps, Shacl.group, read)(_.isInstanceOf[Iri])
         if (group ne null) {
-          val g = group.asInstanceOf[Iri].value
+          val g = group.asInstanceOf[Iri].full
           readGroup(g)
           slot = slot.copy(slotGroup = Some(Reference(slotName(g))))
         }
@@ -680,7 +685,7 @@ private final class ShaclConversion(
   /** Property groups, as grouping slots, by name. */
   private val groups = mutable.LinkedHashMap.empty[String, SlotDefinition]
 
-  private def readGroup(iri: String): Unit = {
+  private def readGroup(iri: FullIri): Unit = {
     val name = slotName(iri)
     if (!groups.contains(name)) {
       val read = BitSet()
@@ -692,6 +697,7 @@ private final class ShaclConversion(
       commit(read)
       groups(name) = SlotDefinition(
         name = name,
+        alias = naming.alias(iri, NameGroup.Slot),
         slotUri = naming.explicitIri(iri, NameGroup.Slot),
         isGroupingSlot = true,
         title = label.filterNot(_ == PlainText(name)),
@@ -707,21 +713,21 @@ private final class ShaclConversion(
   private var anyShape: ClassFacts = null
 
   /** What the shapes of one class say. */
-  private final class ClassFacts(val iri: String) {
+  private final class ClassFacts(val iri: FullIri) {
     val slots = mutable.LinkedHashMap.empty[String, SlotDefinition]
 
     /** The property shape of each slot. */
     val shapes = mutable.HashMap.empty[String, Resource]
 
     /** IRIs of the property shapes, to find parents by. */
-    val shapeIris = mutable.ArrayBuffer.empty[String]
+    val shapeIris = mutable.ArrayBuffer.empty[FullIri]
     var closed = false
     var title: Option[LocalizedText] = None
     var description: Option[LocalizedText] = None
   }
 
-  private val classFacts: mutable.LinkedHashMap[String, ClassFacts] = {
-    val out = mutable.LinkedHashMap.empty[String, ClassFacts]
+  private val classFacts: mutable.LinkedHashMap[FullIri, ClassFacts] = {
+    val out = mutable.LinkedHashMap.empty[FullIri, ClassFacts]
     nodeShapes.foreach { (shape, iri) =>
       // The generator writes a shape for `linkml:Any` if the schema has it. Other shapes of a class
       // that holds any value are left unread.
@@ -774,7 +780,7 @@ private final class ShaclConversion(
           propertyShape(ps).foreach { (path, slot) =>
             read.set(i)
             ps match {
-              case Iri(v) => facts.shapeIris.addOne(v)
+              case IriNode(v) => facts.shapeIris.addOne(v)
               case _ =>
             }
             val name = slotName(path)
@@ -831,7 +837,7 @@ private final class ShaclConversion(
     * `ShaclGenerator.processSingleText`.
     */
   private def readInstanceChecks(shape: Resource, facts: ClassFacts): Unit = {
-    def add(path: String, change: SlotDefinition => SlotDefinition): Unit = {
+    def add(path: FullIri, change: SlotDefinition => SlotDefinition): Unit = {
       val name = slotName(path)
       val slot = facts.slots.getOrElse(name, SlotDefinition(name = name, multivalued = true))
       facts.slots(name) = change(slot)
@@ -878,23 +884,24 @@ private final class ShaclConversion(
   private def instanceMember(
       member: Node,
       read: BitSet,
-  ): Option[(String, AnonymousSlotExpression)] =
+  ): Option[(FullIri, AnonymousSlotExpression)] =
     member match {
       case m: AnyBlankNode =>
         var e = AnonymousSlotExpression()
-        val paths = mutable.LinkedHashSet.empty[String]
+        // None for a property that is not a single IRI
+        val paths = mutable.LinkedHashSet.empty[Option[FullIri]]
         take(m, Shacl.property, read).foreach {
           case ps: AnyBlankNode =>
             takeOne(ps, Shacl.path, read) match {
-              case Iri(path) =>
-                paths.addOne(path)
+              case IriNode(path) =>
+                paths.addOne(Some(path))
                 val values = readValues(ps, slotName(path), read)
                 val min = intOf(takeIf(ps, Shacl.minCount, read)(intOf(_).isDefined))
                 val max = intOf(takeIf(ps, Shacl.maxCount, read)(intOf(_).isDefined))
                 e = values.copy(minimumCardinality = min, maximumCardinality = max)
-              case _ => paths.addOne("")
+              case _ => paths.addOne(None)
             }
-          case _ => paths.addOne("")
+          case _ => paths.addOne(None)
         }
         def nested(component: Iri): Seq[AnonymousSlotExpression] = deeper {
           val list = takeIf(m, component, read)(n => graph.list(n, null).isDefined)
@@ -902,10 +909,10 @@ private final class ShaclConversion(
           else
             listOf(list, read).get.map(instanceMember(_, read)).map {
               case Some((path, x)) =>
-                paths.addOne(path)
+                paths.addOne(Some(path))
                 x
               case None =>
-                paths.addOne("")
+                paths.addOne(None)
                 AnonymousSlotExpression()
             }
         }
@@ -915,14 +922,14 @@ private final class ShaclConversion(
           allOf = e.allOf ++ nested(Shacl.and),
           noneOf = e.noneOf ++ deeper(take(m, Shacl.not, read).map(instanceMember(_, read))).map {
             case Some((path, x)) =>
-              paths.addOne(path)
+              paths.addOne(Some(path))
               x
             case None =>
-              paths.addOne("")
+              paths.addOne(None)
               AnonymousSlotExpression()
           },
         )
-        if (paths.sizeIs == 1 && paths.head.nonEmpty) Some(paths.head -> e) else None
+        if (paths.sizeIs == 1) paths.head.map(_ -> e) else None
       case _ => None
     }
 
@@ -932,7 +939,7 @@ private final class ShaclConversion(
     *   [ sh:property [ sh:path <slot>; sh:datatype rdf:langString; sh:uniqueLang true ] ] )
     * }}}
     */
-  private def singleText(list: Node, read: BitSet): Option[String] = {
+  private def singleText(list: Node, read: BitSet): Option[FullIri] = {
     def property(member: Node): Option[(AnyBlankNode, Map[Iri, Node])] = member match {
       case m: AnyBlankNode if graph.about(m).length == 1 =>
         objects(m, Shacl.property) match {
@@ -951,7 +958,7 @@ private final class ShaclConversion(
         for {
           (p, pf) <- property(plain)
           (t, tf) <- property(tagged)
-          path <- pf.get(Shacl.path).collect { case Iri(v) => v }
+          path <- pf.get(Shacl.path).collect { case IriNode(v) => v }
           if pf == Map(
             Shacl.path -> Iri(path),
             Shacl.maxCount -> Literal.one,
@@ -978,10 +985,10 @@ private final class ShaclConversion(
   /** The class that the generator named a property shape after: the longest class IRI that the
     * shape IRI starts with, followed by `-`.
     */
-  private def ownerOf(shapeIri: String): Option[String] = {
+  private def ownerOf(shapeIri: FullIri): Option[FullIri] = {
     var i = shapeIri.lastIndexOf('-')
     while (i > 0) {
-      val candidate = shapeIri.substring(0, i)
+      val candidate = FullIri(shapeIri.substring(0, i))
       if (classFacts.contains(candidate)) return Some(candidate)
       i = shapeIri.lastIndexOf('-', i - 1)
     }
@@ -996,21 +1003,21 @@ private final class ShaclConversion(
   /** Parents by class IRI: those of `rdfs:subClassOf`, or else the classes whose property shapes
     * the class uses, without the parents of other parents.
     */
-  private val parents: Map[String, Seq[String]] = {
+  private val parents: Map[FullIri, Seq[FullIri]] = {
     val direct = classFacts.values.map { f =>
       val read = BitSet()
-      val stated = mutable.ArrayBuffer.empty[String]
+      val stated = mutable.ArrayBuffer.empty[FullIri]
       // Restrictions and other class expressions are left unread. A parent that holds any value
       // says nothing. A parent with a property that the closed shape of the class rejects is left
       // unread too, as the class would inherit the property.
       unread(Iri(f.iri), Rdfs.subClassOf, read).foreach { i =>
         triples(i).obj match {
-          case Iri(p)
+          case IriNode(p)
               if classFacts.contains(p) && p != f.iri &&
                 (!f.closed || classFacts(p).slots.keysIterator.forall(f.slots.contains)) =>
             read.set(i)
             stated.addOne(p)
-          case Iri(p) if anyValue(p) => read.set(i)
+          case IriNode(p) if anyValue(p) => read.set(i)
           case _ =>
         }
       }
@@ -1022,25 +1029,25 @@ private final class ShaclConversion(
           f.shapeIris.flatMap(ownerOf).filter(o => o != f.iri && classFacts(o).shapeIris.nonEmpty)
       f.iri -> (ps.distinct.toSeq, stated.nonEmpty)
     }.toMap
-    def ancestors(c: String, seen: Set[String]): Set[String] =
+    def ancestors(c: FullIri, seen: Set[FullIri]): Set[FullIri] =
       direct.get(c).fold(Nil)(_._1).filterNot(seen).flatMap(p => ancestors(p, seen + p) + p).toSet
     direct.map { case (c, (ps, stated)) =>
       // Parents in a cycle with the class are dropped. Without `rdfs:subClassOf`, so is a parent
       // that is an ancestor of another parent, as the class shares its property shapes with both.
-      val above = if (stated) Set.empty[String] else ps.flatMap(p => ancestors(p, Set(p, c))).toSet
+      val above = if (stated) Set.empty[FullIri] else ps.flatMap(p => ancestors(p, Set(p, c))).toSet
       c -> ps.filterNot(p => above(p) || ancestors(p, Set(p)).contains(c))
     }
   }
 
-  private val hasChildren: Set[String] = parents.valuesIterator.flatten.toSet
+  private val hasChildren: Set[FullIri] = parents.valuesIterator.flatten.toSet
 
   /** The nearest ancestor that has the slot. */
-  private def holder(c: String, name: String): Option[ClassFacts] =
+  private def holder(c: FullIri, name: String): Option[ClassFacts] =
     holders.getOrElseUpdate((c, name), findHolder(c, name, Set.empty))
 
-  private val holders = mutable.HashMap.empty[(String, String), Option[ClassFacts]]
+  private val holders = mutable.HashMap.empty[(FullIri, String), Option[ClassFacts]]
 
-  private def findHolder(c: String, name: String, seen: Set[String]): Option[ClassFacts] =
+  private def findHolder(c: FullIri, name: String, seen: Set[FullIri]): Option[ClassFacts] =
     parents(c).iterator.filterNot(seen).map { p =>
       val f = classFacts(p)
       if (f.slots.contains(name)) Some(f) else findHolder(p, name, seen + c)
@@ -1060,10 +1067,10 @@ private final class ShaclConversion(
   /** Reads the annotations of the classes, the properties and the ontology into the metaslots that
     * the OWL importer fills from them, such as `rdfs:label` into `title`.
     */
-  private lazy val metadataProperties: Set[String] = {
+  private lazy val metadataProperties: Set[FullIri] = {
     val config = OwlImportConfig()
     (config.metadataSources() ++ config.metadataSources(ontology = true))
-      .flatMap(_._2).map(naming.expand).toSet
+      .flatMap(_._2).map(naming.expandOrNull).toSet
   }
 
   /** The unread triples about the subject with a property of a metaslot, which are now read. */
@@ -1071,9 +1078,9 @@ private final class ShaclConversion(
     val out = Vector.newBuilder[OwlAnnotation]
     graph.about(subject).foreach { i =>
       val t = triples(i)
-      if (!graph.isUsed(i) && !read.get(i) && metadataProperties(t.pred.value)) {
+      if (!graph.isUsed(i) && !read.get(i) && metadataProperties(t.pred.full)) {
         read.set(i)
-        out.addOne(OwlAnnotation(t.pred.value, t.obj))
+        out.addOne(OwlAnnotation(t.pred.full, t.obj))
       }
     }
     out.result()
@@ -1092,7 +1099,7 @@ private final class ShaclConversion(
   }
 
   /** The annotations of a class or property, read as metaslots. */
-  private def documentation(iri: String): OwlAnnotationReader.Documentation =
+  private def documentation(iri: FullIri): OwlAnnotationReader.Documentation =
     if (annotatedTerms(iri)) reader.documentation(iri) else noDocumentation
 
   private val noDocumentation: OwlAnnotationReader.Documentation =
@@ -1127,10 +1134,10 @@ private final class ShaclConversion(
       derives(t.value, parent),
     )
 
-  private lazy val classIriByName: Map[String, String] =
+  private lazy val classIriByName: Map[String, FullIri] =
     classFacts.keysIterator.map(iri => className(iri) -> iri).toMap
 
-  private def ancestorsOf(c: String, seen: Set[String] = Set.empty): Set[String] =
+  private def ancestorsOf(c: FullIri, seen: Set[FullIri] = Set.empty): Set[FullIri] =
     parents(c).filterNot(seen).flatMap(p => ancestorsOf(p, seen + c) + p).toSet
 
   private val fittedSlots = mutable.HashMap.empty[(String, String), SlotDefinition]
@@ -1186,11 +1193,11 @@ private final class ShaclConversion(
         // A property of another slot becomes its parent
         val parent = unread(Iri(path), Rdfs.subPropertyOf, read).collectFirst {
           case i if (triples(i).obj match {
-                case Iri(q) => q != path && pathSet(q) && bases.contains(slotName(q))
+                case IriNode(q) => q != path && pathSet(q) && bases.contains(slotName(q))
                 case _ => false
               }) =>
             read.set(i)
-            slotName(triples(i).obj.asInstanceOf[Iri].value)
+            slotName(triples(i).obj.asInstanceOf[Iri].full)
         }
         commit(read)
         val doc = documentation(path)
@@ -1201,6 +1208,7 @@ private final class ShaclConversion(
             title = base.title.orElse(documented.title),
             description = base.description.orElse(documented.description),
             annotations = doc.annotations,
+            alias = naming.alias(path, NameGroup.Slot),
             slotUri = naming.explicitIri(path, NameGroup.Slot),
             isGroupingSlot = groups.contains(name),
             isA = parent.map(Reference(_)),
@@ -1230,6 +1238,7 @@ private final class ShaclConversion(
       val undocumented =
         ClassDefinition(
           name = name,
+          alias = naming.alias(iri, NameGroup.Class),
           classUri = naming.explicitIri(iri, NameGroup.Class),
           isA = ps.headOption.map(Reference(_)),
           mixins = ps.drop(1).map(Reference(_)),
@@ -1309,10 +1318,10 @@ private final class ShaclConversion(
     * the triple that refers to the list is reported.
     */
   private def reportUnread(): Unit = {
-    val counts = mutable.LinkedHashMap.empty[String, Int]
+    val counts = mutable.LinkedHashMap.empty[FullIri, Int]
     graph.unused.foreach { t =>
       if (t.pred != Rdf.first && t.pred != Rdf.rest)
-        counts.update(t.pred.value, counts.getOrElse(t.pred.value, 0) + 1)
+        counts.update(t.pred.full, counts.getOrElse(t.pred.full, 0) + 1)
     }
     counts.toSeq.sortBy(_._1).foreach { (p, n) =>
       val predicate = naming.curie(p, record = false)
@@ -1322,7 +1331,7 @@ private final class ShaclConversion(
   }
 
   private def show(r: Resource): String = r match {
-    case Iri(v) => naming.curie(v, record = false)
+    case IriNode(v) => naming.curie(v, record = false)
     case b: AnyBlankNode => s"_:${b.id}"
   }
 }
@@ -1338,19 +1347,19 @@ private object ShaclConversion {
 
   private val anyClass = OwlImportNames.anyClass
 
-  private val anyClassIri = linkmlNs.concat(anyClass)
+  private val anyClassIri = FullIri(linkmlNs.concat(anyClass))
 
   /** Classes that hold any value, also `linkml:Any`. */
-  private val anyValue: Set[String] = ShaclGenerator.anyValue.map(_.value) + anyClassIri
+  private val anyValue: Set[FullIri] = ShaclGenerator.anyValue.map(_.full) + anyClassIri
 
   /** `<Enum>.<VALUE>`, the local part of the IRI of a value without a `meaning`. */
   private val syntheticValue = "([A-Za-z_][A-Za-z0-9_]*)\\.([A-Za-z0-9_]+)".r
 
-  private val integerTypes: Set[String] =
-    derivedTypes.collect { case (t, "integer") => t }.toSet + XmlSchema.integer.value
+  private val integerTypes: Set[FullIri] =
+    derivedTypes.collect { case (t, "integer") => t }.toSet + XmlSchema.integer.full
 
   /** Whether a literal of the datatype is a string in LinkML, for `equals_string_in`. */
-  private def holdsStrings(datatype: String): Boolean =
+  private def holdsStrings(datatype: FullIri): Boolean =
     builtInTypes.get(datatype).orElse(derivedTypes.get(datatype)).forall(_ == "string")
 
   /** Text that YAML reads as it is, without quotes. */

@@ -298,7 +298,7 @@ Additionally, the following issues are fixed in ohi LinkML:
 - A type designator with a URI range picks a class by the URI or CURIE of its `class_uri`, as the
   LinkML specification says, and not also by a URI made from the class name.
 - The type aliases have the types of the fields: `integer` is `i64`, not `String`.
-- A slot with an `alias` is written under its alias, as in other LinkML tools.
+- A slot or permissible value with an `alias` is written under its alias, as in other LinkML tools.
 - An enum has its serde names without `--serde` too, and its variants have valid and unique
   names. An enum without permissible values is a `String`.
 - An enum of the ranges of a slot reads plain values, rather than `{"i64": 3}`, has one variant

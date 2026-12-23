@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.docs
 
+import eu.neverblink.linkml.generator.jsonschema.JsonRenamer
 import eu.neverblink.linkml.generator.options.{
   DocsGeneratorOptions,
   DocsLinkStyle,
@@ -28,7 +29,7 @@ import eu.neverblink.linkml.metamodel.{
 import eu.neverblink.linkml.rdf.io.{CharSink, StringSink}
 import eu.neverblink.linkml.runtime.FastUtils.*
 import eu.neverblink.linkml.runtime.LocalizedText.*
-import eu.neverblink.linkml.runtime.{MetadataLanguage, PrefixMap, UriOrCurie}
+import eu.neverblink.linkml.runtime.{FullIri, MetadataLanguage, PrefixMap, UriOrCurie}
 import eu.neverblink.linkml.schemaview.*
 
 import scala.collection.mutable
@@ -433,12 +434,12 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
       }
       cls.isA.foreachFast { parent =>
         md.startItem("Parent")
-        classLinkByName(md, parent.value, from)
+        classLinkByName(md, ClassName.of(parent), from)
         md.endItem()
       }
       if (cls.mixins.nonEmpty) {
         md.startItem("Mixins")
-        joined(md, cls.mixins)(m => classLinkByName(md, m.value, from))
+        joined(md, cls.mixins)(m => classLinkByName(md, ClassName.of(m), from))
         md.endItem()
       }
       val children = site.childrenOf(cv)
@@ -550,7 +551,8 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
           md.text(name)
           md.nextCell()
           joined(md, key.uniqueKeySlots) { slot =>
-            val page = if (site.isTopLevelSlot(cv, slot.value)) site.slotPage(slot.value) else None
+            val page =
+              if (site.isTopLevelSlot(cv, SlotName.of(slot))) site.slotPage(slot.value) else None
             page.foldFast(md.text(slot.value))(p => pageLink(md, slot.value, from, p))
           }
           md.nextCell()
@@ -574,12 +576,12 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
         children: Seq[ClassView],
         from: Option[Page],
     ): Unit = {
-      val ancestors = mutable.ListBuffer.empty[String]
+      val ancestors = mutable.ListBuffer.empty[ClassName]
       val seen = mutable.HashSet(cv.name)
-      var parent = cv.cls.isA.mapFast(_.value)
+      var parent = cv.cls.isA.mapFast(r => ClassName(r.value))
       while (parent.isDefined && seen.add(parent.get)) {
         ancestors.prepend(parent.get)
-        parent = sv.classes.get(parent.get).flatMapFast(_.cls.isA.mapFast(_.value))
+        parent = sv.classes.get(parent.get).flatMapFast(_.cls.isA.mapFast(r => ClassName(r.value)))
       }
       if (ancestors.nonEmpty || children.nonEmpty) {
         md.heading(2, "Inheritance")
@@ -616,12 +618,12 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
       slotItems(md, slot)
       slot.isA.foreachFast { parent =>
         md.startItem("Parent")
-        slotLinkByName(md, parent.value, from)
+        slotLinkByName(md, SlotName.of(parent), from)
         md.endItem()
       }
       if (slot.mixins.nonEmpty) {
         md.startItem("Mixins")
-        joined(md, slot.mixins)(m => slotLinkByName(md, m.value, from))
+        joined(md, slot.mixins)(m => slotLinkByName(md, SlotName.of(m), from))
         md.endItem()
       }
       metadataItems(md, s, from)
@@ -796,7 +798,7 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
         md.heading(2, "Values from")
         if (e.inherits.nonEmpty) {
           md.startItem("Inherits")
-          joined(md, e.inherits)(i => enumLinkByName(md, i.value, from))
+          joined(md, e.inherits)(i => enumLinkByName(md, EnumName.of(i), from))
           md.endItem()
         }
         e.include.foreach { x =>
@@ -837,7 +839,7 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
       if (x.permissibleValues.nonEmpty)
         part("values ")(joined(md, x.permissibleValues.keys)(md.code))
       if (x.inherits.nonEmpty)
-        part("values of ")(joined(md, x.inherits)(i => enumLinkByName(md, i.value, from)))
+        part("values of ")(joined(md, x.inherits)(i => enumLinkByName(md, EnumName.of(i), from)))
       if (x.concepts.nonEmpty)
         part("concepts ")(joined(md, x.concepts)(c => uri(md, c, prefixes)))
       x.codeSet.foreachFast(c => part("code set ")(uri(md, c, prefixes)))
@@ -869,12 +871,12 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
       uriItem(md, tv)
       t.typeof.foreachFast { parent =>
         md.startItem("Parent")
-        typeLinkByName(md, parent.value, from)
+        typeLinkByName(md, TypeName.of(parent), from)
         md.endItem()
       }
       if (t.unionOf.nonEmpty) {
         md.startItem("Union of")
-        joined(md, t.unionOf)(m => typeLinkByName(md, m.value, from))
+        joined(md, t.unionOf)(m => typeLinkByName(md, TypeName.of(m), from))
         md.endItem()
       }
       t.base.foreachFast(b => codeItem(md, "Base", b))
@@ -903,7 +905,7 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
       md.endItem()
       if (fv.function.errors.nonEmpty) {
         md.startItem("Errors")
-        joined(md, fv.function.errors)(e => classLinkByName(md, e.value, from))
+        joined(md, fv.function.errors)(e => classLinkByName(md, ClassName.of(e), from))
         md.endItem()
       }
       metadataItems(md, fv, from)
@@ -1075,9 +1077,11 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
         codeTargets.map { t =>
           // Python fields are named after the slot's name in data, made a valid identifier.
           if (t.renamer eq PydanticRenamer)
-            (t.language, PydanticRenamer.attribute(s.aliasedName, isPythonName))
-          else if (t.renamer eq JavaRenamer) (t.language, JavaRenamer.field(s.aliasedName))
-          else if (t.renamer eq KotlinRenamer) (t.language, KotlinRenamer.property(s.aliasedName))
+            (t.language, PydanticRenamer.attribute(JsonRenamer.slotName(s), isPythonName))
+          else if (t.renamer eq JavaRenamer)
+            (t.language, JavaRenamer.field(JsonRenamer.slotName(s)))
+          else if (t.renamer eq KotlinRenamer)
+            (t.language, KotlinRenamer.property(JsonRenamer.slotName(s)))
           else (t.language, t.renamer.slotName(s))
         }
       case fv: FunctionView => codeTargets.map(t => (t.language, t.renamer.functionName(fv)))
@@ -1113,12 +1117,13 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
         md.startItem("See also")
         joined(md, m.seeAlso) { u =>
           // The URI of a documented element links to its page
-          site.pageAtUri(u.original).foldFast(linkedUri(md, u, summon[PrefixMap])) { page =>
-            md.append('[')
-            uri(md, u, summon[PrefixMap])
-            md.append("](")
-            site.appendHref(md, from, page)
-            md.append(')')
+          site.pageAtUri(UriOrCurie.asUri(u).iri).foldFast(linkedUri(md, u, summon[PrefixMap])) {
+            page =>
+              md.append('[')
+              uri(md, u, summon[PrefixMap])
+              md.append("](")
+              site.appendHref(md, from, page)
+              md.append(')')
           }
         }
         md.endItem()
@@ -1126,7 +1131,7 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
       if (m.inSubset.nonEmpty) {
         md.startItem("Subsets")
         joined(md, m.inSubset) { r =>
-          sv.subsets.get(r.value).flatMap(site.pageOf)
+          sv.subsets.get(SubsetName.of(r)).flatMap(site.pageOf)
             .foldFast(md.text(r.value))(p => pageLink(md, r.value, from, p))
         }
         md.endItem()
@@ -1228,10 +1233,11 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
         LinkTarget.replaceAllIn(
           text,
           m =>
-            site.pageAtUri(m.group(1)).foldFast(Regex.quoteReplacement(m.matched)) { page =>
-              val href = new StringSink
-              site.appendHref(href, from, page)
-              Regex.quoteReplacement(s"](${href.result})")
+            site.pageAtUri(FullIri(m.group(1))).foldFast(Regex.quoteReplacement(m.matched)) {
+              page =>
+                val href = new StringSink
+                site.appendHref(href, from, page)
+                Regex.quoteReplacement(s"](${href.result})")
             },
         )
 
@@ -1258,7 +1264,7 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
     /** The range of a top-level slot, which might not resolve until a class uses the slot. */
     private def slotRange(md: Markdown, s: SlotView, from: Option[Page]): Unit =
       if (hasExpressionRanges(s.slot)) expressionRanges(md, s.slot, from)
-      else linkByAnyName(md, s.derivedRange.value, from)
+      else linkByAnyName(md, ElementName.of(s.derivedRange), from)
 
     private def hasExpressionRanges(slot: SlotDefinition): Boolean =
       hasRanges(slot.anyOf) || hasRanges(slot.exactlyOneOf) || hasRanges(slot.allOf)
@@ -1277,7 +1283,7 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
           exprs.foreach { expr =>
             expr.range.foreachFast { r =>
               if (!firstRange) md.append(separator)
-              linkByAnyName(md, r.value, from)
+              linkByAnyName(md, ElementName.of(r), from)
               firstRange = false
             }
           }
@@ -1483,19 +1489,19 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
       md.append(')')
     }
 
-    private def classLinkByName(md: Markdown, name: String, from: Option[Page]): Unit =
+    private def classLinkByName(md: Markdown, name: ClassName, from: Option[Page]): Unit =
       sv.classes.get(name).foldFast(md.code(name))(cv => link(md, cv, from))
 
-    private def slotLinkByName(md: Markdown, name: String, from: Option[Page]): Unit =
+    private def slotLinkByName(md: Markdown, name: SlotName, from: Option[Page]): Unit =
       sv.slotDefinitions.get(name).foldFast(md.code(name))(s => link(md, s, from))
 
-    private def enumLinkByName(md: Markdown, name: String, from: Option[Page]): Unit =
+    private def enumLinkByName(md: Markdown, name: EnumName, from: Option[Page]): Unit =
       sv.enums.get(name).foldFast(md.code(name))(ev => link(md, ev, from))
 
-    private def typeLinkByName(md: Markdown, name: String, from: Option[Page]): Unit =
+    private def typeLinkByName(md: Markdown, name: TypeName, from: Option[Page]): Unit =
       sv.types.get(name).foldFast(md.code(name))(tv => link(md, tv, from))
 
-    private def linkByAnyName(md: Markdown, name: String, from: Option[Page]): Unit =
+    private def linkByAnyName(md: Markdown, name: ElementName, from: Option[Page]): Unit =
       sv.elements.get(name).foldFast(md.code(name)) {
         case cv: ClassView if cv.isAny => md.append("Any")
         case el => link(md, el, from)

@@ -5,6 +5,8 @@ import eu.neverblink.linkml.generator.CharDocumentGenerator
 import eu.neverblink.linkml.generator.jsonschema.JsonRenamer
 import eu.neverblink.linkml.generator.options.{KotlinDateType, KotlinGeneratorOptions}
 import eu.neverblink.linkml.generator.util.{
+  DataName,
+  TargetName,
   DocLines,
   GeneratedHeader,
   Literals,
@@ -172,11 +174,11 @@ final class KotlinGenerator(using sv: SchemaView)
   /** A slot's property name: its JSON key if all classes give it the same one, otherwise its name
     * in the schema, so that an override keeps the parent's name after an `alias`.
     */
-  private def propertyName(slot: String, ctx: Context): String =
-    KotlinRenamer.property(ctx.keysBySlot(slot).toSeq match {
-      case Seq(key) => key
-      case _ => slot
-    })
+  private def propertyName(slot: SlotName, ctx: Context): TargetName =
+    ctx.keysBySlot(slot).toSeq match {
+      case Seq(key) => KotlinRenamer.property(key)
+      case _ => KotlinRenamer.member(Case.base(slot))
+    }
 
   private def properties(cls: ClassView, ctx: Context): Seq[Property] =
     ctx.properties.getOrElseUpdate(cls.name, makeProperties(cls, ctx))
@@ -224,9 +226,9 @@ final class KotlinGenerator(using sv: SchemaView)
           .flatMap(_ => owner.typeDesignatorValues.lastOption)
           .map(value => (value, owner.typeDesignatorValues))
     Property(
-      slot.name,
+      attribute.slotView.name,
       key,
-      propertyName(slot.name, ctx),
+      propertyName(attribute.slotView.name, ctx),
       tpe,
       !required,
       dict,
@@ -245,7 +247,7 @@ final class KotlinGenerator(using sv: SchemaView)
       Option.when(tpe.startsWith(prefix) && tpe.endsWith(">"))(
         tpe.substring(prefix.length, tpe.length - 1),
       )
-    child == parent || ctx.classByName.get(child).exists(
+    child == parent || ctx.classByName.get(TargetName(child)).exists(
       _.ancestorsWithSelf.exists(a =>
         ctx.generated(a.name) && isInterface(a, ctx) && className(a) == parent,
       ),
@@ -585,7 +587,7 @@ final class KotlinGenerator(using sv: SchemaView)
     ev._enum.permissibleValues.values.foreach { pv =>
       val value = permissibleValueName(ev, pv)
       var constant = KotlinRenamer.constant(value)
-      while !seen.add(constant) do constant += "_"
+      while !seen.add(constant) do constant = TargetName(constant + "_")
       out.kdoc(DocLines(pv), 1)
       out.line(1, s"@SerialName(${kotlinString(value)})")
       out.line(1, s"$constant(${kotlinString(value)}),")
@@ -666,9 +668,9 @@ object KotlinGenerator {
     *   the checks of `--strict`, on `value`
     */
   private final case class Property(
-      slot: String,
-      key: String,
-      name: String,
+      slot: SlotName,
+      key: DataName,
+      name: TargetName,
       tpe: String,
       nullable: Boolean,
       dict: Option[String],
@@ -682,14 +684,14 @@ object KotlinGenerator {
 
   /** Mutable state of one generator run. */
   private final case class Context(defs: Definitions)(using val options: KotlinGeneratorOptions) {
-    val generated: Set[String] = defs.classes.map(_.name).toSet
-    val classByName: Map[String, ClassView] =
+    val generated: Set[ClassName] = defs.classes.map(_.name).toSet
+    val classByName: Map[TargetName, ClassView] =
       defs.classes.map(c => KotlinRenamer.className(c) -> c).toMap
-    val properties: mutable.HashMap[String, Seq[Property]] = mutable.HashMap.empty
-    val interfaces: mutable.HashMap[String, Boolean] = mutable.HashMap.empty
+    val properties: mutable.HashMap[ClassName, Seq[Property]] = mutable.HashMap.empty
+    val interfaces: mutable.HashMap[ClassName, Boolean] = mutable.HashMap.empty
 
     /** The JSON keys that the classes give each slot, by slot name. */
-    lazy val keysBySlot: Map[String, Set[String]] =
+    lazy val keysBySlot: Map[SlotName, Set[DataName]] =
       defs.classes.flatMap(_.attributeViews.values).groupMap(_.slotView.name)(a =>
         JsonRenamer.slotName(a.slotView),
       ).view.mapValues(_.toSet).toMap

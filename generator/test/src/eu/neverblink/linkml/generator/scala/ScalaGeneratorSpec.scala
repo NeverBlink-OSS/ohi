@@ -1,7 +1,7 @@
 package eu.neverblink.linkml.generator.scala
 
 import eu.neverblink.linkml.generator.options.{ScalaErrorHandling, ScalaGeneratorOptions}
-import eu.neverblink.linkml.schemaview.SchemaIssues
+import eu.neverblink.linkml.schemaview.{FunctionName, SchemaIssues}
 import eu.neverblink.linkml.schemaview.expression.ConstructorExpression
 import eu.neverblink.linkml.schemaview.SchemaView
 import eu.neverblink.linkml.tests.ModelCatalogue
@@ -36,7 +36,7 @@ class ScalaGeneratorSpec extends AnyWordSpec, Matchers {
           val code = files(traitName + ".scala")
           code should include(s"trait $traitName {")
           entry.model.root.functions.keys.foreach { name =>
-            val fv = entry.model.functions(name)
+            val fv = entry.model.functions(FunctionName(name))
             code should include(s"def ${ScalaRenamer.functionName(fv)}")
             fv.errors.foreach { cv =>
               code should include(s"@throws[${ScalaRenamer.exceptionName(cv)}]")

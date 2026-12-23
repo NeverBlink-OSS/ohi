@@ -11,6 +11,7 @@ import eu.neverblink.linkml.generator.owl.ClassExpr.*
 import eu.neverblink.linkml.generator.rdfs.RdfsGenerator
 import eu.neverblink.linkml.generator.shacl.ShaclGenerator
 import eu.neverblink.linkml.rdf.*
+import eu.neverblink.linkml.runtime.FullIri
 import eu.neverblink.linkml.schemaview.SchemaView
 import eu.neverblink.linkml.tests.ModelCatalogue
 import org.scalatest.matchers.should.Matchers
@@ -18,8 +19,8 @@ import org.scalatest.wordspec.AnyWordSpec
 
 class OwlGeneratorSpec extends AnyWordSpec, Matchers, OwlFixtures {
 
-  private val xsd = XmlSchema.prefix
-  private def c(local: String) = Named(ns + local)
+  private inline val xsd = "http://www.w3.org/2001/XMLSchema#"
+  private def c(local: String) = Named(FullIri(ns + local))
 
   /** The `Age` type, which has no `uri` of its own, as a datatype of the schema. */
   private val ageRange = DataRange.Datatype(ns + "Age")
@@ -227,7 +228,7 @@ class OwlGeneratorSpec extends AnyWordSpec, Matchers, OwlFixtures {
         |  owner:
         |    range: Part
         |""").axioms
-      val nonSimple = Seq("partOf", "related", "hasPart").map(ns + _)
+      val nonSimple = Seq("partOf", "related", "hasPart").map(n => FullIri(ns + n))
       nonSimple.foreach { iri =>
         axioms should not contain Characteristic(iri, PropertyCharacteristic.Functional)
       }
@@ -254,8 +255,8 @@ class OwlGeneratorSpec extends AnyWordSpec, Matchers, OwlFixtures {
           DataRange.Restriction(
             xsd + "string",
             Seq(
-              xsd + "minLength" -> Literal("2", XmlSchema.nonNegativeInteger),
-              xsd + "maxLength" -> Literal("5", XmlSchema.nonNegativeInteger),
+              FullIri(xsd + "minLength") -> Literal("2", XmlSchema.nonNegativeInteger),
+              FullIri(xsd + "maxLength") -> Literal("5", XmlSchema.nonNegativeInteger),
             ),
           ),
         ),
@@ -304,7 +305,7 @@ class OwlGeneratorSpec extends AnyWordSpec, Matchers, OwlFixtures {
           ns + "Age",
           DataRange.Restriction(
             xsd + "integer",
-            Seq(xsd + "minInclusive" -> Literal("0", XmlSchema.integer)),
+            Seq(FullIri(xsd + "minInclusive") -> Literal("0", XmlSchema.integer)),
           ),
         ),
       )
@@ -336,7 +337,7 @@ class OwlGeneratorSpec extends AnyWordSpec, Matchers, OwlFixtures {
           ns + "Percentage",
           DataRange.Restriction(
             xsd + "float",
-            Seq(xsd + "maxInclusive" -> Literal("100", XmlSchema.float)),
+            Seq(FullIri(xsd + "maxInclusive") -> Literal("100", XmlSchema.float)),
           ),
         ),
       )
@@ -344,7 +345,7 @@ class OwlGeneratorSpec extends AnyWordSpec, Matchers, OwlFixtures {
 
     "use the title as the label, and write no label without a title" in {
       val axioms = ontologyOf(personinfo).axioms
-      val label = "http://www.w3.org/2000/01/rdf-schema#label"
+      val label: FullIri = "http://www.w3.org/2000/01/rdf-schema#label"
       axioms should contain(AnnotationAssertion(ns + "Person", Annotation.text(label, "A person")))
       axioms.collect {
         case a @ AnnotationAssertion(s, Annotation(`label`, _), _) if s == ns + "Organisation" => a
@@ -377,7 +378,7 @@ class OwlGeneratorSpec extends AnyWordSpec, Matchers, OwlFixtures {
         "book" -> "urn:isbn:0451450523",
       ).foreach { (property, iri) =>
         axioms should contain(
-          AnnotationAssertion(ns + "Person", Annotation(ns + property, Iri(iri))),
+          AnnotationAssertion(ns + "Person", Annotation(FullIri(ns + property), Iri(iri))),
         )
       }
     }
@@ -416,7 +417,7 @@ class OwlGeneratorSpec extends AnyWordSpec, Matchers, OwlFixtures {
           |        equals_string: GENERAL DELIVERY
           |""",
       ).axioms
-      val line1 = ns + "has_address_line1"
+      val line1: FullIri = ns + "has_address_line1"
       axioms should contain(Declaration(EntityKind.DataProperty, line1))
       axioms should contain(
         SubClassOf(
@@ -464,7 +465,7 @@ class OwlGeneratorSpec extends AnyWordSpec, Matchers, OwlFixtures {
 
     "make an enum the class of its permissible values" in {
       val axioms = ontologyOf(personinfo).axioms
-      val alive = ns + "Status.ALIVE"
+      val alive: FullIri = ns + "Status.ALIVE"
       axioms should contain allOf (
         Declaration(EntityKind.NamedIndividual, alive),
         ClassAssertion(c("Status"), alive),
@@ -489,7 +490,9 @@ class OwlGeneratorSpec extends AnyWordSpec, Matchers, OwlFixtures {
           val declared = owl.axioms.collect { case Declaration(kind, iri, _) => iri -> kind }
             .groupMap(_._1)(_._2)
           def is(iri: String, kinds: EntityKind*) =
-            withClue(s"$iri: ")(declared.getOrElse(iri, Nil).intersect(kinds) should not be empty)
+            withClue(s"$iri: ")(
+              declared.getOrElse(FullIri(iri), Nil).intersect(kinds) should not be empty,
+            )
           val properties =
             Seq(EntityKind.ObjectProperty, EntityKind.DataProperty, EntityKind.AnnotationProperty)
           val linkml = "https://w3id.org/linkml/"

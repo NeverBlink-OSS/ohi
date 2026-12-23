@@ -120,6 +120,74 @@ class PermissibleValueName extends SemanticRule("PermissibleValueName") {
   }
 }
 
+/** Flag what gets around the types of names, outside of tests:
+  *
+  *   - `ClassName(name.verbatim)`, and the same for the other kinds of elements. It skips the
+  *     encoding of non-ASCII characters.
+  *   - Casts to a type of name.
+  */
+class TypedNames extends SyntacticRule("TypedNames") {
+
+  private val elementNames = Set(
+    "ElementName",
+    "ClassName",
+    "EnumName",
+    "TypeName",
+    "SlotName",
+    "SubsetName",
+    "FunctionName",
+  )
+
+  private val names = elementNames ++ Set(
+    "BaseName",
+    "AliasedName",
+    "ValueText",
+    "FullIri",
+    "SourceName",
+    "TargetName",
+    "DataName",
+    "ConceptName",
+    "Label",
+    "RelType",
+    "PropertyKey",
+    "OriginalClass",
+  )
+
+  override def fix(implicit doc: SyntacticDocument): Patch =
+    if (Sources.isTest(doc.input)) Patch.empty
+    else
+      doc.tree.collect {
+        case call: Term.Apply =>
+          (call.fun, call.argClause.values) match {
+            case (Term.Name(tpe), List(Term.Select(_, name @ Term.Name("verbatim"))))
+                if elementNames(tpe) =>
+              lint(
+                name,
+                "`verbatim` can have characters that element names can't. Use `encoded` instead. " +
+                  "Where the name must stay as it is, turn the rule off with " +
+                  "`// scalafix:off TypedNames` and say why.",
+              )
+            case _ => Patch.empty
+          }
+        case cast: Term.ApplyType =>
+          (cast.fun, cast.argClause.values) match {
+            case (Term.Select(_, Term.Name("asInstanceOf")), List(tpe)) =>
+              val name = tpe match {
+                case Type.Name(n) => n
+                case Type.Select(_, Type.Name(n)) => n
+                case _ => ""
+              }
+              if (!names(name)) Patch.empty
+              else
+                lint(tpe, s"This cast gets around the checks of `$name`. Convert the value instead.")
+            case _ => Patch.empty
+          }
+      }.asPatch
+
+  private def lint(tree: Tree, message: String): Patch =
+    Patch.lint(Diagnostic(id = "", message = message, position = tree.pos))
+}
+
 /** Forbid public `var`s, and public `val`s of mutable collections, outside of tests. Other code can
   * change them behind the owner's back.
   *

@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.javagen
 
+import eu.neverblink.linkml.generator.util.{DataName, TargetName}
 import java.util.Locale
 import eu.neverblink.linkml.generator.options.{JavaGeneratorOptions, JavaStyle}
 import eu.neverblink.linkml.generator.util.{
@@ -115,7 +116,7 @@ final class JavaGenerator(using sv: SchemaView) extends JavaRenamer {
   }
 
   /** Java field names of a class by JSON key. */
-  private def fieldNames(cls: ClassView, ctx: Context): Map[String, String] =
+  private def fieldNames(cls: ClassView, ctx: Context): Map[DataName, TargetName] =
     ctx.fieldNames.getOrElseUpdate(
       cls.name, {
         val names = cls.sortedAttributeViews.map { a =>
@@ -139,7 +140,7 @@ final class JavaGenerator(using sv: SchemaView) extends JavaRenamer {
     * of its mixins itself.
     */
   private def parentOf(cls: ClassView, ctx: Context): Option[ClassView] =
-    cls.cls.isA.flatMap(r => sv.classes.get(r.value)).filter(p => ctx.generated(p.name))
+    cls.cls.isA.flatMap(r => sv.classes.get(ClassName.of(r))).filter(p => ctx.generated(p.name))
 
   /** Whether the JSON library can pick the class of a value by its type designator. */
   private def isDesignatedUnion(cls: ClassView): Boolean =
@@ -200,7 +201,9 @@ final class JavaGenerator(using sv: SchemaView) extends JavaRenamer {
   /** Whether a value of type [[read]] can be stored in a field of type [[declared]]. */
   private def fits(read: FieldType, declared: FieldType, ctx: Context): Boolean = {
     def subclass(child: String, parent: String) = child == parent ||
-      ctx.classByJavaName.get(child).exists(_.ancestorsWithSelf.exists(a => className(a) == parent))
+      ctx.classByJavaName.get(TargetName(child)).exists(
+        _.ancestorsWithSelf.exists(a => className(a) == parent),
+      )
     def single(tpe: FieldType) = tpe match {
       case FieldType.Native(_) | FieldType.Strict(_, _, false) => true
       case _ => false
@@ -646,14 +649,14 @@ object JavaGenerator {
   private final case class Context(defs: Definitions, writer: StyleWriter)(using
       val options: JavaGeneratorOptions,
   ) {
-    val generated: Set[String] = defs.classes.map(_.name).toSet
-    val classes: mutable.HashMap[String, JavaClass] = mutable.HashMap.empty
-    val classByJavaName: Map[String, ClassView] =
+    val generated: Set[ClassName] = defs.classes.map(_.name).toSet
+    val classes: mutable.HashMap[ClassName, JavaClass] = mutable.HashMap.empty
+    val classByJavaName: Map[TargetName, ClassView] =
       defs.classes.map(c => JavaRenamer.className(c) -> c).toMap
-    val fieldNames: mutable.HashMap[String, Map[String, String]] = mutable.HashMap.empty
+    val fieldNames: mutable.HashMap[ClassName, Map[DataName, TargetName]] = mutable.HashMap.empty
 
     /** The key slot of each class inlined as a dict, by class name. */
-    lazy val dictKeys: Map[String, String] = {
+    lazy val dictKeys: Map[ClassName, SlotName] = {
       val slots = defs.classes.flatMap(_.sortedAttributeViews).collect {
         case ClassInlineAttributeView(_, _, cls, InlineType.dict(f)) => cls.name -> f.key
       }
@@ -670,7 +673,7 @@ object JavaGenerator {
     }
 
     /** The form of each class inlined as a simple dict, by class name. */
-    lazy val simpleDicts: Map[String, CollectionForm.SimpleDict] = {
+    lazy val simpleDicts: Map[ClassName, CollectionForm.SimpleDict] = {
       val slots = defs.classes.flatMap(_.sortedAttributeViews).collect {
         case ClassInlineAttributeView(_, _, cls, InlineType.dict(f: CollectionForm.SimpleDict)) =>
           cls.name -> f

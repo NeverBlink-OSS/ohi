@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.ossie
 
+import eu.neverblink.linkml.generator.util.SourceName
 import eu.neverblink.linkml.generator.options.{OssieGeneratorOptions, OssieVersion, PruningMode}
 import eu.neverblink.linkml.generator.ossie.OssieCases.*
 import eu.neverblink.linkml.schemaview.{MapImporter, SchemaIssues, SchemaView}
@@ -41,16 +42,16 @@ class OssieGeneratorSpec extends AnyWordSpec, Matchers, OssieFixtures {
     "follow a typeof chain to find the base of a named type" in {
       val o = ontologyOf(typeofChain)
       concept(o, "PositiveInt").extendsConcepts shouldBe Seq(BuiltInConcept.integer)
-      role(o, "Thing", "n").concept shouldBe "PositiveInt"
+      role(o, "Thing", "n").concept.verbatim shouldBe "PositiveInt"
     }
 
     "PascalCase a concept name" in {
-      concept(ontologyOf(snakeCasedClassName), "OrderLine").concept shouldBe "OrderLine"
+      concept(ontologyOf(snakeCasedClassName), "OrderLine").concept.verbatim shouldBe "OrderLine"
     }
 
     "ignore a class' alias" in {
       val o = ontologyOf(aliasedClass)
-      o.ontology.map(_.concept) shouldBe Seq("HttpThing")
+      o.ontology.map(_.concept.verbatim) shouldBe Seq("HttpThing")
       relationship(o, "HttpThing", "x").verbalizes shouldBe Seq("{HttpThing} x {String}")
     }
 
@@ -63,7 +64,7 @@ class OssieGeneratorSpec extends AnyWordSpec, Matchers, OssieFixtures {
   "ranges" should {
     "map the primitive types onto Ossie's built-in concepts" in {
       val o = ontologyOf(primitiveRanges)
-      def rangeOf(slot: String): String = role(o, "Thing", slot).concept
+      def rangeOf(slot: String): String = role(o, "Thing", slot).concept.verbatim
       rangeOf("s") shouldBe "String"
       rangeOf("i") shouldBe "Integer"
       rangeOf("f") shouldBe "Float"
@@ -84,7 +85,7 @@ class OssieGeneratorSpec extends AnyWordSpec, Matchers, OssieFixtures {
     "fall back to Any for a named type whose base is not one we know" in {
       val o = ontologyOf(unknownBase)
       role(o, "Thing", "x").concept shouldBe BuiltInConcept.any
-      o.ontology.map(_.concept) should not contain "Weird"
+      o.ontology.map(_.concept.verbatim) should not contain "Weird"
     }
 
     "preserve an unknown base override instead of falling back to a primitive ancestor" in {
@@ -106,14 +107,14 @@ class OssieGeneratorSpec extends AnyWordSpec, Matchers, OssieFixtures {
 
       role(o, "Thing", "direct").concept shouldBe BuiltInConcept.any
       role(o, "Thing", "inherited").concept shouldBe BuiltInConcept.any
-      o.ontology.map(_.concept) should not contain "External"
-      o.ontology.map(_.concept) should not contain "InheritedExternal"
+      o.ontology.map(_.concept.verbatim) should not contain "External"
+      o.ontology.map(_.concept.verbatim) should not contain "InheritedExternal"
     }
 
     "point a class-ranged slot at the target concept, inlined or not" in {
       val o = ontologyOf(classRanges)
-      role(o, "Book", "by").concept shouldBe "Author"
-      role(o, "Book", "inline_by").concept shouldBe "Author"
+      role(o, "Book", "by").concept.verbatim shouldBe "Author"
+      role(o, "Book", "inline_by").concept.verbatim shouldBe "Author"
     }
   }
 
@@ -139,13 +140,13 @@ class OssieGeneratorSpec extends AnyWordSpec, Matchers, OssieFixtures {
 
     "use a slot's alias as the name but still space-case the verbalization" in {
       val r = relationship(ontologyOf(aliasedSlot), "Person", "fullName")
-      r.name shouldBe "fullName"
+      r.name.verbatim shouldBe "fullName"
       r.verbalizes shouldBe Seq("{Person} full name {String}")
     }
 
     "name the role and disambiguate the verbalization when a slot points at its own class" in {
       val r = relationship(ontologyOf(selfReference), "Person", "parent_of")
-      r.roles shouldBe Seq(Role("Person", Some("parent_of")))
+      r.roles shouldBe Seq(Role(ConceptName("Person"), Some(SourceName("parent_of"))))
       r.verbalizes shouldBe Seq("{Person} parent of {Person:parent_of}")
     }
 
@@ -160,12 +161,47 @@ class OssieGeneratorSpec extends AnyWordSpec, Matchers, OssieFixtures {
         Some(Multiplicity.ManyToOne)
     }
 
+    "keep relationship classes with the same alias and subject as concepts" in {
+      val edge = (name: String) => s"""
+        |  $name:
+        |    alias: 重量
+        |    represents_relationship: true
+        |    attributes:
+        |      from: {range: Person, relational_role: SUBJECT}
+        |      to: {range: Person, relational_role: OBJECT}
+        |      since: {range: date}"""
+      val o = ontologyOf(s"""
+        |classes:
+        |  Person: {}${edge("A")}${edge("B")}
+        |""")
+      names(o, "Person") shouldBe empty
+      o.ontology.map(_.concept.verbatim) should contain allOf ("Person", "A", "B")
+    }
+
+    "leave braces in names out of the verbalization" in {
+      val r = relationship(
+        ontologyOf("""
+        |classes:
+        |  Box:
+        |    attributes:
+        |      size: {alias: "Größe {cm}"}
+        |"""),
+        "Box",
+        "Größe {cm}",
+      )
+      r.verbalizes shouldBe Seq("{Box} Größe cm {String}")
+    }
+
     "play a union range with Any rather than the schema's default_range" in {
       role(ontologyOf(unionRange), "Agreement", "party").concept shouldBe BuiltInConcept.any
     }
 
     "keep the declared range of a union that only narrows it" in {
-      role(ontologyOf(unionRangeUnderDeclaredRange), "Expression", "adaption").concept shouldBe
+      role(
+        ontologyOf(unionRangeUnderDeclaredRange),
+        "Expression",
+        "adaption",
+      ).concept.verbatim shouldBe
         "Work"
     }
 
@@ -193,9 +229,12 @@ class OssieGeneratorSpec extends AnyWordSpec, Matchers, OssieFixtures {
         |      since:
         |        range: date
         """)
-      o.ontology.map(_.concept) shouldBe Seq("Person")
+      o.ontology.map(_.concept.verbatim) shouldBe Seq("Person")
       val knows = relationship(o, "Person", "knows")
-      knows.roles shouldBe Seq(Role("Person", Some("other")), Role("Date", Some("since")))
+      knows.roles shouldBe Seq(
+        Role(ConceptName("Person"), Some(SourceName("other"))),
+        Role(ConceptName("Date"), Some(SourceName("since"))),
+      )
       knows.verbalizes shouldBe Seq("{Person} knows {Person:other} and {Date:since}")
     }
 
@@ -223,15 +262,18 @@ class OssieGeneratorSpec extends AnyWordSpec, Matchers, OssieFixtures {
 
     "make an edge class a relationship of its subject's concept" in {
       val o = ontologyOf(actedIn())
-      o.ontology.map(_.concept) shouldBe Seq("Movie", "Person")
+      o.ontology.map(_.concept.verbatim) shouldBe Seq("Movie", "Person")
       val r = relationship(o, "Person", "acted_in")
-      r.roles shouldBe Seq(Role("Movie"), Role("String", Some("role")))
+      r.roles shouldBe Seq(
+        Role(ConceptName("Movie")),
+        Role(ConceptName("String"), Some(SourceName("role"))),
+      )
       r.verbalizes shouldBe Seq("{Person} acted in {Movie} and {String:role}")
       r.description shouldBe Some("A role in a movie.")
     }
 
     "keep an edge class a concept if a property is multivalued" in {
-      ontologyOf(actedIn(role = "{multivalued: true}")).ontology.map(_.concept) should
+      ontologyOf(actedIn(role = "{multivalued: true}")).ontology.map(_.concept.verbatim) should
         contain("ActedIn")
     }
 
@@ -243,7 +285,7 @@ class OssieGeneratorSpec extends AnyWordSpec, Matchers, OssieFixtures {
     }
 
     "keep an edge class a concept if its name clashes with a slot of its subject" in {
-      ontologyOf(actedIn(personSlots = "acted_in: {}")).ontology.map(_.concept) should
+      ontologyOf(actedIn(personSlots = "acted_in: {}")).ontology.map(_.concept.verbatim) should
         contain("ActedIn")
     }
 
@@ -279,9 +321,9 @@ class OssieGeneratorSpec extends AnyWordSpec, Matchers, OssieFixtures {
         |        range: integer
         |        relational_role: OTHER_ROLE
         """)
-      o.ontology.map(_.concept) shouldBe Seq("Outer", "Person")
+      o.ontology.map(_.concept.verbatim) shouldBe Seq("Outer", "Person")
       relationship(o, "Outer", "detail").roles shouldBe
-        Seq(Role("Integer", Some("weight")), Role("Person"))
+        Seq(Role(ConceptName("Integer"), Some(SourceName("weight"))), Role(ConceptName("Person")))
     }
   }
 
@@ -363,8 +405,8 @@ class OssieGeneratorSpec extends AnyWordSpec, Matchers, OssieFixtures {
 
     "keep a relationship the subtype narrows" in {
       val o = ontologyOf(narrowedRange)
-      role(o, "Sub", "pet").concept shouldBe "Cat"
-      role(o, "Base", "pet").concept shouldBe "String"
+      role(o, "Sub", "pet").concept.verbatim shouldBe "Cat"
+      role(o, "Base", "pet").concept.verbatim shouldBe "String"
     }
 
     "keep a relationship the subtype only makes required, so the requires survives" in {
@@ -407,16 +449,16 @@ class OssieGeneratorSpec extends AnyWordSpec, Matchers, OssieFixtures {
   "slots not used by any class" should {
     "go on a Thing concept that root classes extend" in {
       val o = ontologyOf(slotsWithoutClass)
-      o.ontology.head.concept shouldBe "Thing"
+      o.ontology.head.concept.verbatim shouldBe "Thing"
       concept(o, "Thing").iri shouldBe Some("http://www.w3.org/2002/07/owl#Thing")
       names(o, "Thing") shouldBe Seq("label", "parent")
-      role(o, "Thing", "parent").concept shouldBe "Base"
+      role(o, "Thing", "parent").concept.verbatim shouldBe "Base"
       concept(o, "Base").extendsConcepts shouldBe Seq("Thing")
       concept(o, "Sub").extendsConcepts shouldBe Seq("Base")
     }
 
     "leave Thing out when all slots are used" in {
-      ontologyOf(inheritance).ontology.map(_.concept) should not contain "Thing"
+      ontologyOf(inheritance).ontology.map(_.concept.verbatim) should not contain "Thing"
     }
 
     "avoid a clash with an existing Thing" in {
@@ -597,7 +639,7 @@ class OssieGeneratorSpec extends AnyWordSpec, Matchers, OssieFixtures {
       val sv = schemaOf(treeRoot)
       def concepts(mode: PruningMode): Seq[String] =
         OssieGenerator(using sv).generate(OssieGeneratorOptions(pruningMode = mode))
-          .ontology.map(_.concept)
+          .ontology.map(_.concept.verbatim)
 
       concepts(PruningMode.Skip) should contain("Orphan")
       concepts(PruningMode.TreeRoot) should not contain "Orphan"

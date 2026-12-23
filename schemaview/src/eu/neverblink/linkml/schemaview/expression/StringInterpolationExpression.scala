@@ -1,6 +1,7 @@
 package eu.neverblink.linkml.schemaview.expression
 
 import eu.neverblink.linkml.schemaview.{
+  SlotName,
   AttributeView,
   ClassInlineAttributeView,
   ClassView,
@@ -100,7 +101,7 @@ object StringInterpolationExpression:
           cls: ClassView,
           acc: Vector[AttributeView],
       ): Either[String, Seq[AttributeView]] =
-        cls.attributeViews.get(name) match {
+        cls.attributeViews.get(SlotName(name)) match {
           case None => Left(s"Unknown slot name '$name' in context of class '${cls.name}'")
           case Some(attribute) if rest.isEmpty => Right(acc :+ attribute)
           case Some(attribute) =>

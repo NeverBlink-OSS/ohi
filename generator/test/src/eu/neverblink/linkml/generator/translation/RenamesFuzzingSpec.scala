@@ -1,6 +1,6 @@
 package eu.neverblink.linkml.generator.translation
 
-import eu.neverblink.linkml.schemaview.{Case, SchemaView}
+import eu.neverblink.linkml.schemaview.{Case, ClassName, EnumName, SchemaView, SlotName, TypeName}
 import org.scalacheck.Gen
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
@@ -65,25 +65,25 @@ class RenamesFuzzingSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyChecks
         "classes" in {
           forAll(baseNameGen) { name =>
             val sv = schemaWithNames(className = name)
-            Case.base(renamer.className(sv.classes(name))) shouldBe name
+            Case.base(renamer.className(sv.classes(ClassName(name)))) shouldBe name
           }
         }
         "types" in {
           forAll(baseNameGen) { name =>
             val sv = schemaWithNames(typeName = name)
-            Case.base(renamer.typeName(sv.types(name))) shouldBe name
+            Case.base(renamer.typeName(sv.types(TypeName(name)))) shouldBe name
           }
         }
         "enums" in {
           forAll(baseNameGen) { name =>
             val sv = schemaWithNames(enumName = name)
-            Case.base(renamer.enumName(sv.enums(name))) shouldBe name
+            Case.base(renamer.enumName(sv.enums(EnumName(name)))) shouldBe name
           }
         }
         "slot" in {
           forAll(baseNameGen) { name =>
             val sv = schemaWithNames(slotName = name)
-            Case.base(renamer.slotName(sv.slotDefinitions(name))) shouldBe name
+            Case.base(renamer.slotName(sv.slotDefinitions(SlotName(name)))) shouldBe name
           }
         }
         "class attribute" in {
@@ -111,28 +111,28 @@ class RenamesFuzzingSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyChecks
           forAll(baseNameGen) { nonBase =>
             val name = Case.base(nonBase)
             val sv = schemaWithNames(className = name)
-            Case.base(renamer.className(sv.classes(name))) shouldBe name
+            Case.base(renamer.className(sv.classes(ClassName(name: String)))) shouldBe name
           }
         }
         "types" in {
           forAll(baseNameGen) { nonBase =>
             val name = Case.base(nonBase)
             val sv = schemaWithNames(typeName = name)
-            Case.base(renamer.typeName(sv.types(name))) shouldBe name
+            Case.base(renamer.typeName(sv.types(TypeName(name: String)))) shouldBe name
           }
         }
         "enums" in {
           forAll(baseNameGen) { nonBase =>
             val name = Case.base(nonBase)
             val sv = schemaWithNames(enumName = name)
-            Case.base(renamer.enumName(sv.enums(name))) shouldBe name
+            Case.base(renamer.enumName(sv.enums(EnumName(name: String)))) shouldBe name
           }
         }
         "slot" in {
           forAll(baseNameGen) { nonBase =>
             val name = Case.base(nonBase)
             val sv = schemaWithNames(slotName = name)
-            Case.base(renamer.slotName(sv.slotDefinitions(name))) shouldBe name
+            Case.base(renamer.slotName(sv.slotDefinitions(SlotName(name: String)))) shouldBe name
           }
         }
         "class attribute" in {

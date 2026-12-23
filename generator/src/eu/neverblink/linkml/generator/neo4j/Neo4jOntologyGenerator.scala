@@ -8,7 +8,7 @@ import eu.neverblink.linkml.generator.options.{
   Neo4jOntologyGeneratorOptions,
   Neo4jSpecVersion,
 }
-import eu.neverblink.linkml.generator.util.{JsonUtil, RelationshipClass}
+import eu.neverblink.linkml.generator.util.{JsonUtil, RelationshipClass, SourceName}
 import eu.neverblink.linkml.metamodel.SlotDefinition
 import eu.neverblink.linkml.runtime.Uri
 import eu.neverblink.linkml.schemaview.*
@@ -95,6 +95,13 @@ private final class Neo4jOntologyBuilder(version: Neo4jSpecVersion)(using sv: Sc
     nodeClasses.map(c => c.name -> kebab(c.name)),
   )
 
+  // Relationship types and labels can share a name
+  private val originalLabels =
+    SourceName.originals(classes.filterNot(edges.contains).map(c => c.name -> c.cls.alias))
+
+  private def label(cv: ClassView): Label =
+    Label(originalLabels.get(cv.name).fold(cv.name)(_.verbatim))
+
   /** Assigns the `wanted` ids, adding a number to duplicates. */
   private def uniqueIds(wanted: Seq[(String, String)]): Map[String, String] = {
     val taken = mutable.Set.empty[String]
@@ -113,7 +120,7 @@ private final class Neo4jOntologyBuilder(version: Neo4jSpecVersion)(using sv: Sc
   private def end(cv: ClassView): RelationshipEnd =
     if cv.isAny then RelationshipEnd()
     else
-      nodeIds.get(cv.name).fold(RelationshipEnd(label = Some(cv.name)))(id =>
+      nodeIds.get(cv.name).fold(RelationshipEnd(label = Some(label(cv))))(id =>
         RelationshipEnd(node = Some(id)),
       )
 
@@ -148,26 +155,31 @@ private final class Neo4jOntologyBuilder(version: Neo4jSpecVersion)(using sv: Sc
     )
   }
 
-  private def classCustom(cv: ClassView): ClassCustom =
+  private def classCustom(cv: ClassView): ClassCustom = {
+    val relabelled = originalLabels.contains(cv.name)
+    val hasNode = nodeIds.contains(cv.name)
     ClassCustom(
-      isA = cv.cls.isA.map(_.value),
-      mixins = cv.cls.mixins.map(_.value),
+      name = Option.when(relabelled && hasNode)(OriginalClass(cv.name)),
+      alias = Option.when(relabelled && !hasNode)(label(cv)),
+      isA = cv.cls.isA.map(r => OriginalClass(r.value)),
+      mixins = cv.cls.mixins.map(r => OriginalClass(r.value)),
       isAbstract = cv.cls.`abstract`,
       mixin = cv.cls.mixin,
       representsRelationship = cv.cls.representsRelationship,
       treeRoot = cv.cls.treeRoot,
       // Only for classes without a node
-      description =
-        Option.unless(nodeIds.contains(cv.name))(cv.cls.description.map(_.plain)).flatten,
+      description = Option.unless(hasNode)(cv.cls.description.map(_.plain)).flatten,
       title = cv.cls.title.map(_.plain),
     )
+  }
 
   private def node(cv: ClassView): NodeType = {
-    val implied = cv.ancestorsWithSelf.iterator.drop(1).filterNot(_.isAny).map(_.name).toSeq
+    val implied = cv.ancestorsWithSelf.iterator.drop(1).filterNot(_.isAny).map(label).toSeq
     val scalars = cv.sortedAttributeViews.filter(isScalar)
     NodeType(
-      label = Option.when(implied.isEmpty)(cv.name),
-      labels = Option.when(implied.nonEmpty)(Labels(identifier = Some(cv.name), implied = implied)),
+      label = Option.when(implied.isEmpty)(label(cv)),
+      labels =
+        Option.when(implied.nonEmpty)(Labels(identifier = Some(label(cv)), implied = implied)),
       properties = properties(scalars),
       constraints = uniqueKeys(cv, scalars),
       extensions = LinkmlCustom.extensions(classCustom(cv)),
@@ -212,7 +224,7 @@ private final class Neo4jOntologyBuilder(version: Neo4jSpecVersion)(using sv: Sc
     if !tv.definingSchema.id.original.startsWith(linkmlNamespace) && !usedTypes.contains(tv.name)
     then {
       usedTypes(tv.name) = tv
-      tv._type.typeof.flatMap(t => sv.types.get(t.value)).foreach(useType)
+      tv._type.typeof.flatMap(t => sv.types.get(TypeName.of(t))).foreach(useType)
     }
 
   private val emptyEnums = mutable.LinkedHashSet.empty[String]
@@ -236,7 +248,7 @@ private final class Neo4jOntologyBuilder(version: Neo4jSpecVersion)(using sv: Sc
       avs.map { av =>
         val name = av.slotView.name
         val key = av.slotView.slot.alias match {
-          case Some(alias) if alias != name && (names(alias) || taken(alias)) =>
+          case Some(alias) if alias != name && (names(SlotName(alias)) || taken(alias)) =>
             warn("Alias is the name of another property, left out", place(av))
             name
           case alias => alias.getOrElse(name)
@@ -260,7 +272,10 @@ private final class Neo4jOntologyBuilder(version: Neo4jSpecVersion)(using sv: Sc
         (neo4jType(t.typeView.runtimeType), t.typeView.name, Nil)
       case e: EnumAttributeView =>
         // scalafix:off PermissibleValueName, the values of the property
-        val values = e.enumView.derivedValues.map(_.pv.text)
+        val values =
+          e.enumView.derivedValues.map(v =>
+            SourceName.original(v.pv.alias).fold(v.pv.text)(_.verbatim),
+          )
         // scalafix:on PermissibleValueName
         if values.isEmpty then emptyEnums += e.enumView.name
         ("STRING", e.enumView.name, values)
@@ -344,6 +359,10 @@ private final class Neo4jOntologyBuilder(version: Neo4jSpecVersion)(using sv: Sc
   private def withCounts(end: RelationshipEnd, counts: RelationshipEnd): RelationshipEnd =
     end.copy(count = counts.count, minCount = counts.minCount, maxCount = counts.maxCount)
 
+  /** The non-ASCII alias, else the name in UPPER_SNAKE case. */
+  private def typeOf(name: String, alias: Option[String]): RelType =
+    RelType(SourceName.original(alias).fold(upperSnake(name))(_.verbatim))
+
   private def slotRelationships(
       cv: ClassView,
       inverses: mutable.Set[(String, String)],
@@ -365,7 +384,7 @@ private final class Neo4jOntologyBuilder(version: Neo4jSpecVersion)(using sv: Sc
         if inherited(cv, av) || inverses.contains((cv.name, slot.name)) || heldEdges.nonEmpty then
           Nil
         else {
-          val inverse = slot.inverse.map(_.value).flatMap(i =>
+          val inverse = slot.inverse.map(SlotName.of).flatMap(i =>
             targets.headOption.flatMap(_.attributeViews.get(i)).map { inv =>
               targets.foreach(t => inverses += ((t.name, i)))
               inv
@@ -378,13 +397,14 @@ private final class Neo4jOntologyBuilder(version: Neo4jSpecVersion)(using sv: Sc
             val other = inverse.fold(RelationshipEnd())(i => counts(i.slotView.slot))
             val (fromCounts, toCounts) = if reversed then (other, own) else (own, other)
             relationshipId(kebab(slot.name)) -> RelationshipType(
-              relationshipType = upperSnake(slot.name),
+              relationshipType = typeOf(slot.name, slot.alias),
               from = withCounts(from, fromCounts),
               to = withCounts(to, toCounts),
               extensions = LinkmlCustom.extensions(
                 RelationshipCustom(
                   slot = Some(slot.name),
                   inverse = slot.inverse.map(_.value),
+                  inverseAlias = inverse.flatMap(i => SourceName.original(i.slotView.slot.alias)),
                   relationalRole = slot.relationalRole.map(RelationshipClass.roleText),
                   reversed = reversed,
                   inlined = slot.inlined,
@@ -404,16 +424,18 @@ private final class Neo4jOntologyBuilder(version: Neo4jSpecVersion)(using sv: Sc
   /** One relationship for each pair of end classes and each predicate value. */
   private def classRelationships(cv: ClassView): Seq[(String, RelationshipType)] = {
     val shape = cv.relationshipShape.get
-    val (types, predicateRange) = shape.predicate match {
-      case Some(e: EnumAttributeView) =>
-        (
-          // scalafix:off PermissibleValueName, relationships are named by the value
-          e.enumView.derivedValues.map(v => upperSnake(v.pv.text) -> Some(v.pv.text)),
-          // scalafix:on PermissibleValueName
-          Some(e.enumView.name),
-        )
-      case _ => (Seq(upperSnake(cv.name) -> None), None)
-    }
+    val byPredicate: (Seq[(RelType, Option[String])], Option[EnumName]) =
+      shape.predicate match {
+        case Some(e: EnumAttributeView) =>
+          (
+            // scalafix:off PermissibleValueName, relationships are named by the value
+            e.enumView.derivedValues.map(v => typeOf(v.pv.text, v.pv.alias) -> Some(v.pv.text)),
+            // scalafix:on PermissibleValueName
+            Some(e.enumView.name),
+          )
+        case _ => (Seq(typeOf(cv.name, cv.cls.alias) -> None), None)
+      }
+    val (types, predicateRange) = byPredicate
     val predicateValue = predicateRange.isDefined
     val ownProperties =
       shape.properties ++ shape.predicate.filterNot(_ => predicateValue)
@@ -454,9 +476,9 @@ private final class Neo4jOntologyBuilder(version: Neo4jSpecVersion)(using sv: Sc
     for (relType, value) <- types; (from, to, holder) <- pairs yield {
       val holderSlot = holder.map(_.slotView.slot)
       // The type of an inlined relationship class is the slot name
-      val named = holderSlot.filter(_ => value.isEmpty).map(_.name).getOrElse(cv.name)
-      relationshipId(kebab(named)) -> RelationshipType(
-        relationshipType = if value.isEmpty then upperSnake(named) else relType,
+      val named = holderSlot.filter(_ => value.isEmpty)
+      relationshipId(kebab(named.fold(cv.name)(_.name))) -> RelationshipType(
+        relationshipType = named.fold(relType)(s => typeOf(s.name, s.alias)),
         from = holderSlot.fold(end(from))(s => withCounts(end(from), counts(s))),
         to = end(to),
         properties = props,

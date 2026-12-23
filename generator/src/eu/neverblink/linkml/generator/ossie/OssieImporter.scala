@@ -2,7 +2,7 @@ package eu.neverblink.linkml.generator.ossie
 
 import eu.neverblink.linkml.generator.options.OssieImporterOptions
 import eu.neverblink.linkml.generator.{ImportWarnings, SchemaImporter}
-import eu.neverblink.linkml.generator.util.RelationshipClass
+import eu.neverblink.linkml.generator.util.{RelationshipClass, SourceName}
 import eu.neverblink.linkml.generator.SchemaImporter.Result
 import eu.neverblink.linkml.generator.importwarnings.*
 import eu.neverblink.linkml.generator.ossie.expression.*
@@ -16,7 +16,17 @@ import eu.neverblink.linkml.runtime.{
   Uri,
   UriCurieValidator,
 }
-import eu.neverblink.linkml.schemaview.{Case, SchemaCodec, SchemaView}
+import eu.neverblink.linkml.schemaview.{
+  BaseName,
+  Case,
+  ClassName,
+  ElementName,
+  EnumName,
+  SchemaCodec,
+  SchemaView,
+  SlotName,
+  TypeName,
+}
 import eu.neverblink.linkml.validation.SchemaFatal
 import eu.neverblink.linkml.yaml.{DecodeError, YamlInput}
 import org.virtuslab.yaml.{Node, NodeOps}
@@ -70,27 +80,29 @@ class OssieImporter extends SchemaImporter[OssieImporterOptions] {
 object OssieImporter {
 
   /** The schema id of an ontology imported without [[OssieImporterOptions.schemaId]]. */
-  private[ossie] def defaultSchemaId(ontologyName: String): String = {
-    val slug = Case.base(ontologyName)
+  private[ossie] def defaultSchemaId(ontologyName: SourceName): String = {
+    val slug = ontologyName.base
     "https://example.org/" + (if slug.isEmpty then "ontology" else slug)
   }
 
   /** The LinkML type behind each of Ossie's built-in value types. */
-  private val linkmlTypes: Map[String, String] = Map(
-    BuiltInConcept.boolean -> "boolean",
-    BuiltInConcept.date -> "date",
-    BuiltInConcept.dateTime -> "datetime",
-    BuiltInConcept.decimal -> "decimal",
-    BuiltInConcept.float -> "float",
-    BuiltInConcept.integer -> "integer",
-    BuiltInConcept.string -> "string",
+  private val linkmlTypes: Map[ConceptName, TypeName] = Map(
+    BuiltInConcept.boolean -> TypeName("boolean"),
+    BuiltInConcept.date -> TypeName("date"),
+    BuiltInConcept.dateTime -> TypeName("datetime"),
+    BuiltInConcept.decimal -> TypeName("decimal"),
+    BuiltInConcept.float -> TypeName("float"),
+    BuiltInConcept.integer -> TypeName("integer"),
+    BuiltInConcept.string -> TypeName("string"),
   )
+
+  private val stringType = linkmlTypes(BuiltInConcept.string)
 
   private val linkmlNamespace = "https://w3id.org/linkml/"
 
   /** The class standing in for Ossie's `Any`, declared only when something actually refers to it.
     */
-  private val anyClass = "Any"
+  private val anyClass = ClassName("Any")
 
   /** The URI that marks an element as LinkML's "anything". */
   private val anyUri = Uri(linkmlNamespace.concat("Any"))
@@ -108,14 +120,14 @@ object OssieImporter {
     import warnings.warn
 
     /** Concept name to LinkML element name. */
-    private val elementNames: Map[String, String] = {
-      val pairs = ontology.ontology.map(c => c.concept -> Case.baseToPascal(Case.base(c.concept)))
+    private val elementNames: Map[ConceptName, ElementName] = {
+      val pairs = ontology.ontology.map(c => c.concept -> c.concept.className)
       val clashes = pairs.groupBy(_._2).filter(_._2.sizeIs > 1)
       if clashes.nonEmpty then
         throw SchemaConversionException(
           "Concepts that differ only in naming style cannot both be imported: " +
             clashes.toSeq.sortBy(_._1).map { (element, from) =>
-              s"${from.map(_._1).mkString(" and ")} would both become '$element'"
+              s"${from.map(_._1.verbatim).mkString(" and ")} would both become '$element'"
             }.mkString("; "),
         )
       pairs.toMap
@@ -127,9 +139,9 @@ object OssieImporter {
     private val (enumConcepts, typeConcepts) =
       valueTypes.partition(c => permissibleValues(c).isDefined)
 
-    private val typeNames: Set[String] = typeConcepts.map(c => elementNames(c.concept)).toSet
+    private val typeNames: Set[ElementName] = typeConcepts.map(c => elementNames(c.concept)).toSet
 
-    private val conceptsByName: Map[String, Concept] =
+    private val conceptsByName: Map[ConceptName, Concept] =
       ontology.ontology.map(c => c.concept -> c).toMap
 
     /** The ontology's prefixes that the schema can declare as they are.
@@ -173,7 +185,7 @@ object OssieImporter {
     }
 
     private val schemaId: String = {
-      val id = options.schemaId.getOrElse(defaultSchemaId(ontology.name))
+      val id = options.schemaId.getOrElse(defaultSchemaId(SourceName(ontology.name)))
       if (!UriCurieValidator.isValidUri(id))
         throw SchemaConversionException(s"The schema id '$id' isn't a valid URI")
       id
@@ -205,7 +217,7 @@ object OssieImporter {
           !classes.exists(_.name == anyClass),
       )(ClassDefinition(name = anyClass, classUri = Some(anyUri)))
 
-      SchemaDefinition(
+      val schema = SchemaDefinition(
         id = Uri(schemaId),
         name = ontology.name,
         description = ontology.description.map(PlainText.apply),
@@ -219,6 +231,8 @@ object OssieImporter {
         enums = byName(enumConcepts.zipWithIndex.map((c, i) => enumOf(c, i + 1))),
         types = byName(typeConcepts.zipWithIndex.map((c, i) => typeOf(c, i + 1))),
       )
+      checkUndeclared(schema)
+      schema
     }
 
     /** The ontology's `ai_context`, as the `extensions` metaslot in LinkML. Its tag is the URI in
@@ -230,31 +244,69 @@ object OssieImporter {
         "ai_context" -> ExtensionImpl(extensionTag = tag, extensionValue = LinkmlAny(node.asYaml))
       }.toMap
 
+    /** The concepts that the ontology refers to but doesn't declare. */
+    private val undeclared = mutable.LinkedHashSet.empty[ConceptName]
+
+    /** The element of a concept. A concept that the ontology doesn't declare keeps its name, so
+      * that validation reports it.
+      */
+    private def elementOf(concept: ConceptName): ElementName =
+      elementNames.getOrElse(
+        concept, {
+          undeclared.addOne(concept)
+          // The user knows the concept by this name
+          // scalafix:off TypedNames
+          ElementName(concept.verbatim)
+          // scalafix:on TypedNames
+        },
+      )
+
+    /** Fails if an undeclared concept has the name of an element, as references to it would then
+      * mean that element. `U91cdu91cf` is the element of the concept `重量`, for example.
+      */
+    private def checkUndeclared(schema: SchemaDefinition): Unit = {
+      val names = schema.classes.keySet ++ schema.enums.keySet ++ schema.types.keySet
+      undeclared.map(_.verbatim).find(names).foreach { name =>
+        val source = elementNames.collectFirst { case (c, e) if e == name => c.verbatim }
+        throw SchemaConversionException(
+          s"The ontology refers to the concept '$name' but doesn't declare it. The importer gives " +
+            s"that name to ${source.fold("a relationship")(c => s"the concept '$c'")}",
+        )
+      }
+    }
+
+    /** The name in the source, if the element's name differs. */
+    private def aliasOf(source: SourceName, name: ElementName): Option[String] =
+      Option.when(name != source.verbatim)(source.verbatim)
+
     private def classOf(concept: Concept, rank: Int): ClassDefinition = {
       // The generator lists mixins before `is_a`, so the last entry is the one that was `is_a`.
       // Extending Any says nothing, so it's omitted.
       val parents = concept.extendsConcepts
         .filterNot(_ == BuiltInConcept.any)
-        .map(name => elementNames.getOrElse(name, name))
+        .map(elementOf)
       val declared = concept.relationships.map(r => r.name -> r).toMap
       val conceptRef = Ref(concept.concept)
       // Only `Concept.relationship` over a relationship of this concept says something LinkML can.
-      val required = expressions(concept.concept, concept.requires).flatMap {
+      val required = expressions(concept.concept.verbatim, concept.requires).flatMap {
         case (Expression.Member(r, relationship), _)
             if r == conceptRef && declared.contains(relationship) =>
           Some(relationship)
         case (_, text) =>
-          cannotExpress(concept.concept, text)
+          cannotExpress(concept.concept.verbatim, text)
           None
       }.toSet
-      notRead(concept.concept, concept.derivedBy)
+      notRead(concept.concept.verbatim, concept.derivedBy)
 
       // An identifier made only of inherited relationships is left to the concept declaring them.
       val inherited = inheritedRelationships(concept)
       val unknownKeys = concept.identifyBy.filterNot(n => declared.contains(n) || inherited(n))
       if (unknownKeys.nonEmpty)
         warn(
-          UnknownIdentifierRelationships(concept = concept.concept, identifyBy = concept.identifyBy),
+          UnknownIdentifierRelationships(
+            concept = concept.concept.verbatim,
+            identifyBy = concept.identifyBy.map(_.verbatim),
+          ),
         )
       val identifier = concept.identifyBy match {
         case Seq(only) if declared.get(only).exists(canIdentify) => Some(only)
@@ -265,24 +317,24 @@ object OssieImporter {
       )(
         UniqueKey(
           uniqueKeyName = uniqueKeyName,
-          uniqueKeySlots = concept.identifyBy.map(name => Reference(Case.base(name))),
+          uniqueKeySlots = concept.identifyBy.map(name => Reference(name.base)),
         ),
       )
 
-      val slotClashes = concept.relationships.map(_.name).distinct.groupBy(Case.base)
+      val slotClashes = concept.relationships.map(_.name).distinct.groupBy(_.base)
         .filter(_._2.sizeIs > 1)
       if slotClashes.nonEmpty then
         throw SchemaConversionException(
-          s"Relationships of ${concept.concept} that differ only in naming style cannot both be " +
+          s"Relationships of ${concept.concept.verbatim} that differ only in naming style cannot both be " +
             "imported: " + slotClashes.toSeq.sortBy(_._1).map { (slot, from) =>
-              s"${from.mkString(" and ")} would both become '$slot'"
+              s"${from.map(_.verbatim).mkString(" and ")} would both become '$slot'"
             }.mkString("; "),
         )
 
-      val name = elementNames(concept.concept)
+      val name = ClassName.narrow(elementNames(concept.concept))
       ClassDefinition(
         name = name,
-        alias = Option.when(name != concept.concept)(concept.concept),
+        alias = aliasOf(concept.concept, name),
         rank = Some(rank),
         classUri = concept.iri.map(uriOf),
         description = concept.description.map(PlainText.apply),
@@ -305,9 +357,9 @@ object OssieImporter {
     }
 
     /** The names of the relationships a concept gets from the concepts it extends. */
-    private def inheritedRelationships(concept: Concept): Set[String] = {
+    private def inheritedRelationships(concept: Concept): Set[SourceName] = {
       val seen = collection.mutable.Set(concept.concept)
-      def walk(c: Concept): Iterator[String] =
+      def walk(c: Concept): Iterator[SourceName] =
         c.extendsConcepts.iterator.filter(seen.add).flatMap(conceptsByName.get).flatMap { parent =>
           parent.relationships.iterator.map(_.name) ++ walk(parent)
         }
@@ -320,7 +372,7 @@ object OssieImporter {
     private def canIdentify(relationship: Relationship): Boolean =
       relationship.multiplicity.contains(Multiplicity.OneToOne) &&
         relationship.roles.headOption.map(_.concept).exists(c =>
-          linkmlTypes.contains(c) || typeNames.contains(elementNames.getOrElse(c, c)),
+          linkmlTypes.contains(c) || elementNames.get(c).exists(typeNames),
         )
 
     /** A relationship belongs to its concept, which plays its first role: Ossie names it
@@ -328,22 +380,22 @@ object OssieImporter {
       * is its domain.
       */
     private def attributeOf(
-        conceptName: String,
-        className: String,
+        conceptName: ConceptName,
+        className: ClassName,
         relationship: Relationship,
         required: Boolean,
         identifier: Boolean,
         rank: Int,
-    ): (String, SlotDefinition) = {
-      val name = Case.base(relationship.name)
-      val owner = s"$conceptName.${relationship.name}"
+    ): (SlotName, SlotDefinition) = {
+      val name = SlotName.from(relationship.name.base)
+      val owner = s"${conceptName.verbatim}.${relationship.name.verbatim}"
       notRead(owner, relationship.derivedBy)
       if relationship.roles.sizeIs > 1 then
         return name -> heldRelationship(owner, className, relationship, required, rank)
       val role = relationship.roles.headOption
       val constraints = constraintsOf(
         owner,
-        role.fold(Ref(""))(r => Ref(r.ref)),
+        Ref(role.fold(SourceName(""))(_.ref)),
         relationship.requires,
         role.exists(r => holdsIntegers(r.concept)),
       )
@@ -357,12 +409,12 @@ object OssieImporter {
       // and not the same as the space-cased relationship name.
       val title =
         (if unary then first.flatMap(Verbalization.unaryPhrase) else read.map(_._1.phrase))
-          .filter(phrase => phrase.nonEmpty && phrase != name.replace('_', ' '))
+          .filter(phrase => phrase.nonEmpty && phrase != relationship.name.words)
 
       name -> SlotDefinition(
         name = name,
         rank = Some(rank),
-        alias = Option.when(name != relationship.name)(relationship.name),
+        alias = aliasOf(relationship.name, name),
         slotUri = Some(relationship.iri.map(uriOf).getOrElse(Uri(s"$namespace$className.$name"))),
         domain = Some(Reference(className)),
         title = title.map(PlainText.apply),
@@ -395,12 +447,12 @@ object OssieImporter {
       */
     private def heldRelationship(
         owner: String,
-        className: String,
+        className: ClassName,
         relationship: Relationship,
         required: Boolean,
         rank: Int,
     ): SlotDefinition = {
-      val name = Case.base(relationship.name)
+      val name = SlotName.from(relationship.name.base)
       relationship.requires.foreach(cannotExpress(owner, _))
       val keyed =
         relationship.multiplicity.contains(Multiplicity.ManyToOne) && relationship.roles.sizeIs == 2
@@ -408,7 +460,7 @@ object OssieImporter {
         relationship.multiplicity.foreach(m =>
           warn(NaryMultiplicity(owner = owner, multiplicity = m.toString)),
         )
-      val taken = mutable.Set.empty[String]
+      val taken = mutable.Set.empty[BaseName]
       val entities = relationship.roles.indices.filterNot { i =>
         val concept = relationship.roles(i).concept
         BuiltInConcept.valueTypes(concept) ||
@@ -416,26 +468,30 @@ object OssieImporter {
       }
       val obj = if entities.sizeIs == 1 then entities.head else relationship.roles.size - 1
       val ends = relationship.roles.zipWithIndex.map { (r, i) =>
-        val base = Case.base(r.name.getOrElse(r.concept))
+        val base = r.ref.base
         val role = Option.when(i == obj)(RelationalRoleEnum.Object)
           .orElse(Option.unless(entities.sizeIs == 1)(RelationalRoleEnum.OtherRole))
         // A slot without a role that is named subject or predicate would get that role
         val renamed = role.isEmpty && (base == "subject" || base == "predicate")
         val slot = Iterator.from(if renamed then 2 else 1)
-          .map(n => if n == 1 then base else s"${base}_$n").find(taken.add).get
-        val alias = (if renamed then Some(r.name.getOrElse(base)) else r.name).filter(_ != slot)
+          .map(n => if n == 1 then base else s"${base}_$n").find(n => taken.add(Case.base(n))).get
+        val alias =
+          (if renamed then Some(r.name.fold(base)(_.verbatim)) else r.name.map(_.verbatim))
+            .filter(_ != slot)
         RelationshipClass.end(slot, rangeOf(r.concept), RelationalRoleEnum.Object)
           .copy(relationalRole = role, alias = alias, key = keyed && i == 0)
       }
-      val names = elementNames.values.toSet ++ relationshipClasses.map(_.name)
+      val names = (elementNames.values ++ relationshipClasses.map(_.name)).map(Case.base).toSet
       val base = RelationshipClass.nameOf(className, name)
-      val cls = Iterator.from(1).map(n => if n == 1 then base else s"$base$n").find(!names(_)).get
+      val cls = Iterator.from(1).map(n => if n == 1 then base else ClassName(s"$base$n")).find(n =>
+        !names(Case.base(n)),
+      ).get
       relationshipClasses += RelationshipClass(cls, ends, ranked = true).copy(
         aliases = relationship.verbalizes.map(v => PlainText(Verbalization.plain(v))),
       )
       RelationshipClass.held(name, cls, multivalued = true, asList = !keyed).copy(
         rank = Some(rank),
-        alias = Option.when(name != relationship.name)(relationship.name),
+        alias = aliasOf(relationship.name, name),
         slotUri = Some(relationship.iri.map(uriOf).getOrElse(Uri(s"$namespace$className.$name"))),
         domain = Some(Reference(className)),
         description = relationship.description.map(PlainText.apply),
@@ -445,40 +501,42 @@ object OssieImporter {
 
     private def enumOf(concept: Concept, rank: Int): EnumDefinition = {
       warnAboutValueType(concept)
+      val name = EnumName.narrow(elementNames(concept.concept))
       EnumDefinition(
-        name = elementNames(concept.concept),
+        name = name,
+        alias = aliasOf(concept.concept, name),
         rank = Some(rank),
         enumUri = concept.iri.map(uriOf),
         description = concept.description.map(PlainText.apply),
-        permissibleValues = VectorMap.from(
-          permissibleValues(concept).getOrElse(Nil).map(v => v -> PermissibleValue(text = v)),
-        ),
+        permissibleValues = SourceName.permissibleValues(permissibleValues(concept).getOrElse(Nil)),
       )
     }
 
     private def typeOf(concept: Concept, rank: Int): TypeDefinition = {
       val constraints = constraintsOf(
-        concept.concept,
+        concept.concept.verbatim,
         Ref(concept.concept),
         concept.requires,
         holdsIntegers(concept.concept),
       )
       warnAboutValueType(concept)
       concept.extendsConcepts.drop(1).foreach { p =>
-        warn(ExtraValueTypeParent(concept = concept.concept, parent = p))
+        warn(ExtraValueTypeParent(concept = concept.concept.verbatim, parent = p.verbatim))
       }
       // There is no LinkML type for Ossie's Any. We write `base: Any`, which LinkML does not
       // recognize, and the Ossie generator turns an unrecognized base back into Any.
       val overAny = concept.extendsConcepts.headOption.contains(BuiltInConcept.any)
+      val name = TypeName.narrow(elementNames(concept.concept))
       TypeDefinition(
-        name = elementNames(concept.concept),
+        name = name,
+        alias = aliasOf(concept.concept, name),
         rank = Some(rank),
         description = concept.description.map(PlainText.apply),
         typeUri = concept.iri.map(uriOf).orElse(Option.when(overAny)(anyUri)),
         typeof = Option.unless(overAny)(
-          Reference(concept.extendsConcepts.headOption.map(baseOf).getOrElse("string")),
+          Reference(concept.extendsConcepts.headOption.fold(stringType)(baseOf)),
         ),
-        base = Option.when(overAny)(BuiltInConcept.any),
+        base = Option.when(overAny)(BuiltInConcept.any.verbatim),
         minimumValue = constraints.minimumValue,
         maximumValue = constraints.maximumValue,
         minimumLength = constraints.minimumLength,
@@ -488,31 +546,41 @@ object OssieImporter {
     }
 
     /** The type a value type is based on. */
-    private def baseOf(concept: String): String =
+    private def baseOf(concept: ConceptName): TypeName =
       linkmlTypes.getOrElse(
         concept, {
-          val element = elementNames.getOrElse(concept, concept)
-          if typeNames.contains(element) then element
+          val element = elementOf(concept)
+          if typeNames.contains(element) then TypeName.narrow(element)
           else {
-            warn(NonValueTypeBase(concept = concept))
-            "string"
+            warn(NonValueTypeBase(concept = concept.verbatim))
+            stringType
           }
         },
       )
 
     /** The LinkML range for the concept playing a role. */
-    private def rangeOf(concept: String): String =
+    private def rangeOf(concept: ConceptName): ElementName =
       if concept == BuiltInConcept.any then anyClass
-      else linkmlTypes.getOrElse(concept, elementNames.getOrElse(concept, concept))
+      else linkmlTypes.getOrElse(concept, elementOf(concept))
 
     /** Warns about what a value type has that neither an enum nor a type can hold. */
     private def warnAboutValueType(concept: Concept): Unit = {
-      notRead(concept.concept, concept.derivedBy)
+      notRead(concept.concept.verbatim, concept.derivedBy)
       concept.relationships.foreach { r =>
-        warn(ValueTypeRelationship(concept = concept.concept, relationship = r.name))
+        warn(
+          ValueTypeRelationship(
+            concept = concept.concept.verbatim,
+            relationship = r.name.verbatim,
+          ),
+        )
       }
       if (concept.identifyBy.nonEmpty)
-        warn(ValueTypeIdentifier(concept = concept.concept, identifyBy = concept.identifyBy))
+        warn(
+          ValueTypeIdentifier(
+            concept = concept.concept.verbatim,
+            identifyBy = concept.identifyBy.map(_.verbatim),
+          ),
+        )
     }
 
     /** The values a value type allows, if it is the enumerated kind. */
@@ -565,7 +633,7 @@ object OssieImporter {
     }
 
     /** Whether a concept's values are integers: `Integer`, or a value type based on it. */
-    private def holdsIntegers(concept: String, seen: Set[String] = Set.empty): Boolean =
+    private def holdsIntegers(concept: ConceptName, seen: Set[ConceptName] = Set.empty): Boolean =
       concept == BuiltInConcept.integer || !seen(concept) && conceptsByName.get(concept).exists {
         c =>
           c.conceptType == ConceptType.ValueType &&

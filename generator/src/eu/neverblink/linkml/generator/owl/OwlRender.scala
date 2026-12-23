@@ -2,7 +2,9 @@ package eu.neverblink.linkml.generator.owl
 
 import eu.neverblink.linkml.generator.owl.Axiom.*
 import eu.neverblink.linkml.generator.owl.ClassExpr.Bound
+import eu.neverblink.linkml.generator.util.full
 import eu.neverblink.linkml.rdf.{Iri, LanguageLiteral, Literal, Node}
+import eu.neverblink.linkml.runtime.FullIri
 
 /** Renders OWL axioms and expressions as short text, roughly in Manchester syntax. Used in the
   * importer report and in notes.
@@ -10,7 +12,7 @@ import eu.neverblink.linkml.rdf.{Iri, LanguageLiteral, Literal, Node}
   * @param short
   *   Shortens an IRI to a CURIE where possible.
   */
-private[owl] final class OwlRender(short: String => String) {
+private[owl] final class OwlRender(short: FullIri => String) {
 
   def apply(f: Filler): String = f match {
     case e: ClassExpr.Named => short(e.iri)
@@ -72,7 +74,7 @@ private[owl] final class OwlRender(short: String => String) {
   }
 
   private def value(v: Node): String = v match {
-    case i: Iri => short(i.value)
+    case i: Iri => short(i.full)
     case l: Literal => "\"" + l.value + "\""
     case l: LanguageLiteral => "\"" + l.value + "\"@" + l.language
     case other => other.toString

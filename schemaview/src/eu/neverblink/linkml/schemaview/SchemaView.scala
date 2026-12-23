@@ -39,48 +39,48 @@ final case class SchemaView(schemas: Seq[SchemaDefinition]) extends ReferenceRes
 
   inline def resolve[T](inline ref: Reference[T]): Option[T] =
     (inline erasedValue[T] match {
-      case _: TypeDefinition => types.get(ref.value).mapFast(_._type)
-      case _: ClassDefinition => classes.get(ref.value).mapFast(_.cls)
-      case _: EnumDefinition => enums.get(ref.value).mapFast(_._enum)
-      case _: SubsetDefinition => subsets.get(ref.value).mapFast(_.subset)
-      case _: FunctionDefinition => functions.get(ref.value).mapFast(_.function)
+      case _: TypeDefinition => types.get(TypeName(ref.value)).mapFast(_._type)
+      case _: ClassDefinition => classes.get(ClassName(ref.value)).mapFast(_.cls)
+      case _: EnumDefinition => enums.get(EnumName(ref.value)).mapFast(_._enum)
+      case _: SubsetDefinition => subsets.get(SubsetName(ref.value)).mapFast(_.subset)
+      case _: FunctionDefinition => functions.get(FunctionName(ref.value)).mapFast(_.function)
       // `range` slot's `range` is underspecified as per the metamodel notes,
       // I think it should be ClassDef | TypeDef | EnumDef
-      case _: Element => elements.get(ref.value).mapFast(_.inner)
+      case _: Element => elements.get(ElementName(ref.value)).mapFast(_.inner)
       // And now... element views! (sigh)
       // You can cast the argument of this method to get a view instead of the raw definition.
       // I tried to make it nicer, but the Scala compiler said "no".
-      case _: TypeView => types.get(ref.value)
-      case _: ClassView => classes.get(ref.value)
-      case _: EnumView => enums.get(ref.value)
-      case _: SlotView => slotDefinitions.get(ref.value)
-      case _: SubsetView => subsets.get(ref.value)
-      case _: FunctionView => functions.get(ref.value)
-      case _: ElementView[?, ?] => elements.get(ref.value)
+      case _: TypeView => types.get(TypeName(ref.value))
+      case _: ClassView => classes.get(ClassName(ref.value))
+      case _: EnumView => enums.get(EnumName(ref.value))
+      case _: SlotView => slotDefinitions.get(SlotName(ref.value))
+      case _: SubsetView => subsets.get(SubsetName(ref.value))
+      case _: FunctionView => functions.get(FunctionName(ref.value))
+      case _: ElementView[?, ?] => elements.get(ElementName(ref.value))
       case _ => compiletime.error("SchemaView can't dereference ".concat(compiletime.codeOf(ref)))
     }).asInstanceOf[Option[T]]
 
   /** All types defined in the loaded schemas, as views.
     */
-  lazy val types: Map[String, TypeView] =
-    schemas.foldLeft(Map.newBuilder[String, TypeView]) { (acc, schema) =>
-      schema.types.foreach((k, v) => acc.addOne((k, new TypeView(v, schema))))
+  lazy val types: Map[TypeName, TypeView] =
+    schemas.foldLeft(Map.newBuilder[TypeName, TypeView]) { (acc, schema) =>
+      schema.types.foreach((k, v) => acc.addOne((TypeName(k), new TypeView(v, schema))))
       acc
     }.result()
 
   /** All slots defined in the loaded schemas, as views.
     */
-  lazy val slotDefinitions: Map[String, SlotView] =
-    schemas.foldLeft(Map.newBuilder[String, SlotView]) { (acc, schema) =>
-      schema.slotDefinitions.foreach((k, v) => acc.addOne((k, SlotView(v, schema))))
+  lazy val slotDefinitions: Map[SlotName, SlotView] =
+    schemas.foldLeft(Map.newBuilder[SlotName, SlotView]) { (acc, schema) =>
+      schema.slotDefinitions.foreach((k, v) => acc.addOne((SlotName(k), SlotView(v, schema))))
       acc
     }.result()
 
   /** All classes defined in the loaded schemas, as views.
     */
-  lazy val classes: Map[String, ClassView] =
-    schemas.foldLeft(Map.newBuilder[String, ClassView]) { (acc, schema) =>
-      schema.classes.foreach((k, v) => acc.addOne((k, ClassView(v, schema))))
+  lazy val classes: Map[ClassName, ClassView] =
+    schemas.foldLeft(Map.newBuilder[ClassName, ClassView]) { (acc, schema) =>
+      schema.classes.foreach((k, v) => acc.addOne((ClassName(k), ClassView(v, schema))))
       acc
     }.result()
 
@@ -99,8 +99,9 @@ final case class SchemaView(schemas: Seq[SchemaDefinition]) extends ReferenceRes
   /** The classes that name a class in their `is_a` or `mixins`, keyed by the name of that class, in
     * the common order. Classes without children are not in the map.
     */
-  private[schemaview] lazy val childrenByName: collection.Map[String, collection.Seq[ClassView]] = {
-    val children = mutable.HashMap.empty[String, mutable.ArrayBuffer[ClassView]]
+  private[schemaview] lazy val childrenByName
+      : collection.Map[ClassName, collection.Seq[ClassView]] = {
+    val children = mutable.HashMap.empty[ClassName, mutable.ArrayBuffer[ClassView]]
     sortedClasses.foreach { child =>
       child.parents.foreach { parent =>
         children.getOrElseUpdate(parent.name, new mutable.ArrayBuffer[ClassView](2)).addOne(child)
@@ -113,9 +114,11 @@ final case class SchemaView(schemas: Seq[SchemaDefinition]) extends ReferenceRes
     * slot is listed for each class that has it.
     */
   lazy val slotsWithRange
-      : collection.Map[String, collection.Seq[AttributeView & ClassAttributeView]] = {
+      : collection.Map[ClassName, collection.Seq[AttributeView & ClassAttributeView]] = {
     val result =
-      mutable.LinkedHashMap.empty[String, mutable.ArrayBuffer[AttributeView & ClassAttributeView]]
+      mutable.LinkedHashMap.empty[ClassName, mutable.ArrayBuffer[
+        AttributeView & ClassAttributeView,
+      ]]
     sortedClasses.foreach { cv =>
       cv.sortedAttributeViews.foreach { av =>
         val ranges = if av.rangeAlternatives.isEmpty then Seq(av) else av.rangeAlternatives
@@ -130,7 +133,7 @@ final case class SchemaView(schemas: Seq[SchemaDefinition]) extends ReferenceRes
   }
 
   /** Relationship classes that a slot refers to, or that a role of another relationship holds. */
-  lazy val referencedRelationships: Set[String] =
+  lazy val referencedRelationships: Set[ClassName] =
     slotsWithRange.iterator.collect {
       case (name, slots) if classes.get(name).exists(_.representsRelationship) && slots.exists {
             case _: ClassReferenceAttributeView => true
@@ -150,12 +153,12 @@ final case class SchemaView(schemas: Seq[SchemaDefinition]) extends ReferenceRes
     *     for `ncname`, and `uriorcurie` for `uri` and `curie`
     *   - a `union_of` type with a member that it is derived from
     */
-  def isDerivedFrom(name: String, ancestor: String): Boolean =
+  def isDerivedFrom(name: ElementName, ancestor: ElementName): Boolean =
     name == ancestor ||
-      classes.get(name).exists(_.ancestorsWithSelf.exists(_.name == ancestor)) ||
-      types.get(name).exists { t =>
+      classes.get(ClassName.narrow(name)).exists(_.ancestorsWithSelf.exists(_.name == ancestor)) ||
+      types.get(TypeName.narrow(name)).exists { t =>
         t.ancestorsWithSelf.exists(_.name == ancestor) || {
-          val a = types.getOrElse(ancestor, null)
+          val a = types.getOrElse(TypeName.narrow(ancestor), null)
           (a ne null) && (
             isUnconstrainedBase(a._type) && holdsValuesOf(t.runtimeType, a.runtimeType) ||
               a.unionAlternatives.exists(m => isDerivedFrom(name, m.name))
@@ -180,30 +183,30 @@ final case class SchemaView(schemas: Seq[SchemaDefinition]) extends ReferenceRes
 
   /** All enums defined in the loaded schemas, as views.
     */
-  lazy val enums: Map[String, EnumView] =
-    schemas.foldLeft(Map.newBuilder[String, EnumView]) { (acc, schema) =>
-      schema.enums.map((k, v) => acc.addOne((k, new EnumView(v, schema))))
+  lazy val enums: Map[EnumName, EnumView] =
+    schemas.foldLeft(Map.newBuilder[EnumName, EnumView]) { (acc, schema) =>
+      schema.enums.foreach((k, v) => acc.addOne((EnumName(k), new EnumView(v, schema))))
       acc
     }.result()
 
   /** All subsets defined in the loaded schemas, as views.
     */
-  lazy val subsets: Map[String, SubsetView] =
-    schemas.foldLeft(Map.newBuilder[String, SubsetView]) { (acc, schema) =>
-      schema.subsets.map((k, v) => acc.addOne((k, new SubsetView(v, schema))))
+  lazy val subsets: Map[SubsetName, SubsetView] =
+    schemas.foldLeft(Map.newBuilder[SubsetName, SubsetView]) { (acc, schema) =>
+      schema.subsets.foreach((k, v) => acc.addOne((SubsetName(k), new SubsetView(v, schema))))
       acc
     }.result()
 
   /** All functions defined in the loaded schemas, as views.
     */
-  lazy val functions: Map[String, FunctionView] =
-    schemas.foldLeft(Map.newBuilder[String, FunctionView]) { (acc, schema) =>
-      schema.functions.foreach((k, v) => acc.addOne((k, FunctionView(v, schema))))
+  lazy val functions: Map[FunctionName, FunctionView] =
+    schemas.foldLeft(Map.newBuilder[FunctionName, FunctionView]) { (acc, schema) =>
+      schema.functions.foreach((k, v) => acc.addOne((FunctionName(k), FunctionView(v, schema))))
       acc
     }.result()
 
-  lazy val elements: Map[String, ElementView[? <: Element, ?]] =
-    immutable.HashMap.newBuilder[String, ElementView[? <: Element, ?]]
+  lazy val elements: Map[ElementName, ElementView[? <: Element, ?]] =
+    immutable.HashMap.newBuilder[ElementName, ElementView[? <: Element, ?]]
       .addAll(subsets)
       .addAll(functions)
       .addAll(slotDefinitions)
@@ -311,7 +314,7 @@ final case class SchemaView(schemas: Seq[SchemaDefinition]) extends ReferenceRes
 
   /** Get a schema element by its ID
     */
-  def getElement(name: String): Option[ElementView[?, ?]] = elements.get(name)
+  def getElement(name: ElementName): Option[ElementView[?, ?]] = elements.get(name)
 
   /** Get the class defined as `tree_root: true` from the schema, if any is present
     */
@@ -328,7 +331,7 @@ final case class SchemaView(schemas: Seq[SchemaDefinition]) extends ReferenceRes
     */
   def treeRootWithOverride(treeRootOverride: Option[String]): Try[Option[ClassView]] =
     new Success(treeRootOverride.foldFast(treeRoot) { className =>
-      val optCv = classes.get(className)
+      val optCv = classes.get(ClassName(className))
       if (optCv eq None) {
         val msg = s"Could not find class '$className' defined as the tree root override"
         return new Failure(new RuntimeException(msg))
@@ -359,7 +362,7 @@ final case class SchemaView(schemas: Seq[SchemaDefinition]) extends ReferenceRes
     // So only the ancestors of the first class need to be checked.
     val candidates = views.head.ancestorsWithSelf.toArray
     val candidateCount = candidates.length
-    val indexByName = java.util.HashMap[String, Integer](candidateCount << 1, 0.5f)
+    val indexByName = java.util.HashMap[ClassName, Integer](candidateCount << 1, 0.5f)
     var i = 0
     while i < candidateCount do {
       indexByName.put(candidates(i).name, i)

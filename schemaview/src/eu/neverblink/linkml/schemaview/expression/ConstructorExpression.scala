@@ -26,17 +26,16 @@ object ConstructorExpression:
 
   def evaluateEnum(expr: String, range: EnumView): PermissibleValue =
     val (enumName, valueName) = enumExprPattern.findFirstMatchIn(expr) match {
-      case Some(v) => (v.group(1), v.group(2))
+      case Some(v) => (v.group(1), ValueText(v.group(2)))
       case None => throw EvaluationException(s"Invalid enum constructor expression: '$expr'")
     }
     if (enumName != range.name)
       throw EvaluationException(
         s"Enum constructor expression '$expr' does not match the expected enum type '${range.name}'",
       )
-    range._enum.permissibleValues.getOrElse(
-      valueName,
+    range.value(valueName).getOrElse(
       throw EvaluationException(
-        s"Value '$valueName' not found in enum '${range.name}'",
+        s"Value '${valueName.verbatim}' not found in enum '${range.name}'",
       ),
     )
 

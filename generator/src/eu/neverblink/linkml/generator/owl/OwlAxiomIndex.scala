@@ -2,6 +2,7 @@ package eu.neverblink.linkml.generator.owl
 
 import eu.neverblink.linkml.generator.owl.Axiom.*
 import eu.neverblink.linkml.rdf.Iri
+import eu.neverblink.linkml.runtime.FullIri
 
 import scala.collection.mutable
 import scala.runtime.IntRef
@@ -30,13 +31,13 @@ private[owl] final class OwlAxiomIndex(val axioms: Seq[Axiom]) {
   }
 
   /** The kinds each IRI is declared as, one bit per [[EntityKind]]. */
-  private val declared = mutable.HashMap.empty[String, IntRef]
+  private val declared = mutable.HashMap.empty[FullIri, IntRef]
 
   /** Whether the IRI is declared as any kind of entity. */
-  def isDeclared(iri: String): Boolean = declared.contains(iri)
+  def isDeclared(iri: FullIri): Boolean = declared.contains(iri)
 
   /** Whether the IRI is declared as the given kind of entity. */
-  def isDeclared(iri: String, kind: EntityKind): Boolean = {
+  def isDeclared(iri: FullIri, kind: EntityKind): Boolean = {
     val kinds = declared.getOrElse(iri, null)
     (kinds ne null) && (kinds.elem & (1 << kind.ordinal)) != 0
   }
@@ -45,7 +46,7 @@ private[owl] final class OwlAxiomIndex(val axioms: Seq[Axiom]) {
   // change it. The importer reads it through a method with the same name minus `Index`, which
   // returns it as a read-only type.
 
-  private val annotationsOfIndex = mutable.HashMap.empty[String, mutable.ArrayBuffer[Annotation]]
+  private val annotationsOfIndex = mutable.HashMap.empty[FullIri, mutable.ArrayBuffer[Annotation]]
 
   /** Annotations by subject. All of them are marked as handled here, and the importer reports the
     * ones it can't use itself.
@@ -53,37 +54,37 @@ private[owl] final class OwlAxiomIndex(val axioms: Seq[Axiom]) {
   def annotationsOf: Entries[Annotation] = annotationsOfIndex
 
   private val subClassOfIndex =
-    mutable.HashMap.empty[String, mutable.ArrayBuffer[(axiom: SubClassOf, sup: ClassExpr)]]
+    mutable.HashMap.empty[FullIri, mutable.ArrayBuffer[(axiom: SubClassOf, sup: ClassExpr)]]
 
   /** The superclasses of each named class. */
   def subClassOf: Entries[(axiom: SubClassOf, sup: ClassExpr)] = subClassOfIndex
 
   private val equivalentsIndex = mutable.HashMap
-    .empty[String, mutable.ArrayBuffer[(axiom: EquivalentClasses, other: ClassExpr)]]
+    .empty[FullIri, mutable.ArrayBuffer[(axiom: EquivalentClasses, other: ClassExpr)]]
 
   /** Maps the first named class in each equivalence to the other operands. */
   def equivalents: Entries[(axiom: EquivalentClasses, other: ClassExpr)] = equivalentsIndex
 
   private val domainsIndex =
-    mutable.HashMap.empty[String, mutable.ArrayBuffer[(axiom: Domain, domain: ClassExpr)]]
+    mutable.HashMap.empty[FullIri, mutable.ArrayBuffer[(axiom: Domain, domain: ClassExpr)]]
 
   /** The domains of each property. */
   def domains: Entries[(axiom: Domain, domain: ClassExpr)] = domainsIndex
 
   private val rangesIndex =
-    mutable.HashMap.empty[String, mutable.ArrayBuffer[(axiom: Range, range: Filler)]]
+    mutable.HashMap.empty[FullIri, mutable.ArrayBuffer[(axiom: Range, range: Filler)]]
 
   /** The ranges of each property. */
   def ranges: Entries[(axiom: Range, range: Filler)] = rangesIndex
 
   private val characteristicsOfIndex =
-    mutable.HashMap.empty[String, mutable.ArrayBuffer[Characteristic]]
+    mutable.HashMap.empty[FullIri, mutable.ArrayBuffer[Characteristic]]
 
   /** The characteristic axioms of each property. */
   def characteristicsOf: Entries[Characteristic] = characteristicsOfIndex
 
   /** Whether the property is declared functional. */
-  def isFunctional(property: String): Boolean = {
+  def isFunctional(property: FullIri): Boolean = {
     val characteristics = characteristicsOfIndex.getOrElse(property, null)
     (characteristics ne null) &&
     characteristics.exists(_.characteristic == PropertyCharacteristic.Functional)
@@ -95,52 +96,52 @@ private[owl] final class OwlAxiomIndex(val axioms: Seq[Axiom]) {
   def classAssertions: collection.IndexedSeq[ClassAssertion] = classAssertionsIndex
 
   private val assertionsByIndividualIndex =
-    mutable.HashMap.empty[String, mutable.ArrayBuffer[ClassAssertion]]
+    mutable.HashMap.empty[FullIri, mutable.ArrayBuffer[ClassAssertion]]
 
   /** The class assertions of each individual. */
   def assertionsByIndividual: Entries[ClassAssertion] = assertionsByIndividualIndex
 
-  private val datatypeDefinitionsIndex = mutable.HashMap.empty[String, DatatypeDefinition]
+  private val datatypeDefinitionsIndex = mutable.HashMap.empty[FullIri, DatatypeDefinition]
 
   /** The definition of each datatype that has one. */
-  def datatypeDefinitions: collection.Map[String, DatatypeDefinition] = datatypeDefinitionsIndex
+  def datatypeDefinitions: collection.Map[FullIri, DatatypeDefinition] = datatypeDefinitionsIndex
 
-  private val namedSubclassesIndex = mutable.HashSet.empty[String]
+  private val namedSubclassesIndex = mutable.HashSet.empty[FullIri]
 
   /** Classes that have a named subclass. */
-  def namedSubclasses: collection.Set[String] = namedSubclassesIndex
+  def namedSubclasses: collection.Set[FullIri] = namedSubclassesIndex
 
-  private val inEquivalenceIndex = mutable.HashSet.empty[String]
+  private val inEquivalenceIndex = mutable.HashSet.empty[FullIri]
 
   /** Classes that are an operand of an equivalence. */
-  def inEquivalence: collection.Set[String] = inEquivalenceIndex
+  def inEquivalence: collection.Set[FullIri] = inEquivalenceIndex
 
-  private val inExpressionEquivalenceIndex = mutable.HashSet.empty[String]
+  private val inExpressionEquivalenceIndex = mutable.HashSet.empty[FullIri]
 
   /** Classes that are an operand of an equivalence with an operand that is not a named class. */
-  def inExpressionEquivalence: collection.Set[String] = inExpressionEquivalenceIndex
+  def inExpressionEquivalence: collection.Set[FullIri] = inExpressionEquivalenceIndex
 
-  private val domainClassesIndex = mutable.HashSet.empty[String]
+  private val domainClassesIndex = mutable.HashSet.empty[FullIri]
 
   /** Classes that appear anywhere in the domain of some property, nested ones included. */
-  def domainClasses: collection.Set[String] = domainClassesIndex
+  def domainClasses: collection.Set[FullIri] = domainClassesIndex
 
   private val superPropertiesIndex =
-    mutable.HashMap.empty[String, mutable.ArrayBuffer[(axiom: SubPropertyOf, sup: String)]]
+    mutable.HashMap.empty[FullIri, mutable.ArrayBuffer[(axiom: SubPropertyOf, sup: FullIri)]]
 
   /** The super properties of each property. */
-  def superProperties: Entries[(axiom: SubPropertyOf, sup: String)] = superPropertiesIndex
+  def superProperties: Entries[(axiom: SubPropertyOf, sup: FullIri)] = superPropertiesIndex
 
-  private val chainsIndex = mutable.HashMap.empty[String, mutable.ArrayBuffer[PropertyChain]]
+  private val chainsIndex = mutable.HashMap.empty[FullIri, mutable.ArrayBuffer[PropertyChain]]
 
   /** The property chains of each super property. */
   def chains: Entries[PropertyChain] = chainsIndex
 
   private val equivalentPropertiesIndex = mutable.HashMap
-    .empty[String, mutable.ArrayBuffer[(axiom: EquivalentProperties, other: String)]]
+    .empty[FullIri, mutable.ArrayBuffer[(axiom: EquivalentProperties, other: FullIri)]]
 
   /** Maps the first property in each equivalence to the others. */
-  def equivalentProperties: Entries[(axiom: EquivalentProperties, other: String)] =
+  def equivalentProperties: Entries[(axiom: EquivalentProperties, other: FullIri)] =
     equivalentPropertiesIndex
 
   private val inversesIndex = mutable.ArrayBuffer.empty[InverseProperties]
@@ -149,23 +150,23 @@ private[owl] final class OwlAxiomIndex(val axioms: Seq[Axiom]) {
   def inverses: collection.IndexedSeq[InverseProperties] = inversesIndex
 
   private val disjointByClassIndex =
-    mutable.HashMap.empty[String, mutable.ArrayBuffer[DisjointClasses]]
+    mutable.HashMap.empty[FullIri, mutable.ArrayBuffer[DisjointClasses]]
 
   /** The disjointness axioms of each named class in them. */
   def disjointByClass: Entries[DisjointClasses] = disjointByClassIndex
 
-  private val disjointUnionsIndex = mutable.HashMap.empty[String, DisjointUnion]
+  private val disjointUnionsIndex = mutable.HashMap.empty[FullIri, DisjointUnion]
 
   /** The disjoint union axiom of each class that has one. */
-  def disjointUnions: collection.Map[String, DisjointUnion] = disjointUnionsIndex
+  def disjointUnions: collection.Map[FullIri, DisjointUnion] = disjointUnionsIndex
 
-  private val keysByClassIndex = mutable.HashMap.empty[String, mutable.ArrayBuffer[HasKey]]
+  private val keysByClassIndex = mutable.HashMap.empty[FullIri, mutable.ArrayBuffer[HasKey]]
 
   /** The key axioms of each named class. */
   def keysByClass: Entries[HasKey] = keysByClassIndex
 
   private val declarationsByIriIndex =
-    mutable.HashMap.empty[String, mutable.ArrayBuffer[Declaration]]
+    mutable.HashMap.empty[FullIri, mutable.ArrayBuffer[Declaration]]
 
   /** The declarations of each IRI. */
   def declarationsByIri: Entries[Declaration] = declarationsByIriIndex
@@ -261,16 +262,16 @@ private[owl] final class OwlAxiomIndex(val axioms: Seq[Axiom]) {
 private[owl] object OwlAxiomIndex {
 
   /** A read-only index from an IRI to the entries for it, in the order of the axioms. */
-  type Entries[A] = collection.Map[String, collection.IndexedSeq[A]]
+  type Entries[A] = collection.Map[FullIri, collection.IndexedSeq[A]]
 
   private def add[A](
-      index: mutable.HashMap[String, mutable.ArrayBuffer[A]],
-      key: String,
+      index: mutable.HashMap[FullIri, mutable.ArrayBuffer[A]],
+      key: FullIri,
       value: A,
   ): Unit = index.getOrElseUpdate(key, mutable.ArrayBuffer.empty).addOne(value)
 
   /** Calls `f` with each named class in an expression, nested ones included, in order. */
-  def foreachClassIn(e: Filler)(f: String => Unit): Unit = e match {
+  def foreachClassIn(e: Filler)(f: FullIri => Unit): Unit = e match {
     case x: ClassExpr.Named => f(x.iri)
     case x: ClassExpr.IntersectionOf => x.operands.foreach(foreachClassIn(_)(f))
     case x: ClassExpr.UnionOf => x.operands.foreach(foreachClassIn(_)(f))
@@ -284,7 +285,7 @@ private[owl] object OwlAxiomIndex {
   /** Calls `f` with each property restricted in an expression, in order, and whether it is a data
     * restriction.
     */
-  def foreachPropertyIn(e: Filler)(f: (String, Boolean) => Unit): Unit = e match {
+  def foreachPropertyIn(e: Filler)(f: (FullIri, Boolean) => Unit): Unit = e match {
     case x: ClassExpr.IntersectionOf => x.operands.foreach(foreachPropertyIn(_)(f))
     case x: ClassExpr.UnionOf => x.operands.foreach(foreachPropertyIn(_)(f))
     case x: ClassExpr.ComplementOf => foreachPropertyIn(x.operand)(f)
@@ -304,7 +305,7 @@ private[owl] object OwlAxiomIndex {
   }
 
   /** Calls `f` with each datatype in a range or expression, nested ones included, in order. */
-  def foreachDatatypeIn(r: Filler)(f: String => Unit): Unit = r match {
+  def foreachDatatypeIn(r: Filler)(f: FullIri => Unit): Unit = r match {
     case x: DataRange.Datatype => f(x.iri)
     case x: DataRange.Restriction => f(x.datatype)
     case x: DataRange.UnionOf => x.operands.foreach(foreachDatatypeIn(_)(f))

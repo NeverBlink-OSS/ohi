@@ -1,6 +1,6 @@
 package eu.neverblink.linkml.generator.docs
 
-import eu.neverblink.linkml.generator.util.Renamer
+import eu.neverblink.linkml.generator.util.{Renamer, TargetName}
 import eu.neverblink.linkml.metamodel.{PermissibleValue, SlotDefinition}
 import eu.neverblink.linkml.schemaview.*
 
@@ -10,27 +10,26 @@ import eu.neverblink.linkml.schemaview.*
 trait DocsRenamer extends Renamer {
 
   /** A name that gives no base name, like `?`, would make a hidden `.md` file. */
-  private def fix(baseName: String): String =
-    if (baseName.isEmpty) "_"
-    else baseName
+  private def fix(baseName: BaseName): TargetName =
+    TargetName(if (baseName.isEmpty) "_" else baseName)
 
-  override def className(el: ClassView): String = fix(el.baseName)
+  override def className(el: ClassView): TargetName = fix(el.baseName)
 
-  override def classAttributeName(el: ClassView, attr: SlotDefinition): String =
-    slotName(el.derivedAttributes(attr.name))
+  override def classAttributeName(el: ClassView, attr: SlotDefinition): TargetName =
+    slotName(el.derivedAttributes(SlotName(attr.name)))
 
-  override def slotName(el: SlotView): String = fix(el.baseName)
+  override def slotName(el: SlotView): TargetName = fix(el.baseName)
 
-  override def typeName(el: TypeView): String = fix(el.baseName)
+  override def typeName(el: TypeView): TargetName = fix(el.baseName)
 
-  override def enumName(el: EnumView): String = fix(el.baseName)
+  override def enumName(el: EnumView): TargetName = fix(el.baseName)
 
-  override def functionName(el: FunctionView): String = fix(el.baseName)
+  override def functionName(el: FunctionView): TargetName = fix(el.baseName)
 
-  override def subsetName(el: SubsetView): String = fix(el.baseName)
+  override def subsetName(el: SubsetView): TargetName = fix(el.baseName)
 
   /** Permissible values have no page of their own, so this name appears nowhere. */
-  override def permissibleValueName(el: EnumView, pv: PermissibleValue): String =
+  override def permissibleValueName(el: EnumView, pv: PermissibleValue): TargetName =
     fix(Case.base(pv.text))
 }
 

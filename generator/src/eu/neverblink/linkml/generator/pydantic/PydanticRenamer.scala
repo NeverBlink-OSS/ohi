@@ -1,8 +1,9 @@
 package eu.neverblink.linkml.generator.pydantic
 
 import eu.neverblink.linkml.generator.jsonschema.JsonRenamer
-import eu.neverblink.linkml.generator.util.Renamer
+import eu.neverblink.linkml.generator.util.{DataName, Renamer, TargetName}
 import eu.neverblink.linkml.schemaview.{
+  BaseName,
   Case,
   ClassView,
   EnumView,
@@ -19,28 +20,28 @@ import eu.neverblink.linkml.schemaview.{
 trait PydanticRenamer extends JsonRenamer {
   import PydanticRenamer.*
 
-  override def className(el: ClassView): String = identifier(el.baseName)
+  override def className(el: ClassView): TargetName = identifier(el.baseName)
 
-  override def typeName(el: TypeView): String = identifier(el.baseName)
+  override def typeName(el: TypeView): TargetName = identifier(el.baseName)
 
-  override def enumName(el: EnumView): String = identifier(el.baseName)
+  override def enumName(el: EnumView): TargetName = identifier(el.baseName)
 
-  override def functionName(el: FunctionView): String = method(el.baseName)
+  override def functionName(el: FunctionView): TargetName = method(el.baseName)
 
   /** The name of the `Protocol` that contains the functions of a schema, such as `SearchFunctions`
     * for a schema named `search`.
     */
-  def functionsProtocolName(sv: SchemaView): String =
+  def functionsProtocolName(sv: SchemaView): TargetName =
     unreserved(identifier(Case.base(sv.root.name)).concat("Functions"))
 
   /** The name of the type of a whole document, such as `ZooDocument` for a schema named `zoo`. Only
     * the whole name is checked for reserved words, so a schema named `field` gives `FieldDocument`.
     */
-  def documentTypeName(sv: SchemaView): String =
+  def documentTypeName(sv: SchemaView): TargetName =
     identifier(Case.base(sv.root.name.concat("_document")))
 
   /** The name of the exception class for an error class. */
-  def errorName(el: ClassView): String = unreserved(className(el).concat("Error"))
+  def errorName(el: ClassView): TargetName = unreserved(className(el).concat("Error"))
 }
 
 object PydanticRenamer extends PydanticRenamer {
@@ -163,12 +164,12 @@ object PydanticRenamer extends PydanticRenamer {
   /** Turn a base name into a `PascalCase` Python identifier. A leading digit or a reserved name
     * gets an underscore in front.
     */
-  def identifier(baseName: String): String =
+  def identifier(baseName: BaseName): TargetName =
     unreserved(Renamer.validStart(ascii(Case.baseToPascal(baseName)), "__"))
 
   /** A name that the generated module already uses gets an underscore in front. */
-  def unreserved(name: String): String =
-    if keywords(name) || moduleNames(name) then "_".concat(name) else name
+  def unreserved(name: String): TargetName =
+    TargetName(if keywords(name) || moduleNames(name) then "_".concat(name) else name)
 
   /** The Python name of a field with the given JSON key: the key itself if it is a usable
     * identifier. Otherwise other characters become `_`, leading underscores are removed (pydantic
@@ -178,33 +179,35 @@ object PydanticRenamer extends PydanticRenamer {
     * @param taken
     *   Other names the field must not take, such as those of the generated classes.
     */
-  def attribute(key: String, taken: String => Boolean): String = {
+  def attribute(key: String, taken: String => Boolean): TargetName = {
     val clean = ascii(key).dropWhile(_ == '_')
     val name =
       if clean.isEmpty then "field"
       else if Case.isNumeric(clean.head) then "field_".concat(clean)
       else clean
-    if keywords(name) || moduleNames(name) || modelAttributes(name) || taken(name) then
-      name.concat("_")
-    else name
+    TargetName(
+      if keywords(name) || moduleNames(name) || modelAttributes(name) || taken(name) then
+        name.concat("_")
+      else name,
+    )
   }
 
   /** The Python name of a method: the base name, with anything Python would not accept fixed as
     * [[attribute]] does.
     */
-  def method(baseName: String): String = attribute(baseName, _ => false)
+  def method(baseName: BaseName): TargetName = attribute(baseName, _ => false)
 
   /** The Python name of an enum member with the given value: as for [[attribute]], but a name that
     * does not start with a letter gets `v` in front.
     */
-  def member(value: String): String = {
+  def member(value: DataName): TargetName = {
     val clean = ascii(value)
     val name =
       if clean.isEmpty then "v"
       else if Case.isAlphaUpper(clean.head) || Case.isAlphaLower(clean.head) then clean
       else "v".concat(clean)
     // Enum reserves `mro`
-    if keywords(name) || name == "mro" then name.concat("_") else name
+    TargetName(if keywords(name) || name == "mro" then name.concat("_") else name)
   }
 
   private def ascii(text: String): String = text.map(c => if Case.isStandard(c) then c else '_')

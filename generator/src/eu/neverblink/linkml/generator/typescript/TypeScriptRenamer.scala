@@ -1,8 +1,9 @@
 package eu.neverblink.linkml.generator.typescript
 
 import eu.neverblink.linkml.generator.jsonschema.JsonRenamer
-import eu.neverblink.linkml.generator.util.Renamer
+import eu.neverblink.linkml.generator.util.{Renamer, TargetName}
 import eu.neverblink.linkml.schemaview.{
+  BaseName,
   Case,
   ClassView,
   EnumView,
@@ -18,25 +19,25 @@ import eu.neverblink.linkml.schemaview.{
 trait TypeScriptRenamer extends JsonRenamer {
   import TypeScriptRenamer.*
 
-  override def className(el: ClassView): String = identifier(el.baseName)
+  override def className(el: ClassView): TargetName = identifier(el.baseName)
 
-  override def typeName(el: TypeView): String = identifier(el.baseName)
+  override def typeName(el: TypeView): TargetName = identifier(el.baseName)
 
-  override def enumName(el: EnumView): String = identifier(el.baseName)
+  override def enumName(el: EnumView): TargetName = identifier(el.baseName)
 
-  override def functionName(el: FunctionView): String = member(el.baseName)
+  override def functionName(el: FunctionView): TargetName = member(el.baseName)
 
   /** The name of the interface that contains the functions of a schema, such as `SearchFunctions`
     * for a schema named `search`.
     */
-  def functionsInterfaceName(sv: SchemaView): String =
-    identifier(Case.base(sv.root.name)).concat("Functions")
+  def functionsInterfaceName(sv: SchemaView): TargetName =
+    TargetName(identifier(Case.base(sv.root.name)).concat("Functions"))
 
   /** The name of the type of a whole document, such as `ZooDocument` for a schema named `zoo`. Only
     * the whole name is checked for reserved words, so a schema named `record` gives
     * `RecordDocument`.
     */
-  def documentTypeName(sv: SchemaView): String =
+  def documentTypeName(sv: SchemaView): TargetName =
     identifier(Case.base(sv.root.name.concat("_document")))
 }
 
@@ -114,19 +115,19 @@ object TypeScriptRenamer extends TypeScriptRenamer {
   /** Turn a base name into a `PascalCase` TypeScript identifier. A leading digit or a reserved name
     * gets an underscore in front.
     */
-  def identifier(baseName: String): String = usable(Case.baseToPascal(baseName))
+  def identifier(baseName: BaseName): TargetName = usable(Case.baseToPascal(baseName))
 
   /** Turn a base name into a `camelCase` TypeScript identifier. */
-  def member(baseName: String): String = usable(Case.baseToCamel(baseName))
+  def member(baseName: BaseName): TargetName = usable(Case.baseToCamel(baseName))
 
   /** Make a cased name a usable identifier: anything that is not a letter, a digit, `_` or `$`
     * becomes `_`, and a leading digit or a reserved name gets an underscore in front.
     */
-  private def usable(cased: String): String = {
+  private def usable(cased: String): TargetName = {
     val name = Renamer.validStart(
       cased.map(c => if Character.isLetterOrDigit(c) || c == '_' || c == '$' then c else '_'),
       "__",
     )
-    if reserved.contains(name) then "_".concat(name) else name
+    if reserved.contains(name) then TargetName("_".concat(name)) else name
   }
 }

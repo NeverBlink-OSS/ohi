@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.ossie.expression
 
+import eu.neverblink.linkml.generator.util.SourceName
 import eu.neverblink.linkml.runtime.LinkmlAny
 import org.scalacheck.Gen
 import org.scalatest.matchers.should.Matchers
@@ -20,76 +21,94 @@ class ExpressionSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyChecks {
 
   "rendering" should {
     "write a member as a dotted pair" in {
-      Member(Ref("Person"), "name").render shouldBe "Person.name"
+      Member(Ref(SourceName("Person")), SourceName("name")).render shouldBe "Person.name"
     }
 
     "quote a name that is not a bare identifier" in {
-      Member(Ref("Familial relationship"), "related to").render shouldBe
+      Member(Ref(SourceName("Familial relationship")), SourceName("related to")).render shouldBe
         "\"Familial relationship\".\"related to\""
-      Member(Ref("Person"), "say \"hi\"").render shouldBe "Person.\"say \"\"hi\"\"\""
-      AtLeast(Ref("2nd"), Literal.Number("5")).render shouldBe "\"2nd\" >= 5"
+      Member(
+        Ref(SourceName("Person")),
+        SourceName("say \"hi\""),
+      ).render shouldBe "Person.\"say \"\"hi\"\"\""
+      AtLeast(Ref(SourceName("2nd")), Literal.Number("5")).render shouldBe "\"2nd\" >= 5"
     }
 
     "write an IN list with the values quoted" in {
-      InList(Ref("Status"), Seq(Literal.Text("ALIVE"), Literal.Text("DEAD"))).render shouldBe
+      InList(
+        Ref(SourceName("Status")),
+        Seq(Literal.Text("ALIVE"), Literal.Text("DEAD")),
+      ).render shouldBe
         "Status IN ('ALIVE', 'DEAD')"
     }
 
     "double an apostrophe inside a value" in {
-      InList(Ref("Kind"), Seq(Literal.Text("it's"))).render shouldBe "Kind IN ('it''s')"
+      InList(Ref(SourceName("Kind")), Seq(Literal.Text("it's"))).render shouldBe "Kind IN ('it''s')"
     }
 
     "write a bare number and a quoted string differently" in {
-      AtLeast(Ref("Integer"), Literal.Number("5")).render shouldBe "Integer >= 5"
-      AtLeast(Ref("Date"), Literal.Text("2020-01-01")).render shouldBe "Date >= '2020-01-01'"
+      AtLeast(Ref(SourceName("Integer")), Literal.Number("5")).render shouldBe "Integer >= 5"
+      AtLeast(
+        Ref(SourceName("Date")),
+        Literal.Text("2020-01-01"),
+      ).render shouldBe "Date >= '2020-01-01'"
     }
 
     "write a pattern as a REGEXP_LIKE call" in {
-      RegexpLike(Ref("String"), Literal.Text("^[A-Z]$")).render shouldBe
+      RegexpLike(Ref(SourceName("String")), Literal.Text("^[A-Z]$")).render shouldBe
         "REGEXP_LIKE(String, '^[A-Z]$')"
     }
   }
 
   "parsing" should {
     "read each shape back" in {
-      parsed("Person.name") shouldBe Member(Ref("Person"), "name")
+      parsed("Person.name") shouldBe Member(Ref(SourceName("Person")), SourceName("name"))
       parsed("Status IN ('ALIVE', 'DEAD')") shouldBe
-        InList(Ref("Status"), Seq(Literal.Text("ALIVE"), Literal.Text("DEAD")))
-      parsed("Integer >= 5") shouldBe AtLeast(Ref("Integer"), Literal.Number("5"))
-      parsed("Integer <= -1") shouldBe AtMost(Ref("Integer"), Literal.Number("-1"))
-      parsed("REGEXP_LIKE(S, '^x')") shouldBe RegexpLike(Ref("S"), Literal.Text("^x"))
-      parsed("LENGTH(S) >= 2") shouldBe LengthAtLeast(Ref("S"), 2)
-      parsed("length( S ) <= 10") shouldBe LengthAtMost(Ref("S"), 10)
+        InList(Ref(SourceName("Status")), Seq(Literal.Text("ALIVE"), Literal.Text("DEAD")))
+      parsed("Integer >= 5") shouldBe AtLeast(Ref(SourceName("Integer")), Literal.Number("5"))
+      parsed("Integer <= -1") shouldBe AtMost(Ref(SourceName("Integer")), Literal.Number("-1"))
+      parsed("REGEXP_LIKE(S, '^x')") shouldBe RegexpLike(Ref(SourceName("S")), Literal.Text("^x"))
+      parsed("LENGTH(S) >= 2") shouldBe LengthAtLeast(Ref(SourceName("S")), 2)
+      parsed("length( S ) <= 10") shouldBe LengthAtMost(Ref(SourceName("S")), 10)
     }
 
     "read a bound with the value first" in {
-      parsed("1 <= Integer") shouldBe AtLeast(Ref("Integer"), Literal.Number("1"))
-      parsed("'2020-01-01' >= Date") shouldBe AtMost(Ref("Date"), Literal.Text("2020-01-01"))
-      parsed("0 < Integer") shouldBe GreaterThan(Ref("Integer"), Literal.Number("0"))
+      parsed("1 <= Integer") shouldBe AtLeast(Ref(SourceName("Integer")), Literal.Number("1"))
+      parsed("'2020-01-01' >= Date") shouldBe AtMost(
+        Ref(SourceName("Date")),
+        Literal.Text("2020-01-01"),
+      )
+      parsed("0 < Integer") shouldBe GreaterThan(Ref(SourceName("Integer")), Literal.Number("0"))
     }
 
     "read a strict bound" in {
-      parsed("Integer > 0") shouldBe GreaterThan(Ref("Integer"), Literal.Number("0"))
-      parsed("Integer < 10") shouldBe LessThan(Ref("Integer"), Literal.Number("10"))
-      parsed("10 > Integer") shouldBe LessThan(Ref("Integer"), Literal.Number("10"))
+      parsed("Integer > 0") shouldBe GreaterThan(Ref(SourceName("Integer")), Literal.Number("0"))
+      parsed("Integer < 10") shouldBe LessThan(Ref(SourceName("Integer")), Literal.Number("10"))
+      parsed("10 > Integer") shouldBe LessThan(Ref(SourceName("Integer")), Literal.Number("10"))
     }
 
     "make a strict bound on an integer an inclusive one, and keep one on anything else" in {
       val strict = Seq(
-        GreaterThan(Ref("N"), Literal.Number("0")),
-        LessThan(Ref("N"), Literal.Number("-10")),
+        GreaterThan(Ref(SourceName("N")), Literal.Number("0")),
+        LessThan(Ref(SourceName("N")), Literal.Number("-10")),
       )
-      Constraints.from(Ref("N"), strict, integer = true) shouldBe
+      Constraints.from(Ref(SourceName("N")), strict, integer = true) shouldBe
         (Constraints(Some(LinkmlAny("1")), Some(LinkmlAny("-11"))), Nil)
-      Constraints.from(Ref("N"), strict) shouldBe (Constraints(), strict)
-      val fraction = Seq(GreaterThan(Ref("N"), Literal.Number("0.5")))
-      Constraints.from(Ref("N"), fraction, integer = true) shouldBe (Constraints(), fraction)
+      Constraints.from(Ref(SourceName("N")), strict) shouldBe (Constraints(), strict)
+      val fraction = Seq(GreaterThan(Ref(SourceName("N")), Literal.Number("0.5")))
+      Constraints.from(Ref(SourceName("N")), fraction, integer = true) shouldBe (
+        Constraints(),
+        fraction,
+      )
     }
 
     "read equality comparisons joined by OR as an IN list" in {
       parsed("Code == 'A' OR Code == 'B' OR Code == 'C'") shouldBe
-        InList(Ref("Code"), Seq(Literal.Text("A"), Literal.Text("B"), Literal.Text("C")))
-      parsed("Code == 'A'") shouldBe InList(Ref("Code"), Seq(Literal.Text("A")))
+        InList(
+          Ref(SourceName("Code")),
+          Seq(Literal.Text("A"), Literal.Text("B"), Literal.Text("C")),
+        )
+      parsed("Code == 'A'") shouldBe InList(Ref(SourceName("Code")), Seq(Literal.Text("A")))
     }
 
     "refuse equality comparisons on different names" in {
@@ -97,34 +116,40 @@ class ExpressionSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyChecks {
     }
 
     "unescape a doubled apostrophe" in {
-      parsed("Kind IN ('it''s')") shouldBe InList(Ref("Kind"), Seq(Literal.Text("it's")))
+      parsed("Kind IN ('it''s')") shouldBe InList(
+        Ref(SourceName("Kind")),
+        Seq(Literal.Text("it's")),
+      )
     }
 
     "read an empty IN list" in {
-      parsed("Kind IN ()") shouldBe InList(Ref("Kind"), Nil)
+      parsed("Kind IN ()") shouldBe InList(Ref(SourceName("Kind")), Nil)
     }
 
     "tell a quoted bound from a bare one" in {
-      parsed("Date >= '2020-01-01'") shouldBe AtLeast(Ref("Date"), Literal.Text("2020-01-01"))
-      parsed("Integer >= 5") shouldBe AtLeast(Ref("Integer"), Literal.Number("5"))
+      parsed("Date >= '2020-01-01'") shouldBe AtLeast(
+        Ref(SourceName("Date")),
+        Literal.Text("2020-01-01"),
+      )
+      parsed("Integer >= 5") shouldBe AtLeast(Ref(SourceName("Integer")), Literal.Number("5"))
     }
 
     "report the name it actually found" in {
-      parsed("IntegerX >= 5").ref shouldBe Ref("IntegerX")
+      parsed("IntegerX >= 5").ref shouldBe Ref(SourceName("IntegerX"))
       val other = parsed("IntegerX >= 5")
-      Constraints.from(Ref("Integer"), Seq(other)) shouldBe (Constraints(), Seq(other))
+      Constraints.from(Ref(SourceName("Integer")), Seq(other)) shouldBe (Constraints(), Seq(other))
     }
 
     "read keywords in any case" in {
-      parsed("Status in ('A')") shouldBe InList(Ref("Status"), Seq(Literal.Text("A")))
+      parsed("Status in ('A')") shouldBe InList(Ref(SourceName("Status")), Seq(Literal.Text("A")))
       parsed("Code == 'A' or Code == 'B'") shouldBe
-        InList(Ref("Code"), Seq(Literal.Text("A"), Literal.Text("B")))
-      parsed("regexp_like(S, '^x')") shouldBe RegexpLike(Ref("S"), Literal.Text("^x"))
+        InList(Ref(SourceName("Code")), Seq(Literal.Text("A"), Literal.Text("B")))
+      parsed("regexp_like(S, '^x')") shouldBe RegexpLike(Ref(SourceName("S")), Literal.Text("^x"))
     }
 
     "read SQL's = like ==" in {
       parsed("Code = 'A' OR Code == 'B'") shouldBe
-        InList(Ref("Code"), Seq(Literal.Text("A"), Literal.Text("B")))
+        InList(Ref(SourceName("Code")), Seq(Literal.Text("A"), Literal.Text("B")))
     }
 
     "refuse a shape it does not write" in {
@@ -146,8 +171,25 @@ class ExpressionSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyChecks {
     }
 
     "read a quoted name, with a doubled quote as an escaped one" in {
-      parsed("Person.\"related to\"") shouldBe Member(Ref("Person"), "related to")
-      parsed("\"say \"\"hi\"\"\" >= 5") shouldBe AtLeast(Ref("say \"hi\""), Literal.Number("5"))
+      parsed("Person.\"related to\"") shouldBe Member(
+        Ref(SourceName("Person")),
+        SourceName("related to"),
+      )
+      parsed("\"say \"\"hi\"\"\" >= 5") shouldBe AtLeast(
+        Ref(SourceName("say \"hi\"")),
+        Literal.Number("5"),
+      )
+    }
+
+    "read a bare name with `$` after the first character" in {
+      Seq("a$b", "量$欄", "_$", "a$").foreach { name =>
+        val expected = GreaterThan(Ref(SourceName(name)), Literal.Number("3"))
+        parsed(s"$name > 3") shouldBe expected
+        expected.render shouldBe s"\"$name\" > 3"
+        parsed(expected.render) shouldBe expected
+      }
+      parsed("a$b.c$d") shouldBe Member(Ref(SourceName("a$b")), SourceName("c$d"))
+      Expression.parse("$a > 3") shouldBe None
     }
 
     "refuse a name that is neither a bare identifier nor quoted" in {
@@ -158,7 +200,7 @@ class ExpressionSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyChecks {
     }
 
     "not be fooled by REGEXP_LIKE used as a name" in {
-      parsed("REGEXP_LIKE.x") shouldBe Member(Ref("REGEXP_LIKE"), "x")
+      parsed("REGEXP_LIKE.x") shouldBe Member(Ref(SourceName("REGEXP_LIKE")), SourceName("x"))
     }
   }
 
@@ -169,7 +211,7 @@ class ExpressionSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyChecks {
       val regex2 = parsed("REGEXP_LIKE(Code, 'y')")
       val min = parsed("Code >= 1")
       val min2 = parsed("Code >= 2")
-      Constraints.from(Ref("Code"), Seq(in, min, regex, min2, regex2)) shouldBe
+      Constraints.from(Ref(SourceName("Code")), Seq(in, min, regex, min2, regex2)) shouldBe
         (
           Constraints(minimumValue = Some(LinkmlAny("1")), pattern = Some("x")),
           Seq(in, min2, regex2),

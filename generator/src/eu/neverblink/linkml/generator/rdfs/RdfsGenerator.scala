@@ -4,10 +4,12 @@ import eu.neverblink.linkml.generator.options.RdfsGeneratorOptions
 import eu.neverblink.linkml.generator.RdfGeneratorBase
 import eu.neverblink.linkml.rdf.*
 import eu.neverblink.linkml.metamodel.{CommonMetadata, PermissibleValue}
+import eu.neverblink.linkml.generator.util.full
 import eu.neverblink.linkml.runtime.FastUtils.*
-import eu.neverblink.linkml.runtime.{LocalizedText, Reference}
+import eu.neverblink.linkml.runtime.{FullIri, LocalizedText, Reference}
 import eu.neverblink.linkml.schemaview.{
   ClassView,
+  ElementName,
   ElementView,
   EnumView,
   LocalizedTextType,
@@ -131,8 +133,8 @@ class RdfsGenerator(using sv: SchemaView) extends RdfGeneratorBase[RdfsGenerator
     // reuse), and a class_uri, enum_uri or meaning may be repeated across definitions. Group the
     // definitions by the URI they describe, and emit each group once, at its first definition.
     // This avoids emitting repeated metadata in streaming formats.
-    val classDefinitions: Map[String, Seq[ClassView]] = classes.values.toSeq.groupBy(_.uriStr)
-    val propertyUsages: Map[String, Seq[(ClassView, SlotView)]] = classes.values.toSeq
+    val classDefinitions: Map[FullIri, Seq[ClassView]] = classes.values.toSeq.groupBy(_.uriStr)
+    val propertyUsages: Map[FullIri, Seq[(ClassView, SlotView)]] = classes.values.toSeq
       .flatMap(c => c.derivedAttributes.values.map((c, _)))
       .groupBy(_._2.uriStr)
 
@@ -144,7 +146,7 @@ class RdfsGenerator(using sv: SchemaView) extends RdfGeneratorBase[RdfsGenerator
         emitCommonMetadata(sink, classNameIri, definitions)(_.cls)
         definitions
           .flatMap(d => d.cls.isA.toList ++ d.cls.mixins)
-          .flatMap(m => sv.getElement(m.value).toList)
+          .flatMap(m => sv.getElement(ElementName.of(m)).toList)
           .map(e => Iri(e.uriStr))
           .distinct
           .foreach(parent => sink.triple(classNameIri, Rdfs.subClassOf, parent))
@@ -185,10 +187,11 @@ class RdfsGenerator(using sv: SchemaView) extends RdfGeneratorBase[RdfsGenerator
       if onlyClassesFromRootSchema then sv.enums.filter(_._2.definingSchema.id == sv.root.id)
       else sv.enums
 
-    val enumDefinitions: Map[String, Seq[EnumView]] = enums.values.toSeq.groupBy(_.uriStr)
+    val enumDefinitions: Map[FullIri, Seq[EnumView]] = enums.values.toSeq.groupBy(_.uriStr)
     // A permissible value may be shared between enums, which each give it their own type but
     // possibly the same metadata, so group these by URI as well.
-    val valueUsages = new mutable.HashMap[String, mutable.ArrayBuffer[(EnumView, PermissibleValue)]]
+    val valueUsages =
+      new mutable.HashMap[FullIri, mutable.ArrayBuffer[(EnumView, PermissibleValue)]]
     enums.values.foreach { e =>
       e.derivedValues.foreach { v =>
         valueUsages.getOrElseUpdate(v.uriStr, new mutable.ArrayBuffer).addOne((e, v.pv))
@@ -209,7 +212,7 @@ class RdfsGenerator(using sv: SchemaView) extends RdfGeneratorBase[RdfsGenerator
       }
       e.derivedValues.foreach { pvv =>
         val pvIri = Iri(pvv.uriStr)
-        val usages = valueUsages(pvIri.value)
+        val usages = valueUsages(pvIri.full)
         val first = usages.head
         if ((first._1 eq e) && (first._2 eq pvv.pv)) {
           usages.map(u => Iri(u._1.uriStr)).distinct.foreach { enumClass =>

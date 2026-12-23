@@ -5,11 +5,16 @@ import eu.neverblink.linkml.metamodel.TypeDefinition
 import eu.neverblink.linkml.runtime.Reference
 import eu.neverblink.linkml.runtime.FastUtils.*
 import eu.neverblink.linkml.schemaview.{
+  ClassName,
   ClassView,
   ElementView,
+  EnumName,
+  FunctionName,
   IncludeAllReachabilityQuery,
   SchemaReachabilityQuery,
   SchemaView,
+  SlotName,
+  TypeName,
   TypeView,
 }
 
@@ -53,11 +58,11 @@ enum Pruning:
 
   /** Everything defined in the root schema, as views. */
   private def rootElements(using sv: SchemaView): Seq[ElementView[?, ?]] =
-    sv.root.classes.keys.map(sv.classes.apply).toSeq ++
-      sv.root.types.keys.map(sv.types.apply) ++
-      sv.root.enums.keys.map(sv.enums.apply) ++
-      sv.root.slotDefinitions.keys.map(sv.slotDefinitions.apply) ++
-      sv.root.functions.keys.map(sv.functions.apply)
+    sv.root.classes.keys.map(n => sv.classes(ClassName(n))).toSeq ++
+      sv.root.types.keys.map(n => sv.types(TypeName(n))) ++
+      sv.root.enums.keys.map(n => sv.enums(EnumName(n))) ++
+      sv.root.slotDefinitions.keys.map(n => sv.slotDefinitions(SlotName(n))) ++
+      sv.root.functions.keys.map(n => sv.functions(FunctionName(n)))
 
   def derivedQuery(inlinedOnly: Boolean, includeClassAncestors: Boolean)(using
       sv: SchemaView,

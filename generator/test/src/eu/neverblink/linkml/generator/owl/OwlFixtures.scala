@@ -6,7 +6,7 @@ import eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}
 
 trait OwlFixtures {
 
-  val ns = "https://example.org/test/"
+  inline val ns = "https://example.org/test/"
 
   /** Wraps `body` in a schema whose default prefix is `ex`. */
   def schemaOf(body: String): SchemaView =

@@ -130,7 +130,7 @@ object OwlImportConfigs {
         sources.addOne(
           slot -> (
             if (overridden ne null) overridden.properties
-            else defaults.map(OwlImportNames.expand(_, Nil))
+            else defaults.map(OwlImportNames.expandOrNull(_, Nil))
           ),
         )
       }

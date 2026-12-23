@@ -10,7 +10,7 @@ import org.virtuslab.yaml.Node
   */
 final case class RelationshipEnd(
     node: Option[String] = None,
-    label: Option[String] = None,
+    label: Option[Label] = None,
     count: Option[Int] = None,
     @named("min_count")
     minCount: Option[Int] = None,
@@ -19,9 +19,9 @@ final case class RelationshipEnd(
 )
 
 final case class Labels(
-    identifier: Option[String] = None,
-    implied: Seq[String] = Nil,
-    optional: Seq[String] = Nil,
+    identifier: Option[Label] = None,
+    implied: Seq[Label] = Nil,
+    optional: Seq[Label] = Nil,
 )
 
 /** @param tools
@@ -70,7 +70,7 @@ final case class Constraint(
   *   Shorthand for `labels.identifier`.
   */
 final case class NodeType(
-    label: Option[String] = None,
+    label: Option[Label] = None,
     labels: Option[Labels] = None,
     properties: Map[String, Property] = Map.empty,
     constraints: Map[String, Constraint] = Map.empty,
@@ -80,12 +80,12 @@ final case class NodeType(
     reference: Option[String] = None,
 ) {
 
-  def identifierLabel: Option[String] = labels.flatMap(_.identifier).orElse(label)
+  def identifierLabel: Option[Label] = labels.flatMap(_.identifier).orElse(label)
 }
 
 final case class RelationshipType(
     @named("type")
-    relationshipType: String,
+    relationshipType: RelType,
     from: RelationshipEnd,
     to: RelationshipEnd,
     properties: Map[String, Property] = Map.empty,

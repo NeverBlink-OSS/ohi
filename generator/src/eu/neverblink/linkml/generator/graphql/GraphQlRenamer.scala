@@ -1,8 +1,17 @@
 package eu.neverblink.linkml.generator.graphql
 
-import eu.neverblink.linkml.generator.util.Renamer
+import eu.neverblink.linkml.generator.util.{Renamer, TargetName}
 import eu.neverblink.linkml.metamodel.{PermissibleValue, SlotDefinition}
-import eu.neverblink.linkml.schemaview.{Case, ClassView, EnumView, FunctionView, SlotView, TypeView}
+import eu.neverblink.linkml.schemaview.{
+  BaseName,
+  Case,
+  ClassView,
+  EnumView,
+  FunctionView,
+  SlotName,
+  SlotView,
+  TypeView,
+}
 
 trait GraphQlRenamer extends Renamer {
 
@@ -10,27 +19,27 @@ trait GraphQlRenamer extends Renamer {
     * @note
     *   Empty base names are a LinkML error, but this prevents a generator throw
     */
-  private def fix(value: String): String = Renamer.validStart(value, "_")
+  private def fix(value: String): TargetName = Renamer.validStart(value, "_")
 
-  private def graphQlPascal(baseName: String): String = fix(Case.baseToPascal(baseName))
+  private def graphQlPascal(baseName: BaseName): TargetName = fix(Case.baseToPascal(baseName))
 
-  override def className(el: ClassView): String = graphQlPascal(el.baseName)
+  override def className(el: ClassView): TargetName = graphQlPascal(el.baseName)
 
-  override def classAttributeName(el: ClassView, attr: SlotDefinition): String =
-    slotName(el.derivedAttributes(attr.name))
+  override def classAttributeName(el: ClassView, attr: SlotDefinition): TargetName =
+    slotName(el.derivedAttributes(SlotName(attr.name)))
 
-  override def slotName(el: SlotView): String = fix(el.baseName)
+  override def slotName(el: SlotView): TargetName = fix(el.baseName)
 
-  override def typeName(el: TypeView): String = graphQlPascal(el.baseName)
+  override def typeName(el: TypeView): TargetName = graphQlPascal(el.baseName)
 
-  override def enumName(el: EnumView): String = graphQlPascal(el.baseName)
+  override def enumName(el: EnumView): TargetName = graphQlPascal(el.baseName)
 
-  override def functionName(el: FunctionView): String = fix(el.baseName)
+  override def functionName(el: FunctionView): TargetName = fix(el.baseName)
 
-  override def permissibleValueName(el: EnumView, pv: PermissibleValue): String =
+  override def permissibleValueName(el: EnumView, pv: PermissibleValue): TargetName =
     permissibleValueName(pv)
 
-  def permissibleValueName(pv: PermissibleValue): String =
+  def permissibleValueName(pv: PermissibleValue): TargetName =
     fix(Case.baseToScreamingSnake(Case.base(pv.text)))
 }
 
