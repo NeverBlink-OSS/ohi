@@ -21,6 +21,13 @@ import eu.neverblink.linkml.schemaview.{FileSystemImporter, SchemaIssues, Schema
   *   the file name of the shared library, or `-` for `lib<schema>_bridge.so`
   * @param cextOut
   *   where the C extension and the Python module that uses it go, or `-` for none
+  *
+  * Every parameter must be given: a Scala 3 `@main` doesn't fill in defaults, and on a missing
+  * argument it prints the usage and exits with status 0, so the callers check the output exists.
+  * @param existing
+  *   a directory of Scala classes that another module already has, in the same package, such as
+  *   those of the metamodel for a schema that imports `linkml:meta`: the classes of the same file
+  *   name are not written, or `-` to write them all
   */
 @main def generateBridge(
     schema: String,
@@ -29,15 +36,19 @@ import eu.neverblink.linkml.schemaview.{FileSystemImporter, SchemaIssues, Schema
     pkg: String,
     implementation: String,
     library: String,
-    cextOut: String = "-",
+    cextOut: String,
+    existing: String,
 ): Unit = {
   given SchemaView = SchemaIssues.orThrow(
     SchemaView.loadSchemaViewFromUri(schema, FileSystemImporter),
   )
   val scalaDir = os.Path(scalaOut, os.pwd)
   val pythonDir = os.Path(pythonOut, os.pwd)
-  for (name, content) <- ScalaGenerator().generate(ScalaGeneratorOptions(`package` = pkg)) do
-    os.write.over(scalaDir / name, content, createFolders = true)
+  val skip =
+    if existing == "-" then Set.empty[String]
+    else os.list(os.Path(existing, os.pwd)).map(_.last).toSet
+  for (name, content) <- ScalaGenerator().generate(ScalaGeneratorOptions(`package` = pkg))
+  do if !skip.contains(name) then os.write.over(scalaDir / name, content, createFolders = true)
   val options = PyBridgeOptions(
     pkg,
     Option.when(implementation != "-")(implementation),

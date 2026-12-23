@@ -77,6 +77,12 @@ typed, so nothing goes through JSON:
 | inlined class | a new handle (0 means absent) | a handle |
 | list or dict | a handle to a list or map view | a handle |
 
+A class with so many fields that its constructor would pass the limit of 254 parameter slots of a
+Scala method takes them packed instead: an array of 8-byte words, one per parameter, in the same
+order. That happens for more than 100 C parameters, so for `slot_definition` and a few other
+classes of the metamodel. ctypes packs them with a `Structure` per class, made when the module is
+imported, and the C extension with an array of `PbWord`.
+
 An argument that may be left out also carries a state: *left out*, *None* or *a value*. When it is
 left out, the generated Scala uses the field's own default (for example, `ifabsent: int(10)`
 becomes `Some(10)`). Python never needs to know the default.

@@ -141,6 +141,17 @@ object Bridge {
   @exported("pybridge_abi_version")
   def abiVersion(): CInt = AbiVersion
 
+  // The arguments of a packed constructor: one 8-byte word each, which the caller wrote as a
+  // 64-bit integer, a double, a size or a pointer
+
+  inline def argLong(args: Ptr[CLongLong], i: Int): CLongLong = args(i)
+  inline def argInt(args: Ptr[CLongLong], i: Int): CInt = args(i).toInt
+  inline def argDouble(args: Ptr[CLongLong], i: Int): CDouble =
+    !(args + i).asInstanceOf[Ptr[CDouble]]
+  inline def argSize(args: Ptr[CLongLong], i: Int): CSize = !(args + i).asInstanceOf[Ptr[CSize]]
+  inline def argPtr(args: Ptr[CLongLong], i: Int): Ptr[Byte] =
+    !(args + i).asInstanceOf[Ptr[Ptr[Byte]]]
+
   /** How many handles are live, for tests that check nothing leaks. */
   @exported("pybridge_live_handles")
   def liveHandles(): CLongLong = (table.length - 1 - freeCount).toLong

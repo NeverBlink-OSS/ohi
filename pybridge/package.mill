@@ -44,8 +44,11 @@ object `package` extends Module, NativeOptional {
           impl,
           libraryName,
           (Task.dest / "cext").toString,
+          "-",
         ),
       )
+    // A Scala 3 @main exits with status 0 on bad arguments, so check that it wrote something
+    if !os.exists(Task.dest / "python") then Task.fail("the bridge generator wrote nothing")
     PathRef(Task.dest)
   }
 

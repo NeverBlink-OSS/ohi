@@ -47,6 +47,15 @@ extern int32_t pybridge_equals(int64_t a, int64_t b);
 extern int64_t pybridge_hash(int64_t h);
 extern const char *pybridge_to_string(int64_t h, size_t *len);
 extern const char *pybridge_error_message(int64_t h, size_t *len);
+/* One argument of a constructor that takes them packed, for a class with many fields. */
+typedef union {
+    int64_t i;
+    double d;
+    size_t z;
+    const char *p;
+} PbWord;
+_Static_assert(sizeof(PbWord) == 8, "a packed argument is 8 bytes");
+
 /* The version of the runtime exports (pybridge_*) that this header speaks: AbiVersion in
  * Bridge.scala, and RUNTIME_ABI_VERSION in linkml_bridge. */
 #define PB_RUNTIME_ABI_VERSION 1

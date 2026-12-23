@@ -713,6 +713,15 @@ def enum_arg(value: Any, cls: type[enum.Enum]) -> int:
     return cls._ordinals[member]  # type: ignore[attr-defined]
 
 
+def packed_args(name: str, types: Sequence[Any]) -> type:
+    """A struct for the arguments of a constructor that takes them packed, one 8-byte word each:
+    for a class with too many fields for a C parameter list. ``types`` are the ctypes types the
+    arguments would have as parameters; a ``c_int`` takes a whole word too. Making an instance
+    packs the arguments, and the instance keeps the strings in it alive."""
+    fields = [(f"a{i}", c_int64 if t is c_int else t) for i, t in enumerate(types)]
+    return type(name, (ctypes.Structure,), {"_fields_": fields or [("a0", c_int64)]})
+
+
 def same_class(value: Any, cls: type) -> bool:
     """Whether ``value`` is of a class with the module and name of ``cls``, such as one made before
     ``importlib.reload()`` of its module. The caller checks that it comes from the same library."""
@@ -777,18 +786,18 @@ class FieldInfo:
         return f"FieldInfo(annotation={self.annotation}, required={self.required})"
 
 
-def _dump(value: Any) -> Any:
+def _dump(value: Any, exclude_none: bool = False) -> Any:
     """A value read from a model as plain Python: objects as dicts, enums as their values."""
     if isinstance(value, ModelMixin):
-        return value.model_dump()
+        return value.model_dump(exclude_none=exclude_none)
     if isinstance(value, enum.Enum):
         return value.value
     if isinstance(value, (str, bytes)) or value is None:
         return value
     if isinstance(value, Mapping):
-        return {k: _dump(v) for k, v in value.items()}
+        return {k: _dump(v, exclude_none) for k, v in value.items()}
     if isinstance(value, Sequence):
-        return [_dump(v) for v in value]
+        return [_dump(v, exclude_none) for v in value]
     return value
 
 
@@ -853,7 +862,7 @@ class ModelMixin:
         """The whole object as plain Python values. This reads every field from Scala."""
         out: dict[str, Any] = {}
         for name in self.model_fields:
-            value = _dump(getattr(self, name))
+            value = _dump(getattr(self, name), exclude_none)
             if exclude_none and value is None:
                 continue
             out[name] = value

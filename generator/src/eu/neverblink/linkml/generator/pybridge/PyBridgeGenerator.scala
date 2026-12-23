@@ -104,6 +104,12 @@ final class PyBridgeGenerator(using sv: SchemaView) {
       */
     lazy val fingerprint: Long = PyBridgeGenerator.fnv1a64(ScalaSide(this).exports)
 
+    /** Whether the constructor of [[cv]] takes its arguments packed in an array of 8-byte words,
+      * instead of as C parameters: for a class with so many fields, such as `slot_definition` of
+      * the metamodel, that they would pass the limit of 254 parameter slots of a Scala method.
+      */
+    def packed(cv: ClassView): Boolean = fields(cv).map(PyBridgeGenerator.arity).sum > PackedArity
+
     def values(ev: EnumView): Seq[PermissibleValue] = ev._enum.permissibleValues.values.toSeq
 
     /** The classes as [[ScalaGenerator]] prints them, by LinkML name. */
@@ -387,11 +393,30 @@ final class PyBridgeGenerator(using sv: SchemaView) {
             .map(f => s"        ${f.scala} = ${argValue(f)},")
           val call =
             if args.isEmpty then s"$impl()" else s"$impl(\n${args.mkString("\n")}\n      )"
+          // A packed constructor reads each parameter from its word of `args`
+          val (signature, unpack) =
+            if !m.packed(cv) then (params, Nil)
+            else
+              (
+                Seq("args: sn.Ptr[sn.CLongLong]"),
+                params.zipWithIndex.map { (param, i) =>
+                  val (name, tpe) = param.split(": ", 2) match { case Array(n, t) => (n, t) }
+                  val read = tpe match {
+                    case "sn.Ptr[Byte]" => "argPtr"
+                    case "sn.CSize" => "argSize"
+                    case "sn.CDouble" => "argDouble"
+                    case "sn.CInt" => "argInt"
+                    case "sn.CLongLong" => "argLong"
+                  }
+                  s"      val $name = pb.$read(args, $i)"
+                },
+              )
           Seq(s"""  @sn.exported("${c}_new")
                  |  def ${c}_new(
-                 |${(params ++ errorParams).map("      " + _ + ",").mkString("\n")}
+                 |${(signature ++ errorParams).map("      " + _ + ",").mkString("\n")}
                  |  ): sn.CLongLong =
                  |    try {
+                 |${unpack.mkString("\n")}
                  |      val value = $call
                  |      pb.ok(code, error)
                  |      pb.handle(value)
@@ -909,10 +934,17 @@ final class PyBridgeGenerator(using sv: SchemaView) {
                |        raise TypeError("the bridge cannot build $name from Python yet")""".stripMargin
           else {
             val converted = fields.map(f => convert(f, s"${name}_${f.py}"))
-            val args = converted.flatMap(_._2) :+ "_ct.byref(code)" :+ "_ct.byref(error)"
+            val types = fields.flatMap(cTypes)
+            val values = converted.flatMap(_._2)
+            val packed = m.packed(cv)
+            val args = (
+              if packed then Seq(s"_ct.byref(_P_$name(${values.mkString(", ")}))")
+              else values
+            ) :+ "_ct.byref(code)" :+ "_ct.byref(error)"
             declare(
               s"${c}_new",
-              fields.flatMap(cTypes) :+ "POINTER(c_int)" :+ "POINTER(c_int64)",
+              (if packed then Seq("c_void_p") else types) :+ "POINTER(c_int)" :+
+                "POINTER(c_int64)",
               "c_int64",
             )
             val sig = signature(fields)
@@ -924,7 +956,11 @@ final class PyBridgeGenerator(using sv: SchemaView) {
                |        _lib.check(code, error)
                |        self._set_handle(h)""".stripMargin
           }
-        s"""class $name($bases):
+        val struct =
+          if !m.constructible(cv) || !m.packed(cv) then ""
+          else
+            s"_P_$name = _b.packed_args(${pyString(s"_P_$name")}, ${pyTuple(fields.flatMap(cTypes))})\n\n\n"
+        s"""${struct}class $name($bases):
            |$doc    __slots__ = ()
            |
            |$init
@@ -1478,8 +1514,28 @@ final class PyBridgeGenerator(using sv: SchemaView) {
            |}""".stripMargin
         else {
           val a = arguments(name, name, fields)
-          extern("int64_t", s"${c}_new", fields.flatMap(cParams) ++ Seq("int32_t *", "int64_t *"))
-          val call = (a.call ++ Seq("&code", "&error")).mkString(", ")
+          val params = fields.flatMap(cParams)
+          val packed = m.packed(cv)
+          extern(
+            "int64_t",
+            s"${c}_new",
+            (if packed then Seq("const PbWord *") else params) ++ Seq("int32_t *", "int64_t *"),
+          )
+          // A packed constructor takes its arguments in an array of 8-byte words
+          val pack =
+            if !packed then ""
+            else
+              params.zip(a.call).zipWithIndex.map { case ((tpe, expr), i) =>
+                val member = tpe match {
+                  case "const char *" => "p"
+                  case "size_t" => "z"
+                  case "double" => "d"
+                  case _ => "i"
+                }
+                s"        args[$i].$member = $expr;\n"
+              }.mkString(s"        PbWord args[${params.size.max(1)}];\n", "", "")
+          val call =
+            ((if packed then Seq("args") else a.call) ++ Seq("&code", "&error")).mkString(", ")
           s"""${names(name, fields)}
              |
              |static int init_$name(PyObject *self, PyObject *args, PyObject *kwargs) {
@@ -1495,7 +1551,7 @@ final class PyBridgeGenerator(using sv: SchemaView) {
              |        return -1;
              |${a.convert.map("    " + _).mkString("\n")}
              |    {
-             |        int32_t code = 0;
+             |$pack        int32_t code = 0;
              |        int64_t error = 0;
              |        int64_t h = ${c}_new($call);
              |        if (pb_check(code, error, NULL, 0) == 0) {
@@ -1721,6 +1777,31 @@ final class PyBridgeGenerator(using sv: SchemaView) {
 }
 
 object PyBridgeGenerator {
+
+  /** Above how many C parameters a constructor takes them packed ([[Model.packed]]). A parameter
+    * takes at most 2 of the 254 slots of a Scala method, and the error parameters 2 more.
+    */
+  val PackedArity = 100
+
+  /** How many C parameters a field takes in a constructor. */
+  def arity(f: Field): Int =
+    if f.elem == Elem.Other then 0
+    else {
+      val value = f.wrap match {
+        case Wrap.List | Wrap.Dict => 1
+        case _ =>
+          f.elem match {
+            case Elem.Str | Elem.Text(_, _, _) => 2
+            case Elem.Unit | Elem.Other => 0
+            case _ => 1
+          }
+      }
+      value + (if f.hasState then 1 else 0)
+    }
+
+  /** A Python tuple of the expressions. */
+  def pyTuple(items: Seq[String]): String =
+    if items.isEmpty then "()" else items.mkString("(", ", ", ",)")
 
   /** FNV-1a, 64 bits, of the UTF-8 of [[text]]: a fingerprint, not for security. */
   def fnv1a64(text: String): Long =
