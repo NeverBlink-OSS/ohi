@@ -165,6 +165,9 @@ class DocsWithDiagram(using SchemaView) extends DocsGenerator {
 Override `classLabel` to name classes in "Where you can use it" by something other than their
 name.
 
+Before 0.19.4, these methods took a `Markdown` writer, and headings ended with `endBlock`. Overrides
+of those still work, but are deprecated, and they add nothing to the HTML pages.
+
 ## HTML pages
 
 From Scala, `HtmlDocsGenerator` writes the same pages as HTML: `index.html`, `classes/<name>.html`

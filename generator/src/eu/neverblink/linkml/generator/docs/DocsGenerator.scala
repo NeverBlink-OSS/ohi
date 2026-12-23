@@ -31,6 +31,7 @@ import eu.neverblink.linkml.runtime.LocalizedText.*
 import eu.neverblink.linkml.runtime.{MetadataLanguage, PrefixMap, UriOrCurie}
 import eu.neverblink.linkml.schemaview.*
 
+import scala.annotation.nowarn
 import scala.collection.mutable
 import scala.util.matching.Regex
 
@@ -63,7 +64,7 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
 
   override protected def defaultOptions: DocsGeneratorOptions = DocsGeneratorOptions()
 
-  /** Write sections at the end of the index page. Does nothing here, and can be overridden to add
+  /** Write sections at the end of the index page. Writes nothing here, and can be overridden to add
     * sections such as a diagram of the schema.
     *
     * @param md
@@ -72,17 +73,28 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
     * @param site
     *   The documented elements and their pages
     */
-  protected def indexSections(md: DocWriter, site: DocsSite): Unit = ()
+  // Calls the deprecated Markdown hook on purpose
+  @nowarn("cat=deprecation")
+  protected def indexSections(md: DocWriter, site: DocsSite): Unit = md match {
+    case m: Markdown => indexSections(m, site)
+    case _ =>
+  }
 
-  /** Write sections at the end of the page about [[el]], a class, slot, enum or type. Does nothing
-    * here, and can be overridden to add sections such as a diagram of a class.
+  /** Write sections at the end of the page about [[el]], a class, slot, enum or type. Writes
+    * nothing here, and can be overridden to add sections such as a diagram of a class.
     *
     * @param md
     *   Where to write. See [[indexSections]].
     * @param site
     *   The documented elements and their pages
     */
-  protected def elementSections(md: DocWriter, el: ElementView[?, ?], site: DocsSite): Unit = ()
+  // Calls the deprecated Markdown hook on purpose
+  @nowarn("cat=deprecation")
+  protected def elementSections(md: DocWriter, el: ElementView[?, ?], site: DocsSite): Unit =
+    md match {
+      case m: Markdown => elementSections(m, el, site)
+      case _ =>
+    }
 
   /** What to call data of the class [[cv]] in the "Where you can use it" section of slot pages,
     * such as "a person". `None` here, for its name, as in every other link to its page.
@@ -90,15 +102,38 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
   protected def classLabel(cv: ClassView): Option[String] = None
 
   /** Write sections near the top of the page about [[el]], after the list of its URI, parent and
-    * other facts, and before its tables. Does nothing here.
+    * other facts, and before its tables. Writes nothing here.
     *
     * @param md
     *   Where to write. See [[indexSections]].
     * @param site
     *   The documented elements and their pages
     */
+  // Calls the deprecated Markdown hook on purpose
+  @nowarn("cat=deprecation")
   protected def elementTopSections(md: DocWriter, el: ElementView[?, ?], site: DocsSite): Unit =
-    ()
+    md match {
+      case m: Markdown => elementTopSections(m, el, site)
+      case _ =>
+    }
+
+  // The hooks from before DocWriter, so that subclasses that override them still compile. The
+  // DocWriter hooks call them only for Markdown pages, so HTML pages leave out what they write.
+
+  @deprecated("Override indexSections(md: DocWriter, site: DocsSite)", "0.19.4")
+  protected def indexSections(md: Markdown, site: DocsSite): Unit = ()
+
+  @deprecated(
+    "Override elementSections(md: DocWriter, el: ElementView[?, ?], site: DocsSite)",
+    "0.19.4",
+  )
+  protected def elementSections(md: Markdown, el: ElementView[?, ?], site: DocsSite): Unit = ()
+
+  @deprecated(
+    "Override elementTopSections(md: DocWriter, el: ElementView[?, ?], site: DocsSite)",
+    "0.19.4",
+  )
+  protected def elementTopSections(md: Markdown, el: ElementView[?, ?], site: DocsSite): Unit = ()
 
   /** The writer of one page, which writes it into [[sink]]. A [[Markdown]] writer by default.
     * [[HtmlDocsGenerator]] gives an [[Html]] one.
