@@ -16,12 +16,13 @@ export interface ConvertRequest {
   importer: StepCall | null;
   /** The generator to run on the schema, or null for the imported LinkML as text. */
   target: StepCall | null;
-  /** For the Docs target, the path of the page to show, such as `index.md` or `classes/person.md`. */
+  /** For the Docs target, the page to write: an HTML page to show, such as `classes/person.html`, or
+   * the Markdown of one to copy, such as `classes/person.md`. */
   page?: string;
 }
 
 /** How the UI should render `result`: as editor text, as the Scala file tabs, as the report view, as
- * a Mermaid diagram, as a Markdown page, or as the statistics tables. */
+ * a Mermaid diagram, as a page of the Docs target, or as the statistics tables. */
 export type ResultKind = "text" | "files" | "report" | "diagram" | "page" | "stats";
 
 export type ConvertResponse =
@@ -35,11 +36,9 @@ export type ConvertResponse =
       /** Time spent parsing or importing the schema: null when the cached one was reused. */
       loadMs: number | null;
       genMs: number;
-      /** For a `page`, the page that `result` has the Markdown of, its HTML, and the time spent
-       * making that. The HTML is null, and the Markdown empty, if the documentation has no such
-       * page. */
-      page?: { path: string; html: string | null; cached: boolean };
-      htmlMs?: number;
+      /** For a `page`, the page that `result` holds, whether the documentation has it, and whether
+       * it came from the worker's cache. `result` is empty if there is no such page. */
+      page?: { path: string; found: boolean; cached: boolean };
       /** Set when the schema failed to load at all, so the report is a failure rather than a result. */
       fatal?: true;
       /** What a generator with `warns` could not express. */

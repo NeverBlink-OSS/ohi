@@ -1131,7 +1131,8 @@ body { background: var(--bg); }
 .md-page th,
 .md-page td { padding: 5px 12px; border: 1px solid var(--border); }
 .md-page th { font-weight: 600; text-align: left; background: var(--surface-2); }
-/* The content of a first-column cell, which is usually an element name (see markdown.ts).
+/* The content of a first-column cell, which is usually an element name (see Html.scala in the
+   generator).
    - It is as wide as the name on one line, so the table cannot make the column narrower.
    - It is at most half the page wide, less the 25px of the cell's padding and borders. A longer
      name goes onto more lines, between its words, or anywhere in a word that is still too long. */
@@ -1141,6 +1142,14 @@ body { background: var(--bg); }
   max-width: calc(50cqw - 25px);
 }
 .md-page tr:nth-child(2n) td { background: var(--surface); }
+/* A short label next to a slot, such as "required" (see `badge` in Html.scala in the generator). */
+.md-page em.badge {
+  padding: 0 0.4em;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-style: normal;
+  font-size: 85%;
+}
 
 @media (max-width: 900px) {
   /* The panels are stacked, so the divider runs across and its triangles point up and down. */

@@ -2,7 +2,7 @@
 // one at a time. The Home, Back and Forward buttons do what the browser's would, as the playground
 // is a single page that the browser's own buttons would leave.
 import { $ } from "../lib/dom.js";
-import { isPageLink, resolvePageLink } from "../lib/markdown.js";
+import { isPageLink, markdownPage, resolvePageLink } from "../lib/doc-links.js";
 import { INDEX_PAGE, type PageVisit, state } from "../state.js";
 import { errorNotice } from "./notice.js";
 import { $outputEditorHost } from "./output-editor.js";
@@ -11,9 +11,10 @@ import { showButtons } from "./view-tabs.js";
 
 const $pageView = $("pageView");
 
-// The page that the page view shows, and its Markdown. Non-null exactly while the page view is up.
+// The page that the page view shows. Non-null exactly while the page view is up.
 let shownPagePath: string | null = null;
-let pageSource: string | null = null;
+// Whether the documentation has the page that the page view shows.
+let pageFound = false;
 // Where the page view is scrolled to, and where to scroll it when it is shown again. It is kept up
 // to date by the `scroll` listener of the page view, because reading `scrollTop` when the page has
 // changed makes the browser lay out the page first.
@@ -25,13 +26,22 @@ const pageView: OutputView = {
   hide() {
     $pageView.hidden = true;
     $pageView.innerHTML = "";
-    pageSource = null;
+    pageFound = false;
     shownPagePath = null;
     pageScrollTop = 0;
     $outputEditorHost.hidden = false;
   },
-  copyText: () => pageSource,
+  // The Markdown of the page, as the Docs generator writes it without the playground. Made only
+  // when Copy is clicked, as most pages are never copied.
+  copyText: () => (shownPagePath === null ? null : pageFound ? pageMarkdown(markdownPage(shownPagePath)) : ""),
 };
+
+/** How Copy gets the Markdown of a page of the Docs target, such as `classes/person.md`. */
+let pageMarkdown: (path: string) => Promise<string | null> = () => Promise.resolve(null);
+
+export function onCopyPage(handler: (path: string) => Promise<string | null>): void {
+  pageMarkdown = handler;
+}
 
 /** What asking for another page does, once `state.pagePath` names it. */
 let regenerate: () => void = () => {};
@@ -89,9 +99,9 @@ const $pageForward = navButton("Forward", '<path d="M5 12h14"/><path d="m12 5 7 
 );
 $pageNav.append($pageHome, $pageBack, $pageForward);
 
-/** Show the page `path` of the Docs target, with the Markdown `text` and the HTML `html`. `html` is
- * null if the documentation has no such page. */
-export function showPage(path: string, text: string, html: string | null): void {
+/** Show the page `path` of the Docs target, with the HTML `html`. `html` is null if the
+ * documentation has no such page. */
+export function showPage(path: string, html: string | null): void {
   activate(pageView);
   showsCode(false);
   showButtons($pageNav);
@@ -106,17 +116,32 @@ export function showPage(path: string, text: string, html: string | null): void 
     nextScrollTop = 0;
   }
   shownPagePath = path;
-  pageSource = text;
+  pageFound = html !== null;
   if (html === null) {
     $pageView.replaceChildren(errorNotice("This documentation has no such page", path));
   } else {
-    // The HTML is safe to show as it is (see markdown.ts).
+    // The HTML is safe to show as it is: the Docs generator keeps out tags and links that run code
+    // (see MarkdownHtml.scala).
     $pageView.innerHTML = html;
+    openOutside($pageView);
   }
   $outputEditorHost.hidden = true;
   $pageView.hidden = false;
   // A hidden element loses where it was scrolled to, and a new page starts at the top.
   $pageView.scrollTop = pageScrollTop;
+}
+
+/** Make the links in `page` that leave the documentation open in a new tab, so that the playground
+ * keeps the schema being edited. Such a link comes from the schema, and may lead to a domain that
+ * has changed hands, so search engines should not follow it, and styles.css marks it as external. */
+function openOutside(page: HTMLElement): void {
+  for (const link of page.querySelectorAll<HTMLAnchorElement>("a[href]")) {
+    const href = link.getAttribute("href")!;
+    if (href.startsWith("#") || isPageLink(href)) continue;
+    link.classList.add("external");
+    link.target = "_blank";
+    link.rel = "nofollow ugc noopener noreferrer";
+  }
 }
 
 $pageView.addEventListener(

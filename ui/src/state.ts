@@ -7,7 +7,7 @@ import type { Importer, Kind, OptionValues, Step, Target } from "./catalog/types
 import type { OutputLang } from "./lib/editor.js";
 
 /** The page of the Docs target that the page view starts at. */
-export const INDEX_PAGE = "index.md";
+export const INDEX_PAGE = "index.html";
 
 export const state = {
   /** The importer that reads the input, or null when the input is a LinkML schema. */
@@ -19,8 +19,8 @@ export const state = {
   /** The Intermediate LinkML tab, used when an importer and a generator are both picked: closed,
    * open, or open and showing. */
   intermediate: "closed" as "closed" | "open" | "shown",
-  /** The page of the Docs target to show, such as `index.md` or `classes/person.md`. Kept while the
-   * schema is edited, and back to the index when another schema is put in the input. */
+  /** The page of the Docs target to show, such as `index.html` or `classes/person.html`. Kept while
+   * the schema is edited, and back to the index when another schema is put in the input. */
   pagePath: INDEX_PAGE,
   /** The pages of the Docs target that Back goes to, the last one first. */
   pagesBack: [] as PageVisit[],
