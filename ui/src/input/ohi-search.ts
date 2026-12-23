@@ -17,9 +17,16 @@ const $ohiStatus = $("ohiStatus");
 const $ohiResults = $("ohiResults");
 const $ohiError = $("ohiError");
 
-/** How many hits one search fetches. They are then grouped by version, so the actual number of cards
- * will be much smaller. There is no paging: past this, a narrower query is the answer. */
+/** How many ontologies one search fetches, one card each. There is no paging: past this, a narrower
+ * query is the answer. */
 const OHI_PAGE = 100;
+
+/** Best first: for a typed query the closest matches, and among equal matches, or when nothing is
+ * typed, the highest quality score. Ontologies without a score come last. */
+const OHI_SORT = "_text_match:desc,quality_score:desc";
+
+/** The most releases one search returns. */
+const OHI_MAX_PAGE = 250;
 
 let ohiClientPromise: Promise<CatalogClient> | null = null;
 
@@ -107,9 +114,10 @@ async function searchOhi(): Promise<void> {
   $ohiError.hidden = true;
   try {
     const client = await ohiClient();
-    // `*` lists everything, which is what an empty box should show. Every release, not just each
-    // ontology's latest version, so the cards can offer the other versions.
-    const page = await client.search({ q: query || "*", per_page: OHI_PAGE, all_releases: true });
+    // `*` lists everything, which is what an empty box should show. Only each ontology's latest
+    // version: with every release, an ontology with hundreds of them filled the whole page. A card
+    // fetches its other versions when it scrolls into view, see `observeVersions`.
+    const page = await client.search({ q: query || "*", per_page: OHI_PAGE, sort_by: OHI_SORT });
     if (id !== ohiSearchId) return;
     ohiResult = { query, hits: page.hits, total: page.total };
     renderOhiResults();
@@ -146,11 +154,67 @@ function renderOhiResults(): void {
     : hits.length < total ? `Showing the first ${count} ${what}. Type to narrow it down.`
     : `${count} ${what}.`;
   const choice = ohiChoice();
-  $ohiResults.replaceChildren(...groups.map((group) => ohiGroupItem(group, choice)));
+  versionObserver.disconnect();
+  $ohiResults.replaceChildren(...groups.map((group) => ohiGroupItem(ohiVersions.get(group.key) ?? group, choice)));
 }
 
 /** The version picked on each ontology's dropdown, by `namespace/name`. Absent means the latest. */
 const ohiVersionPicked: Record<string, string> = {};
+
+/** Every version of an ontology, by `namespace/name`, once its card has fetched them. */
+const ohiVersions = new Map<string, OhiGroup>();
+/** The ontologies whose versions are being fetched. */
+const ohiVersionsLoading = new Set<string>();
+
+/** Whether an ontology has versions before this one. The SDK doesn't type `previous` yet. A version
+ * published before the hub had `previous` lacks it, so its older versions are not offered. */
+function hasPrevious(hit: SearchHit): boolean {
+  return typeof hit.previous === "string";
+}
+
+/** Fetches the versions of the cards that come into view, so their dropdowns fill in before anyone
+ * opens them, without a request for each of the hundred cards. */
+const versionObserver = new IntersectionObserver((entries) => {
+  for (const entry of entries) {
+    if (!entry.isIntersecting) continue;
+    versionObserver.unobserve(entry.target);
+    void loadVersions(entry.target as HTMLLIElement);
+  }
+});
+
+async function loadVersions(li: HTMLLIElement): Promise<void> {
+  const key = li.dataset.key!;
+  if (ohiVersions.has(key) || ohiVersionsLoading.has(key)) return;
+  ohiVersionsLoading.add(key);
+  try {
+    const [namespace, name] = [li.dataset.namespace!, li.dataset.name!];
+    const client = await ohiClient();
+    const filter_by = `namespace:=\`${namespace}\` && name:=\`${name}\``;
+    const hits: SearchHit[] = [];
+    // Every release of it, revisions included, and some ontologies have hundreds.
+    for (let page = 1; page <= 20; page++) {
+      const result = await client.search({ q: "*", filter_by, all_releases: true, per_page: OHI_MAX_PAGE, page });
+      hits.push(...result.hits);
+      if (result.hits.length < OHI_MAX_PAGE || hits.length >= result.total) break;
+    }
+    // The filter ignores case and separators, so it can match look-alikes too.
+    const group = groupHits(hits).find((g) => g.key === key);
+    if (!group) return;
+    ohiVersions.set(key, group);
+  } catch {
+    // The card keeps offering just the latest version. The next search tries again.
+    return;
+  } finally {
+    ohiVersionsLoading.delete(key);
+  }
+  // The results may have been redrawn meanwhile: update the card that is there now.
+  const current = [...$ohiResults.querySelectorAll<HTMLLIElement>(".ohi-item")].find((el) => el.dataset.key === key);
+  if (!current) return;
+  const focused = current.contains(document.activeElement);
+  const next = ohiGroupItem(ohiVersions.get(key)!, ohiChoice());
+  current.replaceWith(next);
+  if (focused) next.querySelector<HTMLSelectElement>(".ohi-version")?.focus();
+}
 
 const EXTERNAL_LINK_ICON =
   '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
@@ -162,6 +226,9 @@ function ohiGroupItem(group: OhiGroup, choice: OhiChoice): HTMLLIElement {
   const latest = group.versions[0]!;
   const hit = group.versions.find((v) => v.version === ohiVersionPicked[group.key]) ?? latest;
   const has = hit.formats.includes(choice.format);
+  // Until its versions are fetched, a card knows only that there are older ones.
+  const loaded = ohiVersions.has(group.key);
+  const multi = group.versions.length > 1 || (!loaded && hasPrevious(latest));
   const btn = document.createElement("button");
   btn.type = "button";
   btn.className = "ohi-hit";
@@ -173,7 +240,7 @@ function ohiGroupItem(group: OhiGroup, choice: OhiChoice): HTMLLIElement {
   };
   line("ohi-hit-title", latest.title);
   // A version by the version it is or revises: the newest revision of it is the one loaded.
-  line("ohi-hit-meta", group.versions.length > 1 ? group.key : `${group.key} · ${revisedVersion(latest)}`);
+  line("ohi-hit-meta", multi ? group.key : `${group.key} · ${revisedVersion(latest)}`);
   if (latest.description) line("ohi-hit-desc", latest.description);
   if (has) {
     btn.addEventListener("click", () => void pickOhi(hit, choice, btn));
@@ -186,9 +253,13 @@ function ohiGroupItem(group: OhiGroup, choice: OhiChoice): HTMLLIElement {
   }
   const li = document.createElement("li");
   li.className = "ohi-item";
+  li.dataset.key = group.key;
+  li.dataset.namespace = latest.namespace;
+  li.dataset.name = latest.name;
   li.append(btn);
+  if (multi && !loaded) versionObserver.observe(li);
   // Beside the button rather than in it: a select or a link inside a button is not valid HTML.
-  if (group.versions.length > 1) {
+  if (multi) {
     li.classList.add("ohi-item--versions");
     const select = document.createElement("select");
     select.className = "ohi-version";
