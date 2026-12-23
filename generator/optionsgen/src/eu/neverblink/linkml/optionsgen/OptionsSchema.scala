@@ -17,13 +17,13 @@ final class OptionsSchema(using sv: SchemaView) {
   /** Every enum of the schema. */
   val enums: Seq[EnumView] = sv.enums.values.toSeq.sortBy(_.name)
 
-  def enumName(ev: EnumView): String = ScalaRenamer.enumName(ev)
+  def enumName(ev: EnumView): String = ScalaRenamer().enumName(ev)
 
   /** Each value of [[ev]]: its Scala case, its name in the schema and its aliases. */
   def enumCases(ev: EnumView): Seq[(scalaCase: String, name: String, aliases: Seq[String])] =
     ev.derivedValues.map { v =>
       (
-        s"${enumName(ev)}.${ScalaRenamer.permissibleValueName(ev, v.pv)}",
+        s"${enumName(ev)}.${ScalaRenamer().permissibleValueName(ev, v.pv)}",
         v.pv.text,
         v.pv.aliases.map(_.plain),
       )
@@ -42,7 +42,7 @@ final case class ConverterFunction(fv: FunctionView) {
   val isImporter: Boolean = name.startsWith("from_")
 
   /** The Scala name, such as `jsonSchema`. */
-  val scalaName: String = ScalaRenamer.functionName(fv)
+  val scalaName: String = ScalaRenamer(using fv.sv).functionName(fv)
 
   /** The exported C function. */
   val symbol: String = s"linkml_$name"
@@ -148,7 +148,7 @@ enum Returns {
 final case class OptionsClass(cv: ClassView) {
 
   /** `JsonSchemaGeneratorOptions` */
-  val scalaName: String = ScalaRenamer.className(cv)
+  val scalaName: String = ScalaRenamer(using cv.sv).className(cv)
 
   /** `JsonSchema` */
   val baseName: String = scalaName.stripSuffix("GeneratorOptions")
@@ -164,7 +164,7 @@ final case class OptionField(attribute: AttributeView) {
   val name: String = slot.name
 
   /** The Scala name, such as `metadataLanguage`. */
-  val scalaName: String = ScalaRenamer.slotName(slot)
+  val scalaName: String = ScalaRenamer(using slot.sv).slotName(slot)
 
   val description: String = Text.oneLine(slot.slot.description.fold("")(_.plain))
 
@@ -190,8 +190,8 @@ final case class OptionField(attribute: AttributeView) {
         case BooleanType => "Boolean"
         case other => sys.error(s"Option $name has an unsupported type: $other")
       }
-    case EnumAttributeView(_, _, ev) if !multivalued => ScalaRenamer.enumName(ev)
-    case a: ClassAttributeView => ScalaRenamer.className(a.classView)
+    case EnumAttributeView(_, _, ev) if !multivalued => ScalaRenamer(using ev.sv).enumName(ev)
+    case a: ClassAttributeView => ScalaRenamer(using a.classView.sv).className(a.classView)
     case other => sys.error(s"Option $name has an unsupported range: $other")
   }
 
@@ -230,7 +230,12 @@ final case class OptionField(attribute: AttributeView) {
       attribute match {
         case EnumAttributeView(_, _, ev) =>
           slot.ifAbsent(ev).map { pv =>
-            (s"${ScalaRenamer.enumName(ev)}.${ScalaRenamer.permissibleValueName(ev, pv)}", pv.text)
+            (
+              s"${ScalaRenamer(using
+                  ev.sv,
+                ).enumName(ev)}.${ScalaRenamer(using ev.sv).permissibleValueName(ev, pv)}",
+              pv.text,
+            )
           }
         case TypeAttributeView(_, _, tv) =>
           slot.ifAbsent(tv).map {

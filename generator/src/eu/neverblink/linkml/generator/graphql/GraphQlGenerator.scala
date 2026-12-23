@@ -15,9 +15,11 @@ import eu.neverblink.linkml.schemaview.*
 import scala.collection.mutable
 
 class GraphQlGenerator(using sv: SchemaView)
-    extends CharDocumentGenerator[GraphQlGeneratorOptions],
-      GraphQlRenamer {
+    extends CharDocumentGenerator[GraphQlGeneratorOptions] {
   import GraphQlGenerator.*
+
+  private given renamer: GraphQlRenamer = GraphQlRenamer()
+  import renamer.*
 
   /** Whether the class is instantiable and has child classes. Such a class needs a split
     * interface/implementation, with the implementation only inheriting from the interface.
@@ -57,7 +59,7 @@ class GraphQlGenerator(using sv: SchemaView)
         // A GraphQL enum lists its values, so an enum with values from elsewhere is a scalar
         if ev.hasExternalValues then GraphQlEnumScalarDefinition(ev)
         else
-          val pvs = ev.derivedValues.map(value => GraphQlEnumValueDefinition(value.pv))
+          val pvs = ev.derivedValues.map(value => GraphQlEnumValueDefinition(ev, value.pv))
           GraphQlEnumDefinition(
             ev,
             pvs,
@@ -100,11 +102,16 @@ class GraphQlGenerator(using sv: SchemaView)
     classes.foreach { cls =>
       if !cls.isAny then
         claim(className(cls), s"class '${cls.name}'")
-        if isSplit(cls) then claim(splitInterfaceName(cls), s"the interface of class '${cls.name}'")
+        if isSplit(cls) then claim(interfaceName(cls), s"the interface of class '${cls.name}'")
     }
     enums.foreach(ev => claim(enumName(ev), s"enum '${ev.name}'"))
     types.foreach(tv => claim(typeName(tv), s"type '${tv.name}'"))
   }
+
+  /** Builtin remapped type or the aliased name of the type
+    */
+  private def remappedType(tv: TypeView): String =
+    remapToBuiltin(tv).getOrElse(typeName(tv))
 
   /** The GraphQL type of a slot's range, without the list and non-null marks. */
   private def rangeOf(slot: SlotView): String =
@@ -171,13 +178,13 @@ class GraphQlGenerator(using sv: SchemaView)
           cls,
           fields,
           ancestorInterfaces(cls),
-          Some(splitInterfaceName(cls)),
+          Some(interfaceName(cls)),
           parentStub,
         ),
         GraphQlTypeDefinition(
           cls,
           fields,
-          splitInterfaceName(cls) +: ancestorInterfaces(cls),
+          interfaceName(cls) +: ancestorInterfaces(cls),
           parentStub || hasStubInterface(cls),
         ),
       )
@@ -209,16 +216,10 @@ class GraphQlGenerator(using sv: SchemaView)
     */
   def getInterfaceName(cls: ClassView): String = {
     // Class is split, we need to refer to the interface instead
-    if isSplit(cls) then splitInterfaceName(cls)
+    if isSplit(cls) then interfaceName(cls)
     // Class is interface-only, we can refer to it directly
     else className(cls)
   }
-
-  /** Get the interface name of a split class. Assumes [[cls]] is a split class: `isSplit(cls)` is
-    * true.
-    */
-  def splitInterfaceName(cls: ClassView): String =
-    className(cls) + "Interface"
 
   /** Write the GraphQL definitions.
     */
@@ -235,7 +236,7 @@ class GraphQlGenerator(using sv: SchemaView)
   }
 }
 
-object GraphQlGenerator extends GraphQlRenamer {
+object GraphQlGenerator {
 
   /** The scalars that GraphQL defines. */
   val builtInScalars: Set[String] = Set("Int", "Float", "String", "Boolean", "ID")
@@ -252,12 +253,6 @@ object GraphQlGenerator extends GraphQlRenamer {
       case NcNameType => Some("String")
       case _ => None
     }
-
-  /** Builtin remapped type or the aliased name of the type
-    */
-  def remappedType(tv: TypeView): String =
-    remapToBuiltin(tv).getOrElse(typeName(tv))
-
 }
 
 /** ADT for different kinds of GraphQL definitions (type/interface/enum/scalar) */
@@ -313,14 +308,14 @@ final case class GraphQlInterfaceDefinition(
     inherits: Seq[String],
     nameOverride: Option[String] = None,
     stub: Boolean = false,
-)(using GraphQlGeneratorOptions)
+)(using GraphQlGeneratorOptions, GraphQlRenamer)
     extends GraphQlDefinition:
   val inheritsList: String =
     if inherits.isEmpty then "" else "implements " + inherits.mkString(" & ")
 
   val body: String = GraphQlDefinition.body(fields, stub)
 
-  val name: String = nameOverride.getOrElse(GraphQlRenamer.className(classView))
+  val name: String = nameOverride.getOrElse(summon[GraphQlRenamer].className(classView))
 
   override def print: String =
     indentMargin"""${descriptionFor(classView.cls)}
@@ -341,14 +336,14 @@ final case class GraphQlTypeDefinition(
     fields: Iterable[GraphQlField],
     inherits: Seq[String],
     stub: Boolean = false,
-)(using GraphQlGeneratorOptions)
+)(using GraphQlGeneratorOptions, GraphQlRenamer)
     extends GraphQlDefinition:
   val inheritsList: String =
     if inherits.isEmpty then "" else "implements " + inherits.mkString(" & ")
 
   val body: String = GraphQlDefinition.body(fields, stub)
 
-  val name: String = GraphQlRenamer.className(classView)
+  val name: String = summon[GraphQlRenamer].className(classView)
 
   override def print: String = {
     indentMargin"""${descriptionFor(classView.cls)}
@@ -366,9 +361,9 @@ final case class GraphQlTypeDefinition(
 final case class GraphQlEnumDefinition(
     enumView: EnumView,
     values: Iterable[GraphQlEnumValueDefinition],
-)(using GraphQlGeneratorOptions)
+)(using GraphQlGeneratorOptions, GraphQlRenamer)
     extends GraphQlDefinition:
-  val name: String = GraphQlRenamer.enumName(enumView)
+  val name: String = summon[GraphQlRenamer].enumName(enumView)
   override def print: String = {
     val serializedValues =
       if values.isEmpty then Seq(GraphQlEnumDefinition.emptyEnumStub)
@@ -389,13 +384,16 @@ object GraphQlEnumDefinition:
 
 /** Container for information needed to generate an enum value definition
   *
+  * @param enumView
+  *   The enum of the value
   * @param pv
   *   The metamodel permissible value this element is generated for
   */
-final case class GraphQlEnumValueDefinition(pv: PermissibleValue)(using
-    opt: GraphQlGeneratorOptions,
+final case class GraphQlEnumValueDefinition(enumView: EnumView, pv: PermissibleValue)(using
+    GraphQlGeneratorOptions,
+    GraphQlRenamer,
 ) extends GraphQlElement:
-  val name: String = GraphQlRenamer.permissibleValueName(pv)
+  val name: String = summon[GraphQlRenamer].permissibleValueName(enumView, pv)
   override def print: String =
     indentMargin"""${descriptionFor(pv)}
             |$name
@@ -408,9 +406,9 @@ final case class GraphQlEnumValueDefinition(pv: PermissibleValue)(using
   */
 final case class GraphQlScalarDefinition(
     typeView: TypeView,
-)(using opt: GraphQlGeneratorOptions)
+)(using GraphQlGeneratorOptions, GraphQlRenamer)
     extends GraphQlDefinition:
-  val name: String = GraphQlRenamer.typeName(typeView)
+  val name: String = summon[GraphQlRenamer].typeName(typeView)
   override def print: String = {
     indentMargin"""${descriptionFor(typeView._type)}
             |scalar $name
@@ -424,9 +422,9 @@ final case class GraphQlScalarDefinition(
   */
 final case class GraphQlEnumScalarDefinition(
     enumView: EnumView,
-)(using GraphQlGeneratorOptions)
+)(using GraphQlGeneratorOptions, GraphQlRenamer)
     extends GraphQlDefinition:
-  val name: String = GraphQlRenamer.enumName(enumView)
+  val name: String = summon[GraphQlRenamer].enumName(enumView)
   override def print: String = {
     indentMargin"""${descriptionFor(enumView._enum)}
             |scalar $name
@@ -453,12 +451,12 @@ final case class GraphQlAnyScalarDefinition()(using GraphQlGeneratorOptions)
 final case class GraphQlField(
     attributeView: AttributeView,
     range: String,
-)(using GraphQlGeneratorOptions)
+)(using GraphQlGeneratorOptions, GraphQlRenamer)
     extends GraphQlElement:
   val slotView: SlotView = attributeView.slotView
 
   /** Aliased name to use in the range of the field */
-  val name: String = GraphQlRenamer.slotName(attributeView.slotView)
+  val name: String = summon[GraphQlRenamer].slotName(attributeView.slotView)
 
   /** Whether the [[range]] should be declared non-null ("Range!") */
   val nonNull: Boolean = slotView.slot.required

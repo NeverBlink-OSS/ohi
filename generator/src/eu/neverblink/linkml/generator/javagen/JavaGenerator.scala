@@ -21,9 +21,12 @@ import scala.collection.mutable
   * one file per class, enum and document type. How they read and write JSON depends on the
   * [[JavaGeneratorOptions.style style]]. See: [[StyleWriter]].
   */
-final class JavaGenerator(using sv: SchemaView) extends JavaRenamer {
+final class JavaGenerator(using sv: SchemaView) {
   import JavaGenerator.*
   import JavaRenamer.keywords
+
+  private val renamer = JavaRenamer()
+  import renamer.*
 
   /** The generated files, by file name. */
   def generate(options: JavaGeneratorOptions = JavaGeneratorOptions()): Seq[(String, String)] = {
@@ -35,7 +38,7 @@ final class JavaGenerator(using sv: SchemaView) extends JavaRenamer {
     val pkg = packageName(options)
     val defs = definitions(options)
     checkNames(defs)
-    val ctx = Context(defs, writer)
+    val ctx = Context(defs, writer, className)
     val header = GeneratedHeader("//")
 
     def file(name: String, body: String): (String, String) =
@@ -53,7 +56,7 @@ final class JavaGenerator(using sv: SchemaView) extends JavaRenamer {
     }
     val errors = defs.errors.map(cls => file(errorName(cls), writeError(cls)))
     val functions = Option.when(defs.functions.nonEmpty) {
-      file(functionsInterfaceName(sv), writeFunctions(defs.functions, ctx))
+      file(functionsInterfaceName, writeFunctions(defs.functions, ctx))
     }
     val types = classes ++ enums ++ document ++ errors ++ functions
     val support = writer.supportFiles(types.map(_._2)).map((name, body) => file(name, body))
@@ -89,7 +92,7 @@ final class JavaGenerator(using sv: SchemaView) extends JavaRenamer {
     Definitions(
       classes,
       enums,
-      root.map(r => (r, documentTypeName(sv))),
+      root.map(r => (r, documentTypeName)),
       functions,
       errors,
     )
@@ -112,7 +115,7 @@ final class JavaGenerator(using sv: SchemaView) extends JavaRenamer {
       claim(name, s"the document type of tree root '${root.name}'"),
     )
     defs.errors.foreach(cls => claim(errorName(cls), s"the error class of '${cls.name}'"))
-    if defs.functions.nonEmpty then claim(functionsInterfaceName(sv), "the functions of the schema")
+    if defs.functions.nonEmpty then claim(functionsInterfaceName, "the functions of the schema")
   }
 
   /** Java field names of a class by JSON key. */
@@ -120,8 +123,7 @@ final class JavaGenerator(using sv: SchemaView) extends JavaRenamer {
     ctx.fieldNames.getOrElseUpdate(
       cls.name, {
         val names = cls.sortedAttributeViews.map { a =>
-          val key = slotName(a.slotView)
-          key -> JavaRenamer.field(key)
+          slotDataName(a.slotView) -> classAttributeName(cls, a.slotView.slot)
         }
         val seen = mutable.HashMap.empty[String, String]
         names.foreach { (key, name) =>
@@ -159,7 +161,7 @@ final class JavaGenerator(using sv: SchemaView) extends JavaRenamer {
     ctx.options.open || cls.allowsExtraSlots
 
   private def field(attribute: AttributeView, owner: ClassView, ctx: Context): JavaField = {
-    val key = slotName(attribute.slotView)
+    val key = slotDataName(attribute.slotView)
     val doc = DocLines(attribute.slotView.slot)(using metadataLanguage(using ctx.options)) ++
       DocLines.reference(attribute, className)
     val tpe = fieldType(attribute, ctx)
@@ -201,7 +203,7 @@ final class JavaGenerator(using sv: SchemaView) extends JavaRenamer {
   /** Whether a value of type [[read]] can be stored in a field of type [[declared]]. */
   private def fits(read: FieldType, declared: FieldType, ctx: Context): Boolean = {
     def subclass(child: String, parent: String) = child == parent ||
-      ctx.classByJavaName.get(TargetName(child)).exists(
+      ctx.classByJavaName.get(child).exists(
         _.ancestorsWithSelf.exists(a => className(a) == parent),
       )
     def single(tpe: FieldType) = tpe match {
@@ -247,11 +249,11 @@ final class JavaGenerator(using sv: SchemaView) extends JavaRenamer {
       if !cls.isConcrete then None
       else
         cls.typeDesignatorView.filter(isString).flatMap { d =>
-          val key = slotName(cls.derivedAttributes(d.slotView.name))
+          val key = slotDataName(cls.derivedAttributes(d.slotView.name))
           cls.typeDesignatorValues.lastOption.flatMap(v => all.find(_.key == key).map(_ -> v))
         }
     val union = Option.when(isDesignatedUnion(cls)) {
-      val key = slotName(cls.derivedAttributes(cls.typeDesignatorView.get.slotView.name))
+      val key = slotDataName(cls.derivedAttributes(cls.typeDesignatorView.get.slotView.name))
       key -> cls.typeDesignatorMembers.map(m => className(m) -> m.typeDesignatorValues)
     }
     val bare = bareFields(cls, ctx)
@@ -488,17 +490,10 @@ final class JavaGenerator(using sv: SchemaView) extends JavaRenamer {
     val name = enumName(ev)
     out.javadoc(DocLines(ev._enum), 0)
     out.line(0, s"public enum $name {")
-    val seen = mutable.HashMap.empty[String, String]
     val values = ev._enum.permissibleValues.values.toSeq
     values.zipWithIndex.foreach { (pv, i) =>
-      val value = permissibleValueName(ev, pv)
-      val constant = JavaRenamer.constant(value)
-      seen.put(constant, value).foreachFast { other =>
-        throw new IllegalArgumentException(
-          s"Values '$other' and '$value' of enum '${ev.name}' both map to the Java name " +
-            s"'$constant'. Rename one of them to generate Java.",
-        )
-      }
+      val value = permissibleValueDataName(ev, pv)
+      val constant = permissibleValueName(ev, pv)
       if i > 0 && DocLines(pv).nonEmpty then out.blank()
       out.javadoc(DocLines(pv), 1)
       out.line(1, s"$constant(${javaString(value)})${if i == values.size - 1 then ";" else ","}")
@@ -572,7 +567,7 @@ final class JavaGenerator(using sv: SchemaView) extends JavaRenamer {
   ): String = {
     val out = Code()
     out.javadoc(Seq(s"The functions of the `${sv.root.name}` schema."), 0)
-    out.line(0, s"public interface ${functionsInterfaceName(sv)} {")
+    out.line(0, s"public interface ${functionsInterfaceName} {")
     functions.zipWithIndex.foreach { (fv, i) =>
       if i > 0 then out.blank()
       writeFunction(fv, out, ctx)
@@ -586,7 +581,7 @@ final class JavaGenerator(using sv: SchemaView) extends JavaRenamer {
   ): Unit = {
     val attributes = fv.parameters.foldFast(Seq.empty[AttributeView])(_.sortedAttributeViews)
     val parameters = attributes.map { a =>
-      val name = JavaRenamer.member(Case.baseToCamel(a.slotView.baseName))
+      val name = parameterName(a.slotView)
       (name, fieldType(a, ctx).javaType, a)
     }
     val returned = fv.returns.foldFast("void") {
@@ -646,13 +641,17 @@ object JavaGenerator {
   )
 
   /** Mutable state of one generator run. */
-  private final case class Context(defs: Definitions, writer: StyleWriter)(using
+  private final case class Context(
+      defs: Definitions,
+      writer: StyleWriter,
+      nameOf: ClassView => TargetName,
+  )(using
       val options: JavaGeneratorOptions,
   ) {
     val generated: Set[ClassName] = defs.classes.map(_.name).toSet
     val classes: mutable.HashMap[ClassName, JavaClass] = mutable.HashMap.empty
-    val classByJavaName: Map[TargetName, ClassView] =
-      defs.classes.map(c => JavaRenamer.className(c) -> c).toMap
+    val classByJavaName: Map[String, ClassView] =
+      defs.classes.map(c => (nameOf(c): String) -> c).toMap
     val fieldNames: mutable.HashMap[ClassName, Map[DataName, TargetName]] = mutable.HashMap.empty
 
     /** The key slot of each class inlined as a dict, by class name. */

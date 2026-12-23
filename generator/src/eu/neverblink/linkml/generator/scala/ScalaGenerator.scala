@@ -1,6 +1,5 @@
 package eu.neverblink.linkml.generator.scala
 
-import java.util.Locale
 import eu.neverblink.linkml.generator.options.{ScalaErrorHandling, ScalaGeneratorOptions}
 import eu.neverblink.linkml.generator.util.*
 import eu.neverblink.linkml.generator.util.metadataLanguage
@@ -11,11 +10,13 @@ import eu.neverblink.linkml.schemaview.*
 import eu.neverblink.linkml.schemaview.expression.StringInterpolationExpression
 import fastparse.Parsed
 import java.lang
-import scala.collection.mutable
 
-final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
+final class ScalaGenerator(using sv: SchemaView) {
   import ScalaGenerator.*
   import CombineFunction.*
+
+  private val renamer = ScalaRenamer()
+  import renamer.*
 
   /** Whether a class is generated as a single case class named after it, with no separate interface
     * and `...Impl` case class. Only concrete classes without children qualify, and only when
@@ -26,10 +27,8 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
       !classView.hasDescendants
 
   /** Name of the Scala class that holds the instances of a concrete LinkML class. */
-  private def implName(classView: ClassView, options: ScalaGeneratorOptions): String = {
-    val name = className(classView)
-    if isCaseClassOnly(classView, options) then name else name.concat("Impl")
-  }
+  private def implOf(classView: ClassView, options: ScalaGeneratorOptions): String =
+    if isCaseClassOnly(classView, options) then className(classView) else implName(classView)
 
   /** The `@typeDesignator` annotation for a class. It lists the implementations of the class, so
     * that codecs can pick one by the designator value.
@@ -48,7 +47,7 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
         if (members.forall(_.typeDesignatorValues.nonEmpty)) {
           Some(
             members.map { member =>
-              val impl = implName(member, options)
+              val impl = implOf(member, options)
               def withValues(args: String) = s"typeDesignator.Member(classOf[$impl], $args),"
               def uri(v: String) = s"Uri(${scalaStringLiteral(v)})"
               def curie(v: String) = s"Curie(${scalaStringLiteral(v)})"
@@ -90,11 +89,7 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
     PackageName.check(options.`package`, PackageName.Language.Scala)
     val header = GeneratedHeader("//") + "\n"
     val files = Vector.newBuilder[(String, String)]
-    val fileNames = mutable.HashSet.empty[String]
-    def add(file: (String, String)): Unit = {
-      fileNames.addOne(file._1.toLowerCase(Locale.ROOT))
-      files.addOne((file._1, header.concat(file._2)))
-    }
+    def add(file: (String, String)): Unit = files.addOne((file._1, header.concat(file._2)))
     generateClasses(options).foreach(add)
     generateEnums(options).foreach(add)
     generateTypeDefinitions(options).foreach(add)
@@ -102,11 +97,7 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
     if (options.generateEmitPrefixes) generateEmitPrefixes(options.`package`).foreachFast(add)
     val root = sv.treeRoot.orNullFast
     if (root ne null) {
-      // A name that another file already has gets underscores at the end until it is free. Names
-      // are compared ignoring case, as macOS and Windows compare file names.
-      var name = documentTypeName(sv)
-      while (fileNames.contains(name.toLowerCase(Locale.ROOT).concat(".scala")))
-        name = TargetName(name.concat("_"))
+      val name = documentTypeName
       val document = generateDocument(root, name, options)
       if (document ne null) files.addOne((name.concat(".scala"), header.concat(document)))
     }
@@ -141,7 +132,7 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
     val element =
       if (root.isAny) return null
       else if (typeDesignatorAnnotation(root, options).isDefined) className(root)
-      else if (root.isConcrete) implName(root, options)
+      else if (root.isConcrete) implOf(root, options)
       else return null
     val sb = java.lang.StringBuilder(256)
     sb.append("package ").append(options.`package`).append("\n\n")
@@ -253,7 +244,7 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
   private def generateFunctions(options: ScalaGeneratorOptions): Option[(String, String)] = {
     if (sv.functions.isEmpty) return None
     val functions = sv.functions.values.toVector.sortBy(fv => sv.elementOrder(fv.function))
-    val name = functionsTraitName(sv)
+    val name = functionsTraitName
     val errorClasses =
       if (options.errorHandling != ScalaErrorHandling.Annotation) Vector.empty
       else functions.flatMap(_.errors).distinctBy(_.name).sortBy(cv => sv.elementOrder(cv.cls))
@@ -440,7 +431,7 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
         // implementation. A concrete class uses its case class. The `def` of the field uses the
         // interface type (see `interfaceRange`).
         (
-          if (classView.isConcrete && !classView.isTypeDesignatorUnion) implName(classView, options)
+          if (classView.isConcrete && !classView.isTypeDesignatorUnion) implOf(classView, options)
           else className(classView),
           None,
         )

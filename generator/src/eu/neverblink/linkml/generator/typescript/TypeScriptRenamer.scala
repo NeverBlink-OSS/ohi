@@ -16,7 +16,7 @@ import eu.neverblink.linkml.schemaview.{
   * permissible values are the inherited JSON ones from [[JsonRenamer]]. Only the names of the types
   * themselves are TypeScript identifiers.
   */
-trait TypeScriptRenamer extends JsonRenamer {
+final class TypeScriptRenamer(using SchemaView) extends JsonRenamer {
   import TypeScriptRenamer.*
 
   override def className(el: ClassView): TargetName = identifier(el.baseName)
@@ -27,21 +27,27 @@ trait TypeScriptRenamer extends JsonRenamer {
 
   override def functionName(el: FunctionView): TargetName = member(el.baseName)
 
+  /** The name of the union type standing for a class and its subclasses, if the class needs one. */
+  def unionName(cls: ClassView): Option[TargetName] =
+    Option.when(cls.isTypeDesignatorUnion)(
+      if cls.isConcrete then TargetName("Any".concat(className(cls))) else className(cls),
+    )
+
   /** The name of the interface that contains the functions of a schema, such as `SearchFunctions`
     * for a schema named `search`.
     */
-  def functionsInterfaceName(sv: SchemaView): TargetName =
+  def functionsInterfaceName: TargetName =
     TargetName(identifier(Case.base(sv.root.name)).concat("Functions"))
 
   /** The name of the type of a whole document, such as `ZooDocument` for a schema named `zoo`. Only
     * the whole name is checked for reserved words, so a schema named `record` gives
     * `RecordDocument`.
     */
-  def documentTypeName(sv: SchemaView): TargetName =
+  def documentTypeName: TargetName =
     identifier(Case.base(sv.root.name.concat("_document")))
 }
 
-object TypeScriptRenamer extends TypeScriptRenamer {
+object TypeScriptRenamer {
 
   /** Names that a generated type must not take: TypeScript reserved words and predefined types, and
     * the global utility types the generated code uses.

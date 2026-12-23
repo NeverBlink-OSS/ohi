@@ -432,7 +432,7 @@ object Snippets {
     if examples.isEmpty then "&Default::default()"
     else
       examples.map((f, value) =>
-        s"    ${RustRenamer.slotName(f.attribute.slotView)}: " +
+        s"    ${RustRenamer(using f.attribute.slotView.sv).slotName(f.attribute.slotView)}: " +
           s"${rustValue(f, value)},\n",
       ).mkString(
         s"&$name {\n",
@@ -450,7 +450,7 @@ object Snippets {
     case Some(importer, examples) =>
       val load = byStep(examples)._1
       val loader = importer.loader.get
-      val struct = RustRenamer.className(importer.options.cv)
+      val struct = RustRenamer(using importer.options.cv.sv).className(importer.options.cv)
       val options = rustOptions(struct, load, importer.options.fields.size)
       val code = s"""let document = std::fs::read_to_string("${input(importer)}")?;
                     |${rustCall(s"let schema = ${loader.name}", Seq("&document"), options)}"""
@@ -479,7 +479,7 @@ object Snippets {
       source: Source,
   ): Snippet = {
     val (uses, load) = rustLoad(source)
-    val struct = RustRenamer.className(function.options.cv)
+    val struct = RustRenamer(using function.options.cv.sv).className(function.options.cv)
     val result = resultName(function)
     val options = rustOptions(struct, examples, function.options.fields.size)
     val body = s"$load\n${rustCall(s"let $result = schema.${function.name}", Nil, options)}"
@@ -500,7 +500,7 @@ object Snippets {
 
   /** The Rust enum of an option, if it is one. */
   private def rustEnum(f: OptionField): Option[String] = f.attribute match {
-    case EnumAttributeView(_, _, ev) => Some(RustRenamer.enumName(ev))
+    case EnumAttributeView(_, _, ev) => Some(RustRenamer(using ev.sv).enumName(ev))
     case _ => None
   }
 

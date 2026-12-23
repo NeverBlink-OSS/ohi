@@ -1,8 +1,8 @@
 package eu.neverblink.linkml.generator.kotlin
 
 import eu.neverblink.linkml.generator.javagen.JavaRenamer
-import eu.neverblink.linkml.generator.jsonschema.JsonRenamer
 import eu.neverblink.linkml.generator.util.{DataName, Renamer, TargetName}
+import eu.neverblink.linkml.metamodel.PermissibleValue
 import eu.neverblink.linkml.schemaview.{
   BaseName,
   Case,
@@ -10,17 +10,44 @@ import eu.neverblink.linkml.schemaview.{
   EnumView,
   FunctionView,
   SchemaView,
+  SlotName,
+  SlotView,
   TypeView,
 }
 
-/** Names in the generated Kotlin. Slot names and permissible values stay the JSON ones from
-  * [[JsonRenamer]], since the classes describe the JSON data. [[KotlinRenamer.property]] and
-  * [[KotlinRenamer.constant]] give the Kotlin names of properties and enum entries.
-  */
-trait KotlinRenamer extends JsonRenamer {
+/** Names in the generated Kotlin. An enum entry is named after the value in the JSON data. */
+final class KotlinRenamer(using SchemaView) extends Renamer {
   import KotlinRenamer.*
 
   override def className(el: ClassView): TargetName = identifier(el.baseName)
+
+  /** The name of the data class of a class that is an interface, such as `PersonImpl`. */
+  def implName(el: ClassView): TargetName = TargetName(className(el).concat("Impl"))
+
+  /** The name of a serializer of a dict of a class: `PersonDict`, or with a number if that name is
+    * `taken`.
+    */
+  def dictName(el: ClassView, taken: String => Boolean): TargetName = {
+    val name = className(el).concat("Dict")
+    TargetName((Iterator.single(name) ++ Iterator.from(2).map(name + _)).find(!taken(_)).get)
+  }
+
+  /** The JSON keys that the classes give each slot. */
+  private lazy val keysBySlot: Map[SlotName, Set[DataName]] =
+    sv.classes.values.filterNot(_.isAny).flatMap(_.derivedAttributes.values)
+      .groupMap(_.name)(slotDataName).view.mapValues(_.toSet).toMap
+
+  /** The name of a property: the slot's JSON key if all classes give it the same one, otherwise its
+    * name in the schema, so that an override keeps the parent's name after an `alias`.
+    */
+  override def slotName(el: SlotView): TargetName =
+    keysBySlot.getOrElse(el.name, Set(slotDataName(el))).toSeq match {
+      case Seq(key) => property(key)
+      case _ => member(el.baseName)
+    }
+
+  override protected def valueName(el: EnumView, pv: PermissibleValue): TargetName =
+    constant(permissibleValueDataName(el, pv))
 
   override def typeName(el: TypeView): TargetName = identifier(el.baseName)
 
@@ -31,11 +58,11 @@ trait KotlinRenamer extends JsonRenamer {
   /** The name of the serializer of a whole document, such as `ZooDocument` for a schema named
     * `zoo`.
     */
-  def documentTypeName(sv: SchemaView): TargetName =
+  def documentTypeName: TargetName =
     identifier(Case.base(sv.root.name.concat("_document")))
 }
 
-object KotlinRenamer extends KotlinRenamer {
+object KotlinRenamer {
 
   /** Kotlin's hard keywords, which can't be identifiers without backticks. */
   val keywords: Set[String] = Set(

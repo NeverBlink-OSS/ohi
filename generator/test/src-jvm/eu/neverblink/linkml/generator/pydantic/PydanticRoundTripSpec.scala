@@ -127,9 +127,9 @@ class PydanticRoundTripSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
     yield {
       val dir = outDir / variant / safeName(model.name)
       val rootName = model.sv.treeRoot.map { root =>
-        val gen = PydanticGenerator(using model.sv)
-        val document = gen.documentTypeName(model.sv)
-        if source.contains(s"\nclass $document(") then document else gen.className(root)
+        val renamer = PydanticRenamer(using model.sv)
+        val document = renamer.documentTypeName
+        if source.contains(s"\nclass $document(") then document else renamer.className(root)
       }
       ManifestModel(
         id = s"$variant/${model.name}",

@@ -168,7 +168,8 @@ class RustCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
     val name = catalogueCrateName(entry.name)
     // A tree root with subclasses is read with its `OrSubtype` enum, which picks the subclass
     val root = entry.model.treeRoot.map(r =>
-      if r.children.nonEmpty then RustRenamer.subtypeEnumName(r) else RustRenamer.className(r),
+      if r.children.nonEmpty then RustRenamer(using r.sv).subtypeEnumName(r)
+      else RustRenamer(using r.sv).className(r),
     )
     val valid = jsons(entry.validInstances)
     val invalid = jsons(entry.invalidInstances)
