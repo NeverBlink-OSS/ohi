@@ -1,12 +1,12 @@
 package eu.neverblink.linkml.generator.docs
 
-import eu.neverblink.linkml.generator.options.{DocsGeneratorOptions, DocsPageTitle}
+import eu.neverblink.linkml.generator.options.{DocsFormat, DocsGeneratorOptions}
 import eu.neverblink.linkml.rdf.io.CharSink
 import eu.neverblink.linkml.schemaview.SchemaView
 
-/** Generator for the documentation of a LinkML schema as HTML: the pages of [[DocsGenerator]], each
-  * written by [[Html]]. A page is its content, without `<html>` or `<body>`, to go into a site's
-  * template, and starts with its title as `<h1>`.
+/** Generator for the documentation of a LinkML schema as HTML: [[DocsGenerator]] with
+  * [[DocsGeneratorOptions.format]] always `html`. A page has no `<html>` or `<body>`, so that it
+  * can go into a site's template, and starts with its title as `<h1>`.
   *
   * [[generateFiles]] writes `index.html` plus `classes/<name>.html` and so on. With
   * [[DocsGeneratorOptions.onlyFile]], it writes only that file, such as `classes/person.html`.
@@ -16,18 +16,14 @@ import eu.neverblink.linkml.schemaview.SchemaView
   * For a site that puts the pages in its own template, [[page]] gives a page's title apart from its
   * content, and [[nav]] the links of a sidebar.
   *
-  * The pages are only written as files. [[DocsGeneratorOptions.singleFile]] and front matter are
-  * for Markdown, and [[serialize]] fails.
+  * The pages are always files of their own. [[DocsGeneratorOptions.singleFile]] and front matter
+  * don't count, and [[serialize]] fails.
   */
 class HtmlDocsGenerator(using sv: SchemaView) extends DocsGenerator {
 
-  override protected def pageWriter(sink: CharSink): DocWriter = new Html(sink)
-
-  override protected def fileExtension: String = ".html"
-
-  /** [[options]] without a single file or front matter, which HTML pages don't have. */
+  /** [[options]] for HTML, whatever their format. */
   override protected def pageOptions(options: DocsGeneratorOptions): DocsGeneratorOptions =
-    options.copy(singleFile = false, pageTitle = DocsPageTitle.Heading)
+    super.pageOptions(options.copy(format = DocsFormat.Html))
 
   override protected def writeChars(sink: CharSink, options: DocsGeneratorOptions): Unit =
     throw new UnsupportedOperationException(
@@ -44,7 +40,7 @@ class HtmlDocsGenerator(using sv: SchemaView) extends DocsGenerator {
     * writes one page at a time.
     *
     * @param options
-    *   What to document. `only_file`, `single_file` and `page_title` don't count.
+    *   What to document. `format`, `only_file`, `single_file` and `page_title` don't count.
     */
   def page(
       file: String,
@@ -56,7 +52,7 @@ class HtmlDocsGenerator(using sv: SchemaView) extends DocsGenerator {
     * link to the page of each, in the order of the index. Kinds without pages are left out.
     *
     * @param options
-    *   See [[page]]. Use the same, so the sidebar lists the pages there are.
+    *   See [[page]]. Use the same options for both, so that the sidebar lists the pages that exist.
     */
   def nav(options: DocsGeneratorOptions = DocsGeneratorOptions()): Seq[HtmlDocsGenerator.NavGroup] =
     pageGroups(options).map { group =>

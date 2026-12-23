@@ -1,6 +1,7 @@
 package eu.neverblink.linkml.generator.docs
 
 import eu.neverblink.linkml.generator.options.{
+  DocsFormat,
   DocsGeneratorOptions,
   DocsLinkStyle,
   DocsPageTitle,
@@ -35,7 +36,7 @@ import scala.annotation.nowarn
 import scala.collection.mutable
 import scala.util.matching.Regex
 
-/** Generator for Markdown documentation of a LinkML schema.
+/** Generator for the documentation of a LinkML schema, in Markdown or HTML.
   *
   * The documentation has an index page plus one page for each class, slot, enum, type and function.
   * Pages link to each other with relative links, so they work on GitHub and in static site tools
@@ -50,10 +51,14 @@ import scala.util.matching.Regex
   * With [[DocsGeneratorOptions.onlyFile]], [[generateFiles]] writes only that one file, which for a
   * large schema is much faster than writing all of them.
   *
-  * Descriptions are Markdown and are copied to the pages as they are.
+  * With [[DocsGeneratorOptions.format]] `html`, [[generateFiles]] writes the same pages as HTML:
+  * `index.html` plus `classes/<name>.html` and so on, always one file for each page.
+  * [[HtmlDocsGenerator]] also gives a page's title apart from its content.
   *
-  * The pages are written through a [[DocWriter]]. `DocsGenerator` writes them with [[Markdown]],
-  * and [[HtmlDocsGenerator]] with [[Html]].
+  * Descriptions are Markdown. Markdown pages copy them as they are, and HTML pages turn them into
+  * HTML with [[MarkdownHtml]].
+  *
+  * The pages are written through a [[DocWriter]]: [[Markdown]], or [[Html]] for HTML.
   *
   * To add sections to the pages, such as diagrams, extend this class and override [[indexSections]]
   * or [[elementSections]].
@@ -73,7 +78,6 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
     * @param site
     *   The documented elements and their pages
     */
-  // Calls the deprecated Markdown hook on purpose
   @nowarn("cat=deprecation")
   protected def indexSections(md: DocWriter, site: DocsSite): Unit = md match {
     case m: Markdown => indexSections(m, site)
@@ -88,7 +92,6 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
     * @param site
     *   The documented elements and their pages
     */
-  // Calls the deprecated Markdown hook on purpose
   @nowarn("cat=deprecation")
   protected def elementSections(md: DocWriter, el: ElementView[?, ?], site: DocsSite): Unit =
     md match {
@@ -109,7 +112,6 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
     * @param site
     *   The documented elements and their pages
     */
-  // Calls the deprecated Markdown hook on purpose
   @nowarn("cat=deprecation")
   protected def elementTopSections(md: DocWriter, el: ElementView[?, ?], site: DocsSite): Unit =
     md match {
@@ -117,8 +119,9 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
       case _ =>
     }
 
-  // The hooks from before DocWriter, so that subclasses that override them still compile. The
-  // DocWriter hooks call them only for Markdown pages, so HTML pages leave out what they write.
+  // The hooks as they were before DocWriter. They are kept so that subclasses that override them
+  // still compile. The hooks above call them on Markdown pages only, so HTML pages leave out what
+  // they write.
 
   @deprecated("Override indexSections(md: DocWriter, site: DocsSite)", "0.19.4")
   protected def indexSections(md: Markdown, site: DocsSite): Unit = ()
@@ -135,22 +138,26 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
   )
   protected def elementTopSections(md: Markdown, el: ElementView[?, ?], site: DocsSite): Unit = ()
 
-  /** The writer of one page, which writes it into [[sink]]. A [[Markdown]] writer by default.
-    * [[HtmlDocsGenerator]] gives an [[Html]] one.
+  /** The writer of one page in [[format]], which writes it into [[sink]]. */
+  private def pageWriter(sink: CharSink, format: DocsFormat): DocWriter =
+    if (format == DocsFormat.Html) new Html(sink) else new Markdown(sink, 0)
+
+  /** The extension of the page files in [[format]], which links between them use. */
+  private def extension(format: DocsFormat): String =
+    if (format == DocsFormat.Html) ".html" else ".md"
+
+  /** The file in [[format]] of the page whose `.md` path is [[path]]. */
+  private def file(path: String, format: DocsFormat): String =
+    if (format == DocsFormat.Html) path.stripSuffix(".md") + ".html" else path
+
+  /** [[options]] as the pages are written with them. HTML pages are always files of their own, with
+    * the title as a heading. All page methods apply it, so they share [[prepared]] for the same
+    * options.
     */
-  protected def pageWriter(sink: CharSink): DocWriter = new Markdown(sink, 0)
-
-  /** The extension of the page files, which links between them use: `.md` here. */
-  protected def fileExtension: String = ".md"
-
-  /** The file of the page whose `.md` path is [[path]], with [[fileExtension]]. */
-  private def file(path: String): String =
-    if (fileExtension == ".md") path else path.stripSuffix(".md") + fileExtension
-
-  /** [[options]] with the changes this generator needs, such as no single file for HTML. All page
-    * methods apply it, so they share [[prepared]] for the same options.
-    */
-  protected def pageOptions(options: DocsGeneratorOptions): DocsGeneratorOptions = options
+  protected def pageOptions(options: DocsGeneratorOptions): DocsGeneratorOptions =
+    if (options.format == DocsFormat.Html)
+      options.copy(singleFile = false, pageTitle = DocsPageTitle.Heading)
+    else options
 
   /** The documentation as `index.md` plus one file for each documented element, as pairs of file
     * path and content. Paths are relative to the output folder and use `/`. With
@@ -178,7 +185,7 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
     *
     * Writing a page fills caches in the site and the writer, so the page methods lock the writer.
     * Two threads that share a generator write its pages one at a time. They may both make the site,
-    * but never get the one of other options.
+    * but neither gets a site made for other options.
     */
   @volatile private var prepared: (DocsGeneratorOptions, DocsSite, PageWriter) = null
 
@@ -195,58 +202,68 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
     }
   }
 
-  /** The file at [[path]] alone, if there is one. [[path]] ends in [[fileExtension]]. */
+  /** The file at [[path]] alone, if there is one. */
   private def pageFile(
       options: DocsGeneratorOptions,
       path: String,
   ): Seq[(path: String, content: String)] = {
     val (site, writer) = prepare(options)
     writer.synchronized {
-      if (path == file("index.md")) Seq((path = path, content = writer.indexPage))
+      if (path == file("index.md", options.format)) Seq((path = path, content = writer.indexPage))
       else
-        elementAt(site, path).foldFast(Nil) { el =>
+        elementAt(site, path, options.format).foldFast(Nil) { el =>
           Seq((path = path, content = writer.elementPage(el, site.pageOf(el).get)))
         }
     }
   }
 
-  /** The element whose page is at [[path]], which ends in [[fileExtension]], if there is one. */
-  private def elementAt(site: DocsSite, path: String): Option[ElementView[?, ?]] =
-    if (!path.endsWith(fileExtension)) None
-    else site.elementAt(path.stripSuffix(fileExtension) + ".md")
+  /** The element whose page in [[format]] is at [[path]], if there is one. */
+  private def elementAt(
+      site: DocsSite,
+      path: String,
+      format: DocsFormat,
+  ): Option[ElementView[?, ?]] = {
+    val ext = extension(format)
+    if (!path.endsWith(ext)) None else site.elementAt(path.stripSuffix(ext) + ".md")
+  }
 
   /** The title of the page at [[path]] as plain text, and its content without the title heading,
-    * front matter or generated header. For a site that shows the title itself. [[path]] ends in
-    * [[fileExtension]]. None if there is no such page.
+    * front matter or generated header. For a site that shows the title itself. None if there is no
+    * such page.
     */
   private[docs] def untitledPage(
       options: DocsGeneratorOptions,
       path: String,
   ): Option[(title: String, content: String)] = {
-    val (site, writer) = prepare(multiFile(options))
+    val opts = multiFile(options)
+    val (site, writer) = prepare(opts)
     writer.synchronized {
-      if (path == file("index.md")) Some(writer.untitledIndex)
-      else elementAt(site, path).map(el => writer.untitledElement(el, site.pageOf(el).get))
+      if (path == file("index.md", opts.format)) Some(writer.untitledIndex)
+      else
+        elementAt(site, path, opts.format).map { el =>
+          writer.untitledElement(el, site.pageOf(el).get)
+        }
     }
   }
 
-  /** [[options]] as [[generateFiles]] uses them for one file of its own, so that [[untitledPage]]
-    * and [[pageGroups]] share [[prepared]] with it.
+  /** [[options]] as [[generateFiles]] uses them to write one page with `only_file`.
+    * [[untitledPage]] and [[pageGroups]] use them too, so they share [[prepared]] with it.
     */
   private def multiFile(options: DocsGeneratorOptions): DocsGeneratorOptions =
     pageOptions(options).copy(singleFile = false)
 
-  /** The documented elements of each kind, such as `Classes`, as the index lists them: the name of
-    * each, and the file of its page. Kinds without elements are left out.
+  /** The pages of each kind of element, such as `Classes`, in the order of the index: the name of
+    * each element, and the file of its page. Kinds without pages are left out.
     */
   private[docs] def pageGroups(
       options: DocsGeneratorOptions,
   ): Seq[(label: String, pages: Seq[(label: String, file: String)])] = {
-    val (site, writer) = prepare(multiFile(options))
+    val opts = multiFile(options)
+    val (site, writer) = prepare(opts)
     writer.synchronized {
       site.elementsByKind.map { group =>
         val pages = group.elements.flatMap { el =>
-          site.pageOf(el).map(p => (label = el.name, file = file(p.path)))
+          site.pageOf(el).map(p => (label = el.name, file = file(p.path, opts.format)))
         }
         (label = group.kind.groupLabel, pages = pages)
       }.filter(_.pages.nonEmpty)
@@ -254,29 +271,41 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
   }
 
   private def newSite(options: DocsGeneratorOptions): DocsSite =
-    new DocsSite(options.pruning, singleFile = false, options.linkStyle, extension = fileExtension)
+    new DocsSite(
+      options.pruning,
+      singleFile = false,
+      options.linkStyle,
+      extension = extension(options.format),
+    )
 
   private def pageFiles(options: DocsGeneratorOptions): Seq[(path: String, content: String)] = {
     val site = newSite(options)
     val writer = PageWriter(site, options)
     val files = Seq.newBuilder[(path: String, content: String)]
-    files.addOne((path = file("index.md"), content = writer.indexPage))
+    files.addOne((path = file("index.md", options.format), content = writer.indexPage))
     site.elementsByKind.foreach { group =>
       group.elements.foreach { el =>
         val page = site.pageOf(el).get
-        files.addOne((path = file(page.path), content = writer.elementPage(el, page)))
+        files.addOne(
+          (path = file(page.path, options.format), content = writer.elementPage(el, page)),
+        )
       }
     }
     files.result()
   }
 
   /** The documentation as one Markdown document: the index, then a section for each documented
-    * element.
+    * element. Fails for HTML, which has a file for each page.
     *
     * @param options
     *   What to document. See [[DocsGeneratorOptions]].
     */
   override protected def writeChars(sink: CharSink, options: DocsGeneratorOptions): Unit = {
+    if (options.format == DocsFormat.Html)
+      throw IllegalArgumentException(
+        "HTML documentation is a file for each page, written with generateFiles. One document " +
+          "is Markdown only.",
+      )
     val site = new DocsSite(options.pruning, singleFile = true, options.linkStyle)
     // One document has a heading for each page, and no front matter
     val writer = PageWriter(site, options.copy(pageTitle = DocsPageTitle.Heading))
@@ -326,8 +355,9 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
     (site = site, index = writer.indexPage, pages = pages)
   }
 
-  /** Writes the pages of one [[DocsSite]] through a [[DocWriter]]. [[render]] gives it one from
-    * [[pageWriter]] for each page, and [[writeChars]] a [[Markdown]] one for the whole document.
+  /** Writes the pages of one [[DocsSite]] through a [[DocWriter]]. [[render]] makes a writer in the
+    * format of [[options]] for each page. [[writeChars]] passes one [[Markdown]] writer for the
+    * whole document.
     *
     * @param concepts
     *   Whether the pages are concepts of an OKF bundle, as in [[conceptPages]]
@@ -369,10 +399,10 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
     def untitledElement(el: ElementView[?, ?], page: Page): (title: String, content: String) =
       (title = elementTitle(el, page), content = content(element(_, el, page, titled = false)))
 
-    /** What [[write]] writes, alone. */
+    /** What [[write]] writes, without front matter or the generated header. */
     private def content(write: DocWriter => Unit): String = {
       val sink = new StringSink
-      write(pageWriter(sink))
+      write(pageWriter(sink, options.format))
       sink.result
     }
 
@@ -387,7 +417,7 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
         sink.append("\n---\n\n")
       }
       if (!concepts) sink.append(GeneratedHeader.html)
-      write(pageWriter(sink))
+      write(pageWriter(sink, options.format))
       sink.result
     }
 

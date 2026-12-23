@@ -104,12 +104,16 @@ final class SchemaViewJs private[js] (private[js] val underlying: SchemaView) {
   def erDiagram(params: Params = js.undefined): String =
     ErDiagramGenerator().serialize(decode[ErDiagramGeneratorOptions](params))
 
-  def docs(params: Params = js.undefined): js.Dictionary[String] =
-    docsGenerator.generateFiles(decode[DocsGeneratorOptions](params))
-      .map(_.toTuple).toMap.toJSDictionary
+  def docs(params: Params = js.undefined): js.Dictionary[String] = {
+    val options = decode[DocsGeneratorOptions](params)
+    val generator = if (options.format == DocsFormat.Html) htmlDocs else markdownDocs
+    generator.generateFiles(options).map(_.toTuple).toMap.toJSDictionary
+  }
 
-  // Kept, so that writing one page at a time with `only_file` prepares the pages only once
-  private lazy val docsGenerator = DocsGenerator()
+  // Kept, so that writing one page at a time with `only_file` prepares the pages only once. One for
+  // each format, as each prepares its own pages, and a page in the other format would undo that.
+  private lazy val markdownDocs = DocsGenerator()
+  private lazy val htmlDocs = DocsGenerator()
 
   def okf(params: Params = js.undefined): js.Dictionary[String] =
     OkfGenerator().generateFiles(decode[OkfGeneratorOptions](params))

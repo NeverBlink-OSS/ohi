@@ -2,7 +2,7 @@
 title: Documentation generator
 sidebar:
   label: Documentation
-description: The documentation generator, which writes Markdown pages for a LinkML schema.
+description: The documentation generator, which writes Markdown or HTML pages for a LinkML schema.
 head:
   - tag: title
     content: 'Generate Markdown docs from LinkML | ohi LinkML'
@@ -11,8 +11,9 @@ head:
 import { Options, Usage } from '../../../components/converter';
 
 The documentation generator turns a LinkML schema into Markdown pages: an index of the schema plus
-a page for each class, slot, enum and type. The pages link to each other with relative links, so
-they work as they are:
+a page for each class, slot, enum and type. It can write them as HTML too (see
+[HTML pages](#html-pages)). The pages link to each other with relative links, so they work as they
+are:
 
 - on GitHub, GitLab and other places that show Markdown files,
 - in static site tools like Docusaurus, MkDocs and VitePress (see [Publishing](#publishing)).
@@ -170,28 +171,41 @@ of those still work, but are deprecated, and they add nothing to the HTML pages.
 
 ## HTML pages
 
-From Scala, `HtmlDocsGenerator` writes the same pages as HTML: `index.html`, `classes/<name>.html`
-and so on, each without `<html>` or `<body>`, to go into a site's template. The generator renders
-descriptions with its own small Markdown renderer. Tables, links and inline tags like `<sub>` work.
-Other raw HTML, images and link reference definitions show as text. Headings in descriptions are
-two levels lower, so that they come under the headings of the page. With `link_style: folder`, the
-pages link to each other as folders, for a site that serves `classes/person.html` at
-`classes/person/`.
+With `--format html`, or `format: html` in the SDKs, the generator writes the same pages as HTML:
+`index.html`, `classes/<name>.html` and so on, each without `<html>` or `<body>`, to go into a
+site's template. HTML pages are always files of their own, so `--to` must be a folder, unless
+`--only-file` names one page. `single_file` and `page_title` have no effect.
 
-For a site that renders one page at a time, `page` gives a page's title apart from its content,
-and `nav` gives the links of a sidebar. Keep one generator for the whole site, so the schema is
-read once. Threads can share it, and it writes one page at a time.
+```sh
+ohi linkml to docs --format html --to site/schema schema.yaml
+```
+
+The generator renders descriptions with its own small Markdown renderer. Tables, links and inline
+tags like `<sub>` work. Other raw HTML, images and link reference definitions show as text.
+Headings in descriptions are two levels lower, so that they come under the headings of the page.
+With `link_style: folder`, the pages link to each other as folders, for a site that serves
+`classes/person.html` at `classes/person/`.
+
+From Scala, use `HtmlDocsGenerator`, which always writes HTML. For a site that renders one page at
+a time, its `page` gives a page's title apart from its content, and `nav` gives the links of a
+sidebar. Keep one generator for the whole site, so that it goes over the schema only once. Threads
+can share it, and it writes one page at a time.
 
 ```scala
 import eu.neverblink.linkml.generator.docs.HtmlDocsGenerator
-import eu.neverblink.linkml.generator.options.DocsGeneratorOptions
 import eu.neverblink.linkml.schemaview.SchemaView
 
-def personPage(using SchemaView): String =
-  HtmlDocsGenerator()
-    .generateFiles(DocsGeneratorOptions(onlyFile = Some("classes/person.html")))
-    .head
-    .content
+class SchemaSite(using SchemaView) {
+  private val docs = HtmlDocsGenerator()
+
+  /** The title and the HTML of the page at `file`, such as `classes/person.html`. */
+  def page(file: String): Option[(String, String)] =
+    docs.page(file).map(p => (p.title, p.html))
+
+  /** Each kind of element, such as `Classes`, with the name and the file of each page. */
+  def sidebar: Seq[(String, Seq[(String, String)])] =
+    docs.nav().map(group => (group.label, group.pages.map(p => (p.label, p.file))))
+}
 ```
 
 ## Publishing

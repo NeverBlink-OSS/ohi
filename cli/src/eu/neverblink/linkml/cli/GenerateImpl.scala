@@ -16,7 +16,7 @@ import eu.neverblink.linkml.generator.okf.OkfGenerator
 import eu.neverblink.linkml.generator.neo4j.Neo4jOntologyGenerator
 import eu.neverblink.linkml.generator.ossie.OssieGenerator
 import eu.neverblink.linkml.generator.owl.OwlGenerator
-import eu.neverblink.linkml.generator.options.JsonOutputFormat
+import eu.neverblink.linkml.generator.options.{DocsFormat, JsonOutputFormat}
 import eu.neverblink.linkml.generator.util.GeneratedHeader
 import eu.neverblink.linkml.generator.WarningGenerator
 import eu.neverblink.linkml.generator.rdfs.RdfsGenerator
@@ -534,10 +534,12 @@ object Translation extends StreamGenerate[TranslationOptions] {
 // Documentation
 
 @HelpMessage(
-  "Generate Markdown documentation\n" +
+  "Generate documentation in Markdown or HTML\n" +
     "If --to is a directory, the documentation is written as index.md plus one page per class, " +
     "slot, enum, type and function, in the classes/, slots/, enums/, types/ and functions/ " +
-    "folders. If --to is a .md file, or with no --to at all, it is written as a single document.",
+    "folders. If --to is a .md file, or with no --to at all, it is written as a single document. " +
+    "With --format html, the pages are .html files, and --to must be a directory unless " +
+    "--only-file names one page.",
 )
 @ArgsName("<input-file>")
 final case class DocsOptions(
@@ -558,12 +560,13 @@ object Docs extends SplitGenerate[DocsOptions] {
     */
   override protected[cli] def staleFiles(options: DocsOptions, dir: os.Path): Iterable[os.Path] =
     if (options.generator.onlyFile.isDefined) Nil
-    else
+    else {
+      val ext = if (options.generator.format == DocsFormat.Html) "html" else "md"
       DocsSite.PageKind.values.toSeq.flatMap { kind =>
         val folder = dir / kind.dir
         if (os.isDir(folder))
           os.list(folder).filter { file =>
-            os.isFile(file) && file.ext == "md" && {
+            os.isFile(file) && file.ext == ext && {
               // With `page_title: front_matter`, the header comes after the front matter
               val lines = os.read.lines.stream(file).take(10).toSeq
               val body =
@@ -575,6 +578,7 @@ object Docs extends SplitGenerate[DocsOptions] {
           }
         else Nil
       }
+    }
 
   override protected[cli] def generateSingle(options: DocsOptions, out: OutputStream)(using
       SchemaView,
@@ -586,6 +590,11 @@ object Docs extends SplitGenerate[DocsOptions] {
         val page = DocsGenerator().generateFiles(generatorOptions.copy(singleFile = false))
           .headOption.getOrElse(throw SchemaConversionException(s"There is no page $path."))
         out.write(page.content.getBytes(StandardCharsets.UTF_8))
+      case _ if generatorOptions.format == DocsFormat.Html =>
+        throw SchemaConversionException(
+          "HTML documentation is a file for each page. Write it to a folder with --to, or one " +
+            "page with --only-file.",
+        )
       case _ => DocsGenerator().writeTo(out, generatorOptions)
     }
   }

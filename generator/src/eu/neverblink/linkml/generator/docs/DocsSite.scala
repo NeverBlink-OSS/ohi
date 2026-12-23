@@ -22,8 +22,8 @@ import scala.collection.mutable
   * @param pageKinds
   *   The kinds of element that get pages. The others are named without a link.
   * @param extension
-  *   The extension of the files that links lead to, `.md` or `.html`. Pages are known by their
-  *   `.md` path all the same, see [[Page.path]].
+  *   The extension of the files that links lead to, `.md` or `.html`. Pages are still known by
+  *   their `.md` path, see [[Page.path]].
   */
 final class DocsSite private[docs] (
     pruning: Pruning,
@@ -245,8 +245,7 @@ final class DocsSite private[docs] (
     cv.ancestorsWithSelf.forall(c => shown(c.name) || !c.cls.slotUsage.contains(name))
   }
 
-  /** Write the link from the page [[from]] to [[to]], the target of a link. `None` stands for the
-    * index page.
+  /** Write the target of a link from the page [[from]] to [[to]]. `None` stands for the index page.
     */
   def appendHref(out: CharSink, from: Option[Page], to: Page): Unit =
     if (singleFile) {
@@ -369,12 +368,12 @@ object DocsSite {
 
   /** The kinds of element that get a page.
     *
-    * | Field          | What it is                                         |
-    * |:---------------|:---------------------------------------------------|
-    * | `dir`          | The folder their pages go in                       |
-    * | `label`        | The label of their headings, such as `Class`       |
-    * | `groupLabel`   | The heading of their table on the index and in nav |
-    * | `anchorPrefix` | The start of their anchors in one document         |
+    * | Field          | What it is                                                       |
+    * |:---------------|:-----------------------------------------------------------------|
+    * | `dir`          | The folder their pages go in                                     |
+    * | `label`        | The label of their headings, such as `Class`                     |
+    * | `groupLabel`   | Their heading on the index and in the sidebar, such as `Classes` |
+    * | `anchorPrefix` | The start of their anchors in one document                       |
     */
   enum PageKind(
       val dir: String,

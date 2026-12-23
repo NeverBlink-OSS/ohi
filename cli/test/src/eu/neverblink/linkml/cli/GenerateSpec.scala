@@ -544,6 +544,39 @@ class GenerateSpec extends AnyWordSpec, Matchers {
         err should include("There is no page classes/nothing.md.")
       }
 
+      "write HTML pages with --format html, and remove those of an earlier run" in {
+        val dir = os.temp.dir(prefix = "linkml-generate-docs")
+        try {
+          val site = dir / "site"
+          def run() = withSchemas(1, prunableSchema) { paths =>
+            Docs.runTestCommandWithExitCode(
+              List("generate", "docs", "--format", "html", "--to", site.toString) ++ paths,
+            )
+          }
+          val (_, err, code) = run()
+          withClue(s"stderr was: $err\n")(code shouldBe 0)
+          snapshot(site).keys.map(_.toString) should contain theSameElementsAs Seq(
+            "index.html",
+            "classes/root.html",
+            "classes/other.html",
+            "types/string.html",
+          )
+          os.read(site / "index.html") should include("<a href=\"classes/root.html\">Root</a>")
+          // A page of a class that is no longer in the schema
+          os.write(site / "classes" / "removed.html", os.read(site / "classes" / "root.html"))
+          run()._3 shouldBe 0
+          os.exists(site / "classes" / "removed.html") shouldBe false
+        } finally os.remove.all(dir)
+      }
+
+      "fail for HTML without a folder to write to or a page" in {
+        val (_, err, code) = withSchemas(1, prunableSchema) { paths =>
+          Docs.runTestCommandWithExitCode(List("generate", "docs", "--format", "html") ++ paths)
+        }
+        code shouldBe 1
+        err should include("HTML documentation is a file for each page.")
+      }
+
       "write a single document when --to names a .md file" in {
         val dir = os.temp.dir(prefix = "linkml-generate-docs")
         try {

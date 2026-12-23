@@ -39,7 +39,7 @@ private[docs] object MarkdownHtml {
     *   ` class="external"`. Escaped already.
     * @param headingShift
     *   How many levels lower headings go, down to `<h6>`, so that the headings of a description
-    *   come under the ones of the page
+    *   come under the headings of the page
     */
   def blocks(markdown: String, external: String = "", headingShift: Int = 0): String = {
     val out = java.lang.StringBuilder()
@@ -687,7 +687,7 @@ private[docs] object MarkdownHtml {
     var isOpen = false
 
     def update(line: String): Unit = {
-      // Its content is at depth + 1, so containers in it can be up to MaxDepth - depth - 1 deep
+      // The content is at depth + 1, so at most MaxDepth - depth - 1 more containers nest in it
       val content = innerContent(line, MaxDepth - depth - 1)
       if (fence ne null) {
         if (isFenceClose(content, fence)) fence = null
@@ -958,9 +958,9 @@ private[docs] object MarkdownHtml {
   /** The index after the named character reference at [[from]] of [[text]], such as `&eacute;`, or
     * -1 if there is none. Only its form is checked, not that HTML knows the name.
     *
-    * Text keeps such a reference as it is, for the browser to decode. A name that HTML doesn't know
-    * shows as written, except one that starts with an old name, like `&notit;`, which browsers
-    * decode up to the old name without `;`.
+    * Text keeps such a reference as it is, and the browser decodes it. The browser shows a name it
+    * doesn't know as written. The exception is a name that starts with an old one, such as
+    * `&notit;`: browsers decode the `&not` in it, which needs no `;`.
     */
   private def namedReference(text: String, from: Int): Int = {
     var i = from + 1
