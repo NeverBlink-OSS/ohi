@@ -183,7 +183,8 @@ class TranslationGeneratorSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec
       s"model is '$modelName'" in {
         given sv: SchemaView = model()
         for
-          target <- TranslationGenerator.targets
+          // A field in Python keeps the name of the parent's field when an alias changes the key
+          target <- TranslationGenerator.targets.filterNot(_ == "pydantic")
           renamer = TranslationGenerator.resolveRenames(target)
           cls <- sv.classes.values
           (name, slot) <- cls.derivedAttributes

@@ -165,7 +165,9 @@ class FrictionlessIntegrationSpec
             val thisDir = multiTableDir / entry.name / valid.name
 
             val main =
-              FrictionlessRenamer.className(entry.model.treeRoot.getOrElse(fail("no tree root")))
+              FrictionlessRenamer(using entry.model).className(
+                entry.model.treeRoot.getOrElse(fail("no tree root")),
+              )
             os.copy.over(packageDir, thisDir, createFolders = true)
 
             os.write.over(
@@ -191,7 +193,9 @@ class FrictionlessIntegrationSpec
             val thisDir = multiTableDir / entry.name / valid.name
 
             val main =
-              FrictionlessRenamer.className(entry.model.treeRoot.getOrElse(fail("no tree root")))
+              FrictionlessRenamer(using entry.model).className(
+                entry.model.treeRoot.getOrElse(fail("no tree root")),
+              )
             os.copy.over(packageDir, thisDir, createFolders = true)
 
             os.write.over(

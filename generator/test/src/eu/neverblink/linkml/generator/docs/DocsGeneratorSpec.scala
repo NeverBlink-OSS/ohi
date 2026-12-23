@@ -6,7 +6,6 @@ import eu.neverblink.linkml.generator.options.{
   DocsPageTitle,
   DocsSlotLayout,
   ErDiagramGeneratorOptions,
-  PydanticGeneratorOptions,
   PruningMode,
 }
 import eu.neverblink.linkml.generator.erdiagram.ErDiagramGenerator
@@ -59,7 +58,9 @@ class DocsGeneratorSpec extends AnyWordSpec, Matchers {
           index should include("## Functions")
           entry.model.root.functions.keys.foreach { name =>
             val page = entry.model.functions(FunctionName(name))
-            pages.keySet should contain(s"functions/${DocsRenamer.functionName(page)}.md")
+            pages.keySet should contain(
+              s"functions/${DocsRenamer(using entry.model).functionName(page)}.md",
+            )
             index should include(s"| [$name](functions/")
           }
         }
@@ -757,20 +758,7 @@ class DocsGeneratorSpec extends AnyWordSpec, Matchers {
       pages("enums/gender.md") should include("# Enum: Gender\n\n- **URI:**")
     }
 
-    "know every name of a Python module that a field can't take" in {
-      ModelCatalogue.all.foreach { entry =>
-        val possible = DocsGenerator.possiblePythonNames(entry.model)
-        Seq(PruningMode.TreeRoot, PruningMode.Schema, PruningMode.Skip).foreach { mode =>
-          withClue(s"${entry.name}, $mode: ") {
-            PydanticGenerator(using entry.model)
-              .moduleNames(PydanticGeneratorOptions(pruningMode = mode))
-              .diff(possible) shouldBe empty
-          }
-        }
-      }
-    }
-
-    "keep the Python name of a field that has the name of a pruned class" in {
+    "give a Python field the same name whatever is pruned" in {
       val sv = schemaOf(
         """classes:
           |  Container:
@@ -783,8 +771,7 @@ class DocsGeneratorSpec extends AnyWordSpec, Matchers {
       )
       val page =
         files(sv, DocsGeneratorOptions(pruningMode = PruningMode.TreeRoot))("slots/unused.md")
-      page should include("- **Names in code:** ")
-      page should not include "Unused_"
+      page should include("`Unused_` (Python)")
       val pruned =
         files(sv, DocsGeneratorOptions(pruningMode = PruningMode.Skip))("slots/unused.md")
       pruned should include("`Unused_` (Python)")

@@ -1,7 +1,7 @@
 package eu.neverblink.linkml.generator.pydantic
 
-import eu.neverblink.linkml.generator.jsonschema.JsonRenamer
 import eu.neverblink.linkml.generator.util.{DataName, Renamer, TargetName}
+import eu.neverblink.linkml.metamodel.{PermissibleValue, SlotDefinition}
 import eu.neverblink.linkml.schemaview.{
   BaseName,
   Case,
@@ -9,18 +9,53 @@ import eu.neverblink.linkml.schemaview.{
   EnumView,
   FunctionView,
   SchemaView,
+  SlotName,
+  SlotShapes,
+  SlotView,
   TypeView,
 }
 
-/** Names in the generated Python. The classes describe the JSON data, so slot names and permissible
-  * values are the inherited JSON ones from [[JsonRenamer]]. Only the names of the classes and enums
-  * themselves are Python identifiers. The Python attribute names of fields and enum members are
-  * made by [[PydanticRenamer.attribute]] and [[PydanticRenamer.member]].
+/** Names in the generated Python. A field is named after the slot's key in the JSON data, and an
+  * enum member after the value.
   */
-trait PydanticRenamer extends JsonRenamer {
+final class PydanticRenamer(using SchemaView) extends Renamer {
   import PydanticRenamer.*
 
   override def className(el: ClassView): TargetName = identifier(el.baseName)
+
+  /** The name of the union type standing for a class and its subclasses, if the class needs one. */
+  def unionName(cls: ClassView): Option[TargetName] =
+    Option.when(cls.isTypeDesignatorUnion && cls.typeDesignatorMembers.sizeIs > 1)(
+      TargetName("Any".concat(className(cls))),
+    )
+
+  /** The names that the module can define, which fields don't take. */
+  private[generator] lazy val definedNames: Set[String] =
+    (sv.classes.values.filterNot(_.isAny).flatMap(c => className(c) +: unionName(c).toSeq) ++
+      sv.enums.values.filter(PydanticGenerator.definesEnum).map(enumName) ++
+      sv.functions.values.flatMap(_.errors).map(errorName) ++
+      Option.when(sv.functions.nonEmpty)(functionsProtocolName) ++ Seq(documentTypeName)).toSet
+
+  /** A subclass's field overrides the inherited field only if it has the same Python name. So a
+    * field keeps the name that the JSON key of the topmost classes with the slot gives, and a
+    * `slot_usage` that gives the slot another JSON key with an `alias` changes only the field's
+    * alias. See [[SlotShapes]].
+    */
+  private lazy val shapes = new SlotShapes((a, b) => slotDataName(a) == slotDataName(b))
+
+  /** The slot that the name of the field for `slot` in the class comes from. */
+  def shapeOf(el: ClassView, slot: SlotName): SlotView = shapes.of(el, slot)
+
+  override def classAttributeName(el: ClassView, attr: SlotDefinition): TargetName =
+    slotName(shapeOf(el, SlotName(attr.name)))
+
+  override def slotName(el: SlotView): TargetName = attribute(slotDataName(el), definedNames)
+
+  /** The name of a parameter of a function. The method itself already takes `self`. */
+  def parameterName(el: SlotView): TargetName = attribute(el.baseName, _ == "self")
+
+  override protected def valueName(el: EnumView, pv: PermissibleValue): TargetName =
+    member(permissibleValueDataName(el, pv))
 
   override def typeName(el: TypeView): TargetName = identifier(el.baseName)
 
@@ -31,20 +66,20 @@ trait PydanticRenamer extends JsonRenamer {
   /** The name of the `Protocol` that contains the functions of a schema, such as `SearchFunctions`
     * for a schema named `search`.
     */
-  def functionsProtocolName(sv: SchemaView): TargetName =
+  def functionsProtocolName: TargetName =
     unreserved(identifier(Case.base(sv.root.name)).concat("Functions"))
 
   /** The name of the type of a whole document, such as `ZooDocument` for a schema named `zoo`. Only
     * the whole name is checked for reserved words, so a schema named `field` gives `FieldDocument`.
     */
-  def documentTypeName(sv: SchemaView): TargetName =
+  def documentTypeName: TargetName =
     identifier(Case.base(sv.root.name.concat("_document")))
 
   /** The name of the exception class for an error class. */
   def errorName(el: ClassView): TargetName = unreserved(className(el).concat("Error"))
 }
 
-object PydanticRenamer extends PydanticRenamer {
+object PydanticRenamer {
 
   /** Python keywords. */
   val keywords: Set[String] = Set(

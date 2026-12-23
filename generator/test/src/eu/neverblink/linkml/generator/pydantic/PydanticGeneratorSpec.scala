@@ -35,13 +35,13 @@ class PydanticGeneratorSpec extends AnyWordSpec, Matchers {
       ModelCatalogue.all.filter(_.model.root.functions.nonEmpty).foreach { entry =>
         withClue(s"${entry.name}: ") {
           val code = PydanticGenerator(using entry.model).serialize()
-          val name = PydanticRenamer.functionsProtocolName(entry.model)
+          val name = PydanticRenamer(using entry.model).functionsProtocolName
           code should include(s"class $name(Protocol):")
           entry.model.root.functions.keys.foreach { fn =>
             val fv = entry.model.functions(FunctionName(fn))
-            code should include(s"    def ${PydanticRenamer.functionName(fv)}(")
+            code should include(s"    def ${PydanticRenamer(using entry.model).functionName(fv)}(")
             fv.errors.foreach { cls =>
-              val error = PydanticRenamer.errorName(cls)
+              val error = PydanticRenamer(using entry.model).errorName(cls)
               code should include(s"class $error(Exception):")
               code should include(s":raises $error:")
             }
@@ -766,19 +766,33 @@ class PydanticGeneratorSpec extends AnyWordSpec, Matchers {
         ex should include("'my_slot'")
       }
 
-      "two enum values" in {
-        val ex = intercept[IllegalArgumentException] {
-          generate(
-            """enums:
-              |  E:
-              |    permissible_values:
-              |      a-b:
-              |      a_b:
-              |""".stripMargin,
-          )
-        }.getMessage
-        ex should include("'a-b'")
+    }
+
+    "know every name that a module defines, which fields can't take" in {
+      ModelCatalogue.all.foreach { entry =>
+        given SchemaView = entry.model
+        val code =
+          PydanticGenerator().serialize(PydanticGeneratorOptions(pruningMode = PruningMode.Skip))
+        val name = "^(?:class )?([A-Z]\\w*)(?:\\(|: TypeAlias| = )".r
+        val defined =
+          code.linesIterator.flatMap(name.findFirstMatchIn(_)).map(_.group(1)).toSet
+        withClue(s"${entry.name}: ") {
+          defined.diff(PydanticRenamer.moduleNames).diff(
+            PydanticRenamer().definedNames,
+          ) shouldBe empty
+        }
       }
+    }
+
+    "make the names of enum values unique" in {
+      generate(
+        """enums:
+          |  E:
+          |    permissible_values:
+          |      a-b:
+          |      a_b:
+          |""".stripMargin,
+      ) should include("    a_b = \"a-b\"\n    a_b_ = \"a_b\"\n")
     }
 
     "map union_of types to unions of their members' types" in {

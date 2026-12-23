@@ -5,6 +5,7 @@ import com.github.plokhotnyuk.jsoniter_scala.core.*
 import com.github.plokhotnyuk.jsoniter_scala.macros.{CodecMakerConfig, JsonCodecMaker}
 import eu.neverblink.linkml
 import eu.neverblink.linkml.generator.JsonDocumentGenerator
+import eu.neverblink.linkml.generator.util.{DataName, TargetName}
 import eu.neverblink.linkml.generator.util.JsonUtil.wellFormedStrings
 import eu.neverblink.linkml.generator.util.metadataLanguage
 import eu.neverblink.linkml.metamodel.{Element, SlotDefinition, SlotExpression}
@@ -31,9 +32,11 @@ import scala.util.control.NonFatal
 import scala.util.{Failure, Success}
 
 class JsonSchemaGenerator(using sv: SchemaView)
-    extends JsonDocumentGenerator[JsonSchemaGeneratorOptions, Schema],
-      JsonRenamer {
+    extends JsonDocumentGenerator[JsonSchemaGeneratorOptions, Schema] {
   import JsonSchemaGenerator.*
+
+  private val renamer = JsonRenamer()
+  import renamer.*
 
   override protected def defaultOptions: JsonSchemaGeneratorOptions = JsonSchemaGeneratorOptions()
 
@@ -85,18 +88,16 @@ class JsonSchemaGenerator(using sv: SchemaView)
       else schema
     }
 
-    // Reference to the `$defs` of `classView` with the given suffix
-    def classRefSchema(classView: ClassView, suffix: String): Schema =
-      Schema($ref = Some("#/$defs/" + className(classView) + suffix))
-
-    // Schema for an inlined value of `classView`, referring to `$defs` with the given suffix. If the
-    // class has a type designator, the value can be any of the concrete classes it can pick.
-    def inlinedClassSchema(classView: ClassView, suffix: String): Schema =
+    // Schema for an inlined value of `classView`, referring to `$defs` with the names of `nameOf`.
+    // If the class has a type designator, the value can be any of the concrete classes it can pick.
+    def inlinedClassSchema(classView: ClassView, nameOf: ClassView => TargetName): Schema = {
+      def reference(c: ClassView): Schema = Schema($ref = Some("#/$defs/".concat(nameOf(c))))
       if (classView.isTypeDesignatorUnion) {
         val members = new mutable.ListBuffer[Schema]
-        classView.typeDesignatorMembers.foreach(c => members.addOne(classRefSchema(c, suffix)))
+        classView.typeDesignatorMembers.foreach(c => members.addOne(reference(c)))
         Schema(anyOf = members.toList)
-      } else classRefSchema(classView, suffix)
+      } else reference(classView)
+    }
 
     // Schema for `classView` inlined as a dict in the given form
     def dictSchema(classView: ClassView, form: DictForm): Schema = {
@@ -106,7 +107,7 @@ class JsonSchemaGenerator(using sv: SchemaView)
 
         if (classView.isTypeDesignatorUnion) classView.typeDesignatorMembers.foreach(addKeyless)
         else addKeyless(classView)
-        inlinedClassSchema(classView, "__identifier_optional")
+        inlinedClassSchema(classView, c => keylessName(className(c)))
       }
 
       form match {
@@ -116,7 +117,7 @@ class JsonSchemaGenerator(using sv: SchemaView)
           val mappedClassName = className(classView)
           needValue.add((mappedClassName, slotName(classView.derivedAttributes(value))))
           simpleDictSchema(
-            "#/$defs/" + mappedClassName + "__simple_dict_value",
+            "#/$defs/".concat(simpleDictValueName(mappedClassName)),
             keyless(key),
           ).dictOf
       }
@@ -231,8 +232,8 @@ class JsonSchemaGenerator(using sv: SchemaView)
         case _: AnyView => Schema.Empty
         case ClassInlineAttributeView(_, _, classView, inlineType) =>
           inlineType match {
-            case InlineType.plain | InlineType.optional => inlinedClassSchema(classView, "")
-            case InlineType.list => inlinedClassSchema(classView, "").arrayOf
+            case InlineType.plain | InlineType.optional => inlinedClassSchema(classView, className)
+            case InlineType.list => inlinedClassSchema(classView, className).arrayOf
             case InlineType.dict(form) => dictSchema(classView, form)
           }
         case ClassReferenceAttributeView(slotView, _, classView, identifierView) =>
@@ -311,7 +312,7 @@ class JsonSchemaGenerator(using sv: SchemaView)
       )
     }
     val baseSchema = maybeTreeRoot.foldFast(Schema.Empty) { treeRoot =>
-      val classSchema = inlinedClassSchema(treeRoot, "")
+      val classSchema = inlinedClassSchema(treeRoot, className)
       val inlineType = treeRoot.treeRootInlineType(treeRootInlineTypeOverride)
       inlineType match {
         case InlineType.plain => classSchema // object (mandatory)
@@ -323,17 +324,17 @@ class JsonSchemaGenerator(using sv: SchemaView)
       }
     }
     // Generate the needed keyless/value refs
-    for (className, idField) <- needKeyless do {
-      val classSchema = defs(className)
+    for (cls, idField) <- needKeyless do {
+      val classSchema = defs(cls)
       defs.update(
-        className.concat("__identifier_optional"),
+        keylessName(cls),
         classSchema.copy(required = classSchema.required.filter(_ != idField)),
       )
     }
-    for (className, valueField) <- needValue do {
-      val simpleDict = defs(className)
+    for (cls, valueField) <- needValue do {
+      val simpleDict = defs(cls)
       defs.update(
-        className.concat("__simple_dict_value"),
+        simpleDictValueName(cls),
         simpleDict.properties(valueField).asInstanceOf[Schema],
       )
     }
@@ -523,8 +524,8 @@ object JsonSchemaGenerator {
       )
   }
 
-  type MappedClassName = String
-  type MappedSlotName = String
+  type MappedClassName = TargetName
+  type MappedSlotName = DataName
 
   /** Schema for one entry of a dict inlined in the SimpleDict form: either the bare primary value,
     * or the full object with the key slot made optional. Both should be in principle accepted by

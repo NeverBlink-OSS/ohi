@@ -245,7 +245,8 @@ class BenchmarkSchemaSpec extends AnyWordSpec, Matchers {
             val lib = RustGenerator(using sv).generateFiles().toMap.apply("src/lib.rs")
             // One pass over the output: searching it once per class is slow for large schemas
             val structs = structPattern.findAllMatchIn(lib).map(_.group(1)).toSet
-            val classes = sv.classes.values.filterNot(_.isAny).map(RustRenamer.className).toSet
+            val classes =
+              sv.classes.values.filterNot(_.isAny).map(RustRenamer(using sv).className).toSet
             classes.toSet[String].diff(structs) shouldBe empty
           }
 
@@ -253,7 +254,8 @@ class BenchmarkSchemaSpec extends AnyWordSpec, Matchers {
             skip.get((name, "kotlin")).foreach(cancel(_))
             val code = KotlinGenerator(using sv).generate()
             val declared = kotlinClassPattern.findAllMatchIn(code).map(_.group(1)).toSet
-            val classes = sv.classes.values.filterNot(_.isAny).map(KotlinRenamer.className).toSet
+            val classes =
+              sv.classes.values.filterNot(_.isAny).map(KotlinRenamer(using sv).className).toSet
             classes.toSet[String].diff(declared) shouldBe empty
           }
 

@@ -26,18 +26,13 @@ import scala.collection.mutable
   * designator (`designates_type`) become discriminated unions of their concrete descendants.
   */
 final class TypeScriptGenerator(using sv: SchemaView)
-    extends CharDocumentGenerator[TypeScriptGeneratorOptions],
-      TypeScriptRenamer {
+    extends CharDocumentGenerator[TypeScriptGeneratorOptions] {
   import TypeScriptGenerator.*
 
-  override protected def defaultOptions: TypeScriptGeneratorOptions = TypeScriptGeneratorOptions()
+  private val renamer = TypeScriptRenamer()
+  import renamer.*
 
-  /** Name of the union type standing for a class and its subclasses, if the class needs one. */
-  def unionName(cls: ClassView): Option[String] =
-    if cls.isTypeDesignatorUnion then {
-      val name = className(cls)
-      Some(if cls.isConcrete then "Any".concat(name) else name)
-    } else None
+  override protected def defaultOptions: TypeScriptGeneratorOptions = TypeScriptGeneratorOptions()
 
   /** TS type to use where the class is the range of a slot: the union if there is one, otherwise
     * the interface.
@@ -89,7 +84,7 @@ final class TypeScriptGenerator(using sv: SchemaView)
   ): Unit = {
     writeDoc(sink, Seq(TreeRootDocument.description(root, inlineType)), "")
     sink.append("export type ")
-    sink.append(documentTypeName(sv))
+    sink.append(documentTypeName)
     sink.append(" = ")
     inlineType match {
       case _: InlineType.optional.type =>
@@ -253,7 +248,7 @@ final class TypeScriptGenerator(using sv: SchemaView)
   ): Unit = {
     writeDoc(sink, Seq(s"The functions of the `${sv.root.name}` schema."), "")
     sink.append("export interface ")
-    sink.append(functionsInterfaceName(sv))
+    sink.append(functionsInterfaceName)
     sink.append(" {\n")
     functions.foreach {
       var first = true
@@ -330,11 +325,11 @@ final class TypeScriptGenerator(using sv: SchemaView)
     enums.foreach(ev => claim(enumName(ev), s"enum '${ev.name}'"))
     if (document ne null) {
       claim(
-        documentTypeName(sv),
+        documentTypeName,
         s"the document type of tree root '${document.name}'",
       )
     }
-    if hasFunctions then claim(functionsInterfaceName(sv), "the functions of the schema")
+    if hasFunctions then claim(functionsInterfaceName, "the functions of the schema")
     if usesResult then {
       claim("Result", "the Result helper type")
       claim("Failure", "the Failure helper type")
