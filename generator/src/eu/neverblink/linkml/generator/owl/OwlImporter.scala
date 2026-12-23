@@ -11,7 +11,7 @@ import eu.neverblink.linkml.generator.options.{
 import eu.neverblink.linkml.generator.{ImportWarnings, SchemaImporter}
 import eu.neverblink.linkml.generator.SchemaImporter.Result
 import eu.neverblink.linkml.generator.importwarnings.*
-import eu.neverblink.linkml.generator.util.RelationshipClass
+import eu.neverblink.linkml.generator.util.{RelationshipClass, SourceNames}
 import eu.neverblink.linkml.generator.util.Datatypes.{builtInTypes, derivedTypes}
 import eu.neverblink.linkml.generator.owl.Axiom.*
 import eu.neverblink.linkml.generator.owl.ClassExpr.Bound
@@ -976,6 +976,7 @@ object OwlImporter {
       doc.metadata.applyTo(
         TypeDefinition(
           name = name,
+          alias = naming.alias(iri, NameGroup.Type),
           typeUri =
             if (definition ne null) explicitIri(iri, NameGroup.Type) else Some(uri(iri)),
           typeof = Some(Reference(typeof)),
@@ -1435,6 +1436,7 @@ object OwlImporter {
       val definition = doc.metadata.applyTo(
         SlotDefinition(
           name = name,
+          alias = naming.alias(p, NameGroup.Slot),
           slotUri = slotUri,
           range = declaredRange,
           anyOf = anyOf.result(),
@@ -2105,6 +2107,7 @@ object OwlImporter {
       doc.metadata.applyTo(
         ClassDefinition(
           name = name,
+          alias = naming.alias(c, NameGroup.Class),
           classUri = explicitIri(c, NameGroup.Class),
           isA = if (chosen.isA ne null) Some(Reference(chosen.isA)) else None,
           mixins = references(chosen.mixins),
@@ -2233,6 +2236,9 @@ object OwlImporter {
     /** Permissible value texts by enum and member. */
     private lazy val pvTexts = mutable.HashMap.empty[String, mutable.HashMap[String, String]]
 
+    /** The original texts of permissible values with codes in their text, by enum and member. */
+    private lazy val pvAliases = mutable.HashMap.empty[(String, String), String]
+
     /** Permissible value text: the `skos:notation` (where the generator writes it), else a label
       * that the IRI was built from (as `gen-owl` does), else the IRI's local name. A text with the
       * same base name as an earlier value of the enum gets a number, as element names do.
@@ -2249,7 +2255,9 @@ object OwlImporter {
         base.isEmpty || bases.add(base)
       }
       enumMembers(e).members.foreach { member =>
-        val own = ownText(e, member)
+        val source = ownText(e, member)
+        val encoded = SourceNames.isEncoded(source)
+        val own = if (encoded) styled(source, config.permissibleValueStyle) else source
         var text = own
         var n = 2
         while (!free(text)) {
@@ -2257,6 +2265,7 @@ object OwlImporter {
           n += 1
         }
         if (text != own) warn(RenamedPermissibleValue(iri = member, text = text))
+        else if (encoded) pvAliases.update((e, member), source)
         texts.update(member, text)
       }
       texts
@@ -2283,7 +2292,11 @@ object OwlImporter {
           }
         }
       }
-      if (text eq null) styled(localName(member), config.permissibleValueStyle) else text
+      if (text ne null) text
+      else {
+        val local = localName(member)
+        if (SourceNames.isEncoded(local)) local else styled(local, config.permissibleValueStyle)
+      }
     }
 
     private def defaultMeaning(e: String, text: String): String =
@@ -2305,7 +2318,8 @@ object OwlImporter {
       val values = VectorMap.newBuilder[String, PermissibleValue]
       members.members.foreach { m =>
         val text = permissibleValueText(e, m)
-        val notation = Literal(text)
+        val alias = pvAliases.get((e, m))
+        val notation = Literal(alias.getOrElse(text))
         val annotations = mutable.ArrayBuffer.empty[Annotation]
         entriesOf(annotationsOf, m).foreach { a =>
           if (a.property != notationProperty || a.value != notation) annotations.addOne(a)
@@ -2326,6 +2340,7 @@ object OwlImporter {
           text -> pvDoc.metadata.applyTo(
             PermissibleValue(
               text = text,
+              alias = alias,
               meaning = if (m != defaultMeaning(e, text)) Some(uri(m)) else None,
               annotations = pvDoc.annotations,
             ),
@@ -2347,6 +2362,7 @@ object OwlImporter {
       doc.metadata.applyTo(
         EnumDefinition(
           name = name,
+          alias = naming.alias(e, NameGroup.Class),
           enumUri = explicitIri(e, NameGroup.Class),
           permissibleValues = values.result(),
           isA = if (chosen.isA ne null) Some(Reference(chosen.isA)) else None,

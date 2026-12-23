@@ -4,6 +4,7 @@ import java.util.Locale
 import eu.neverblink.linkml.generator.importwarnings.{ImportWarning, RenamedTerm}
 import eu.neverblink.linkml.generator.owl.config.OwlImportConfigs.{prefixMap, renameMap}
 import eu.neverblink.linkml.generator.options.{NameStyle, OwlImportConfig}
+import eu.neverblink.linkml.generator.util.SourceNames
 import eu.neverblink.linkml.rdf.{Iri, Literal}
 import eu.neverblink.linkml.metamodel.{Prefixes, SchemaDefinition}
 import eu.neverblink.linkml.runtime.{SchemaConversionException, Uri, UriCurieValidator, UriOrCurie}
@@ -314,7 +315,8 @@ private[generator] final class OwlImportNames(
     if (existing ne null) existing
     else {
       val renamed = renames.getOrElse(iri, null)
-      val own = if (renamed ne null) renamed else styled(localName(iri), style)
+      val local = localName(iri)
+      val own = if (renamed ne null) renamed else styled(local, style)
       // Terms from other namespaces get their prefix added. Clashes within one namespace get a
       // number.
       val qualified =
@@ -341,12 +343,25 @@ private[generator] final class OwlImportNames(
         }
       }
       if (name != own) warn(RenamedTerm(iri = iri, name = name))
+      else if ((renamed eq null) && SourceNames.isEncoded(local))
+        aliasesOf(group).update(iri, local)
       taken.addOne(name)
       bases.addOne(Case.base(name))
       namesOf(group).update(iri, name)
       name
     }
   }
+
+  private val typeAliases = mutable.HashMap.empty[String, String]
+  private val slotAliases = mutable.HashMap.empty[String, String]
+
+  private def aliasesOf(group: NameGroup): mutable.HashMap[String, String] =
+    if (group == NameGroup.Slot) slotAliases else typeAliases
+
+  /** The alias of an element: the local name of its IRI, if the element's name can't give it back.
+    * An element that was renamed gets none, as another element can have the same alias.
+    */
+  def alias(iri: String, group: NameGroup): Option[String] = aliasesOf(group).get(iri)
 
   /** The IRI LinkML derives for an element with this name when none is set. */
   def defaultIri(name: String, group: NameGroup): String = group match {
@@ -506,8 +521,11 @@ private[generator] object OwlImportNames {
     if (i < 0) iri else iri.substring(0, i + 1)
   }
 
-  /** Applies a name style. Characters that some generator can't handle become underscores. */
-  def styled(raw: String, style: NameStyle): String = {
+  /** Applies a name style. Non-ASCII characters become codes (see [[SourceNames.encode]]). Other
+    * characters that some generator can't handle become underscores.
+    */
+  def styled(source: String, style: NameStyle): String = {
+    val raw = SourceNames.encode(source)
     val sb = java.lang.StringBuilder(raw.length)
     var i = 0
     while (i < raw.length) {

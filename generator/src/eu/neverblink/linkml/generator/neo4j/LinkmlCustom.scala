@@ -25,7 +25,14 @@ private[neo4j] object LinkmlCustom {
     read(extensions.flatMap(_.custom))
 }
 
+/** @param name
+  *   The class name, if the node's label is different.
+  * @param alias
+  *   The label, if it isn't the class name. Only for classes without a node.
+  */
 final case class ClassCustom(
+    name: Option[String] = None,
+    alias: Option[String] = None,
     @named("is_a")
     isA: Option[String] = None,
     mixins: Seq[String] = Nil,

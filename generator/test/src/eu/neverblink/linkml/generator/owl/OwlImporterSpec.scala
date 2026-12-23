@@ -58,6 +58,27 @@ class OwlImporterSpec extends AnyWordSpec, Matchers, OwlFixtures {
     }
   }
 
+  "round-tripping an enum with non-ASCII values" should {
+    "keep its values and notations" in {
+      val ttl =
+        """@prefix ex: <https://example.org/> .
+          |@prefix owl: <http://www.w3.org/2002/07/owl#> .
+          |@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+          |ex:色 a owl:Class ; owl:equivalentClass [ a owl:Class ; owl:oneOf ( ex:赤 ex:b ) ] .
+          |ex:b skos:notation "青" .
+          |""".stripMargin
+      val schema = OwlImporter().importSchema(stream(ttl))
+      val color = schema.enums("u8272")
+      color.alias shouldBe Some("色")
+      color.permissibleValues.view.mapValues(_.alias).toMap shouldBe
+        Map("u8d64" -> Some("赤"), "u9752" -> Some("青"))
+      val sv = SchemaView.loadSchemaView(schema).fold(e => fail(e.toString), identity)
+      val out = OwlGenerator(using sv).serialize()
+      out should include("notation \"青\"")
+      out should not include "u8d64"
+    }
+  }
+
   "reading a document" should {
     "read Turtle, taking its prefix names" in {
       val ttl =

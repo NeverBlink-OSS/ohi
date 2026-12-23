@@ -44,7 +44,7 @@ Node and relationship ids are names in kebab-case, such as `acted-in`, with a nu
 
 | LinkML                                   | Neo4j field          |
 |------------------------------------------|----------------------|
-| Class name                               | `label`, or `labels.identifier` when the class has ancestors |
+| Class name, or an `alias` that isn't ASCII | `label`, or `labels.identifier` when the class has ancestors |
 | Ancestors, `is_a` and `mixins`, flattened | `labels.implied`    |
 | Slots with a type or an enum as range, including inherited ones | `properties` |
 | `unique_keys` of more than one slot      | `constraints` (`UNIQUE`) |
@@ -91,7 +91,7 @@ A named type gets the Neo4j type of its base, and its definition goes into custo
 
 ### Relationships
 
-A slot with a class range becomes a relationship. Its type is the slot name in UPPER_SNAKE case, such as `DIRECTED` for `directed`. Each class in `any_of` gets its own relationship. Unchanged inherited slots get none.
+A slot with a class range becomes a relationship. Its type is the slot name in UPPER_SNAKE case, such as `DIRECTED` for `directed`, or the `alias` if that isn't ASCII. Each class in `any_of` gets its own relationship. Unchanged inherited slots get none.
 
 | LinkML                                  | Neo4j field |
 |-----------------------------------------|-------------|
@@ -109,7 +109,7 @@ A class with `represents_relationship` marks its ends with `relational_role`. Wi
 
 | Shape | Neo4j |
 |-------|-------|
-| A `SUBJECT` and an `OBJECT` slot | From the subject to the object. The type is the class name in UPPER_SNAKE case, such as `ACTED_IN` for `ActedIn`. |
+| A `SUBJECT` and an `OBJECT` slot | From the subject to the object. The type is the class name in UPPER_SNAKE case, such as `ACTED_IN` for `ActedIn`, or the `alias` if that isn't ASCII. |
 | An `OBJECT` slot, with the class inlined in another class | From the holding class to the object, with the counts of the holding slot. The type is the slot name. |
 | A `PREDICATE` slot with an enum range | One for each enum value, with the value as its type. |
 | A `NODE` slot with two values | One between the two classes, to query without a direction. |

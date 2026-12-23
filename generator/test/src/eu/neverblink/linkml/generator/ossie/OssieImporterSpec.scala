@@ -374,6 +374,28 @@ class OssieImporterSpec extends AnyWordSpec, Matchers, OssieFixtures {
       out should include("concept: HttpStatus")
     }
 
+    "give a concept with a non-ASCII name a key, and its name back" in {
+      for name <- Seq("實際重量", "東京都", "고객") do {
+        val ontology = ossie(s"""
+          |ontology:
+          |  - concept: $name
+          |    type: EntityType
+          |  - concept: ${name}コード
+          |    type: ValueType
+          |    extends: [String]
+          |    requires:
+          |      - ${name}コード IN ('赤', 'blue')
+          """)
+        val sv = reimport(ontology)
+        sv.validationProblems shouldBe empty
+        sv.root.classes.values.map(_.alias).toSeq shouldBe Seq(Some(name))
+        sv.root.enums.values.head.permissibleValues.keys.toSeq shouldBe Seq("u8d64", "blue")
+        val out = OssieGenerator(using sv).generate()
+        out.ontology.map(_.concept) shouldBe Seq(name, name + "コード")
+        out.ontology.last.requires shouldBe Seq(s"\"${name}コード\" IN ('赤', 'blue')")
+      }
+    }
+
     "refuse two concepts that differ only in naming style" in {
       val thrown = intercept[RuntimeException](importOf(ossie("""
         |ontology:

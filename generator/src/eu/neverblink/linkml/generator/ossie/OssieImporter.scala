@@ -2,7 +2,7 @@ package eu.neverblink.linkml.generator.ossie
 
 import eu.neverblink.linkml.generator.options.OssieImporterOptions
 import eu.neverblink.linkml.generator.{ImportWarnings, SchemaImporter}
-import eu.neverblink.linkml.generator.util.RelationshipClass
+import eu.neverblink.linkml.generator.util.{RelationshipClass, SourceNames}
 import eu.neverblink.linkml.generator.SchemaImporter.Result
 import eu.neverblink.linkml.generator.importwarnings.*
 import eu.neverblink.linkml.generator.ossie.expression.*
@@ -71,7 +71,7 @@ object OssieImporter {
 
   /** The schema id of an ontology imported without [[OssieImporterOptions.schemaId]]. */
   private[ossie] def defaultSchemaId(ontologyName: String): String = {
-    val slug = Case.base(ontologyName)
+    val slug = SourceNames.base(ontologyName)
     "https://example.org/" + (if slug.isEmpty then "ontology" else slug)
   }
 
@@ -109,7 +109,7 @@ object OssieImporter {
 
     /** Concept name to LinkML element name. */
     private val elementNames: Map[String, String] = {
-      val pairs = ontology.ontology.map(c => c.concept -> Case.baseToPascal(Case.base(c.concept)))
+      val pairs = ontology.ontology.map(c => c.concept -> SourceNames.pascal(c.concept))
       val clashes = pairs.groupBy(_._2).filter(_._2.sizeIs > 1)
       if clashes.nonEmpty then
         throw SchemaConversionException(
@@ -265,11 +265,11 @@ object OssieImporter {
       )(
         UniqueKey(
           uniqueKeyName = uniqueKeyName,
-          uniqueKeySlots = concept.identifyBy.map(name => Reference(Case.base(name))),
+          uniqueKeySlots = concept.identifyBy.map(name => Reference(SourceNames.base(name))),
         ),
       )
 
-      val slotClashes = concept.relationships.map(_.name).distinct.groupBy(Case.base)
+      val slotClashes = concept.relationships.map(_.name).distinct.groupBy(SourceNames.base)
         .filter(_._2.sizeIs > 1)
       if slotClashes.nonEmpty then
         throw SchemaConversionException(
@@ -335,7 +335,7 @@ object OssieImporter {
         identifier: Boolean,
         rank: Int,
     ): (String, SlotDefinition) = {
-      val name = Case.base(relationship.name)
+      val name = SourceNames.base(relationship.name)
       val owner = s"$conceptName.${relationship.name}"
       notRead(owner, relationship.derivedBy)
       if relationship.roles.sizeIs > 1 then
@@ -357,7 +357,7 @@ object OssieImporter {
       // and not the same as the space-cased relationship name.
       val title =
         (if unary then first.flatMap(Verbalization.unaryPhrase) else read.map(_._1.phrase))
-          .filter(phrase => phrase.nonEmpty && phrase != name.replace('_', ' '))
+          .filter(phrase => phrase.nonEmpty && phrase != SourceNames.words(relationship.name))
 
       name -> SlotDefinition(
         name = name,
@@ -400,7 +400,7 @@ object OssieImporter {
         required: Boolean,
         rank: Int,
     ): SlotDefinition = {
-      val name = Case.base(relationship.name)
+      val name = SourceNames.base(relationship.name)
       relationship.requires.foreach(cannotExpress(owner, _))
       val keyed =
         relationship.multiplicity.contains(Multiplicity.ManyToOne) && relationship.roles.sizeIs == 2
@@ -416,20 +416,22 @@ object OssieImporter {
       }
       val obj = if entities.sizeIs == 1 then entities.head else relationship.roles.size - 1
       val ends = relationship.roles.zipWithIndex.map { (r, i) =>
-        val base = Case.base(r.name.getOrElse(r.concept))
+        val base = SourceNames.base(r.name.getOrElse(r.concept))
         val role = Option.when(i == obj)(RelationalRoleEnum.Object)
           .orElse(Option.unless(entities.sizeIs == 1)(RelationalRoleEnum.OtherRole))
         // A slot without a role that is named subject or predicate would get that role
         val renamed = role.isEmpty && (base == "subject" || base == "predicate")
         val slot = Iterator.from(if renamed then 2 else 1)
-          .map(n => if n == 1 then base else s"${base}_$n").find(taken.add).get
+          .map(n => if n == 1 then base else s"${base}_$n").find(n => taken.add(Case.base(n))).get
         val alias = (if renamed then Some(r.name.getOrElse(base)) else r.name).filter(_ != slot)
         RelationshipClass.end(slot, rangeOf(r.concept), RelationalRoleEnum.Object)
           .copy(relationalRole = role, alias = alias, key = keyed && i == 0)
       }
-      val names = elementNames.values.toSet ++ relationshipClasses.map(_.name)
+      val names = (elementNames.values ++ relationshipClasses.map(_.name)).map(Case.base).toSet
       val base = RelationshipClass.nameOf(className, name)
-      val cls = Iterator.from(1).map(n => if n == 1 then base else s"$base$n").find(!names(_)).get
+      val cls = Iterator.from(1).map(n => if n == 1 then base else s"$base$n").find(n =>
+        !names(Case.base(n)),
+      ).get
       relationshipClasses += RelationshipClass(cls, ends, ranked = true).copy(
         aliases = relationship.verbalizes.map(v => PlainText(Verbalization.plain(v))),
       )
@@ -445,14 +447,14 @@ object OssieImporter {
 
     private def enumOf(concept: Concept, rank: Int): EnumDefinition = {
       warnAboutValueType(concept)
+      val name = elementNames(concept.concept)
       EnumDefinition(
-        name = elementNames(concept.concept),
+        name = name,
+        alias = Option.when(name != concept.concept)(concept.concept),
         rank = Some(rank),
         enumUri = concept.iri.map(uriOf),
         description = concept.description.map(PlainText.apply),
-        permissibleValues = VectorMap.from(
-          permissibleValues(concept).getOrElse(Nil).map(v => v -> PermissibleValue(text = v)),
-        ),
+        permissibleValues = SourceNames.permissibleValues(permissibleValues(concept).getOrElse(Nil)),
       )
     }
 
@@ -470,8 +472,10 @@ object OssieImporter {
       // There is no LinkML type for Ossie's Any. We write `base: Any`, which LinkML does not
       // recognize, and the Ossie generator turns an unrecognized base back into Any.
       val overAny = concept.extendsConcepts.headOption.contains(BuiltInConcept.any)
+      val name = elementNames(concept.concept)
       TypeDefinition(
-        name = elementNames(concept.concept),
+        name = name,
+        alias = Option.when(name != concept.concept)(concept.concept),
         rank = Some(rank),
         description = concept.description.map(PlainText.apply),
         typeUri = concept.iri.map(uriOf).orElse(Option.when(overAny)(anyUri)),

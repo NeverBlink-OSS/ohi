@@ -45,7 +45,7 @@ The data source tables and mappings are not read.
 
 | Neo4j field         | LinkML |
 |---------------------|--------|
-| `labels.identifier`, or `label` | Class name. A node without one is named after its id. |
+| `labels.identifier`, or `label` | Class name. A node without one is named after its id. See [Names in other scripts](/docs/importers/#names-in-other-scripts). |
 | `labels.implied`    | `is_a`: the implied label that implies most of the others. The rest are `mixins`. A label without a node becomes an abstract class. |
 | `properties`        | An attribute each, except those the same as in the `is_a` parent |
 | `description`, `aliases`, `reference` | `description`, `aliases`, `class_uri` |
@@ -102,6 +102,8 @@ A relationship without properties becomes a slot of its `from` class:
 | `description`, `aliases`, `reference` | `description`, `aliases`, `slot_uri` |
 
 A relationship type with properties becomes a class with `represents_relationship`, named in PascalCase, such as `ActedIn`. Its `SUBJECT` and `OBJECT` slots, named after their classes, hold the two ends. The properties become its other slots, and a key becomes its `identifier`. Several pairs of nodes give the end slots `any_of` ranges.
+
+A name that another element of the schema or the class has already gets a number, such as `friend_2` for a relationship `FRIEND` next to a property `friend`.
 
 ### Warnings
 

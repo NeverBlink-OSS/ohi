@@ -9,7 +9,7 @@ import eu.neverblink.linkml.generator.ossie.expression.{
   Ref,
   Verbalization,
 }
-import eu.neverblink.linkml.generator.util.JsonUtil
+import eu.neverblink.linkml.generator.util.{JsonUtil, SourceNames}
 import eu.neverblink.linkml.generator.util.Pruning.pruning
 import eu.neverblink.linkml.generator.util.metadataLanguage
 import eu.neverblink.linkml.metamodel.{ClassDefinition, Extensible, Prefixes, SlotDefinition}
@@ -71,9 +71,7 @@ class OssieGenerator(using sv: SchemaView)
       found.filter((cv, _, subject) =>
         counts((subject.name, Case.base(cv.name))) == 1 &&
           !subject.derivedAttributes.contains(Case.base(cv.name)) &&
-          !subject.sortedAttributeViews.exists(av =>
-            relationshipName(subject, av) == Case.base(cv.name),
-          ),
+          !subject.sortedAttributeViews.exists(av => relationshipName(subject, av) == edgeName(cv)),
       )
     }
     val edgesBySubject = edges.groupMap(_._3.name)((cv, s, _) => (cv, s))
@@ -91,9 +89,14 @@ class OssieGenerator(using sv: SchemaView)
       )
       .sortBy(tv => sv.elementOrder(tv._type))
 
+    val originals = SourceNames.originals(
+      classes.map(cv => cv.name -> cv.cls.alias) ++
+        enums.map(ev => ev.name -> ev._enum.alias) ++
+        types.map(tv => tv.name -> tv._type.alias),
+    )
     val named = (classes.map(cv => cv.name -> className(cv)) ++
       enums.map(ev => ev.name -> enumName(ev)) ++
-      types.map(tv => tv.name -> typeName(tv))).toMap
+      types.map(tv => tv.name -> typeName(tv))).toMap ++ originals
     val thing = thingClass(query, named.values.toSet ++ BuiltInConcept.all)
     val conceptOf = named ++ thing.map(cv => cv.name -> cv.name)
 
@@ -293,6 +296,10 @@ class OssieGenerator(using sv: SchemaView)
     if av.slotView.slot.alias.isDefined then slotName(av.slotView)
     else memberOf(av.slotView.uriStr, cv).map(_._2).getOrElse(slotName(av.slotView))
 
+  /** The name of the relationship for the edge class `cv`. */
+  private def edgeName(cv: ClassView): String =
+    SourceNames.original(cv.cls.alias).getOrElse(Case.base(cv.name))
+
   /** The relationship for the derived slot `av` of `cv`. */
   private def relationship(
       cv: ClassView,
@@ -328,8 +335,7 @@ class OssieGenerator(using sv: SchemaView)
             verbalizes = {
               val first = Verbalization(
                 Ref(conceptName),
-                slot.title.localized
-                  .getOrElse(Case.base(name).replace('_', ' ')),
+                slot.title.localized.getOrElse(SourceNames.words(name)),
                 Ref(range),
                 Option.when(selfReference)(name),
               )
@@ -412,7 +418,7 @@ class OssieGenerator(using sv: SchemaView)
     val roles = roleSlots(shape).map { end =>
       val concept = rangeOf(end, conceptOf)
       val roleName = end.slotView.slot.alias.getOrElse(end.slotView.name)
-      Role(concept, Option.when(roleName != Case.base(concept))(roleName))
+      Role(concept, Option.when(roleName != SourceNames.base(concept))(roleName))
     }
     val refs = conceptName +: roles.map(r => r.name.fold(r.concept)(n => s"${r.concept}:$n"))
     val default = s"{$conceptName} $phrase " + refs.tail.map(r => s"{$r}").mkString(" and ")
@@ -430,7 +436,7 @@ class OssieGenerator(using sv: SchemaView)
       conceptOf: Map[String, String],
   )(using options: OssieGeneratorOptions): Rel = {
     val slot = av.slotView.slot
-    val phrase = slot.title.localized.getOrElse(Case.base(name).replace('_', ' '))
+    val phrase = slot.title.localized.getOrElse(SourceNames.words(name))
     val (roles, verbalizes) = naryRoles(shape, phrase, conceptName, conceptOf)
     // The OWL importer turns a key into the identifier
     val first = roleSlots(shape).head.slotView.slot
@@ -458,8 +464,8 @@ class OssieGenerator(using sv: SchemaView)
       conceptName: String,
       conceptOf: Map[String, String],
   )(using options: OssieGeneratorOptions): Rel = {
-    val name = Case.base(cv.name)
-    val phrase = cv.cls.title.localized.getOrElse(name.replace('_', ' '))
+    val name = edgeName(cv)
+    val phrase = cv.cls.title.localized.getOrElse(SourceNames.words(name))
     val (roles, verbalizes) = naryRoles(shape, phrase, conceptName, conceptOf)
     Rel(
       relationship = Relationship(

@@ -131,6 +131,61 @@ class Neo4jOntologyImporterSpec extends AnyWordSpec, Matchers {
     }
   }
 
+  "names" should {
+    "keep a property and a relationship with the same name apart" in {
+      val person = importOf(model("""
+        |nodes:
+        |  person:
+        |    label: Person
+        |    properties:
+        |      friend: {type: STRING}
+        |relationships:
+        |  friend: {type: FRIEND, from: {node: person}, to: {node: person}}
+        |""")).classes("Person")
+      person.attributes.view.mapValues(_.range.map(_.value)).toMap shouldBe
+        Map("friend" -> Some("string"), "friend_2" -> Some("Person"))
+    }
+
+    "in other scripts be given back, without warnings" in {
+      val text = model("""
+        |nodes:
+        |  customer: {labels: {identifier: 고객, implied: [人]}}
+        |  product: {label: Product}
+        |relationships:
+        |  r1: {type: 購入, from: {node: customer}, to: {node: product}}
+        |  r2: {type: 販売, from: {node: customer}, to: {node: product}}
+        |""")
+      warningsOf(text) shouldBe empty
+      val schema = importOf(text)
+      load(schema).validationProblems shouldBe empty
+      schema.classes("uace0uac1d").attributes.values.flatMap(_.alias).toSeq shouldBe
+        Seq("購入", "販売")
+
+      val back = Neo4jOntologyGenerator(using load(schema)).generate().model
+      back.nodes.values.flatMap(_.identifierLabel).toSet shouldBe Set("고객", "Product")
+      back.nodes.values.flatMap(_.labels).flatMap(_.implied).toSeq shouldBe Seq("人")
+      back.relationships.values.map(_.relationshipType).toSet shouldBe Set("購入", "販売")
+    }
+
+    "of a class with an authored alias survive a round trip" in {
+      val schema = Neo4jOntologyGeneratorSpec.schemaOf("""
+        |  Size:
+        |    alias: Größe
+        |  Thing:
+        |    abstract: true
+        |    alias: 物
+        |  Item:
+        |    is_a: Thing
+        |""")
+      val text = Neo4jOntologyGenerator(using schema).serialize(Neo4jOntologyGeneratorOptions())
+      text should include("label: Größe")
+      val back = importOf(text)
+      back.classes.view.mapValues(_.alias).toMap shouldBe
+        Map("Size" -> Some("Größe"), "Thing" -> Some("物"), "Item" -> None)
+      back.classes("Item").isA shouldBe Some(Reference("Thing"))
+    }
+  }
+
   "a model the generator wrote" should {
     "give back a slot and its inverse" in {
       val schema = Neo4jOntologyGeneratorSpec.schemaOf(

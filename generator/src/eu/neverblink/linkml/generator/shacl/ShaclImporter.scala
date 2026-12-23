@@ -18,7 +18,7 @@ import eu.neverblink.linkml.generator.owl.{
 import eu.neverblink.linkml.generator.owl.OwlImportNames.NameGroup
 import eu.neverblink.linkml.generator.owl.config.OwlImportConfigs.metadataSources
 import eu.neverblink.linkml.generator.util.Datatypes.{builtInTypes, derivedTypes}
-import eu.neverblink.linkml.generator.util.PrefixDeclarations
+import eu.neverblink.linkml.generator.util.{PrefixDeclarations, SourceNames, UniqueNames}
 import eu.neverblink.linkml.metamodel.*
 import eu.neverblink.linkml.rdf.*
 import eu.neverblink.linkml.runtime.*
@@ -347,6 +347,7 @@ private final class ShaclConversion(
       // Nothing is known about it, so it allows any slot
       declaredClasses(iri) = ClassDefinition(
         name = name,
+        alias = naming.alias(iri, NameGroup.Class),
         classUri = naming.explicitIri(iri, NameGroup.Class),
         extraSlots = Some(ExtraSlotsExpression(allowed = Some(true))),
       )
@@ -379,6 +380,7 @@ private final class ShaclConversion(
               .getOrElse("string")
           types(iri) = TypeDefinition(
             name = naming.names(iri),
+            alias = naming.alias(iri, NameGroup.Type),
             typeof = Some(Reference(base)),
             typeUri = Some(naming.uri(iri)),
           )
@@ -420,21 +422,17 @@ private final class ShaclConversion(
         }
         naming.name(Seq(iri), NameGroup.Class, NameStyle.Keep)
         val name = naming.names(iri)
-        val texts = mutable.HashSet.empty[String]
+        val texts = UniqueNames()
         val pvs = values.map { v =>
           val own = synthetic(v).filter(_._1 == name).map(_._2)
-          var text =
-            own.getOrElse(OwlImportNames.styled(OwlImportNames.localName(v), NameStyle.Keep))
-          if (text.isEmpty) text = "value"
-          var k = 1
-          val base = text
-          while (!texts.add(text)) {
-            k += 1
-            text = s"${base}_$k"
-          }
+          val local = OwlImportNames.localName(v)
+          val wanted = own.getOrElse(OwlImportNames.styled(local, NameStyle.Keep))
+          val text = texts(wanted)
+          val alias =
+            Option.when(own.isEmpty && text == wanted && SourceNames.isEncoded(local))(local)
           // A value whose IRI LinkML derives from its text keeps no `meaning`
           val meaning = if (own.contains(text)) None else Some(naming.uri(v))
-          text -> PermissibleValue(text = text, meaning = meaning)
+          text -> PermissibleValue(text = text, alias = alias, meaning = meaning)
         }
         EnumDefinition(name = name, permissibleValues = VectorMap.from(pvs))
       },
@@ -692,6 +690,7 @@ private final class ShaclConversion(
       commit(read)
       groups(name) = SlotDefinition(
         name = name,
+        alias = naming.alias(iri, NameGroup.Slot),
         slotUri = naming.explicitIri(iri, NameGroup.Slot),
         isGroupingSlot = true,
         title = label.filterNot(_ == PlainText(name)),
@@ -1201,6 +1200,7 @@ private final class ShaclConversion(
             title = base.title.orElse(documented.title),
             description = base.description.orElse(documented.description),
             annotations = doc.annotations,
+            alias = naming.alias(path, NameGroup.Slot),
             slotUri = naming.explicitIri(path, NameGroup.Slot),
             isGroupingSlot = groups.contains(name),
             isA = parent.map(Reference(_)),
@@ -1230,6 +1230,7 @@ private final class ShaclConversion(
       val undocumented =
         ClassDefinition(
           name = name,
+          alias = naming.alias(iri, NameGroup.Class),
           classUri = naming.explicitIri(iri, NameGroup.Class),
           isA = ps.headOption.map(Reference(_)),
           mixins = ps.drop(1).map(Reference(_)),

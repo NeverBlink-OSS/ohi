@@ -4,7 +4,7 @@ import eu.neverblink.linkml.generator.options.Neo4jOntologyImporterOptions
 import eu.neverblink.linkml.generator.{ImportWarnings, SchemaImporter}
 import eu.neverblink.linkml.generator.SchemaImporter.Result
 import eu.neverblink.linkml.generator.importwarnings.*
-import eu.neverblink.linkml.generator.util.RelationshipClass
+import eu.neverblink.linkml.generator.util.{RelationshipClass, SourceNames, UniqueNames}
 import eu.neverblink.linkml.metamodel.*
 import eu.neverblink.linkml.runtime.{
   LinkmlAny,
@@ -81,16 +81,59 @@ private final class Neo4jOntologyConversion(
 
   private val schemaId: String = {
     val id = options.schemaId.orElse(modelCustom.id)
-      .getOrElse(s"https://example.org/${Neo4jOntologyGenerator.kebab(model.id)}")
+      .getOrElse("https://example.org/" + SourceNames.base(model.id).replace('_', '-'))
     if !UriCurieValidator.isValidUri(id) then
       throw SchemaConversionException(s"The schema id '$id' isn't a valid URI")
     id
   }
 
-  private val pascal: String => String = s => Case.baseToPascal(Case.base(s))
+  /** Names of classes, enums and types. */
+  private val elementNames = UniqueNames()
 
-  private val classOfNode: Map[String, String] =
-    model.nodes.map((id, n) => id -> n.identifierLabel.getOrElse(pascal(id)))
+  /** Class names by label. */
+  private val classOfLabel = mutable.HashMap.empty[String, String]
+
+  /** Labels and relationship types that differ from the class name, by class name. */
+  private val classAliases = mutable.HashMap.empty[String, String]
+
+  private def nameLabel(label: String, cls: String): Unit = {
+    elementNames.reserve(cls)
+    classOfLabel(label) = cls
+    if label != cls then classAliases(cls) = label
+  }
+
+  modelCustom.classes.foreach((name, c) => nameLabel(c.alias.getOrElse(name), name))
+  (modelCustom.types.keys ++ modelCustom.enums).foreach(elementNames.reserve)
+  model.relationships.values.flatMap(r => LinkmlCustom.readFrom[RelationshipCustom](r.extensions))
+    .foreach(c => (c.className ++ c.predicateRange).foreach(elementNames.reserve))
+
+  private def classNamed(label: String): String = classOfLabel.getOrElse(
+    label, {
+      val cls = elementNames(SourceNames.encode(label))
+      nameLabel(label, cls)
+      cls
+    },
+  )
+
+  private val classOfNode: Map[String, String] = {
+    model.nodes.values.foreach(n =>
+      for
+        label <- n.identifierLabel
+        name <- LinkmlCustom.readFrom[ClassCustom](n.extensions).flatMap(_.name)
+      do nameLabel(label, name),
+    )
+    val labelled = model.nodes.flatMap((id, n) => n.identifierLabel.map(l => id -> classNamed(l)))
+    model.nodes.map { (id, _) =>
+      id -> labelled.getOrElse(
+        id, {
+          val cls = elementNames(SourceNames.pascal(id))
+          classOfLabel(cls) = cls
+          if SourceNames.isEncoded(id) then classAliases(cls) = id
+          cls
+        },
+      )
+    }
+  }
 
   private val nodeOfClass: Map[String, NodeType] =
     model.nodes.map((id, n) => classOfNode(id) -> n)
@@ -111,9 +154,50 @@ private final class Neo4jOntologyConversion(
     update(cls)(c => c.copy(slots = c.slots :+ Reference(slot.name)))
   }
 
-  /** The class of a relationship end: its node's class, its label, or `Any`. */
+  /** The class of a relationship end: its node's class, its label's class, or `Any`. */
   private def classOf(end: RelationshipEnd): String =
-    end.node.flatMap(classOfNode.get).orElse(end.label).getOrElse(anyClass)
+    end.node.flatMap(classOfNode.get).orElse(end.label.map(classNamed)).getOrElse(anyClass)
+
+  /** Names of the attributes of each class. */
+  private val attributeNames = mutable.HashMap.empty[String, UniqueNames]
+
+  private def attributesOf(cls: String): UniqueNames =
+    attributeNames.getOrElseUpdate(cls, UniqueNames())
+
+  /** Names by class, what they are for, and the name in the source. */
+  private val named = mutable.HashMap.empty[(String, String, String), String]
+
+  private def attributeName(cls: String, property: String): String =
+    named.getOrElseUpdate(
+      (cls, "property", property),
+      attributesOf(cls)(SourceNames.encode(property)),
+    )
+
+  private def slotOfType(cls: String, relationshipType: String): String =
+    named.getOrElseUpdate(
+      (cls, "relationship", relationshipType),
+      attributesOf(cls)(SourceNames.base(relationshipType)),
+    )
+
+  private def classOfType(relationshipType: String): String =
+    named.getOrElseUpdate(
+      ("", "class", relationshipType),
+      elementNames(SourceNames.pascal(relationshipType)),
+    )
+
+  private def enumOf(cls: String, attribute: String): String =
+    named.getOrElseUpdate(
+      (cls, "enum", attribute),
+      elementNames(SourceNames.pascal(s"${cls}_$attribute")),
+    )
+
+  /** Reserves the slot names in the generator's data, before any others are made up. */
+  private def reserveSlots(): Unit =
+    for
+      r <- model.relationships.values
+      c <- LinkmlCustom.readFrom[RelationshipCustom](r.extensions)
+      slot <- c.slot
+    do attributesOf(classOf(if c.reversed then r.to else r.from)).reserve(slot)
 
   private def schema: SchemaDefinition = {
     model.extensions.foreach { e =>
@@ -123,6 +207,7 @@ private final class Neo4jOntologyConversion(
         warn(ExtensionNotRead(graphElement = model.id, extension = "data_source_mappings"))
       if e.tools.isDefined then warn(ExtensionNotRead(graphElement = model.id, extension = "tools"))
     }
+    reserveSlots()
     model.nodes.foreach((id, n) => node(id, n))
     modelCustom.classes.foreach((name, c) => declare(name, c))
     readRelationships()
@@ -137,7 +222,8 @@ private final class Neo4jOntologyConversion(
       prefixes = VectorMap("linkml" -> Prefix("linkml", Uri(linkmlNamespace))),
       defaultRange = Some(Reference("string")),
       imports = Seq(Uri(linkmlNamespace + "types")),
-      classes = VectorMap.from(classes.values.map(c => c.name -> c)),
+      classes =
+        VectorMap.from(classes.values.map(c => c.name -> c.copy(alias = classAliases.get(c.name)))),
       slotDefinitions = VectorMap.from(slots),
       enums = VectorMap.from(enums),
       types = VectorMap.from(types),
@@ -168,13 +254,13 @@ private final class Neo4jOntologyConversion(
       warn(OptionalLabel(graphElement = id, label = l)),
     )
     extensionsOf(id, n.extensions)
-    val implied = n.labels.toSeq.flatMap(_.implied)
+    def impliedBy(node: NodeType) = node.labels.toSeq.flatMap(_.implied).map(classNamed)
+    val implied = impliedBy(n)
     // Without custom data, `is_a` is the implied label that implies most of the others
     val (isA, mixins) = custom.filter(c => c.isA.isDefined || c.mixins.nonEmpty)
       .map(c => (c.isA, c.mixins))
       .getOrElse {
-        def above(label: String) =
-          nodeOfClass.get(label).toSeq.flatMap(_.labels.toSeq.flatMap(_.implied))
+        def above(cls: String) = nodeOfClass.get(cls).toSeq.flatMap(impliedBy)
         val parent = implied.maxByOption(l => above(l).count(implied.contains))
         val covered = parent.toSeq.flatMap(above).toSet ++ parent
         (parent, implied.filterNot(covered))
@@ -226,6 +312,10 @@ private final class Neo4jOntologyConversion(
       props: Map[String, Property],
       constraints: Map[String, Constraint],
   ): Read = {
+    props.values.foreach(p =>
+      LinkmlCustom.readFrom[PropertyCustom](p.extensions).flatMap(_.slot)
+        .foreach(attributesOf(owner).reserve),
+    )
     val read = mutable.LinkedHashMap.from(
       props.map((id, p) => id -> property(owner, s"$element.$id", id, p)),
     )
@@ -276,7 +366,7 @@ private final class Neo4jOntologyConversion(
     val custom = LinkmlCustom.readFrom[PropertyCustom](p.extensions).getOrElse(PropertyCustom())
     // Up to OGS 1.2.0, `name` is the name in the database
     val dbName = p.name.filter(_.trim.nonEmpty).getOrElse(id)
-    val name = custom.slot.getOrElse(dbName)
+    val name = custom.slot.getOrElse(attributeName(owner, dbName))
     val neo4j = p.propertyType.getOrElse("ANY")
     val listOf = Neo4jTypes.element(neo4j)
     // Like OGS 3.0.0, read `LIST<ANY>` as `ANY`
@@ -288,12 +378,12 @@ private final class Neo4jOntologyConversion(
       warn(NonStringValues(graphElement = element, datatype = neo4j))
     val range =
       if values then {
-        val enumName = custom.range.getOrElse(pascal(s"${owner}_$name"))
+        val enumName = custom.range.getOrElse(enumOf(owner, name))
         enums.getOrElseUpdate(
           enumName,
           EnumDefinition(
             name = enumName,
-            permissibleValues = VectorMap.from(p.oneOf.map(v => v -> PermissibleValue(text = v))),
+            permissibleValues = SourceNames.permissibleValues(p.oneOf),
           ),
         )
         enumName
@@ -376,7 +466,7 @@ private final class Neo4jOntologyConversion(
       .sortBy((_, group) => position(group.head._1))
       .foreach((key, group) => slotOf(key, group))
     ofClasses.groupBy((_, r, custom) =>
-      custom.flatMap(_.className).getOrElse(pascal(r.relationshipType)),
+      custom.flatMap(_.className).getOrElse(classOfType(r.relationshipType)),
     )
       .toSeq
       .sortBy((_, group) => position(group.head._1))
@@ -402,15 +492,25 @@ private final class Neo4jOntologyConversion(
   private def slotKey(r: RelationshipType, custom: Option[RelationshipCustom]): (String, String) = {
     val reversed = custom.exists(_.reversed)
     val owner = classOf(if reversed then r.to else r.from)
-    owner -> custom.flatMap(_.slot).getOrElse(Case.base(r.relationshipType))
+    owner -> custom.flatMap(_.slot).getOrElse(slotOfType(owner, r.relationshipType))
   }
+
+  /** The alias of a slot for a relationship type: the type, if its name can't give it back. Another
+    * attribute of the class can have the alias already, such as a property with the same name.
+    */
+  private def typeAlias(cls: String, relationshipType: String): Option[String] =
+    Option.when(
+      SourceNames.isEncoded(relationshipType) &&
+        !classes.get(cls).exists(_.attributes.values.exists(_.alias.contains(relationshipType))),
+    )(relationshipType)
 
   private def slotOf(key: (String, String), group: Seq[Entry]): Unit = {
     val (owner, name) = key
     val (id, first, custom) = group.head
+    val alias = typeAlias(owner, first.relationshipType)
     val reversed = custom.exists(_.reversed)
     group.foreach((gid, r, _) =>
-      if r.relationshipType != upperSnake(name) then
+      if r.relationshipType != alias.getOrElse(upperSnake(name)) then
         warn(UnderivableRelationshipType(graphElement = gid, relationshipType = r.relationshipType)),
     )
     def said(r: RelationshipType) =
@@ -429,6 +529,7 @@ private final class Neo4jOntologyConversion(
     val slot = withCounts(
       SlotDefinition(
         name = name,
+        alias = alias,
         range = Some(Reference(targets.head)),
         // Also for one range that narrows the parent's `any_of`
         anyOf =
@@ -479,12 +580,19 @@ private final class Neo4jOntologyConversion(
     if froms.contains(anyClass) || tos.contains(anyClass) then usesAny = true
     val pairs = group.map((_, r, _) => (classOf(r.from), classOf(r.to))).distinct
     if pairs.sizeIs < froms.size * tos.size then warn(SomeEndPairs(graphElement = id))
+    if !held && custom.value.isEmpty && SourceNames.isEncoded(first.relationshipType) then
+      classAliases(name) = first.relationshipType
     group.foreach { (gid, r, c) =>
       // The type of an inlined class is the slot name, or the class name in older models
       val expected = c.flatMap(_.value).fold(
         Set(upperSnake(name)) ++ c.flatMap(_.slot).filter(_ => held).map(upperSnake),
       )(v => Set(upperSnake(v)))
-      if !expected(r.relationshipType) then
+      val kept =
+        if held then typeAlias(classOf(r.from), r.relationshipType).isDefined
+        else
+          SourceNames.isEncoded(r.relationshipType) &&
+          (c.exists(_.value.isDefined) || classAliases.get(name).contains(r.relationshipType))
+      if !kept && !expected(r.relationshipType) then
         warn(UnderivableRelationshipType(graphElement = gid, relationshipType = r.relationshipType))
     }
     def ranged(slot: SlotDefinition, ranges: Seq[String]) =
@@ -533,13 +641,14 @@ private final class Neo4jOntologyConversion(
           tos,
         )
         val predicate = custom.predicate.map { p =>
-          val range = custom.predicateRange.getOrElse(pascal(p))
+          val range = custom.predicateRange.getOrElse(SourceNames.pascal(p))
           enums(range) = EnumDefinition(
             name = range,
             permissibleValues = VectorMap.from(
-              group.flatMap(_._3.flatMap(_.value)).distinct.map(v =>
-                v -> PermissibleValue(text = v),
-              ),
+              group.flatMap((_, r, c) => c.flatMap(_.value).map(_ -> r.relationshipType))
+                .distinctBy(_._1).map((v, t) =>
+                  v -> PermissibleValue(text = v, alias = SourceNames.original(Some(t))),
+                ),
             ),
           )
           RelationshipClass.end(p, range, RelationalRoleEnum.Predicate, required(p))
@@ -561,6 +670,7 @@ private final class Neo4jOntologyConversion(
     val allConstraints = group.foldLeft(VectorMap.empty[String, Constraint])((acc, e) =>
       e._2.constraints.foldLeft(acc)((a, c) => if a.contains(c._1) then a else a + c),
     )
+    ends.foreach(e => attributesOf(name).reserve(e.name))
     val read = properties(name, id, allProperties, allConstraints)
     classes(name) = RelationshipClass(
       name,
@@ -583,6 +693,7 @@ private final class Neo4jOntologyConversion(
             withCounts(
               SlotDefinition(
                 name = holder,
+                alias = typeAlias(from, r.relationshipType),
                 range = Some(Reference(name)),
                 inlined = h.inlined,
                 inlinedAsList = h.inlinedAsList,

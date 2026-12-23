@@ -86,9 +86,14 @@ private[ossie] object Expression {
         greaterThan | lessThan | member) ~ ws ~ End,
     )
 
-  /** A bare identifier, or a name in double quotes, in which a doubled quote is an escaped one. */
+  /** A bare identifier, or a name in double quotes, in which a doubled quote is an escaped one.
+    * Bare names can have non-ASCII letters, as in most SQL dialects, but are written in quotes.
+    */
   private def ident[$: P]: P[String] =
-    P((CharPred(Ref.isStart) ~ CharsWhile(Ref.isPart, 0)).! | quotedIdent)
+    P(
+      (CharPred(c => Ref.isStart(c) || c > 0xa0) ~
+        CharsWhile(c => Ref.isPart(c) || c > 0xa0, 0)).! | quotedIdent,
+    )
 
   private def quotedIdent[$: P]: P[String] =
     P("\"" ~ (P("\"\"").map(_ => "\"") | CharPred(_ != '"').!).rep ~ "\"").map(_.mkString)

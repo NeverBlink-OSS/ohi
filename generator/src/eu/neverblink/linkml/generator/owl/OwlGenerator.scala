@@ -8,7 +8,7 @@ import eu.neverblink.linkml.generator.options.{
 }
 import eu.neverblink.linkml.generator.owl.Axiom.*
 import eu.neverblink.linkml.generator.RdfGeneratorBase
-import eu.neverblink.linkml.generator.util.RelationshipClass
+import eu.neverblink.linkml.generator.util.{RelationshipClass, SourceNames}
 import eu.neverblink.linkml.metamodel.{Annotation as _, *}
 import eu.neverblink.linkml.rdf.{Iri, Literal, Owl, RdfSink, Rdf, Rdfs, Shacl, XmlSchema}
 import eu.neverblink.linkml.runtime.*
@@ -1207,10 +1207,10 @@ object OwlGenerator {
         // notation is only written when they differ. This keeps it off IRIs that are also
         // classes, which Schema.org has.
         // scalafix:off PermissibleValueName, the value itself
-        if (OwlImportNames.localName(pvIri) != pv.text) {
-          add(AnnotationAssertion(pvIri, Annotation.text(skosNotation, pv.text)))
-          // scalafix:on PermissibleValueName
-        }
+        val text = SourceNames.original(pv.alias).getOrElse(pv.text)
+        // scalafix:on PermissibleValueName
+        if (OwlImportNames.localName(pvIri) != text)
+          add(AnnotationAssertion(pvIri, Annotation.text(skosNotation, text)))
         annotate(pvIri, pv)
         valuesBuilder.addOne(pvIri)
       }
