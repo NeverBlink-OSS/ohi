@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.ossie.expression
 
+import eu.neverblink.linkml.generator.util.SourceName
 import fastparse.*
 import fastparse.NoWhitespace.given
 
@@ -25,7 +26,7 @@ private[ossie] sealed trait Expression {
 private[ossie] object Expression {
 
   /** `Ref.relationship` - how a concept states that a relationship is mandatory. */
-  final case class Member(ref: Ref, relationship: String) extends Expression {
+  final case class Member(ref: Ref, relationship: SourceName) extends Expression {
     override def render: String = s"${ref.written}.${Ref.quoted(relationship)}"
   }
 
@@ -87,13 +88,14 @@ private[ossie] object Expression {
     )
 
   /** A bare identifier, or a name in double quotes, in which a doubled quote is an escaped one.
-    * Bare names can have non-ASCII letters, as in most SQL dialects, but are written in quotes.
+    * Bare names can have non-ASCII letters, and `$` after the first character. [[Ref.quoted]]
+    * always quotes those.
     */
-  private def ident[$: P]: P[String] =
+  private def ident[$: P]: P[SourceName] =
     P(
       (CharPred(c => Ref.isStart(c) || c > 0xa0) ~
-        CharsWhile(c => Ref.isPart(c) || c > 0xa0, 0)).! | quotedIdent,
-    )
+        CharsWhile(c => Ref.isPart(c) || c == '$' || c > 0xa0, 0)).! | quotedIdent,
+    ).map(SourceName.apply)
 
   private def quotedIdent[$: P]: P[String] =
     P("\"" ~ (P("\"\"").map(_ => "\"") | CharPred(_ != '"').!).rep ~ "\"").map(_.mkString)

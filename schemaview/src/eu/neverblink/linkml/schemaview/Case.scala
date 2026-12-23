@@ -35,7 +35,9 @@ object Case {
     * @note
     *   The conversion from user-provided names to `base` itself is NOT 1-to-1.
     */
-  def base(input: String): String = {
+  def base(input: String): BaseName = BaseName.unchecked(toBase(input))
+
+  private def toBase(input: String): String = {
     val sb = lang.StringBuilder(input.length * 2)
     // whether the last character we pushed was a separator
     var separated = true
@@ -106,7 +108,7 @@ object Case {
   /** Convert a base_name to a SCREAMING_SNAKE name. Can be converted back using [[base]] or
     * `toLowerCase`.
     */
-  def baseToScreamingSnake(input: String): String =
+  def baseToScreamingSnake(input: BaseName): String =
     input.toUpperCase(Locale.ROOT)
 
   /** Convert a base_name to a PascalCase name. Outputs a LinkML variant of PascalCase that can be
@@ -117,7 +119,7 @@ object Case {
     *   - single-letter words would be merged into the word before: `a_b_c` becomes `A_B_C` instead
     *     of `ABC` (interpreted back as `abc`), `x1_y` becomes `X1_Y` instead of `X1Y`
     */
-  def baseToPascal(input: String): String =
+  def baseToPascal(input: BaseName): String =
     baseToCapital(input, true)
 
   /** Convert a base_name to a camelCase name. Outputs a LinkML variant of camelCase that can be
@@ -128,10 +130,10 @@ object Case {
     *   - single-letter words would be merged into the word before: `a_b_c` becomes `aB_C` instead
     *     of `aBC` (interpreted back as `a_bc`), `x1_y` becomes `x1_Y` instead of `x1Y`
     */
-  def baseToCamel(input: String): String =
+  def baseToCamel(input: BaseName): String =
     baseToCapital(input, false)
 
-  private def baseToCapital(input: String, pascal: Boolean): String = {
+  private def baseToCapital(input: BaseName, pascal: Boolean): String = {
     val sb = lang.StringBuilder(input.length)
     var capitalize = pascal
     for i <- 0 until input.length do {

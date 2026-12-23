@@ -1,6 +1,6 @@
 package eu.neverblink.linkml.generator.ossie
 
-import eu.neverblink.linkml.generator.util.Renamer
+import eu.neverblink.linkml.generator.util.{Renamer, TargetName}
 import eu.neverblink.linkml.metamodel.{PermissibleValue, SlotDefinition}
 import eu.neverblink.linkml.schemaview.{
   Case,
@@ -8,6 +8,7 @@ import eu.neverblink.linkml.schemaview.{
   EnumView,
   FunctionView,
   PermissibleValueView,
+  SlotName,
   SlotView,
   TypeView,
 }
@@ -18,24 +19,24 @@ import eu.neverblink.linkml.schemaview.{
   * present.
   */
 trait OssieRenamer extends Renamer {
-  override def className(el: ClassView): String = Case.baseToPascal(el.baseName)
+  override def className(el: ClassView): TargetName = TargetName(Case.baseToPascal(el.baseName))
 
-  override def classAttributeName(el: ClassView, attr: SlotDefinition): String = slotName(
-    el.derivedAttributes(attr.name),
+  override def classAttributeName(el: ClassView, attr: SlotDefinition): TargetName = slotName(
+    el.derivedAttributes(SlotName(attr.name)),
   )
 
-  override def slotName(el: SlotView): String = el.aliasedName
+  override def slotName(el: SlotView): TargetName = TargetName(el.aliasedName)
 
   /** The convention for types in Ossie is PascalCase.
     */
-  override def typeName(el: TypeView): String = Case.baseToPascal(el.baseName)
+  override def typeName(el: TypeView): TargetName = TargetName(Case.baseToPascal(el.baseName))
 
-  override def enumName(el: EnumView): String = Case.baseToPascal(el.baseName)
+  override def enumName(el: EnumView): TargetName = TargetName(Case.baseToPascal(el.baseName))
 
-  override def functionName(el: FunctionView): String = el.baseName
+  override def functionName(el: FunctionView): TargetName = TargetName(el.baseName)
 
-  override def permissibleValueName(el: EnumView, pv: PermissibleValue): String =
-    PermissibleValueView(pv, el).aliasedName
+  override def permissibleValueName(el: EnumView, pv: PermissibleValue): TargetName =
+    TargetName(PermissibleValueView(pv, el).aliasedName)
 }
 
 object OssieRenamer extends OssieRenamer

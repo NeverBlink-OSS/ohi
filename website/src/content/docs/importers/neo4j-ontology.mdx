@@ -103,7 +103,7 @@ A relationship without properties becomes a slot of its `from` class:
 
 A relationship type with properties becomes a class with `represents_relationship`, named in PascalCase, such as `ActedIn`. Its `SUBJECT` and `OBJECT` slots, named after their classes, hold the two ends. The properties become its other slots, and a key becomes its `identifier`. Several pairs of nodes give the end slots `any_of` ranges.
 
-A name that another element of the schema or the class has already gets a number, such as `friend_2` for a relationship `FRIEND` next to a property `friend`.
+If a name is taken, the importer adds a number and warns about it. For example, a class with a property `friend` and a relationship `FRIEND` gets the slots `friend` and `friend_2`. The same goes for a property of a parent and a relationship of its child.
 
 ### Warnings
 
@@ -111,6 +111,7 @@ The importer warns about:
 
 - Indexes, display positions, data sources, tools, and custom data of other tools
 - Optional labels, and nodes without a label
+- Elements renamed to avoid a clash
 - Neo4j types without an exact LinkML type, and `one_of` on a type other than `STRING`
 - Keys that become unique keys
 - Counts at the `to` end of a relationship without properties, or at either end of one with properties

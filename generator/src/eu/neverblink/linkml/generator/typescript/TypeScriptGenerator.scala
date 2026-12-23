@@ -100,7 +100,7 @@ final class TypeScriptGenerator(using sv: SchemaView)
     sink.append(";\n")
   }
 
-  private def keyOptional(ref: String, cls: ClassView, key: String): String =
+  private def keyOptional(ref: String, cls: ClassView, key: SlotName): String =
     s"KeyOptional<$ref, ${stringLiteral(slotName(cls.derivedAttributes(key)))}>"
 
   /** TS type of an attribute, without the `| null` added for optional slots. */
@@ -214,7 +214,7 @@ final class TypeScriptGenerator(using sv: SchemaView)
   /** The index signature's type. `unknown` with slots, as TS requires them to fit it. */
   private def extraSlotsType(cls: ClassView): String =
     cls.cls.extraSlots.flatMapFast(_.rangeExpression).flatMapFast(_.range)
-      .flatMapFast(r => sv.types.get(r.value))
+      .flatMapFast(r => sv.types.get(TypeName(r.value)))
       .filter(_ => cls.derivedAttributes.isEmpty)
       .foldFast("unknown")(runtimeType)
 

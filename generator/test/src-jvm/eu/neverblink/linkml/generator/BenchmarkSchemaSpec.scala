@@ -246,7 +246,7 @@ class BenchmarkSchemaSpec extends AnyWordSpec, Matchers {
             // One pass over the output: searching it once per class is slow for large schemas
             val structs = structPattern.findAllMatchIn(lib).map(_.group(1)).toSet
             val classes = sv.classes.values.filterNot(_.isAny).map(RustRenamer.className).toSet
-            classes.diff(structs) shouldBe empty
+            classes.toSet[String].diff(structs) shouldBe empty
           }
 
           "Kotlin output has a class or interface for each class" in {
@@ -254,7 +254,7 @@ class BenchmarkSchemaSpec extends AnyWordSpec, Matchers {
             val code = KotlinGenerator(using sv).generate()
             val declared = kotlinClassPattern.findAllMatchIn(code).map(_.group(1)).toSet
             val classes = sv.classes.values.filterNot(_.isAny).map(KotlinRenamer.className).toSet
-            classes.diff(declared) shouldBe empty
+            classes.toSet[String].diff(declared) shouldBe empty
           }
 
           "validate" in {

@@ -88,7 +88,9 @@ private class ReferenceCollectorImpl(using Quotes) extends MacroUtils {
         case _ =>
           '{
             val n = $name
-            $sv.elements.get(n).foreachFast(ev => $out.addOne((ElementTypeTag(ev.inner), n)))
+            $sv.elements.get(ElementName(n)).foreachFast(ev =>
+              $out.addOne((ElementTypeTag(ev.inner), n)),
+            )
           }
       }
     } else if (tpe <:< optionOfWildcardTpe) {

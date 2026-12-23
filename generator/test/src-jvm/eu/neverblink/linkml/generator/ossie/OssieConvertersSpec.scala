@@ -32,7 +32,9 @@ class OssieConvertersSpec extends AnyWordSpec, Matchers {
   private lazy val flights = OssieCorpusSpec.text("flights")
   private lazy val flightsSchema = fromOssie(flights, "https://example.org/flights")
   private lazy val flightsEntityTypes =
-    decode(flights).ontology.filter(_.conceptType == ConceptType.EntityType).map(_.concept).toSet
+    decode(flights).ontology.filter(_.conceptType == ConceptType.EntityType).map(
+      _.concept.verbatim,
+    ).toSet
 
   /** The classes the importer makes for relationships with several roles. */
   private val flightsRelationships =
@@ -194,7 +196,7 @@ class OssieConvertersSpec extends AnyWordSpec, Matchers {
     "turn properties into relationships of their domain" in {
       val book = relationships(library, "Book")
       book.keySet shouldBe Set("isbn", "author", "pages", "format")
-      book.view.mapValues(_.roles.map(_.concept)).toMap shouldBe Map(
+      book.view.mapValues(_.roles.map(_.concept.verbatim)).toMap shouldBe Map(
         "isbn" -> Seq("String"),
         "author" -> Seq("Agent"),
         "pages" -> Seq("Integer"),
@@ -254,8 +256,8 @@ class OssieConvertersSpec extends AnyWordSpec, Matchers {
     }
 
     "read N-Triples as Turtle" in {
-      fromOwl(nTriples(libraryOwl)).ontology.map(_.concept).toSet shouldBe
-        library.ontology.map(_.concept).toSet
+      fromOwl(nTriples(libraryOwl)).ontology.map(_.concept.verbatim).toSet shouldBe
+        library.ontology.map(_.concept.verbatim).toSet
     }
 
     "name the ontology as asked" in {
@@ -267,10 +269,10 @@ class OssieConvertersSpec extends AnyWordSpec, Matchers {
     "keep the concepts, subtypes, relationships, counts and keys" in {
       val back = fromOwl(OwlGenerator(using peopleSchema).serialize())
       // Name is a datatype of its own in OWL
-      back.ontology.map(_.concept).toSet shouldBe Set("Person", "Employee", "Name")
+      back.ontology.map(_.concept.verbatim).toSet shouldBe Set("Person", "Employee", "Name")
       concept(back, "Employee").extendsConcepts shouldBe Seq("Person")
       val person = relationships(back, "Person")
-      person.view.mapValues(_.roles.map(_.concept)).toMap shouldBe
+      person.view.mapValues(_.roles.map(_.concept.verbatim)).toMap shouldBe
         Map("name" -> Seq("Name"), "knows" -> Seq("Person"))
       person("name").multiplicity shouldBe Some(Multiplicity.OneToOne)
       person("knows").multiplicity shouldBe None
@@ -310,7 +312,12 @@ class OssieConvertersSpec extends AnyWordSpec, Matchers {
     lazy val library = fromOwl(libraryRdfs)
 
     "turn classes into entity types" in {
-      library.ontology.map(_.concept).toSet shouldBe Set("Thing", "Agent", "Person", "Book")
+      library.ontology.map(_.concept.verbatim).toSet shouldBe Set(
+        "Thing",
+        "Agent",
+        "Person",
+        "Book",
+      )
       library.ontology.map(_.conceptType).toSet shouldBe Set(ConceptType.EntityType)
       concept(library, "Person").extendsConcepts shouldBe Seq("Agent")
       concept(library, "Agent").description shouldBe Some("Someone who can write a book.")
@@ -322,7 +329,7 @@ class OssieConvertersSpec extends AnyWordSpec, Matchers {
       val book = relationships(library, "Book")
       book.keySet shouldBe Set("title", "author", "pages", "note")
       // A datatype gives a built-in value type, a class its entity type, and rdfs:Literal Any
-      book.view.mapValues(_.roles.map(_.concept)).toMap shouldBe Map(
+      book.view.mapValues(_.roles.map(_.concept.verbatim)).toMap shouldBe Map(
         "title" -> Seq("String"),
         "author" -> Seq("Agent"),
         "pages" -> Seq("Integer"),
@@ -357,8 +364,8 @@ class OssieConvertersSpec extends AnyWordSpec, Matchers {
     }
 
     "read N-Triples as Turtle" in {
-      fromOwl(nTriples(libraryRdfs)).ontology.map(_.concept).toSet shouldBe
-        library.ontology.map(_.concept).toSet
+      fromOwl(nTriples(libraryRdfs)).ontology.map(_.concept.verbatim).toSet shouldBe
+        library.ontology.map(_.concept.verbatim).toSet
     }
 
     "name the ontology after the prefix of its terms, or as asked" in {
@@ -370,10 +377,10 @@ class OssieConvertersSpec extends AnyWordSpec, Matchers {
   "Ossie to RDFS and back" should {
     "keep the classes, subtypes and relationships, but no counts or keys" in {
       val back = fromOwl(RdfsGenerator(using peopleSchema).serialize())
-      back.ontology.map(_.concept).toSet shouldBe Set("Person", "Employee")
+      back.ontology.map(_.concept.verbatim).toSet shouldBe Set("Person", "Employee")
       concept(back, "Employee").extendsConcepts shouldBe Seq("Person")
       val person = relationships(back, "Person")
-      person.view.mapValues(_.roles.map(_.concept)).toMap shouldBe
+      person.view.mapValues(_.roles.map(_.concept.verbatim)).toMap shouldBe
         Map("name" -> Seq("String"), "knows" -> Seq("Person"))
       person.values.map(_.multiplicity).toSet shouldBe Set(None)
       concept(back, "Person").identifyBy shouldBe empty
@@ -798,12 +805,12 @@ object OssieConvertersSpec {
     OssieOntology.codec.decode(parseYaml(document).toOption.get)
 
   private def concept(o: OssieOntology, name: String): Concept =
-    o.ontology.find(_.concept == name).getOrElse(
-      throw AssertionError(s"no concept '$name' in ${o.ontology.map(_.concept)}"),
+    o.ontology.find(_.concept.verbatim == name).getOrElse(
+      throw AssertionError(s"no concept '$name' in ${o.ontology.map(_.concept.verbatim)}"),
     )
 
   private def relationships(o: OssieOntology, name: String): Map[String, Relationship] =
-    concept(o, name).relationships.map(r => r.name -> r).toMap
+    concept(o, name).relationships.map(r => r.name.verbatim -> r).toMap
 
   private def parse(turtle: String): Model = Rio.parse(StringReader(turtle), "", RDFFormat.TURTLE)
 

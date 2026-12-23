@@ -1,7 +1,7 @@
 package eu.neverblink.linkml.generator.javagen
 
 import eu.neverblink.linkml.generator.options.{JavaGeneratorOptions, PruningMode}
-import eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}
+import eu.neverblink.linkml.schemaview.{FunctionName, SchemaIssues, SchemaView}
 import eu.neverblink.linkml.tests.ModelCatalogue
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
@@ -68,7 +68,7 @@ class JavaGeneratorSpec extends AnyWordSpec, Matchers {
           val name = JavaRenamer.functionsInterfaceName(entry.model)
           files(s"$name.java") should include(s"public interface $name {")
           entry.model.root.functions.keys.foreach { fn =>
-            val fv = entry.model.functions(fn)
+            val fv = entry.model.functions(FunctionName(fn))
             files(s"$name.java") should include(s" ${JavaRenamer.functionName(fv)}(")
             fv.errors.foreach { cls =>
               val error = JavaRenamer.errorName(cls)

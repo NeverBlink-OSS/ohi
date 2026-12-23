@@ -11,7 +11,7 @@ import eu.neverblink.linkml.generator.options.{
 import eu.neverblink.linkml.generator.{ImportWarnings, SchemaImporter}
 import eu.neverblink.linkml.generator.SchemaImporter.Result
 import eu.neverblink.linkml.generator.importwarnings.*
-import eu.neverblink.linkml.generator.util.{RelationshipClass, SourceNames}
+import eu.neverblink.linkml.generator.util.{RelationshipClass, SourceName, full}
 import eu.neverblink.linkml.generator.util.Datatypes.{builtInTypes, derivedTypes}
 import eu.neverblink.linkml.generator.owl.Axiom.*
 import eu.neverblink.linkml.generator.owl.ClassExpr.Bound
@@ -31,13 +31,18 @@ import eu.neverblink.linkml.metamodel.{Annotation as _, *}
 import eu.neverblink.linkml.rdf.*
 import eu.neverblink.linkml.runtime.*
 import eu.neverblink.linkml.schemaview.{
+  AliasedName,
   Case,
+  ClassName,
+  ElementName,
   FileSystemImporter,
   Importer,
   LinkmlPattern,
   MapImporter,
   SchemaView,
+  SlotName,
   SlotView,
+  ValueText,
 }
 import eu.neverblink.linkml.validation.{SchemaFatal, SchemaImportError, SchemaParseError}
 
@@ -162,17 +167,17 @@ object OwlImporter {
     "http://www.lingvoj.org/olca#",
   )
 
-  private[owl] val rangeIncludes = includesNamespaces.map(_ + "rangeIncludes").toSet
+  private[owl] val rangeIncludes = includesNamespaces.map(ns => FullIri(ns + "rangeIncludes")).toSet
 
-  private val domainIncludes = includesNamespaces.map(_ + "domainIncludes").toSet
+  private val domainIncludes = includesNamespaces.map(ns => FullIri(ns + "domainIncludes")).toSet
 
   /** The datatype facets LinkML can express, on a type or in a range. */
-  private val typeFacets: Set[String] = Set(
-    XmlSchema.minInclusive.value,
-    XmlSchema.maxInclusive.value,
-    XmlSchema.minLength.value,
-    XmlSchema.maxLength.value,
-    XmlSchema.pattern.value,
+  private val typeFacets: Set[FullIri] = Set(
+    XmlSchema.minInclusive.full,
+    XmlSchema.maxInclusive.full,
+    XmlSchema.minLength.full,
+    XmlSchema.maxLength.full,
+    XmlSchema.pattern.full,
   )
 
   private val regexMeta = "\\^$.|?*+()[]{}"
@@ -201,12 +206,12 @@ object OwlImporter {
     case l: LanguageLiteral => l.value
   }
 
-  private def literalType(v: Literal | LanguageLiteral): String = v match {
-    case l: Literal => l.datatype.value
-    case _: LanguageLiteral => Rdf.langString.value
+  private def literalType(v: Literal | LanguageLiteral): FullIri = v match {
+    case l: Literal => l.datatype.full
+    case _: LanguageLiteral => Rdf.langString.full
   }
 
-  private def isStandardVocabulary(iri: String): Boolean =
+  private def isStandardVocabulary(iri: FullIri): Boolean =
     iri.startsWith("http://www.w3.org/1999/02/22-rdf-syntax-ns#") ||
       iri.startsWith("http://www.w3.org/2000/01/rdf-schema#") || iri.startsWith(owlNs)
 
@@ -256,10 +261,10 @@ object OwlImporter {
   }
 
   /** The members of an enum by its class IRI, and whether the members are classes. */
-  private type EnumMembers = (members: collection.Seq[String], classes: Boolean)
+  private type EnumMembers = (members: collection.Seq[FullIri], classes: Boolean)
 
   /** The `is_a` parent of an element, or `null` if it has none, and its mixins, by name. */
-  private type Parents = (isA: String, mixins: collection.Seq[String])
+  private type Parents = (isA: ElementName, mixins: collection.Seq[ElementName])
 
   private final class Conversion(
       ontology: Ontology,
@@ -280,15 +285,15 @@ object OwlImporter {
     private val index = OwlAxiomIndex(ontology.axioms)
     import index.*
 
-    private val wellKnownClasses = Set(owlNs + "Thing", owlNs + "Nothing", Rdfs.Resource.value)
+    private val wellKnownClasses = Set(owlNs + "Thing", owlNs + "Nothing", Rdfs.Resource.full)
 
-    private def isDatatype(iri: String): Boolean =
+    private def isDatatype(iri: FullIri): Boolean =
       isDeclared(iri, EntityKind.Datatype) || OwlRdfReader.isBuiltInDatatype(iri)
 
     /** Entries of an index, or an empty sequence if there are none. */
     private def entriesOf[A](
         index: OwlAxiomIndex.Entries[A],
-        key: String,
+        key: FullIri,
     ): collection.IndexedSeq[A] = {
       val entries = index.getOrElse(key, null)
       if (entries ne null) entries else Vector.empty
@@ -297,10 +302,10 @@ object OwlImporter {
     /** Classes that are declared or used. Declarations of RDF, RDFS and OWL terms are ignored
       * (FOAF, for example, declares `rdfs:Class`).
       */
-    private val allClasses: mutable.ArrayBuffer[String] = {
-      val out = mutable.ArrayBuffer.empty[String]
-      val seen = mutable.HashSet.empty[String]
-      def add(c: String): Unit =
+    private val allClasses: mutable.ArrayBuffer[FullIri] = {
+      val out = mutable.ArrayBuffer.empty[FullIri]
+      val seen = mutable.HashSet.empty[FullIri]
+      def add(c: FullIri): Unit =
         if (seen.add(c) && !wellKnownClasses(c) && !isDatatype(c)) out.addOne(c)
       axioms.foreach {
         case d: Declaration =>
@@ -328,13 +333,13 @@ object OwlImporter {
     /** The values of `includes` on `p`. None if one is an RDF, RDFS or OWL term other than a
       * datatype, such as `owl:Ontology`: OWL 2 DL can't use it as a class.
       */
-    private def included(p: String, includes: Set[String]): Seq[String] = {
-      val out = Vector.newBuilder[String]
+    private def included(p: FullIri, includes: Set[FullIri]): Seq[FullIri] = {
+      val out = Vector.newBuilder[FullIri]
       var usable = true
       entriesOf(annotationsOf, p).foreach { a =>
         if (includes(a.property)) a.value match {
           case i: Iri =>
-            val iri = i.value
+            val iri = i.full
             if (isStandardVocabulary(iri) && !isDatatype(iri) && !wellKnownClasses(iri)) {
               usable = false
             }
@@ -356,20 +361,20 @@ object OwlImporter {
     /** Each property's kind, taken from its declaration or else from how it is used, and its place
       * in [[properties]].
       */
-    private val propertyKinds = mutable.HashMap.empty[String, PropertyInfo]
+    private val propertyKinds = mutable.HashMap.empty[FullIri, PropertyInfo]
 
     /** The kind of a property, or `null` if it is not one. */
-    private def kindOf(p: String): EntityKind = {
+    private def kindOf(p: FullIri): EntityKind = {
       val info = propertyKinds.getOrElse(p, null)
       if (info ne null) info.kind else null
     }
 
     /** The properties in [[propertyKinds]], in order. */
-    private val properties = mutable.ArrayBuffer.empty[String]
+    private val properties = mutable.ArrayBuffer.empty[FullIri]
 
     {
-      val order = mutable.ArrayBuffer.empty[String]
-      def put(p: String, kind: EntityKind): Unit = {
+      val order = mutable.ArrayBuffer.empty[FullIri]
+      def put(p: FullIri, kind: EntityKind): Unit = {
         val info = propertyKinds.getOrElse(p, null)
         if (info ne null) info.kind = kind
         else {
@@ -385,9 +390,9 @@ object OwlImporter {
         case _ =>
       }
       // The used properties, and those used as a data property somewhere.
-      val used = mutable.HashSet.empty[String]
-      val usedAsData = mutable.HashSet.empty[String]
-      def use(p: String, data: Boolean): Unit = {
+      val used = mutable.HashSet.empty[FullIri]
+      val usedAsData = mutable.HashSet.empty[FullIri]
+      def use(p: FullIri, data: Boolean): Unit = {
         used.addOne(p)
         if (data) usedAsData.addOne(p)
       }
@@ -405,7 +410,7 @@ object OwlImporter {
       // Undeclared properties are added in order of their IRIs. That order doesn't depend on the
       // order of the axioms, so the OWL generated from the schema gives the same schema.
       // Hydra gives its datatype `Rfc6570Template` a range, which doesn't make it a property.
-      val undeclared = mutable.ArrayBuffer.empty[String]
+      val undeclared = mutable.ArrayBuffer.empty[FullIri]
       used.foreach { p =>
         if (
           !propertyKinds.contains(p) && !isDeclared(p, EntityKind.AnnotationProperty) &&
@@ -419,10 +424,10 @@ object OwlImporter {
       }
       // An undeclared parent property gets its child's kind, so the child can keep it as a parent.
       // Skip parents used as annotations, or they would end up with two kinds.
-      val annotationProperties = mutable.HashSet.empty[String]
+      val annotationProperties = mutable.HashSet.empty[FullIri]
       annotationsOf.valuesIterator.foreach(_.foreach(a => annotationProperties.addOne(a.property)))
       ontology.annotations.foreach(a => annotationProperties.addOne(a.property))
-      val added = mutable.ArrayBuffer.empty[(property: String, kind: EntityKind)]
+      val added = mutable.ArrayBuffer.empty[(property: FullIri, kind: EntityKind)]
       while ({
         added.clear()
         axioms.foreach {
@@ -442,7 +447,7 @@ object OwlImporter {
       }) ()
       // Keep the ontology's own annotation properties only if it says something about them. A bare
       // declaration is usually just there for OWL 2 DL.
-      val described = mutable.HashSet.empty[String]
+      val described = mutable.HashSet.empty[FullIri]
       described.addAll(annotationsOf.keysIterator)
       axioms.foreach {
         case a: SubPropertyOf => described.addOne(a.sub)
@@ -451,7 +456,7 @@ object OwlImporter {
         case _ =>
       }
       // Skip metadata vocabulary properties, unless the ontology is that vocabulary (e.g. SKOS).
-      def ownAnnotationProperty(iri: String) =
+      def ownAnnotationProperty(iri: FullIri) =
         !propertyKinds.contains(iri) && described(iri) && {
           val ns = namespaceOf(iri)
           !metadataVocabularies.contains(ns) || isOntologyNamespace(ns)
@@ -476,12 +481,12 @@ object OwlImporter {
     // Enums
 
     /** Enums by class IRI, with their members and whether the members are classes. */
-    private val enumMembers = mutable.HashMap.empty[String, EnumMembers]
+    private val enumMembers = mutable.HashMap.empty[FullIri, EnumMembers]
 
     /** The classes in [[enumMembers]], in order. */
-    private val enumClasses = mutable.ArrayBuffer.empty[String]
+    private val enumClasses = mutable.ArrayBuffer.empty[FullIri]
 
-    private def addEnum(c: String, members: collection.Seq[String], classes: Boolean): Unit = {
+    private def addEnum(c: FullIri, members: collection.Seq[FullIri], classes: Boolean): Unit = {
       if (!enumMembers.contains(c)) enumClasses.addOne(c)
       enumMembers.update(c, (members = members, classes = classes))
     }
@@ -509,7 +514,7 @@ object OwlImporter {
           }
           if (entry.isDefined) {
             take(entry.get.axiom)
-            val members = mutable.ArrayBuffer.empty[String]
+            val members = mutable.ArrayBuffer.empty[FullIri]
             entry.get.other.asInstanceOf[ClassExpr.UnionOf].operands.foreach {
               case n: ClassExpr.Named => members.addOne(n.iri)
               case _ =>
@@ -520,7 +525,7 @@ object OwlImporter {
         }
       }
       if (config.enumsFromIndividuals) {
-        val usedAsRange = mutable.HashSet.empty[String]
+        val usedAsRange = mutable.HashSet.empty[FullIri]
         def useAsRange(f: Filler): Unit = f match {
           case n: ClassExpr.Named => usedAsRange.addOne(n.iri)
           case _ =>
@@ -535,12 +540,12 @@ object OwlImporter {
         annotationsOf.valuesIterator.foreach(_.foreach { a =>
           if (rangeIncludes(a.property)) {
             a.value match {
-              case i: Iri => usedAsRange.addOne(i.value)
+              case i: Iri => usedAsRange.addOne(i.full)
               case _ =>
             }
           }
         })
-        val members = mutable.HashMap.empty[String, mutable.ArrayBuffer[String]]
+        val members = mutable.HashMap.empty[FullIri, mutable.ArrayBuffer[FullIri]]
         classAssertions.foreach { a =>
           a.cls match {
             case n: ClassExpr.Named =>
@@ -550,8 +555,8 @@ object OwlImporter {
         }
         // Subclasses of a range count too. E.g. Schema.org's `USNonprofitType` is a subclass of
         // `NonprofitType`, which is used as a range.
-        def hasNamedAncestorUsedAsRange(c: String): Boolean = {
-          val seen = mutable.HashSet.empty[String]
+        def hasNamedAncestorUsedAsRange(c: FullIri): Boolean = {
+          val seen = mutable.HashSet.empty[FullIri]
           val stack = mutable.ArrayBuffer(c)
           var found = false
           while (!found && stack.nonEmpty) {
@@ -578,8 +583,8 @@ object OwlImporter {
             !enumMembers.contains(c) &&
             (usedAsRange(c) || hasNamedAncestorUsedAsRange(c)) && isOnlyASet(c)
           ) {
-            val individuals = mutable.ArrayBuffer.empty[String]
-            val seen = mutable.HashSet.empty[String]
+            val individuals = mutable.ArrayBuffer.empty[FullIri]
+            val seen = mutable.HashSet.empty[FullIri]
             members(c).foreach(i => if (seen.add(i)) individuals.addOne(i))
             addEnum(c, individuals, classes = false)
           }
@@ -588,7 +593,7 @@ object OwlImporter {
     }
 
     /** True if the only thing said about `m` is that it is a subclass of `c`. */
-    private def isPlainSubclass(m: String, c: String): Boolean = {
+    private def isPlainSubclass(m: FullIri, c: FullIri): Boolean = {
       val sups = subClassOf.getOrElse(m, null)
       (sups ne null) && sups.length == 1 && (sups(0).sup match {
         case n: ClassExpr.Named => n.iri == c
@@ -599,15 +604,15 @@ object OwlImporter {
     /** True if nothing is said about the class's members, so it can become an enum. Named parents
       * are allowed, and so are equivalent named classes, which just become mappings.
       */
-    private def isOnlyASet(c: String): Boolean =
+    private def isOnlyASet(c: FullIri): Boolean =
       entriesOf(subClassOf, c).forall(_.sup.isInstanceOf[ClassExpr.Named]) &&
         !namedSubclasses.contains(c) && !domainClasses(c) && !inExpressionEquivalence(c)
 
     /** Individuals that are values of an enum. */
-    private val enumIndividuals = mutable.HashSet.empty[String]
+    private val enumIndividuals = mutable.HashSet.empty[FullIri]
 
     /** Classes that are values of an enum. */
-    private val enumClassMembers = mutable.HashSet.empty[String]
+    private val enumClassMembers = mutable.HashSet.empty[FullIri]
 
     enumMembers.valuesIterator.foreach { m =>
       (if (m.classes) enumClassMembers else enumIndividuals).addAll(m.members)
@@ -632,7 +637,7 @@ object OwlImporter {
       case _ => null
     }
 
-    private def termDocumentation(iri: String): Documentation =
+    private def termDocumentation(iri: FullIri): Documentation =
       if (!enumIndividuals(iri)) reader.documentation(iri)
       else {
         val annotations = mutable.ArrayBuffer.empty[Annotation]
@@ -641,8 +646,8 @@ object OwlImporter {
         reader.documentation(annotations)
       }
 
-    private val classes: mutable.ArrayBuffer[String] = {
-      val out = mutable.ArrayBuffer.empty[String]
+    private val classes: mutable.ArrayBuffer[FullIri] = {
+      val out = mutable.ArrayBuffer.empty[FullIri]
       allClasses.foreach(c =>
         if (!enumMembers.contains(c) && !enumClassMembers.contains(c)) out.addOne(c),
       )
@@ -658,20 +663,32 @@ object OwlImporter {
       prefixes
     }
 
-    private val configuredTypes: mutable.HashMap[String, String] = {
-      val types = mutable.HashMap.empty[String, String]
-      config.datatypeMap.foreachEntry((k, v) => types.update(expand(k, configPrefixes), v))
+    /** The datatypes in the config without a known prefix. They can still be IRIs that the ontology
+      * uses, such as `<acme:Code>`.
+      */
+    private val unresolvedTypes = mutable.LinkedHashSet.empty[FullIri]
+
+    private val configuredTypes: mutable.HashMap[FullIri, String] = {
+      val types = mutable.HashMap.empty[FullIri, String]
+      config.datatypeMap.foreachEntry { (k, v) =>
+        var iri = expandOrNull(k, configPrefixes)
+        if (iri eq null) {
+          iri = FullIri(k)
+          unresolvedTypes.addOne(iri)
+        }
+        types.update(iri, v)
+      }
       types
     }
 
     /** Datatypes that are declared, defined or used in a range, minus those LinkML already has. */
-    private val datatypes: mutable.ArrayBuffer[String] = {
-      val out = mutable.ArrayBuffer.empty[String]
-      val seen = mutable.HashSet.empty[String]
-      def add(d: String): Unit =
+    private val datatypes: mutable.ArrayBuffer[FullIri] = {
+      val out = mutable.ArrayBuffer.empty[FullIri]
+      val seen = mutable.HashSet.empty[FullIri]
+      def add(d: FullIri): Unit =
         // ODRL puts classes in data ranges. Those stay classes.
         if (
-          seen.add(d) && d != Rdfs.Literal.value && !builtInTypes.contains(d) &&
+          seen.add(d) && d != Rdfs.Literal.full && !builtInTypes.contains(d) &&
           !configuredTypes.contains(d) && !isDeclared(d, EntityKind.Class)
         ) out.addOne(d)
       axioms.foreach {
@@ -686,6 +703,9 @@ object OwlImporter {
         case _ =>
       }
       expressions.foreach(e => foreachDatatypeIn(e)(add))
+      unresolvedTypes.foreach { t =>
+        if (!seen(t)) warn(UnresolvedConfigTerm(option = "datatypes", term = t))
+      }
       out
     }
 
@@ -694,7 +714,7 @@ object OwlImporter {
       if (isDatatype(d)) {
         sups.foreach { e =>
           e.sup match {
-            case n: ClassExpr.Named => if (n.iri == Rdfs.Literal.value) take(e.axiom)
+            case n: ClassExpr.Named => if (n.iri == Rdfs.Literal.full) take(e.axiom)
             case _ =>
           }
         }
@@ -702,15 +722,15 @@ object OwlImporter {
     }
 
     /** The parent datatype of a datatype, from `rdfs:subClassOf`, or `null` if it has none. */
-    private def parentDatatype(iri: String): String = {
+    private def parentDatatype(iri: FullIri): FullIri = {
       val sups = entriesOf(subClassOf, iri)
-      var parent: String = null
+      var parent: FullIri = null
       var i = 0
       while ((parent eq null) && i < sups.length) {
         val e = sups(i)
         e.sup match {
           case n: ClassExpr.Named =>
-            if (n.iri != Rdfs.Literal.value && isDatatype(n.iri)) {
+            if (n.iri != Rdfs.Literal.full && isDatatype(n.iri)) {
               take(e.axiom)
               parent = n.iri
             }
@@ -724,12 +744,12 @@ object OwlImporter {
     // Prefixes and names
 
     private val naming = {
-      val ownTerms = mutable.ArrayBuffer.empty[String]
-      def own(t: String): Unit = if (isDeclared(t)) ownTerms.addOne(t)
+      val ownTerms = mutable.ArrayBuffer.empty[FullIri]
+      def own(t: FullIri): Unit = if (isDeclared(t)) ownTerms.addOne(t)
       classes.foreach(own)
       enumClasses.foreach(own)
       properties.foreach(own)
-      val allTerms = mutable.ArrayBuffer.empty[String]
+      val allTerms = mutable.ArrayBuffer.empty[FullIri]
       allTerms.addAll(allClasses)
       allTerms.addAll(properties)
       allTerms.addAll(datatypes)
@@ -773,8 +793,10 @@ object OwlImporter {
     ): Seq[UriOrCurie] = {
       val seen = mutable.HashSet.empty[String]
       val items = mutable.ArrayBuffer.empty[KeyedMapping]
-      def add(m: UriOrCurie): Unit =
-        if (seen.add(m.original)) items.addOne(KeyedMapping(curie(m.original, record = false), m))
+      def add(m: UriOrCurie): Unit = {
+        val iri = UriOrCurie.asUri(m).iri
+        if (seen.add(iri)) items.addOne(KeyedMapping(curie(iri, record = false), m))
+      }
       mappings.foreach(add)
       more.foreach(add)
       val array = items.toArray
@@ -786,15 +808,15 @@ object OwlImporter {
     }
 
     /** Slot ranges from the imported schemas, by slot IRI. */
-    private val importedRanges = mutable.HashMap.empty[String, SlotRange]
+    private val importedRanges = mutable.HashMap.empty[FullIri, SlotRange]
 
     /** Slots of each class in the imported schemas, by class IRI. */
-    private val importedSlots = mutable.HashMap.empty[String, mutable.HashSet[String]]
+    private val importedSlots = mutable.HashMap.empty[FullIri, mutable.HashSet[FullIri]]
 
     /** Terms defined in the imported schemas, by IRI, with their kind and name. The schema refers
       * to them by that name instead of defining its own.
       */
-    private val imported = mutable.HashMap.empty[String, (group: NameGroup, name: String)]
+    private val imported = mutable.HashMap.empty[FullIri, (group: NameGroup, name: ElementName)]
 
     importRefs.foreach { ref =>
       val reason = addTermsOf(ref)
@@ -843,7 +865,7 @@ object OwlImporter {
             }
             sv.classes.valuesIterator.foreach { c =>
               if (own(c)) {
-                val slots = mutable.HashSet.empty[String]
+                val slots = mutable.HashSet.empty[FullIri]
                 c.derivedAttributes.valuesIterator.foreach(a => slots.addOne(a.uriStr))
                 importedSlots.update(c.uriStr, slots)
               }
@@ -884,7 +906,7 @@ object OwlImporter {
 
     private val reader = {
       // Sorted by IRI, so the order of the axioms doesn't matter.
-      val subPropertiesOf = mutable.HashMap.empty[String, mutable.ArrayBuffer[String]]
+      val subPropertiesOf = mutable.HashMap.empty[FullIri, mutable.ArrayBuffer[FullIri]]
       superProperties.foreachEntry { (sub, entries) =>
         entries.foreach { e =>
           subPropertiesOf.getOrElseUpdate(e.sup, mutable.ArrayBuffer.empty).addOne(sub)
@@ -915,12 +937,12 @@ object OwlImporter {
       out
     }
 
-    private def typeOf(iri: String): TypeDefinition = {
+    private def typeOf(iri: FullIri): TypeDefinition = {
       val name = names(iri)
       val doc = documentation(iri)
       ensurePrefix(iri)
       var typeof: String = null
-      var facets: Seq[(String, Literal)] = Nil
+      var facets: Seq[(FullIri, Literal)] = Nil
       var valuePattern: String = null
       val definition = datatypeDefinitions.getOrElse(iri, null)
       if (definition eq null) {
@@ -954,10 +976,10 @@ object OwlImporter {
             typeof = "string"
         }
       }
-      val seen = mutable.HashSet.empty[String]
+      val seen = mutable.HashSet.empty[FullIri]
       facets.foreach { f =>
         if (seen.add(f._1) && !typeFacets(f._1)) {
-          if (f._1 == XmlSchema.length.value) {
+          if (f._1 == XmlSchema.length.full) {
             warn(
               UnimplementedDatatypeFacet(
                 datatype = name,
@@ -995,7 +1017,7 @@ object OwlImporter {
     }
 
     /** The value of the first facet of a kind, or `null` if there is none. */
-    private def facetValue(facets: Seq[(String, Literal)], which: Iri): String = {
+    private def facetValue(facets: Seq[(FullIri, Literal)], which: Iri): String = {
       val it = facets.iterator
       while (it.hasNext) {
         val f = it.next()
@@ -1005,7 +1027,7 @@ object OwlImporter {
     }
 
     /** The first length facet of a kind, or [[noLength]] if there is none or it is no number. */
-    private def lengthFacet(facets: Seq[(String, Literal)], which: Iri): Int = {
+    private def lengthFacet(facets: Seq[(FullIri, Literal)], which: Iri): Int = {
       val value = facetValue(facets, which)
       if (value eq null) noLength
       else {
@@ -1014,7 +1036,7 @@ object OwlImporter {
       }
     }
 
-    private def typeNameFor(iri: String): String = {
+    private def typeNameFor(iri: FullIri): String = {
       var name = configuredTypes.getOrElse(iri, null)
       if (name eq null) name = builtInTypes.getOrElse(iri, null)
       if (name eq null) name = names.getOrElse(iri, null)
@@ -1034,7 +1056,7 @@ object OwlImporter {
           if (name ne null) SlotRange(range = Some(name)) else null
         }
       case d: DataRange.Datatype =>
-        if (d.iri == Rdfs.Literal.value) any(true)
+        if (d.iri == Rdfs.Literal.full) any(true)
         // ODRL puts classes in data ranges. LinkML can't express that so it maps back to OWL.
         else if (isDeclared(d.iri, EntityKind.Class)) null
         else SlotRange(range = Some(typeNameFor(d.iri)), data = true)
@@ -1088,7 +1110,7 @@ object OwlImporter {
       // ODRL puts classes in data ranges, which LinkML can't say.
       case d: DataRange.Datatype => if (isDeclared(d.iri, EntityKind.Class)) null else "`range`"
       case r: DataRange.Restriction =>
-        if (r.facets.forall(f => typeFacets(f._1) || f._1 == XmlSchema.length.value)) lengthFeature
+        if (r.facets.forall(f => typeFacets(f._1) || f._1 == XmlSchema.length.full)) lengthFeature
         else null
       case u: ClassExpr.UnionOf => ifAllExpressible(u.operands, "`any_of`")
       case u: DataRange.UnionOf => ifAllExpressible(u.operands, "`any_of`")
@@ -1150,8 +1172,8 @@ object OwlImporter {
     }
 
     /** The range of each property, before any class restrictions. */
-    private lazy val slotRanges: mutable.HashMap[String, SlotRange] = {
-      val out = mutable.HashMap.empty[String, SlotRange]
+    private lazy val slotRanges: mutable.HashMap[FullIri, SlotRange] = {
+      val out = mutable.HashMap.empty[FullIri, SlotRange]
       properties.foreach { p =>
         val stated = entriesOf(ranges, p)
         val included = if (stated.forall(e => isVacuous(e.range))) includedRange(p) else null
@@ -1208,7 +1230,7 @@ object OwlImporter {
     }
 
     /** The range from the domain of the property's inverse, or `null`. */
-    private def inverseRange(p: String): SlotRange = {
+    private def inverseRange(p: FullIri): SlotRange = {
       val inverse = inverseOf.getOrElse(p, null)
       if (inverse eq null) null
       else
@@ -1222,7 +1244,7 @@ object OwlImporter {
     /** The range from `schema:rangeIncludes`, read like a union in `rdfs:range`, or `null`. The
       * generated OWL has the annotation too.
       */
-    private def includedRange(p: String): SlotRange = {
+    private def includedRange(p: FullIri): SlotRange = {
       val alternatives = included(p, rangeIncludes).map { iri =>
         if (isDatatype(iri)) DataRange.Datatype(iri) else ClassExpr.Named(iri)
       }
@@ -1237,7 +1259,7 @@ object OwlImporter {
     /** Whether any ancestor of the property gives it a range other than `Any`. All parents count,
       * not only the first, so the answer doesn't depend on the order of the axioms.
       */
-    private def inheritsRange(p: String): Boolean = {
+    private def inheritsRange(p: FullIri): Boolean = {
       val seen = mutable.HashSet(p)
       val todo = mutable.Stack(p)
       while (todo.nonEmpty) {
@@ -1253,18 +1275,18 @@ object OwlImporter {
       false
     }
 
-    private def hasKnownParent(p: String): Boolean =
+    private def hasKnownParent(p: FullIri): Boolean =
       entriesOf(superProperties, p).exists(e => propertyKinds.contains(e.sup))
 
     private def isVacuous(f: Filler): Boolean = f match {
       case n: ClassExpr.Named => wellKnownClasses(n.iri)
-      case d: DataRange.Datatype => d.iri == Rdfs.Literal.value
+      case d: DataRange.Datatype => d.iri == Rdfs.Literal.full
       case _ => false
     }
 
     /** The property's own range, or else the first one it inherits from a parent. */
-    private def effectiveRange(p: String): SlotRange = {
-      val seen = mutable.HashSet.empty[String]
+    private def effectiveRange(p: FullIri): SlotRange = {
+      val seen = mutable.HashSet.empty[FullIri]
       var property = p
       while (true) {
         val imported = importedRanges.getOrElse(property, null)
@@ -1280,8 +1302,8 @@ object OwlImporter {
     // Slots
 
     /** The inverse of each property, in both directions. */
-    private lazy val inverseOf: mutable.HashMap[String, String] = {
-      val out = mutable.HashMap.empty[String, String]
+    private lazy val inverseOf: mutable.HashMap[FullIri, FullIri] = {
+      val out = mutable.HashMap.empty[FullIri, FullIri]
       inverses.foreach { a =>
         take(a)
         out.update(a.first, a.second)
@@ -1295,11 +1317,11 @@ object OwlImporter {
       * this for a single-valued `langstring` slot, as a text in several languages is one literal
       * per language.
       */
-    private def plainTextLimit(expr: ClassExpr): String = expr match {
+    private def plainTextLimit(expr: ClassExpr): FullIri = expr match {
       case c: ClassExpr.Cardinality =>
         if (
           c.bound == Bound.Max && c.n == 1 && !c.property.inverse &&
-          c.filler.contains(DataRange.Datatype(XmlSchema.string.value)) && {
+          c.filler.contains(DataRange.Datatype(XmlSchema.string.full)) && {
             val r = slotRanges.getOrElse(c.property.iri, null)
             (r ne null) && r.range.contains("langstring")
           }
@@ -1309,8 +1331,8 @@ object OwlImporter {
     }
 
     /** The `langstring` properties that are single-valued, see [[plainTextLimit]]. */
-    private lazy val singleTexts: mutable.HashSet[String] = {
-      val out = mutable.HashSet.empty[String]
+    private lazy val singleTexts: mutable.HashSet[FullIri] = {
+      val out = mutable.HashSet.empty[FullIri]
       subClassOf.valuesIterator.foreach(_.foreach { e =>
         val p = plainTextLimit(e.sup)
         if (p ne null) out.addOne(p)
@@ -1324,7 +1346,7 @@ object OwlImporter {
       out
     }
 
-    private def slotOf(p: String): SlotDefinition = {
+    private def slotOf(p: FullIri): SlotDefinition = {
       val kind = propertyKinds(p).kind
       val name = slotNames(p)
       val doc = documentation(p)
@@ -1333,7 +1355,7 @@ object OwlImporter {
         .foreach(a => characteristics |= 1 << take(a).characteristic.ordinal)
       def has(c: PropertyCharacteristic): Boolean = (characteristics & (1 << c.ordinal)) != 0
       val range = slotRanges(p)
-      val parents = mutable.ArrayBuffer.empty[String]
+      val parents = mutable.ArrayBuffer.empty[FullIri]
       entriesOf(superProperties, p).foreach { e =>
         val known = propertyKinds.contains(e.sup)
         take(e.axiom)
@@ -1398,22 +1420,22 @@ object OwlImporter {
         }
         warn(UnimplementedPropertyChain(property = name, chain = chain.toString))
       }
-      val equivalent = mutable.ArrayBuffer.empty[String]
+      val equivalent = mutable.ArrayBuffer.empty[FullIri]
       entriesOf(equivalentProperties, p).foreach { e =>
         take(e.axiom)
         equivalent.addOne(e.other)
       }
       // The property kind that the range implies.
       val inferred = if (range.data) EntityKind.DataProperty else EntityKind.ObjectProperty
-      val implements: String =
-        if (kind == EntityKind.AnnotationProperty) owlNs.concat("AnnotationProperty")
+      val implements: FullIri =
+        if (kind == EntityKind.AnnotationProperty) Owl.get("AnnotationProperty").full
         // Mark a data property explicitly unless its range is a type. `Any` or an inherited
         // range doesn't show that it is a data property.
         else if (
           kind == EntityKind.DataProperty && (!range.data || range.range.forall(_ == anyClass))
-        ) owlNs.concat("DatatypeProperty")
+        ) Owl.get("DatatypeProperty").full
         else if (kind == EntityKind.ObjectProperty && inferred != kind) {
-          owlNs.concat("ObjectProperty")
+          Owl.get("ObjectProperty").full
         } else null
       val slotUri = explicitIri(p, NameGroup.Slot)
       val declaredRange =
@@ -1485,23 +1507,23 @@ object OwlImporter {
       * names of the child's kind.
       */
     private def chooseParents(
-        child: String,
-        parents: collection.Seq[String],
-        kindNames: collection.Map[String, String] = names,
+        child: FullIri,
+        parents: collection.Seq[FullIri],
+        kindNames: collection.Map[FullIri, ElementName] = names,
     ): Parents = {
       val childNamespace = namespaceOf(child)
-      val seen = mutable.HashSet.empty[String]
-      val same = mutable.ArrayBuffer.empty[String]
-      val other = mutable.ArrayBuffer.empty[String]
+      val seen = mutable.HashSet.empty[FullIri]
+      val same = mutable.ArrayBuffer.empty[FullIri]
+      val other = mutable.ArrayBuffer.empty[FullIri]
       parents.foreach { p =>
         if (seen.add(p) && kindNames.contains(p)) {
           (if (namespaceOf(p) == childNamespace) same else other).addOne(p)
         }
       }
-      var isA: String = null
-      val mixins = mutable.ArrayBuffer.empty[String]
+      var isA: ElementName = null
+      val mixins = mutable.ArrayBuffer.empty[ElementName]
 
-      def add(p: String): Unit =
+      def add(p: FullIri): Unit =
         if (isA eq null) isA = kindNames(p) else mixins.addOne(kindNames(p))
 
       same.sortInPlace().foreach(add)
@@ -1510,7 +1532,7 @@ object OwlImporter {
     }
 
     /** The `is_a` parent of an element, by name, or `null` if it has none. */
-    private def isAOf(child: String, parents: collection.Seq[String]): String =
+    private def isAOf(child: FullIri, parents: collection.Seq[FullIri]): ElementName =
       chooseParents(child, parents).isA
 
     // Classes
@@ -1520,9 +1542,9 @@ object OwlImporter {
       * A class defined by an intersection is a subclass of each named conjunct, and the members of
       * a union or a disjoint union are subclasses of the class they define.
       */
-    private lazy val impliedParents: mutable.HashMap[String, mutable.ArrayBuffer[String]] = {
-      val out = mutable.HashMap.empty[String, mutable.ArrayBuffer[String]]
-      def add(child: String, parent: String): Unit =
+    private lazy val impliedParents: mutable.HashMap[FullIri, mutable.ArrayBuffer[FullIri]] = {
+      val out = mutable.HashMap.empty[FullIri, mutable.ArrayBuffer[FullIri]]
+      def add(child: FullIri, parent: FullIri): Unit =
         if (
           child != parent && names.contains(parent) && !enumMembers.contains(parent) &&
           !wellKnownClasses(parent)
@@ -1563,11 +1585,11 @@ object OwlImporter {
     }
 
     /** The named parents of each class, minus any that would create a cycle. */
-    private lazy val classParents: mutable.HashMap[String, mutable.ArrayBuffer[String]] = {
-      val raw = mutable.HashMap.empty[String, mutable.ArrayBuffer[String]]
+    private lazy val classParents: mutable.HashMap[FullIri, mutable.ArrayBuffer[FullIri]] = {
+      val raw = mutable.HashMap.empty[FullIri, mutable.ArrayBuffer[FullIri]]
       classes.foreach { c =>
-        val parents = mutable.ArrayBuffer.empty[String]
-        def add(p: String): Unit = if (!parents.contains(p)) parents.addOne(p)
+        val parents = mutable.ArrayBuffer.empty[FullIri]
+        def add(p: FullIri): Unit = if (!parents.contains(p)) parents.addOne(p)
         entriesOf(subClassOf, c).foreach { e =>
           e.sup match {
             case n: ClassExpr.Named =>
@@ -1587,9 +1609,9 @@ object OwlImporter {
       }
       // Equivalent classes are subclasses of each other. LinkML doesn't allow cycles, so drop any
       // parent that leads back to the child.
-      val out = mutable.HashMap.empty[String, mutable.ArrayBuffer[String]]
-      def reaches(from: String, target: String): Boolean = {
-        val seen = mutable.HashSet.empty[String]
+      val out = mutable.HashMap.empty[FullIri, mutable.ArrayBuffer[FullIri]]
+      def reaches(from: FullIri, target: FullIri): Boolean = {
+        val seen = mutable.HashSet.empty[FullIri]
         val stack = mutable.ArrayBuffer(from)
         while (stack.nonEmpty) {
           val x = stack.remove(stack.length - 1)
@@ -1602,7 +1624,7 @@ object OwlImporter {
         false
       }
       classes.foreach { c =>
-        val parents = mutable.ArrayBuffer.empty[String]
+        val parents = mutable.ArrayBuffer.empty[FullIri]
         raw(c).foreach { p =>
           if (reaches(p, c)) {
             warn(SubclassCycle(className = names(c), parent = names(p)))
@@ -1614,8 +1636,8 @@ object OwlImporter {
     }
 
     /** The children of each class by IRI, by `is_a` only (not mixins). */
-    private lazy val childrenOf: mutable.HashMap[String, mutable.ArrayBuffer[String]] = {
-      val out = mutable.HashMap.empty[String, mutable.ArrayBuffer[String]]
+    private lazy val childrenOf: mutable.HashMap[FullIri, mutable.ArrayBuffer[FullIri]] = {
+      val out = mutable.HashMap.empty[FullIri, mutable.ArrayBuffer[FullIri]]
       classes.foreach { k =>
         val parentName = isAOf(k, classParents(k))
         if (parentName ne null) {
@@ -1626,7 +1648,7 @@ object OwlImporter {
     }
 
     /** The `is_a` parent shared by all the classes, or `null` if there is none. */
-    private def commonParent(members: collection.Seq[String]): String =
+    private def commonParent(members: collection.Seq[FullIri]): FullIri =
       if (members.isEmpty) null
       else {
         val first = isAOf(members.head, classParents(members.head))
@@ -1636,10 +1658,10 @@ object OwlImporter {
       }
 
     /** Compares properties by their place in [[properties]]. Others come last. */
-    private val byPropertyOrder: java.util.Comparator[String] = (a, b) =>
+    private val byPropertyOrder: java.util.Comparator[FullIri] = (a, b) =>
       Integer.compare(orderOf(a), orderOf(b))
 
-    private def orderOf(p: String): Int = {
+    private def orderOf(p: FullIri): Int = {
       val info = propertyKinds.getOrElse(p, null)
       if (info ne null) info.order else Int.MaxValue
     }
@@ -1649,10 +1671,10 @@ object OwlImporter {
       * its nearest superproperty. We don't set the slot's `domain` in those cases, so the generated
       * OWL stays the same.
       */
-    private lazy val slotsByDomain: mutable.HashMap[String, mutable.ArrayBuffer[String]] = {
-      val out = mutable.HashMap.empty[String, mutable.ArrayBuffer[String]]
-      val ownDomains = mutable.HashMap.empty[String, mutable.ArrayBuffer[String]]
-      def attach(c: String, p: String): Unit =
+    private lazy val slotsByDomain: mutable.HashMap[FullIri, mutable.ArrayBuffer[FullIri]] = {
+      val out = mutable.HashMap.empty[FullIri, mutable.ArrayBuffer[FullIri]]
+      val ownDomains = mutable.HashMap.empty[FullIri, mutable.ArrayBuffer[FullIri]]
+      def attach(c: FullIri, p: FullIri): Unit =
         if (classParents.contains(c)) {
           out.getOrElseUpdate(c, mutable.ArrayBuffer.empty).addOne(p)
           ownDomains.getOrElseUpdate(p, mutable.ArrayBuffer.empty).addOne(c)
@@ -1704,7 +1726,7 @@ object OwlImporter {
     /** The named classes in the `rdfs:range` of `p`, or else in its `schema:rangeIncludes`. Of
       * several ranges, the first, as in `slotRanges`.
       */
-    private def classesInRange(p: String): Seq[String] = {
+    private def classesInRange(p: FullIri): Seq[FullIri] = {
       val stated = entriesOf(ranges, p)
       if (stated.forall(e => isVacuous(e.range))) {
         included(p, rangeIncludes).filter(c => !isDatatype(c) && !wellKnownClasses(c))
@@ -1714,7 +1736,7 @@ object OwlImporter {
     /** The named classes in the `rdfs:domain` of `p`, or else in its `schema:domainIncludes`. Of
       * several domains, the first named class or union of them, as for the slot's `domain`.
       */
-    private def classesInDomain(p: String): Seq[String] = {
+    private def classesInDomain(p: FullIri): Seq[FullIri] = {
       val stated = entriesOf(domains, p)
       if (stated.forall(e => isVacuous(e.domain))) {
         included(p, domainIncludes).filter(c => !isDatatype(c) && !wellKnownClasses(c))
@@ -1722,7 +1744,7 @@ object OwlImporter {
     }
 
     /** The class, or the classes of a union of named classes. None for anything else. */
-    private def namedClasses(f: Filler): Seq[String] = f match {
+    private def namedClasses(f: Filler): Seq[FullIri] = f match {
       case n: ClassExpr.Named if !wellKnownClasses(n.iri) => Seq(n.iri)
       case u: ClassExpr.UnionOf if u.operands.forall(_.isInstanceOf[ClassExpr.Named]) =>
         u.operands.map(_.asInstanceOf[ClassExpr.Named].iri)
@@ -1731,14 +1753,14 @@ object OwlImporter {
 
     /** Domain classes of the nearest superproperties of `p` that have a domain. */
     private def inheritedDomains(
-        p: String,
-        ownDomains: collection.Map[String, collection.Seq[String]],
-    ): collection.Seq[String] = {
-      val found = mutable.LinkedHashSet.empty[String]
+        p: FullIri,
+        ownDomains: collection.Map[FullIri, collection.Seq[FullIri]],
+    ): collection.Seq[FullIri] = {
+      val found = mutable.LinkedHashSet.empty[FullIri]
       val seen = mutable.HashSet(p)
       var level = Vector(p)
       while (found.isEmpty && level.nonEmpty) {
-        val next = Vector.newBuilder[String]
+        val next = Vector.newBuilder[FullIri]
         level.foreach { q =>
           entriesOf(superProperties, q).foreach { e =>
             if (propertyKinds.contains(e.sup) && seen.add(e.sup)) {
@@ -1761,21 +1783,21 @@ object OwlImporter {
       out
     }
 
-    private def buildClass(c: String): ClassDefinition = {
+    private def buildClass(c: FullIri): ClassDefinition = {
       val name = names(c)
       val doc = termDocumentation(c)
       val parents = classParents(c)
       val chosen = chooseParents(c, parents)
       val notes = mutable.ArrayBuffer.empty[String]
-      val usage = mutable.HashMap.empty[String, SlotDefinition]
-      val usageOrder = mutable.ArrayBuffer.empty[String]
-      val attached = mutable.ArrayBuffer.empty[String]
-      val attachedSet = mutable.HashSet.empty[String]
-      def attach(p: String): Unit = if (attachedSet.add(p)) attached.addOne(p)
+      val usage = mutable.HashMap.empty[SlotName, SlotDefinition]
+      val usageOrder = mutable.ArrayBuffer.empty[SlotName]
+      val attached = mutable.ArrayBuffer.empty[FullIri]
+      val attachedSet = mutable.HashSet.empty[FullIri]
+      def attach(p: FullIri): Unit = if (attachedSet.add(p)) attached.addOne(p)
       entriesOf(slotsByDomain, c).foreach(attach)
       var isAbstract = false
       val exact = mutable.ArrayBuffer.empty[UriOrCurie]
-      val disjoint = mutable.ArrayBuffer.empty[String]
+      val disjoint = mutable.ArrayBuffer.empty[ElementName]
 
       /** Warns with `unimplemented` if LinkML could express it with `feature`, or `inexpressible`
         * if `feature` is `null`. Keeps the expression in the notes.
@@ -1791,7 +1813,7 @@ object OwlImporter {
         notes.addOne(s"OWL: $text")
       }
 
-      def restrict(p: String, f: SlotDefinition => SlotDefinition): Unit = {
+      def restrict(p: FullIri, f: SlotDefinition => SlotDefinition): Unit = {
         attach(p)
         val n = slotNames(p)
         val before = usage.getOrElse(n, null)
@@ -1811,9 +1833,9 @@ object OwlImporter {
       }
 
       /** True if the filler adds nothing to the property's own range. */
-      def coversRange(p: String, filler: Filler): Boolean = filler match {
+      def coversRange(p: FullIri, filler: Filler): Boolean = filler match {
         case n: ClassExpr.Named if wellKnownClasses(n.iri) => true
-        case d: DataRange.Datatype if d.iri == Rdfs.Literal.value => true
+        case d: DataRange.Datatype if d.iri == Rdfs.Literal.full => true
         case other =>
           val own = effectiveRange(p).copy(data = false)
           val widened = own.copy(
@@ -1833,15 +1855,15 @@ object OwlImporter {
       /** True if the expressions are exactly the class's children, so the children cover it. */
       def isUnionOfChildren(ops: Seq[ClassExpr]): Boolean =
         ops.forall(_.isInstanceOf[ClassExpr.Named]) && {
-          val members = mutable.HashSet.empty[String]
+          val members = mutable.HashSet.empty[FullIri]
           ops.foreach(o => members.addOne(o.asInstanceOf[ClassExpr.Named].iri))
-          val children = mutable.HashSet.empty[String]
+          val children = mutable.HashSet.empty[FullIri]
           children.addAll(entriesOf(childrenOf, c))
           members == children
         }
 
       /** True if the slot holds at most one value, so a max cardinality of 1 adds nothing. */
-      def singleValuedSlot(p: String) = isFunctional(p) || !config.multivalued
+      def singleValuedSlot(p: FullIri) = isFunctional(p) || !config.multivalued
 
       def superclass(expr: ClassExpr): Unit = expr match {
         case _: ClassExpr.Named => // handled with the parents
@@ -1941,7 +1963,7 @@ object OwlImporter {
           val p = e.property.iri
           val text = e.value match {
             case i: Iri =>
-              val value = enumValueText(p, i.value)
+              val value = enumValueText(p, i.full)
               if (value ne null) value else i.value
             case l: Literal => l.value
             case l: LanguageLiteral => l.value
@@ -1997,7 +2019,7 @@ object OwlImporter {
         }
       }
       val childList = entriesOf(childrenOf, c)
-      val children = mutable.HashSet.empty[String]
+      val children = mutable.HashSet.empty[FullIri]
       children.addAll(childList)
       // A disjoint pair goes on the first class. A larger group goes on the parent if it is
       // exactly the parent's children, otherwise on each member.
@@ -2029,7 +2051,7 @@ object OwlImporter {
         .exists { a =>
           val ops = a.operands
           ops.length > 2 && {
-            val members = mutable.HashSet.empty[String]
+            val members = mutable.HashSet.empty[FullIri]
             ops.foreach {
               case n: ClassExpr.Named => members.addOne(n.iri)
               case _ =>
@@ -2046,7 +2068,7 @@ object OwlImporter {
           true
         }
       }
-      val keys = mutable.ArrayBuffer.empty[collection.Seq[String]]
+      val keys = mutable.ArrayBuffer.empty[collection.Seq[FullIri]]
       entriesOf(keysByClass, c).foreach { a =>
         if (a.properties.forall(slotNames.contains)) {
           take(a)
@@ -2055,8 +2077,8 @@ object OwlImporter {
       }
 
       // List only slots that no ancestor already has, here or in an imported schema.
-      val ancestors = mutable.HashSet.empty[String]
-      val importedAncestorSlots = mutable.ArrayBuffer.empty[mutable.HashSet[String]]
+      val ancestors = mutable.HashSet.empty[FullIri]
+      val importedAncestorSlots = mutable.ArrayBuffer.empty[mutable.HashSet[FullIri]]
       val stack = mutable.ArrayBuffer.from(entriesOf(classParents, c))
       while (stack.nonEmpty) {
         val a = stack.remove(stack.length - 1)
@@ -2066,12 +2088,12 @@ object OwlImporter {
           stack.addAll(entriesOf(classParents, a))
         }
       }
-      def isInherited(p: String): Boolean =
+      def isInherited(p: FullIri): Boolean =
         entriesOf(domainClassesOf, p).exists(ancestors.contains) ||
           importedAncestorSlots.exists(_.contains(p))
       // In declaration order, which the generator keeps: a slot can come from `rdfs:domain` here
       // and from a restriction in the generated OWL.
-      val own = mutable.ArrayBuffer.empty[String]
+      val own = mutable.ArrayBuffer.empty[FullIri]
       attached.foreach(p => if (!isInherited(p)) own.addOne(p))
       val ordered = own.toArray
       // A stable sort, so slots that are not properties keep their order.
@@ -2138,15 +2160,15 @@ object OwlImporter {
       else {
         val ops = a.operands
         val result = ops.forall(_.isInstanceOf[ClassExpr.Named]) && {
-          val members = mutable.ArrayBuffer.empty[String]
+          val members = mutable.ArrayBuffer.empty[FullIri]
           ops.foreach(o => members.addOne(o.asInstanceOf[ClassExpr.Named].iri))
           // Members that became enums have no parents, so they are checked first.
           members.forall(classParents.contains) && {
             val p = commonParent(members)
             (p eq null) || {
-              val siblings = mutable.HashSet.empty[String]
+              val siblings = mutable.HashSet.empty[FullIri]
               siblings.addAll(entriesOf(childrenOf, p))
-              val memberSet = mutable.HashSet.empty[String]
+              val memberSet = mutable.HashSet.empty[FullIri]
               memberSet.addAll(members)
               siblings != memberSet
             }
@@ -2160,8 +2182,8 @@ object OwlImporter {
     private val onEachMember = java.util.IdentityHashMap[DisjointClasses, java.lang.Boolean]()
 
     /** The classes each property is attached to through `rdfs:domain`. */
-    private lazy val domainClassesOf: mutable.HashMap[String, mutable.ArrayBuffer[String]] = {
-      val out = mutable.HashMap.empty[String, mutable.ArrayBuffer[String]]
+    private lazy val domainClassesOf: mutable.HashMap[FullIri, mutable.ArrayBuffer[FullIri]] = {
+      val out = mutable.HashMap.empty[FullIri, mutable.ArrayBuffer[FullIri]]
       slotsByDomain.foreachEntry { (c, properties) =>
         properties.foreach(p => out.getOrElseUpdate(p, mutable.ArrayBuffer.empty).addOne(c))
       }
@@ -2181,11 +2203,11 @@ object OwlImporter {
 
     /** Turns a cardinality restriction into `slot_usage`, skipping what the slot already says. */
     private def cardinality(
-        p: String,
+        p: FullIri,
         bound: Bound,
         n: Int,
         functional: Boolean,
-        restrict: (String, SlotDefinition => SlotDefinition) => Unit,
+        restrict: (FullIri, SlotDefinition => SlotDefinition) => Unit,
     ): Unit = bound match {
       case Bound.Min =>
         if (n == 0) restrict(p, identity)
@@ -2201,23 +2223,23 @@ object OwlImporter {
         } else restrict(p, _.copy(exactCardinality = Some(n)))
     }
 
-    /** The individual's permissible value, if the property's range is an enum that has it, or
-      * `null` otherwise.
+    /** The individual's permissible value as it is in data (its alias, or else its text), if the
+      * property's range is an enum that has it, or `null` otherwise.
       */
-    private def enumValueText(p: String, individual: String): String = {
+    private def enumValueText(p: FullIri, individual: FullIri): AliasedName = {
       val range = slotRanges.getOrElse(p, null)
       if ((range eq null) || range.range.isEmpty) null
       else {
-        val e = enumByName.getOrElse(range.range.get, null)
+        val e = enumByName.getOrElse(ElementName(range.range.get), null)
         if ((e ne null) && enumMemberSet(e).contains(individual))
-          permissibleValueText(e, individual)
+          permissibleValueInData(e, individual)
         else null
       }
     }
 
     /** Enums by name. */
-    private lazy val enumByName: mutable.HashMap[String, String] = {
-      val out = mutable.HashMap.empty[String, String]
+    private lazy val enumByName: mutable.HashMap[ElementName, FullIri] = {
+      val out = mutable.HashMap.empty[ElementName, FullIri]
       enumClasses.foreach { e =>
         val name = names.getOrElse(e, null)
         if (name ne null) out.getOrElseUpdate(name, e)
@@ -2226,28 +2248,33 @@ object OwlImporter {
     }
 
     /** The members of each enum, as a set. */
-    private val enumMemberSets = mutable.HashMap.empty[String, mutable.HashSet[String]]
+    private val enumMemberSets = mutable.HashMap.empty[FullIri, mutable.HashSet[FullIri]]
 
-    private def enumMemberSet(e: String): mutable.HashSet[String] =
+    private def enumMemberSet(e: FullIri): mutable.HashSet[FullIri] =
       enumMemberSets.getOrElseUpdate(e, mutable.HashSet.from(enumMembers(e).members))
 
     // Enums
 
     /** Permissible value texts by enum and member. */
-    private lazy val pvTexts = mutable.HashMap.empty[String, mutable.HashMap[String, String]]
+    private lazy val pvTexts = mutable.HashMap.empty[FullIri, mutable.HashMap[FullIri, ValueText]]
 
-    /** The original texts of permissible values with codes in their text, by enum and member. */
-    private lazy val pvAliases = mutable.HashMap.empty[(String, String), String]
+    /** Original texts of the encoded permissible values, by enum and member. */
+    private lazy val pvAliases = mutable.HashMap.empty[(FullIri, FullIri), AliasedName]
 
     /** Permissible value text: the `skos:notation` (where the generator writes it), else a label
       * that the IRI was built from (as `gen-owl` does), else the IRI's local name. A text with the
       * same base name as an earlier value of the enum gets a number, as element names do.
       */
-    private def permissibleValueText(e: String, member: String): String =
+    private def permissibleValueText(e: FullIri, member: FullIri): ValueText =
       pvTexts.getOrElseUpdate(e, permissibleValueTexts(e))(member)
 
-    private def permissibleValueTexts(e: String): mutable.HashMap[String, String] = {
-      val texts = mutable.HashMap.empty[String, String]
+    private def permissibleValueInData(e: FullIri, member: FullIri): AliasedName = {
+      val text = permissibleValueText(e, member)
+      pvAliases.getOrElse((e, member), AliasedName(text.verbatim))
+    }
+
+    private def permissibleValueTexts(e: FullIri): mutable.HashMap[FullIri, ValueText] = {
+      val texts = mutable.HashMap.empty[FullIri, ValueText]
       val bases = mutable.HashSet.empty[String]
       // An empty base name is an error of its own, which a number would hide.
       def free(text: String) = {
@@ -2255,9 +2282,10 @@ object OwlImporter {
         base.isEmpty || bases.add(base)
       }
       enumMembers(e).members.foreach { member =>
-        val source = ownText(e, member)
-        val encoded = SourceNames.isEncoded(source)
-        val own = if (encoded) styled(source, config.permissibleValueStyle) else source
+        val source = SourceName(ownText(e, member))
+        val encoded = source.isEncoded
+        val own: String =
+          if (encoded) styled(source, config.permissibleValueStyle) else source.verbatim
         var text = own
         var n = 2
         while (!free(text)) {
@@ -2265,13 +2293,13 @@ object OwlImporter {
           n += 1
         }
         if (text != own) warn(RenamedPermissibleValue(iri = member, text = text))
-        else if (encoded) pvAliases.update((e, member), source)
-        texts.update(member, text)
+        else if (encoded) pvAliases.update((e, member), AliasedName(source.verbatim))
+        texts.update(member, ValueText(text))
       }
       texts
     }
 
-    private def ownText(e: String, member: String): String = {
+    private def ownText(e: FullIri, member: FullIri): String = {
       val annotations = entriesOf(annotationsOf, member)
       var text: String = null
       annotations.foreach { a =>
@@ -2284,7 +2312,7 @@ object OwlImporter {
       }
       if (text eq null) {
         annotations.foreach { a =>
-          if ((text eq null) && a.property == Rdfs.label.value) {
+          if ((text eq null) && a.property == Rdfs.label.full) {
             a.value match {
               case l: Literal => if (defaultMeaning(e, l.value) == member) text = l.value
               case _ =>
@@ -2295,15 +2323,15 @@ object OwlImporter {
       if (text ne null) text
       else {
         val local = localName(member)
-        if (SourceNames.isEncoded(local)) local else styled(local, config.permissibleValueStyle)
+        if (local.isEncoded) local.verbatim else styled(local, config.permissibleValueStyle)
       }
     }
 
-    private def defaultMeaning(e: String, text: String): String =
+    private def defaultMeaning(e: FullIri, text: String): FullIri =
       Uri.synthetic(
         defaultNamespace,
         Case.baseToPascal(Case.base(names(e))) + "." + Case.base(text).toUpperCase(Locale.ROOT),
-      ).original
+      ).iri
 
     private lazy val enums: mutable.ArrayBuffer[EnumDefinition] = {
       val out = mutable.ArrayBuffer.empty[EnumDefinition]
@@ -2311,13 +2339,13 @@ object OwlImporter {
       out
     }
 
-    private def buildEnum(e: String): EnumDefinition = {
+    private def buildEnum(e: FullIri): EnumDefinition = {
       val members = enumMembers(e)
       val name = names(e)
       val doc = termDocumentation(e)
       val values = VectorMap.newBuilder[String, PermissibleValue]
       members.members.foreach { m =>
-        val text = permissibleValueText(e, m)
+        val text = permissibleValueText(e, m).verbatim
         val alias = pvAliases.get((e, m))
         val notation = Literal(alias.getOrElse(text))
         val annotations = mutable.ArrayBuffer.empty[Annotation]
@@ -2373,8 +2401,8 @@ object OwlImporter {
     }
 
     /** The enums and classes an enum is a subclass of. */
-    private def parentsOfEnum(e: String): mutable.ArrayBuffer[String] = {
-      val out = mutable.ArrayBuffer.empty[String]
+    private def parentsOfEnum(e: FullIri): mutable.ArrayBuffer[FullIri] = {
+      val out = mutable.ArrayBuffer.empty[FullIri]
       entriesOf(subClassOf, e).foreach { x =>
         x.sup match {
           case n: ClassExpr.Named =>
@@ -2398,7 +2426,7 @@ object OwlImporter {
         val it = ontology.annotations.iterator
         while (it.hasNext) {
           val a = it.next()
-          if (a.property == Rdfs.label.value) {
+          if (a.property == Rdfs.label.full) {
             a.value match {
               case l: Literal => if (l.value.matches("[A-Za-z_][A-Za-z0-9_-]*")) return l.value
               case _ =>
@@ -2409,7 +2437,7 @@ object OwlImporter {
       }
 
     /** The term an axiom is about, or `null` if there is none. */
-    private def subjectOf(a: Axiom): String = a match {
+    private def subjectOf(a: Axiom): FullIri = a match {
       case x: SubClassOf =>
         x.sub match {
           case n: ClassExpr.Named => n.iri
@@ -2437,8 +2465,8 @@ object OwlImporter {
     /** True if the ontology says anything about the term besides using it. `rdfs:isDefinedBy`
       * doesn't count.
       */
-    private def saysSomethingAbout(iri: String): Boolean =
-      entriesOf(annotationsOf, iri).exists(_.property != Rdfs.isDefinedBy.value) ||
+    private def saysSomethingAbout(iri: FullIri): Boolean =
+      entriesOf(annotationsOf, iri).exists(_.property != Rdfs.isDefinedBy.full) ||
         subClassOf.contains(iri) ||
         equivalents.contains(iri) || keysByClass.contains(iri) || domains.contains(iri) ||
         ranges.contains(iri) || characteristicsOf.contains(iri) || superProperties.contains(iri) ||
@@ -2460,7 +2488,7 @@ object OwlImporter {
         val drops = mutable.LinkedHashMap.empty[(String, String), (String, String, String)]
         val origins = mutable.HashMap.empty[(String, String), String]
         classes.keysIterator.foreach { className =>
-          val cls = sv.classes(className)
+          val cls = sv.classes(ClassName(className))
           val parents = cls.parents
           if (parents.lengthCompare(1) > 0 || cls.cls.slotUsage.nonEmpty) {
             cls.derivedAttributes.foreachEntry { (slot, own) =>
@@ -2606,7 +2634,7 @@ object OwlImporter {
       builtTypes.foreach { t =>
         if (
           usedTypes(t.name) ||
-          naming.iriOf.get(t.name).exists(isDeclared(_, EntityKind.Datatype))
+          naming.iriOf.get(ElementName(t.name)).exists(isDeclared(_, EntityKind.Datatype))
         ) keptTypes.addOne(t)
       }
       def isAny(s: SlotDefinition) =
@@ -2648,9 +2676,9 @@ object OwlImporter {
           )
         case a => warn(InexpressibleAxiom(axiomType = a.productPrefix, axiom = render(a)))
       }
-      val unparsedCounts = mutable.HashMap.empty[String, Int]
+      val unparsedCounts = mutable.HashMap.empty[FullIri, Int]
       unparsed.foreach { t =>
-        val p = t.pred.value
+        val p = t.pred.full
         unparsedCounts.update(p, unparsedCounts.getOrElse(p, 0) + 1)
       }
       val unparsedProperties = unparsedCounts.keysIterator.toArray
@@ -2722,7 +2750,7 @@ object OwlImporter {
       */
     private def addPrefixesIn(value: Any, out: mutable.HashSet[String]): Unit = value match {
       case u: Uri =>
-        val p = naming.prefixOrNull(u.original)
+        val p = naming.prefixOrNull(u.iri)
         if (p ne null) out.addOne(p)
       case c: Curie => out.addOne(beforeColon(c.original))
       // Text can be a CURIE too, such as the key of an annotation.
@@ -2740,7 +2768,7 @@ object OwlImporter {
 
     // Rendering what could not be imported
 
-    private def short(iri: String): String = curie(iri, record = false)
+    private def short(iri: FullIri): String = curie(iri, record = false)
 
     private val render = OwlRender(short)
   }

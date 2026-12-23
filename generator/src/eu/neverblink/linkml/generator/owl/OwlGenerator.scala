@@ -8,7 +8,7 @@ import eu.neverblink.linkml.generator.options.{
 }
 import eu.neverblink.linkml.generator.owl.Axiom.*
 import eu.neverblink.linkml.generator.RdfGeneratorBase
-import eu.neverblink.linkml.generator.util.{RelationshipClass, SourceNames}
+import eu.neverblink.linkml.generator.util.{RelationshipClass, SourceName, full}
 import eu.neverblink.linkml.metamodel.{Annotation as _, *}
 import eu.neverblink.linkml.rdf.{Iri, Literal, Owl, RdfSink, Rdf, Rdfs, Shacl, XmlSchema}
 import eu.neverblink.linkml.runtime.*
@@ -39,26 +39,26 @@ class OwlGenerator(using sv: SchemaView) extends RdfGeneratorBase[OwlGeneratorOp
 
 object OwlGenerator {
 
-  private val rdfsLabel = Rdfs.label.value
-  private val ontologyDescription = "http://purl.org/dc/terms/description"
+  private val rdfsLabel = Rdfs.label.full
+  private val ontologyDescription: FullIri = "http://purl.org/dc/terms/description"
 
   /** Annotation properties built into OWL 2, which don't need to be declared. */
-  private val builtInAnnotationProperties: Set[String] = Set(
-    Rdfs.label.value,
-    Rdfs.comment.value,
-    Rdfs.seeAlso.value,
-    Rdfs.isDefinedBy.value,
-    Owl.deprecated.value,
-    Owl.versionInfo.value,
-    Owl.priorVersion.value,
-    Owl.get("backwardCompatibleWith").value,
-    Owl.get("incompatibleWith").value,
+  private val builtInAnnotationProperties: Set[FullIri] = Set(
+    Rdfs.label.full,
+    Rdfs.comment.full,
+    Rdfs.seeAlso.full,
+    Rdfs.isDefinedBy.full,
+    Owl.deprecated.full,
+    Owl.versionInfo.full,
+    Owl.priorVersion.full,
+    Owl.get("backwardCompatibleWith").full,
+    Owl.get("incompatibleWith").full,
   )
-  private val plainLiteral = Rdf.get("PlainLiteral").value
+  private val plainLiteral = Rdf.get("PlainLiteral").full
 
   /** Datatypes in the OWL 2 datatype map, which don't need to be declared. */
-  private val owl2Datatypes: Set[String] = {
-    val datatypes = Set.newBuilder[String]
+  private val owl2Datatypes: Set[FullIri] = {
+    val datatypes = Set.newBuilder[FullIri]
     Array(
       "decimal",
       "integer",
@@ -89,26 +89,27 @@ object OwlGenerator {
       "anyURI",
       "dateTime",
       "dateTimeStamp",
-    ).foreach(local => datatypes.addOne(XmlSchema.prefix.concat(local)))
-    datatypes.addOne(Owl.get("real").value)
-    datatypes.addOne(Owl.get("rational").value)
+    ).foreach(local => datatypes.addOne(XmlSchema.get(local).full))
+    datatypes.addOne(Owl.get("real").full)
+    datatypes.addOne(Owl.get("rational").full)
     datatypes.addOne(plainLiteral)
-    datatypes.addOne(Rdf.get("XMLLiteral").value)
-    datatypes.addOne(Rdfs.Literal.value)
+    datatypes.addOne(Rdf.get("XMLLiteral").full)
+    datatypes.addOne(Rdfs.Literal.full)
     datatypes.result()
   }
-  private[owl] val skosNotation = "http://www.w3.org/2004/02/skos/core#notation"
+  private[owl] val skosNotation: FullIri = "http://www.w3.org/2004/02/skos/core#notation"
 
   /** Annotations, as OWL 2 DL can't subclass `rdf:Statement` or subproperty `rdf:subject`. */
-  private[owl] val representsRelationship = "https://w3id.org/linkml/represents_relationship"
-  private[owl] val relationalRole = "https://w3id.org/linkml/relational_role"
+  private[owl] val representsRelationship: FullIri =
+    "https://w3id.org/linkml/represents_relationship"
+  private[owl] val relationalRole: FullIri = "https://w3id.org/linkml/relational_role"
 
   /** Annotations. `key` can't be `owl:hasKey`, which the importer reads as the identifier. */
-  private[owl] val key = "https://w3id.org/linkml/key"
-  private[owl] val inlined = "https://w3id.org/linkml/inlined"
-  private[owl] val inlinedAsList = "https://w3id.org/linkml/inlined_as_list"
+  private[owl] val key: FullIri = "https://w3id.org/linkml/key"
+  private[owl] val inlined: FullIri = "https://w3id.org/linkml/inlined"
+  private[owl] val inlinedAsList: FullIri = "https://w3id.org/linkml/inlined_as_list"
 
-  private val noIris: Array[String] = Array.empty
+  private val noIris: Array[FullIri] = Array.empty
 
   private val noRanges: mutable.ArrayBuffer[Filler] = mutable.ArrayBuffer.empty
 
@@ -121,7 +122,7 @@ object OwlGenerator {
     private val axioms = mutable.ArrayBuffer.empty[Axiom]
     private val added = mutable.HashSet.empty[Axiom]
     // The IRIs of the declarations in `axioms`, to check for one without scanning all axioms.
-    private val declared = mutable.HashSet.empty[String]
+    private val declared = mutable.HashSet.empty[FullIri]
 
     private def add(axiom: Axiom): Unit =
       if (added.add(axiom)) {
@@ -135,9 +136,9 @@ object OwlGenerator {
     private def included(el: ElementView[?, ?]): Boolean =
       !options.onlyRootSchema || (el.definingSchema eq sv.root)
 
-    private val descriptionProperty = options.metadataProfile match {
+    private val descriptionProperty: FullIri = options.metadataProfile match {
       case _: OwlMetadataProfile.Linkml.type => "http://www.w3.org/2004/02/skos/core#definition"
-      case _: OwlMetadataProfile.Rdfs.type => Rdfs.comment.value
+      case _: OwlMetadataProfile.Rdfs.type => Rdfs.comment.full
     }
 
     def ontology: Ontology = {
@@ -146,25 +147,25 @@ object OwlGenerator {
       // new, since `axioms` is a set.
       includedClasses.foreach(c => if (!c.isAny) addClass(c))
       sv.schemas.foreach(_.slotDefinitions.keys.foreach { name =>
-        val s = sv.slotDefinitions(name)
+        val s = sv.slotDefinitions(SlotName(name))
         if (included(s)) addSlot(s)
       })
       includedClasses.foreach(c => if (!c.isAny) addClassProperties(c))
       sv.schemas.foreach(_.enums.keys.foreach { name =>
-        val e = sv.enums(name)
+        val e = sv.enums(EnumName(name))
         if (included(e)) addEnum(e)
       })
       sv.schemas.foreach(_.types.keys.foreach { name =>
-        val t = sv.types(name)
+        val t = sv.types(TypeName(name))
         if (included(t) && !isLinkmlOwn(t)) addType(t)
       })
       val root = sv.root
       val imports =
         if (options.onlyRootSchema) {
-          val ids = Vector.newBuilder[String]
-          val seen = mutable.HashSet.empty[String]
+          val ids = Vector.newBuilder[FullIri]
+          val seen = mutable.HashSet.empty[FullIri]
           sv.schemas.iterator.drop(1).foreach { s =>
-            val id = s.id.original
+            val id = s.id.iri
             if (!id.startsWith("https://w3id.org/linkml/") && seen.add(id)) ids.addOne(id)
           }
           ids.result()
@@ -185,7 +186,7 @@ object OwlGenerator {
       declareAnnotationProperties(header)
       declareDatatypes()
       Ontology(
-        iri = Some(root.id.original),
+        iri = Some(root.id.iri),
         imports = imports,
         annotations = header,
         prefixes = prefixes.result(),
@@ -195,9 +196,9 @@ object OwlGenerator {
 
     /** OWL 2 DL requires every annotation property to be declared, except the built-in ones. */
     private def declareAnnotationProperties(header: Seq[Annotation]): Unit = {
-      val used = mutable.ArrayBuffer.empty[String]
-      val seen = mutable.HashSet.empty[String]
-      def use(p: String): Unit = if (seen.add(p)) used.addOne(p)
+      val used = mutable.ArrayBuffer.empty[FullIri]
+      val seen = mutable.HashSet.empty[FullIri]
+      def use(p: FullIri): Unit = if (seen.add(p)) used.addOne(p)
       header.foreach(a => use(a.property))
       axioms.foreach {
         case a: AnnotationAssertion => use(a.annotation.property)
@@ -205,9 +206,9 @@ object OwlGenerator {
         case _ =>
       }
       // The ontology always has prefixes, which are written with these SHACL terms.
-      use(Shacl.declare.value)
-      use(PrefixDeclarations.shPrefix.value)
-      use(Shacl.namespace.value)
+      use(Shacl.declare.full)
+      use(PrefixDeclarations.shPrefix.full)
+      use(Shacl.namespace.full)
       // Never declare RDF, RDFS, OWL or XSD terms. An annotation like `rdf:type voaf:Vocabulary`
       // is just written back as plain RDF. Declaring adds to `axioms`, so it is done after the
       // loop over them.
@@ -218,15 +219,15 @@ object OwlGenerator {
       }
     }
 
-    private def isReserved(iri: String): Boolean =
+    private def isReserved(iri: FullIri): Boolean =
       iri.startsWith(Rdf.prefix) || iri.startsWith(Rdfs.prefix) || iri.startsWith(Owl.prefix) ||
         iri.startsWith(XmlSchema.prefix)
 
     /** Declare custom datatypes (outside the OWL 2 DL datatype map). */
     private def declareDatatypes(): Unit = {
-      val declaredDatatypes = mutable.HashSet.empty[String]
-      val used = mutable.ArrayBuffer.empty[String]
-      val seen = mutable.HashSet.empty[String]
+      val declaredDatatypes = mutable.HashSet.empty[FullIri]
+      val used = mutable.ArrayBuffer.empty[FullIri]
+      val seen = mutable.HashSet.empty[FullIri]
       def use(r: Filler): Unit =
         OwlAxiomIndex.foreachDatatypeIn(r)(d => if (seen.add(d)) used.addOne(d))
       axioms.foreach {
@@ -273,40 +274,43 @@ object OwlGenerator {
     /** Annotates `iri` with the element's name and metadata. Exact mappings already written as
       * equivalence axioms are skipped.
       */
-    private def annotate(iri: String, el: ElementView[?, ?], equivalent: Array[String]): Unit =
+    private def annotate(iri: FullIri, el: ElementView[?, ?], equivalent: Array[FullIri]): Unit =
       annotate(iri, el.inner, equivalent)
 
-    private def annotate(iri: String, el: ElementView[?, ?]): Unit =
+    private def annotate(iri: FullIri, el: ElementView[?, ?]): Unit =
       annotate(iri, el.inner, noIris)
 
     /** Annotates `iri` with the metadata. Exact mappings in `equivalent`, which are written as
       * equivalence axioms, are skipped.
       */
     private def annotate(
-        iri: String,
+        iri: FullIri,
         metadata: CommonMetadata & Annotatable,
-        equivalent: Array[String],
+        equivalent: Array[FullIri],
     ): Unit = {
       val m = Metadata.of(metadata)
       val kept =
         if (equivalent.isEmpty) m
-        else m.copy(exactMappings = m.exactMappings.filterNot(e => equivalent.contains(e.original)))
+        else
+          m.copy(exactMappings =
+            m.exactMappings.filterNot(e => equivalent.contains(UriOrCurie.asUri(e).iri)),
+          )
       val add: Annotation => Unit = a => this.add(AnnotationAssertion(iri, a))
       addMetadataAnnotations(kept, add)
       addLinkmlAnnotations(metadata, add)
     }
 
-    private def annotate(iri: String, metadata: CommonMetadata & Annotatable): Unit =
+    private def annotate(iri: FullIri, metadata: CommonMetadata & Annotatable): Unit =
       annotate(iri, metadata, noIris)
 
-    private lazy val classIris: mutable.HashSet[String] = {
-      val b = mutable.HashSet.empty[String]
+    private lazy val classIris: mutable.HashSet[FullIri] = {
+      val b = mutable.HashSet.empty[FullIri]
       sv.classes.foreachEntry((_, c) => if (included(c)) b.addOne(c.uriStr))
       b
     }
 
-    private lazy val slotIris: mutable.HashSet[String] = {
-      val b = mutable.HashSet.empty[String]
+    private lazy val slotIris: mutable.HashSet[FullIri] = {
+      val b = mutable.HashSet.empty[FullIri]
       sv.slotDefinitions.foreachEntry((_, s) => if (included(s)) b.addOne(s.uriStr))
       b
     }
@@ -316,11 +320,11 @@ object OwlGenerator {
       */
     private def equivalentsOf(
         el: ElementView[?, ?],
-        among: mutable.HashSet[String],
-    ): Array[String] = {
-      val b = mutable.ArrayBuffer.empty[String]
+        among: mutable.HashSet[FullIri],
+    ): Array[FullIri] = {
+      val b = mutable.ArrayBuffer.empty[FullIri]
       el.inner.exactMappings.foreach { m =>
-        val uri = m.original
+        val uri = UriOrCurie.asUri(m).iri
         if (among(uri) && uri != el.uriStr && !b.contains(uri)) b.addOne(uri)
       }
       val sorted = b.toArray
@@ -334,7 +338,7 @@ object OwlGenerator {
     private def addMetadataAnnotations(
         metadata: Metadata,
         b: Annotation => Unit,
-        description: String = descriptionProperty,
+        description: FullIri = descriptionProperty,
     ): Unit = {
       // Use the element's language, or the schema's, as `gen-owl` does with `in_language`.
       val language = metadata.inLanguage.orElseFast(sv.root.inLanguage)
@@ -356,7 +360,7 @@ object OwlGenerator {
     private def addLinkmlAnnotations(el: Annotatable, b: Annotation => Unit): Unit = {
       val language = sv.root.inLanguage
       el.annotations.valuesIterator.foreach { a =>
-        val property = a.extensionTag.original
+        val property = UriOrCurie.asUri(a.extensionTag).iri
         def add(v: String): Unit =
           b(Annotation(property, Metadata.inLanguage(annotationValue(v), language)))
         a.extensionValue.yaml.foreach {
@@ -386,7 +390,7 @@ object OwlGenerator {
       val b = mutable.ArrayBuffer.empty[ClassView]
       sv.schemas.foreach(_.classes.keys.foreach { name =>
         if (seen.add(name)) {
-          val c = sv.classes(name)
+          val c = sv.classes(ClassName(name))
           if (included(c)) b.addOne(c)
         }
       })
@@ -394,11 +398,11 @@ object OwlGenerator {
     }
 
     /** The included classes that name each class in `is_a`, in the schemas' order. */
-    private lazy val childrenOf: collection.Map[String, collection.Seq[ClassExpr]] = {
-      val b = mutable.HashMap.empty[String, mutable.ArrayBuffer[ClassExpr]]
+    private lazy val childrenOf: collection.Map[ClassName, collection.Seq[ClassExpr]] = {
+      val b = mutable.HashMap.empty[ClassName, mutable.ArrayBuffer[ClassExpr]]
       includedClasses.foreach { c =>
         c.cls.isA.foreachFast { parent =>
-          b.getOrElseUpdate(parent.value, mutable.ArrayBuffer.empty)
+          b.getOrElseUpdate(ClassName.of(parent), mutable.ArrayBuffer.empty)
             .addOne(ClassExpr.Named(c.uriStr))
         }
       }
@@ -423,14 +427,14 @@ object OwlGenerator {
       equivalent.foreach(e => add(EquivalentClasses(Vector(self, ClassExpr.Named(e)))))
 
       def addParent(r: Reference[ClassDefinition]): Unit =
-        sv.classes.get(r.value).foreachFast { parent =>
+        sv.classes.get(ClassName.of(r)).foreachFast { parent =>
           if (!parent.isAny) add(SubClassOf(self, ClassExpr.Named(parent.uriStr)))
         }
 
       cv.cls.isA.foreachFast(addParent)
       cv.cls.mixins.foreach(addParent)
-      val seen = mutable.HashSet.empty[String]
-      def restrict(name: String, listed: Boolean): Unit =
+      val seen = mutable.HashSet.empty[SlotName]
+      def restrict(name: SlotName, listed: Boolean): Unit =
         if (seen.add(name)) {
           val s = cv.derivedAttributes.getOrElse(name, null)
           if (s ne null) {
@@ -443,14 +447,14 @@ object OwlGenerator {
           }
         }
       // The slots the class lists or changes itself, then the inherited ones it has to restate
-      cv.cls.slots.foreach(s => restrict(s.value, true))
-      cv.cls.attributes.keysIterator.foreach(restrict(_, true))
-      cv.cls.slotUsage.keysIterator.foreach(restrict(_, true))
+      cv.cls.slots.foreach(s => restrict(SlotName.of(s), true))
+      cv.cls.attributes.keysIterator.foreach(a => restrict(SlotName(a), true))
+      cv.cls.slotUsage.keysIterator.foreach(u => restrict(SlotName(u), true))
       cv.sortedAttributeViews.foreach(a => restrict(a.slotView.name, false))
       cv.cls.uniqueKeys.valuesIterator.foreach { key =>
-        val b = Vector.newBuilder[String]
+        val b = Vector.newBuilder[FullIri]
         key.uniqueKeySlots.foreach { s =>
-          cv.derivedAttributes.get(s.value).foreachFast(a => b.addOne(a.uriStr))
+          cv.derivedAttributes.get(SlotName.of(s)).foreachFast(a => b.addOne(a.uriStr))
         }
         val properties = b.result()
         if (properties.nonEmpty) add(HasKey(self, properties))
@@ -471,7 +475,7 @@ object OwlGenerator {
         if (cv.cls.childrenAreMutuallyDisjoint) add(DisjointClasses(operands))
       }
       cv.cls.disjointWith.foreach { r =>
-        sv.classes.get(r.value).foreachFast { other =>
+        sv.classes.get(ClassName.of(r)).foreachFast { other =>
           add(DisjointClasses(Vector(self, ClassExpr.Named(other.uriStr))))
         }
       }
@@ -489,7 +493,7 @@ object OwlGenerator {
         self: ClassExpr.Named,
         restatesAll: Boolean,
     ): Unit = {
-      val name = s.slot.name
+      val name = s.name
       val usage = cv.cls.slotUsage.getOrElse(name, null)
       val sources = definitionsOf(name, cv, restatesAll)
 
@@ -532,7 +536,7 @@ object OwlGenerator {
         if (annotation) {
           val el =
             if ((usage ne null) && usage.range.isDefined) {
-              sv.getElement(usage.range.get.value).orNullFast
+              sv.getElement(ElementName.of(usage.range.get)).orNullFast
             } else null
           if (el ne null) rangeOfElement(el, s.slot) else null
         } else if (declares || narrows) nearestRange(s, sources)
@@ -569,7 +573,7 @@ object OwlGenerator {
               ClassExpr.Bound.Max,
               1,
               p,
-              Some(DataRange.Datatype(XmlSchema.string.value)),
+              Some(DataRange.Datatype(XmlSchema.string.full)),
             ),
           )
         }
@@ -658,7 +662,7 @@ object OwlGenerator {
         val values = texts.map(valueOf(s, "equals_string_in", _))
         kind match {
           case EntityKind.ObjectProperty if values.forall(_.isInstanceOf[Iri]) =>
-            ClassExpr.OneOf(values.map(_.asInstanceOf[Iri].value))
+            ClassExpr.OneOf(values.map(_.asInstanceOf[Iri].full))
           case EntityKind.DataProperty if values.forall(_.isInstanceOf[Literal]) =>
             DataRange.OneOf(values.map(_.asInstanceOf[Literal]))
           case _ => null
@@ -683,7 +687,7 @@ object OwlGenerator {
       }
       s.derivedRange.resolve.orNullFast match {
         case ev: EnumView =>
-          val meaning = ev.toMeaning.getOrElse(text, null)
+          val meaning = ev.toMeaning.getOrElse(AliasedName(text), null)
           if (meaning ne null) Iri(meaning.original) else null
         case tv: TypeView =>
           // An `equals_string` of a `langstring` slot is a plain string, an `xsd:string` literal
@@ -706,7 +710,7 @@ object OwlGenerator {
 
     /** The range of a slot, in a class if `context` is not `null`, or `null` if it has none. */
     private def rangeOf(s: SlotView, context: ClassView = null): Filler =
-      nearestRange(s, definitionsOf(s.slot.name, context, false))
+      nearestRange(s, definitionsOf(s.name, context, false))
 
     /** The definitions of a slot, nearest first: the class's `slot_usage`, the attributes of the
       * class and its ancestors, then the slot and its parents.
@@ -717,7 +721,7 @@ object OwlGenerator {
       *   axiom anyway.
       */
     private def definitionsOf(
-        name: String,
+        name: SlotName,
         context: ClassView,
         ancestorUsage: Boolean,
     ): mutable.ArrayBuffer[SlotDefinition] = {
@@ -750,7 +754,7 @@ object OwlGenerator {
         if (el ne null) rangeOfElement(el, s.slot) else null
       } else if (
         e.anyOf.nonEmpty &&
-        e.range.foldFast(true)(r => sv.classes.get(r.value).foldFast(false)(_.isAny))
+        e.range.foldFast(true)(r => sv.classes.get(ClassName(r.value)).foldFast(false)(_.isAny))
       ) {
         val seen = mutable.HashSet.empty[AnonymousSlotExpression]
         val alternatives = mutable.ArrayBuffer.empty[Filler]
@@ -765,7 +769,7 @@ object OwlGenerator {
         }
         union(alternatives)
       } else if (e.range.isDefined) {
-        val el = sv.getElement(e.range.get.value).orNullFast
+        val el = sv.getElement(ElementName.of(e.range.get)).orNullFast
         if (el ne null) rangeOfElement(el, s.slot) else null
       } else null
     }
@@ -773,7 +777,7 @@ object OwlGenerator {
     /** The range of one `any_of` or `has_member` entry, or `null` if it can't be said in OWL. */
     private def expressionRange(s: SlotView, e: AnonymousSlotExpression): Filler = {
       var el: ElementView[?, ?] = null
-      if (e.range.isDefined) el = sv.getElement(e.range.get.value).orNullFast
+      if (e.range.isDefined) el = sv.getElement(ElementName.of(e.range.get)).orNullFast
       if (el eq null) el = s.derivedRange.resolve.orNullFast
       if (el ne null) rangeOfElement(el, e) else null
     }
@@ -822,7 +826,7 @@ object OwlGenerator {
               tv.pattern,
               tv,
             )
-            val all = Vector.newBuilder[(String, Literal)]
+            val all = Vector.newBuilder[(FullIri, Literal)]
             all.addAll(own)
             inherited.foreach(f => if (!own.exists(_._1 == f._1)) all.addOne(f))
             DataRange.Restriction(baseDatatype(tv), all.result())
@@ -839,8 +843,8 @@ object OwlGenerator {
         if (tv.name == "date_or_datetime") {
           DataRange.UnionOf(
             Vector(
-              DataRange.Datatype(XmlSchema.date.value),
-              DataRange.Datatype(XmlSchema.dateTime.value),
+              DataRange.Datatype(XmlSchema.date.full),
+              DataRange.Datatype(XmlSchema.dateTime.full),
             ),
           )
         } else DataRange.Datatype(tv.uriStr)
@@ -869,8 +873,8 @@ object OwlGenerator {
     /** The IRI of the type's own datatype, such as `ex:Age` for `Age`. The OWL importer expects
       * this IRI for a type, so it can skip the `uri` when reading it back.
       */
-    private def ownDatatype(tv: TypeView): String =
-      Uri.synthetic(tv.defaultPrefixUri, Case.baseToPascal(Case.base(tv.name))).original
+    private def ownDatatype(tv: TypeView): FullIri =
+      Uri.synthetic(tv.defaultPrefixUri, Case.baseToPascal(Case.base(tv.name))).iri
 
     /** Whether the type comes from LinkML's own schemas, such as `linkml:types`. */
     private def isLinkmlOwn(tv: TypeView): Boolean =
@@ -885,22 +889,22 @@ object OwlGenerator {
     /** The datatype that a type's values have in RDF: an XSD datatype, or `rdf:PlainLiteral` for a
       * `LocalizedText` type, such as `langstring`.
       */
-    private def baseDatatype(tv: TypeView): String = {
+    private def baseDatatype(tv: TypeView): FullIri = {
       val uri = tv.uriStr
       if (OwlRdfReader.isBuiltInDatatype(uri)) uri
       else
         tv.runtimeType match {
-          case _: IntegerType.type => XmlSchema.integer.value
-          case _: FloatType.type => XmlSchema.float.value
-          case _: DoubleType.type => XmlSchema.double.value
-          case _: DecimalType.type => XmlSchema.decimal.value
-          case _: BooleanType.type => XmlSchema.boolean.value
-          case _: DateType.type => XmlSchema.date.value
-          case _: DateTimeType.type => XmlSchema.dateTime.value
-          case _: TimeType.type => XmlSchema.time.value
-          case _: UriType.type | _: UriOrCurieType.type => XmlSchema.anyURI.value
+          case _: IntegerType.type => XmlSchema.integer.full
+          case _: FloatType.type => XmlSchema.float.full
+          case _: DoubleType.type => XmlSchema.double.full
+          case _: DecimalType.type => XmlSchema.decimal.full
+          case _: BooleanType.type => XmlSchema.boolean.full
+          case _: DateType.type => XmlSchema.date.full
+          case _: DateTimeType.type => XmlSchema.dateTime.full
+          case _: TimeType.type => XmlSchema.time.full
+          case _: UriType.type | _: UriOrCurieType.type => XmlSchema.anyURI.full
           case _: LocalizedTextType.type => plainLiteral
-          case _ => XmlSchema.string.value
+          case _ => XmlSchema.string.full
         }
     }
 
@@ -911,22 +915,22 @@ object OwlGenerator {
         maxLength: Option[Int],
         pattern: Option[LinkmlPattern],
         tv: TypeView,
-    ): Seq[(String, Literal)] = {
+    ): Seq[(FullIri, Literal)] = {
       val datatype = Iri(baseDatatype(tv))
-      val b = Vector.newBuilder[(String, Literal)]
+      val b = Vector.newBuilder[(FullIri, Literal)]
       min.foreachFast(v =>
-        b.addOne(XmlSchema.minInclusive.value -> Literal(v.value.strip, datatype)),
+        b.addOne(XmlSchema.minInclusive.full -> Literal(v.value.strip, datatype)),
       )
       max.foreachFast(v =>
-        b.addOne(XmlSchema.maxInclusive.value -> Literal(v.value.strip, datatype)),
+        b.addOne(XmlSchema.maxInclusive.full -> Literal(v.value.strip, datatype)),
       )
       minLength.foreachFast(n =>
-        b.addOne(XmlSchema.minLength.value -> Literal(n.toString, XmlSchema.nonNegativeInteger)),
+        b.addOne(XmlSchema.minLength.full -> Literal(n.toString, XmlSchema.nonNegativeInteger)),
       )
       maxLength.foreachFast(n =>
-        b.addOne(XmlSchema.maxLength.value -> Literal(n.toString, XmlSchema.nonNegativeInteger)),
+        b.addOne(XmlSchema.maxLength.full -> Literal(n.toString, XmlSchema.nonNegativeInteger)),
       )
-      pattern.foreachFast(p => b.addOne(XmlSchema.pattern.value -> Literal(p.xsd)))
+      pattern.foreachFast(p => b.addOne(XmlSchema.pattern.full -> Literal(p.xsd)))
       b.result()
     }
 
@@ -935,23 +939,23 @@ object OwlGenerator {
     /** Properties OWL 2 DL calls non-simple: transitive ones, their parents, and inverses of these.
       * OWL 2 DL allows no cardinality or functional axioms on them.
       */
-    private lazy val nonSimple: Set[String] = {
+    private lazy val nonSimple: Set[FullIri] = {
       // The slots that name each slot as their `inverse`.
-      val namedAsInverse = mutable.HashMap.empty[String, mutable.ArrayBuffer[SlotView]]
+      val namedAsInverse = mutable.HashMap.empty[SlotName, mutable.ArrayBuffer[SlotView]]
       sv.slotDefinitions.foreachEntry { (_, s) =>
         s.slot.inverse.foreachFast { i =>
-          namedAsInverse.getOrElseUpdate(i.value, mutable.ArrayBuffer.empty).addOne(s)
+          namedAsInverse.getOrElseUpdate(SlotName.of(i), mutable.ArrayBuffer.empty).addOne(s)
         }
       }
       // Keyed by slot name, which is unique in the schema view. Hashing a SlotView hashes the whole
       // schema it was defined in.
-      val found = mutable.HashSet.empty[String]
+      val found = mutable.HashSet.empty[SlotName]
       val pending = mutable.ArrayBuffer.empty[SlotView]
-      val b = Set.newBuilder[String]
+      val b = Set.newBuilder[FullIri]
 
       def addWithAncestors(s: SlotView): Unit =
         s.ancestorsWithSelf.foreach { a =>
-          if (found.add(a.slot.name)) {
+          if (found.add(a.name)) {
             pending.addOne(a)
             b.addOne(a.uriStr)
           }
@@ -962,9 +966,9 @@ object OwlGenerator {
       while (pending.nonEmpty) {
         val s = pending.remove(pending.length - 1)
         s.slot.inverse.foreachFast(i =>
-          sv.slotDefinitions.get(i.value).foreachFast(addWithAncestors),
+          sv.slotDefinitions.get(SlotName.of(i)).foreachFast(addWithAncestors),
         )
-        namedAsInverse.get(s.slot.name).foreachFast(_.foreach(addWithAncestors))
+        namedAsInverse.get(s.name).foreachFast(_.foreach(addWithAncestors))
       }
       b.result()
     }
@@ -979,11 +983,11 @@ object OwlGenerator {
 
     /** The properties some class uses, and those some class uses as multivalued or as text. */
     private lazy val propertyUses: (
-        used: mutable.HashSet[String],
-        multivalued: mutable.HashSet[String],
+        used: mutable.HashSet[FullIri],
+        multivalued: mutable.HashSet[FullIri],
     ) = {
-      val used = mutable.HashSet.empty[String]
-      val multivalued = mutable.HashSet.empty[String]
+      val used = mutable.HashSet.empty[FullIri]
+      val multivalued = mutable.HashSet.empty[FullIri]
       sv.classes.foreachEntry { (_, c) =>
         c.derivedAttributes.foreachEntry { (_, a) =>
           val iri = a.uriStr
@@ -997,7 +1001,7 @@ object OwlGenerator {
     /** Whether the property is single-valued in every class that uses it, or `ifUnused` if no class
       * uses it.
       */
-    private def isSingleValued(iri: String, ifUnused: Boolean): Boolean =
+    private def isSingleValued(iri: FullIri, ifUnused: Boolean): Boolean =
       if (propertyUses.used.contains(iri)) !propertyUses.multivalued.contains(iri) else ifUnused
 
     private def kindOf(s: SlotView): EntityKind = {
@@ -1009,7 +1013,7 @@ object OwlGenerator {
       else {
         // Look at every use of the property, since a slot may only get its range in a class.
         // An attribute has no range outside its classes.
-        val own = if (sv.slotDefinitions.contains(s.slot.name)) rangeOf(s) else null
+        val own = if (sv.slotDefinitions.contains(s.name)) rangeOf(s) else null
         val uses = rangesByProperty.getOrElse(s.uriStr, noRanges)
         if ((own ne null) || uses.exists(_ ne null)) {
           if (
@@ -1025,8 +1029,8 @@ object OwlGenerator {
     }
 
     /** The range of each use of each property, in every class, or `null` for a use without one. */
-    private lazy val rangesByProperty: mutable.HashMap[String, mutable.ArrayBuffer[Filler]] = {
-      val b = mutable.HashMap.empty[String, mutable.ArrayBuffer[Filler]]
+    private lazy val rangesByProperty: mutable.HashMap[FullIri, mutable.ArrayBuffer[Filler]] = {
+      val b = mutable.HashMap.empty[FullIri, mutable.ArrayBuffer[Filler]]
       sv.classes.foreachEntry { (_, c) =>
         c.derivedAttributes.foreachEntry { (_, a) =>
           b.getOrElseUpdate(a.uriStr, mutable.ArrayBuffer.empty).addOne(rangeOf(a, c))
@@ -1049,7 +1053,8 @@ object OwlGenerator {
       val range =
         if (annotation) {
           val el =
-            if (slot.range.isDefined) sv.getElement(slot.range.get.value).orNullFast else null
+            if (slot.range.isDefined) sv.getElement(ElementName.of(slot.range.get)).orNullFast
+            else null
           if (el ne null) rangeOfElement(el, slot) else null
         } else if (
           slot.range.isDefined || slot.anyOf.nonEmpty || (slot.isA.isEmpty && slot.mixins.isEmpty)
@@ -1057,25 +1062,27 @@ object OwlGenerator {
         else null
       if (range ne null) add(Range(iri, range))
       slot.domain.foreachFast { d =>
-        sv.classes.get(d.value).foreachFast(c => add(Domain(iri, ClassExpr.Named(c.uriStr))))
+        sv.classes.get(ClassName.of(d)).foreachFast(c =>
+          add(Domain(iri, ClassExpr.Named(c.uriStr))),
+        )
       }
       // `domain` holds one class, so a union of classes as the domain is kept in `domain_of`.
       val b = Vector.newBuilder[ClassExpr]
       slot.domainOf.foreach { d =>
-        sv.classes.get(d.value).foreachFast(c => b.addOne(ClassExpr.Named(c.uriStr)))
+        sv.classes.get(ClassName.of(d)).foreachFast(c => b.addOne(ClassExpr.Named(c.uriStr)))
       }
       val domains = b.result()
       if (domains.sizeIs == 1) add(Domain(iri, domains.head))
       else if (domains.nonEmpty) add(Domain(iri, ClassExpr.UnionOf(domains)))
 
       def addParent(r: Reference[SlotDefinition]): Unit =
-        sv.slotDefinitions.get(r.value).foreachFast(p => add(SubPropertyOf(iri, p.uriStr)))
+        sv.slotDefinitions.get(SlotName.of(r)).foreachFast(p => add(SubPropertyOf(iri, p.uriStr)))
 
       slot.isA.foreachFast(addParent)
       slot.mixins.foreach(addParent)
       if (!annotation) {
         slot.inverse.foreachFast { i =>
-          sv.slotDefinitions.get(i.value).foreachFast { inverse =>
+          sv.slotDefinitions.get(SlotName.of(i)).foreachFast { inverse =>
             val other = inverse.uriStr
             add(
               if (iri.compareTo(other) <= 0) InverseProperties(iri, other)
@@ -1102,11 +1109,13 @@ object OwlGenerator {
       * are stated on their class.
       */
     private def addClassProperties(cv: ClassView): Unit = {
-      cv.cls.attributes.foreachEntry((name, attribute) => addClassProperty(cv, name, attribute))
+      cv.cls.attributes.foreachEntry((name, attribute) =>
+        addClassProperty(cv, SlotName(name), attribute),
+      )
       cv.cls.slotUsage.foreachEntry { (name, usage) =>
         if (usage.slotUri.isDefined) {
-          addClassProperty(cv, name, null)
-          addParentProperties(cv, name)
+          addClassProperty(cv, SlotName(name), null)
+          addParentProperties(cv, SlotName(name))
         }
       }
     }
@@ -1116,7 +1125,7 @@ object OwlGenerator {
       * its parents, so its values must count as values of their properties too. A property of
       * another kind, such as a data property for an object property, can't be a subproperty.
       */
-    private def addParentProperties(cv: ClassView, name: String): Unit = {
+    private def addParentProperties(cv: ClassView, name: SlotName): Unit = {
       val derived = cv.derivedAttributes.getOrElse(name, null)
       if (derived ne null) {
         cv.parents.foreach { p =>
@@ -1132,7 +1141,7 @@ object OwlGenerator {
     /** Declares the property of a slot of the class, with the annotations of `attribute` if it is
       * not `null`.
       */
-    private def addClassProperty(cv: ClassView, name: String, attribute: SlotDefinition): Unit = {
+    private def addClassProperty(cv: ClassView, name: SlotName, attribute: SlotDefinition): Unit = {
       val derived = cv.derivedAttributes.getOrElse(name, null)
       if (derived ne null) {
         val iri = derived.uriStr
@@ -1153,10 +1162,10 @@ object OwlGenerator {
             // A `domain` makes sense for the property only if every use of it states one.
             val stated = domainsByProperty.getOrElse(iri, null)
             if ((stated ne null) && stated.forall(_.isDefined)) {
-              val seen = mutable.HashSet.empty[String]
+              val seen = mutable.HashSet.empty[ClassName]
               val b = Vector.newBuilder[ClassExpr]
               stated.foreach { d =>
-                val name = d.get.value
+                val name = ClassName.of(d.get)
                 if (seen.add(name)) {
                   sv.classes.get(name).foreachFast(c => b.addOne(ClassExpr.Named(c.uriStr)))
                 }
@@ -1172,8 +1181,9 @@ object OwlGenerator {
 
     /** The `domain` of each use of each property, in every class. */
     private lazy val domainsByProperty
-        : collection.Map[String, collection.Seq[Option[Reference[ClassDefinition]]]] = {
-      val b = mutable.HashMap.empty[String, mutable.ArrayBuffer[Option[Reference[ClassDefinition]]]]
+        : collection.Map[FullIri, collection.Seq[Option[Reference[ClassDefinition]]]] = {
+      val b =
+        mutable.HashMap.empty[FullIri, mutable.ArrayBuffer[Option[Reference[ClassDefinition]]]]
       sv.classes.foreachEntry { (_, c) =>
         c.derivedAttributes.foreachEntry { (_, a) =>
           b.getOrElseUpdate(a.uriStr, mutable.ArrayBuffer.empty).addOne(a.slot.domain)
@@ -1191,7 +1201,7 @@ object OwlGenerator {
       ev.parents.foreach { parent =>
         add(SubClassOf(ClassExpr.Named(iri), ClassExpr.Named(parent.uriStr)))
       }
-      val valuesBuilder = Vector.newBuilder[String]
+      val valuesBuilder = Vector.newBuilder[FullIri]
       ev.derivedValues.foreach { pvv =>
         val pv = pvv.pv
         val pvIri = pvv.uriStr
@@ -1207,9 +1217,9 @@ object OwlGenerator {
         // notation is only written when they differ. This keeps it off IRIs that are also
         // classes, which Schema.org has.
         // scalafix:off PermissibleValueName, the value itself
-        val text = SourceNames.original(pv.alias).getOrElse(pv.text)
+        val text = SourceName.original(pv.alias).fold(pv.text)(_.verbatim)
         // scalafix:on PermissibleValueName
-        if (OwlImportNames.localName(pvIri) != text)
+        if (OwlImportNames.localName(pvIri).verbatim != text)
           add(AnnotationAssertion(pvIri, Annotation.text(skosNotation, text)))
         annotate(pvIri, pv)
         valuesBuilder.addOne(pvIri)
@@ -1236,7 +1246,7 @@ object OwlGenerator {
         case _ =>
       }
 
-    private def addType(tv: TypeView, iri: String): Unit =
+    private def addType(tv: TypeView, iri: FullIri): Unit =
       if (!OwlRdfReader.isBuiltInDatatype(iri)) {
         add(Declaration(EntityKind.Datatype, iri))
         annotate(iri, tv)
@@ -1271,7 +1281,7 @@ object OwlGenerator {
       }
 
     /** Whether the local name of `iri`, after its last `#` or `/`, is `name`. */
-    private def isNamedAfter(iri: String, name: String): Boolean = {
+    private def isNamedAfter(iri: FullIri, name: String): Boolean = {
       val start = math.max(iri.lastIndexOf('#'), iri.lastIndexOf('/')) + 1
       iri.length - start == name.length && iri.startsWith(name, start)
     }

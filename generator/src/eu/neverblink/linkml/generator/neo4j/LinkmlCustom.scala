@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.neo4j
 
+import eu.neverblink.linkml.generator.util.SourceName
 import eu.neverblink.linkml.runtime.named
 import eu.neverblink.linkml.yaml.LinkmlYamlCodec
 import org.virtuslab.yaml.Node
@@ -26,16 +27,16 @@ private[neo4j] object LinkmlCustom {
 }
 
 /** @param name
-  *   The class name, if the node's label is different.
+  *   Class name, if it differs from the node's label.
   * @param alias
-  *   The label, if it isn't the class name. Only for classes without a node.
+  *   Label, if it differs from the class name. Only for classes without a node.
   */
 final case class ClassCustom(
-    name: Option[String] = None,
-    alias: Option[String] = None,
+    name: Option[OriginalClass] = None,
+    alias: Option[Label] = None,
     @named("is_a")
-    isA: Option[String] = None,
-    mixins: Seq[String] = Nil,
+    isA: Option[OriginalClass] = None,
+    mixins: Seq[OriginalClass] = Nil,
     @named("abstract")
     isAbstract: Boolean = false,
     mixin: Boolean = false,
@@ -110,6 +111,8 @@ object PropertyCustom {
   *   The title of the slot or the relationship class.
   * @param slotTitle
   *   The title of the slot that inlines the relationship class.
+  * @param inverseAlias
+  *   The alias of the `inverse` slot, if it isn't ASCII.
   */
 final case class RelationshipCustom(
     slot: Option[String] = None,
@@ -136,6 +139,8 @@ final case class RelationshipCustom(
     title: Option[String] = None,
     @named("slot_title")
     slotTitle: Option[String] = None,
+    @named("inverse_alias")
+    inverseAlias: Option[SourceName] = None,
 )
 
 object RelationshipCustom {

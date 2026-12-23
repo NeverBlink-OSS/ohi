@@ -61,13 +61,13 @@ class OssieCorpusSpec extends AnyWordSpec, Matchers {
           "keep the descriptions" in keep(c => (c.description, relationships(c)(_.description)))
           "give the same ontology" in {
             // Ignore IRIs (and their prefixes) the generator adds where the original has none
-            val withoutIri = original.ontology.filter(_.iri.isEmpty).map(_.concept).toSet
+            val withoutIri = original.ontology.filter(_.iri.isEmpty).map(_.concept.verbatim).toSet
             def readable(o: OssieOntology) = whole(
               o.copy(
                 prefixes = o.prefixes.filter((p, _) => original.prefixes.contains(p)),
                 ontology = o.ontology.map(c =>
                   c.copy(
-                    iri = c.iri.filterNot(_ => withoutIri(c.concept)),
+                    iri = c.iri.filterNot(_ => withoutIri(c.concept.verbatim)),
                   ),
                 ),
               ),
@@ -113,7 +113,7 @@ object OssieCorpusSpec {
       requires = o.requires.filterNot(ontologyWide),
       ontology = o.ontology.map { c =>
         c.copy(
-          requires = c.requires.filterNot(e => dropped(c.concept -> e)),
+          requires = c.requires.filterNot(e => dropped(c.concept.verbatim -> e)),
           relationships = c.relationships.map { r =>
             val owner = s"${c.concept}.${r.name}"
             r.copy(
@@ -133,10 +133,10 @@ object OssieCorpusSpec {
     o =>
       o.copy(ontology =
         o.ontology.map(c =>
-          if c.concept != concept then c
+          if c.concept.verbatim != concept then c
           else
             c.copy(relationships =
-              c.relationships.map(r => if r.name == relationship then change(r) else r),
+              c.relationships.map(r => if r.name.verbatim == relationship then change(r) else r),
             ),
         ),
       )
@@ -185,7 +185,7 @@ object OssieCorpusSpec {
 
   /** [[part]] of each relationship of [[c]], by name. */
   private def relationships(c: Concept)(part: Relationship => Any): Map[String, Any] =
-    c.relationships.map(r => r.name -> part(r)).toMap
+    c.relationships.map(r => r.name.verbatim -> part(r)).toMap
 
   /** The ontology with its concepts and their relationships by name, so that the order they are in
     * doesn't matter. Without `derived_by`, which LinkML can't express.

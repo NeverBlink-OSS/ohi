@@ -260,7 +260,7 @@ object Metadata {
   /** A metaslot, its property in the metamodel, and how to get and set its values. */
   final case class Field(
       name: String,
-      property: String,
+      property: FullIri,
       kind: Kind,
       get: Metadata => Seq[String | LocalizedText | UriOrCurie],
       set: (Metadata, Seq[String | LocalizedText | UriOrCurie]) => Metadata,
@@ -284,7 +284,7 @@ object Metadata {
 
   private def textField(
       name: String,
-      property: String,
+      property: FullIri,
       get: Metadata => Option[LocalizedText],
       set: (Metadata, Option[LocalizedText]) => Metadata,
   ) = Field(
@@ -297,14 +297,14 @@ object Metadata {
 
   private def textsField(
       name: String,
-      property: String,
+      property: FullIri,
       get: Metadata => Seq[LocalizedText],
       set: (Metadata, Seq[LocalizedText]) => Metadata,
   ) = Field(name, property, Kind.Text, get, (m, v) => set(m, v.map(textOf)))
 
   private def refsField(
       name: String,
-      property: String,
+      property: FullIri,
       get: Metadata => Seq[UriOrCurie],
       set: (Metadata, Seq[UriOrCurie]) => Metadata,
   ) = Field(
@@ -317,7 +317,7 @@ object Metadata {
 
   private def refField(
       name: String,
-      property: String,
+      property: FullIri,
       get: Metadata => Option[UriOrCurie],
       set: (Metadata, Option[UriOrCurie]) => Metadata,
   ) = Field(
@@ -330,7 +330,7 @@ object Metadata {
 
   private def dateField(
       name: String,
-      property: String,
+      property: FullIri,
       get: Metadata => Option[LinkmlDateTime],
       set: (Metadata, Option[LinkmlDateTime]) => Metadata,
   ) = Field(
@@ -343,7 +343,7 @@ object Metadata {
 
   private def stringField(
       name: String,
-      property: String,
+      property: FullIri,
       get: Metadata => Option[String],
       set: (Metadata, Option[String]) => Metadata,
   ) = Field(
@@ -364,31 +364,46 @@ object Metadata {
     * `skos:definition` here, and `rdfs:comment` in the `rdfs` metadata profile.
     */
   val fields: Seq[Field] = Seq(
-    textField("title", dcterms + "title", _.title, (m, v) => m.copy(title = v)),
-    textField("description", skos + "definition", _.description, (m, v) => m.copy(description = v)),
-    textsField("aliases", skos + "altLabel", _.aliases, (m, v) => m.copy(aliases = v)),
-    textsField("comments", skos + "note", _.comments, (m, v) => m.copy(comments = v)),
-    textsField("notes", skos + "editorialNote", _.notes, (m, v) => m.copy(notes = v)),
+    textField("title", FullIri(dcterms + "title"), _.title, (m, v) => m.copy(title = v)),
+    textField(
+      "description",
+      FullIri(skos + "definition"),
+      _.description,
+      (m, v) => m.copy(description = v),
+    ),
+    textsField("aliases", FullIri(skos + "altLabel"), _.aliases, (m, v) => m.copy(aliases = v)),
+    textsField("comments", FullIri(skos + "note"), _.comments, (m, v) => m.copy(comments = v)),
+    textsField("notes", FullIri(skos + "editorialNote"), _.notes, (m, v) => m.copy(notes = v)),
     Field(
       "examples",
-      skos + "example",
+      FullIri(skos + "example"),
       Kind.Plain,
       _.examples.flatMap(_.value),
       (m, v) => m.copy(examples = v.map(e => Example(value = Some(stringOf(e))))),
     ),
-    refsField("see_also", rdfs + "seeAlso", _.seeAlso, (m, v) => m.copy(seeAlso = v)),
-    refField("source", dcterms + "source", _.source, (m, v) => m.copy(source = v)),
+    refsField("see_also", FullIri(rdfs + "seeAlso"), _.seeAlso, (m, v) => m.copy(seeAlso = v)),
+    refField("source", FullIri(dcterms + "source"), _.source, (m, v) => m.copy(source = v)),
     refsField(
       "contributors",
-      dcterms + "contributor",
+      FullIri(dcterms + "contributor"),
       _.contributors,
       (m, v) => m.copy(contributors = v),
     ),
-    refField("created_by", pav + "createdBy", _.createdBy, (m, v) => m.copy(createdBy = v)),
-    dateField("created_on", pav + "createdOn", _.createdOn, (m, v) => m.copy(createdOn = v)),
+    refField(
+      "created_by",
+      FullIri(pav + "createdBy"),
+      _.createdBy,
+      (m, v) => m.copy(createdBy = v),
+    ),
+    dateField(
+      "created_on",
+      FullIri(pav + "createdOn"),
+      _.createdOn,
+      (m, v) => m.copy(createdOn = v),
+    ),
     dateField(
       "last_updated_on",
-      pav + "lastUpdatedOn",
+      FullIri(pav + "lastUpdatedOn"),
       _.lastUpdatedOn,
       (m, v) => m.copy(lastUpdatedOn = v),
     ),
@@ -406,40 +421,55 @@ object Metadata {
     ),
     stringField(
       "in_language",
-      schemaOrg + "inLanguage",
+      FullIri(schemaOrg + "inLanguage"),
       _.inLanguage,
       (m, v) => m.copy(inLanguage = v),
     ),
-    textsField("keywords", schemaOrg + "keywords", _.keywords, (m, v) => m.copy(keywords = v)),
-    refsField("categories", dcterms + "subject", _.categories, (m, v) => m.copy(categories = v)),
-    refsField("mappings", skos + "mappingRelation", _.mappings, (m, v) => m.copy(mappings = v)),
+    textsField(
+      "keywords",
+      FullIri(schemaOrg + "keywords"),
+      _.keywords,
+      (m, v) => m.copy(keywords = v),
+    ),
+    refsField(
+      "categories",
+      FullIri(dcterms + "subject"),
+      _.categories,
+      (m, v) => m.copy(categories = v),
+    ),
+    refsField(
+      "mappings",
+      FullIri(skos + "mappingRelation"),
+      _.mappings,
+      (m, v) => m.copy(mappings = v),
+    ),
     refsField(
       "exact_mappings",
-      skos + "exactMatch",
+      FullIri(skos + "exactMatch"),
       _.exactMappings,
       (m, v) => m.copy(exactMappings = v),
     ),
     refsField(
       "close_mappings",
-      skos + "closeMatch",
+      FullIri(skos + "closeMatch"),
       _.closeMappings,
       (m, v) => m.copy(closeMappings = v),
     ),
     refsField(
       "related_mappings",
-      skos + "relatedMatch",
+      FullIri(skos + "relatedMatch"),
       _.relatedMappings,
       (m, v) => m.copy(relatedMappings = v),
     ),
     refsField(
       "narrow_mappings",
-      skos + "narrowMatch",
+      FullIri(skos + "narrowMatch"),
       _.narrowMappings,
       (m, v) => m.copy(narrowMappings = v),
     ),
     refsField(
       "broad_mappings",
-      skos + "broadMatch",
+      FullIri(skos + "broadMatch"),
       _.broadMappings,
       (m, v) => m.copy(broadMappings = v),
     ),
@@ -450,8 +480,8 @@ object Metadata {
       _.deprecated.toSeq,
       (m, v) => m.copy(deprecated = if (v.isEmpty) None else Some(PlainText(stringOf(v.head)))),
     ),
-    stringField("license", dcterms + "license", _.license, (m, v) => m.copy(license = v)),
-    stringField("version", pav + "version", _.version, (m, v) => m.copy(version = v)),
+    stringField("license", FullIri(dcterms + "license"), _.license, (m, v) => m.copy(license = v)),
+    stringField("version", FullIri(pav + "version"), _.version, (m, v) => m.copy(version = v)),
   )
 
   val byName: Map[String, Field] = fields.iterator.map(f => f.name -> f).toMap
@@ -461,7 +491,7 @@ object Metadata {
     */
   def annotations(
       metadata: Metadata,
-      description: String = skos + "definition",
+      description: FullIri = FullIri(skos + "definition"),
       language: Option[String] = None,
   ): Seq[Annotation] = {
     val annotations = Vector.newBuilder[Annotation]

@@ -134,6 +134,7 @@ export type ImportWarning =
   | OntologyWideExpression
   | OptionalLabel
   | PathNotProperty
+  | RenamedGraphElement
   | RenamedPermissibleValue
   | RenamedTerm
   | SeveralDomains
@@ -159,6 +160,7 @@ export type ImportWarning =
   | UnreadableExpression
   | UnreadableImportedSchema
   | UnrelatedInheritedRange
+  | UnresolvedConfigTerm
   | UnsupportedSuperproperty
   | ValueTypeIdentifier
   | ValueTypeRelationship;
@@ -483,6 +485,20 @@ export interface PathNotProperty {
   shape: string;
   /** warning type: The type of the warning: name of the concrete warning class (e.g. `UnmappedImport`). */
   warning_type: "PathNotProperty";
+}
+
+/** Another element already has the name that this element would get. */
+export interface RenamedGraphElement {
+  /** detail: Which element the warning is about. */
+  detail?: string;
+  /** graph element: Label, relationship type or ID of the element. */
+  graph_element: string;
+  /** kind: Short description of the kind of warning. Warnings are grouped by it. */
+  kind?: string;
+  /** name: The new name. */
+  name: string;
+  /** warning type: The type of the warning: name of the concrete warning class (e.g. `UnmappedImport`). */
+  warning_type: "RenamedGraphElement";
 }
 
 /** An individual is given another permissible value text than the one it would have, because that text is taken by another value of the same enum, once the texts are normalized. */
@@ -845,6 +861,20 @@ export interface UnrelatedInheritedRange {
   subclass: string;
   /** warning type: The type of the warning: name of the concrete warning class (e.g. `UnmappedImport`). */
   warning_type: "UnrelatedInheritedRange";
+}
+
+/** A term in the config that is neither a full IRI nor a CURIE with a known prefix. The importer ignores it. */
+export interface UnresolvedConfigTerm {
+  /** detail: Which element the warning is about. */
+  detail?: string;
+  /** kind: Short description of the kind of warning. Warnings are grouped by it. */
+  kind?: string;
+  /** option: The config option that has the term, such as `renames`. */
+  option: string;
+  /** term: The term as it is in the config. */
+  term: string;
+  /** warning type: The type of the warning: name of the concrete warning class (e.g. `UnmappedImport`). */
+  warning_type: "UnresolvedConfigTerm";
 }
 
 /** A property is a subproperty of an annotation property or a built-in property. */

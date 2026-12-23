@@ -206,8 +206,11 @@ object OssieIntegrationSpec {
       parseYaml(document).getOrElse(throw AssertionError(s"not readable YAML:\n$document")),
     )
 
-  private def conceptsOf(document: String): Seq[String] = decode(document).ontology.map(_.concept)
+  private def conceptsOf(document: String): Seq[String] =
+    decode(document).ontology.map(_.concept.verbatim)
 
   private def relationshipsOf(document: String): Map[String, Set[String]] =
-    decode(document).ontology.map(c => c.concept -> c.relationships.map(_.name).toSet).toMap
+    decode(document).ontology.map(c =>
+      c.concept.verbatim -> c.relationships.map(_.name.verbatim).toSet,
+    ).toMap
 }

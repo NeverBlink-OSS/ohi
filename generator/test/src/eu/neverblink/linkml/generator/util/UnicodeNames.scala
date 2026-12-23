@@ -17,18 +17,18 @@ object UnicodeNames {
     range(0x590, 0x6ff), // Hebrew and Arabic
     range(0x900, 0x97f), // Devanagari
     range(0xe01, 0xe3a), // Thai
-    range(0x1200, 0x1248), // Ethiopic, whose codes have only digits
+    range(0x1200, 0x1248), // Ethiopic: codes such as u1234
     range(0x2010, 0x2027), // Punctuation
     range(0x3040, 0x30ff), // Kana
     range(0x4e00, 0x9fff), // Han
     range(0xac00, 0xd7a3), // Hangul
     range(0xff01, 0xff5e), // Fullwidth ASCII
-    range(0x12000, 0x12399), // Cuneiform, whose codes start like Ethiopic ones
+    range(0x12000, 0x12399), // Cuneiform: code points such as 12345
     range(0x1f300, 0x1f5ff), // Emoji
     range(0x20000, 0x2a6df), // Han, outside the BMP
   )
 
-  /** Different names made of the same few characters, so that many of them are almost the same. */
+  /** Distinct names made of 2 to 5 characters, so many are similar. */
   val names: Gen[List[String]] = for
     alphabet <- Gen.choose(2, 5).flatMap(Gen.listOfN(_, character))
     size <- Gen.choose(1, 12)
@@ -37,8 +37,8 @@ object UnicodeNames {
 
   val name: Gen[String] = names.map(_.head)
 
-  /** The name without what a naming style can change: separators and the case of ASCII letters.
-    * Names that differ in more than that must not clash. A name of only separators is kept.
+  /** The name in lower case, without separators. Names must not clash if this differs. Doesn't
+    * change a name that has only separators.
     */
   def letters(name: String): String = {
     val kept = name.filter(c =>

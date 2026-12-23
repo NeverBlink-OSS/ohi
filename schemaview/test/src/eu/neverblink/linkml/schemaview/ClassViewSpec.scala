@@ -115,7 +115,8 @@ class ClassViewSpec extends AnyWordSpec, Matchers {
         |""".stripMargin,
     )
 
-    def members(name: String): Seq[String] = sv.classes(name).typeDesignatorMembers.map(_.name)
+    def members(name: String): Seq[String] =
+      sv.classes(ClassName(name)).typeDesignatorMembers.map(_.name)
 
     "list the concrete descendants of an abstract class, skipping abstract ones" in {
       members("Abstract") shouldBe Seq("Leaf", "Middle")
@@ -260,7 +261,8 @@ class ClassViewSpec extends AnyWordSpec, Matchers {
         |    minimum_cardinality: 2
         |""".stripMargin,
     )
-    def narrowed(cls: String, slot: String): SlotView = sv.classes(cls).narrowedAttributes(slot)
+    def narrowed(cls: String, slot: String): SlotView =
+      sv.classes(ClassName(cls)).narrowedAttributes(SlotName(slot))
 
     "be the derived attributes of a class whose slots narrow its parents' slots" in {
       val base = sv.classes("Base")

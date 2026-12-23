@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.pydantic
 
+import eu.neverblink.linkml.generator.util.{DataName, TargetName}
 import eu.neverblink.linkml.generator.options.PydanticGeneratorOptions
 import eu.neverblink.linkml.generator.CharDocumentGenerator
 import eu.neverblink.linkml.generator.util.{
@@ -54,7 +55,7 @@ final class PydanticGenerator(using sv: SchemaView)
   private lazy val slotShapes = new SlotShapes((a, b) => slotName(a) == slotName(b))
 
   /** Field names of a class by JSON key. */
-  private def fieldNames(cls: ClassView, ctx: Context): Map[String, String] =
+  private def fieldNames(cls: ClassView, ctx: Context): Map[DataName, TargetName] =
     ctx.fieldNames.getOrElseUpdate(
       cls.name, {
         val names = cls.sortedAttributeViews.map { a =>
@@ -301,8 +302,8 @@ final class PydanticGenerator(using sv: SchemaView)
   /** The Python base classes: `is_a`, then the mixins, leaving out any that another one already
     * inherits.
     */
-  private def bases(cls: ClassView, generated: Set[String]): Seq[ClassView] = {
-    val direct = (cls.cls.isA.toSeq ++ cls.cls.mixins).map(r => sv.classes(r.value))
+  private def bases(cls: ClassView, generated: Set[ClassName]): Seq[ClassView] = {
+    val direct = (cls.cls.isA.toSeq ++ cls.cls.mixins).map(r => sv.classes(ClassName.of(r)))
       .filter(c => generated(c.name)).distinctBy(_.name)
     direct.filterNot(b =>
       direct.exists(o => o.name != b.name && o.ancestorsWithSelf.exists(_.name == b.name)),
@@ -312,9 +313,9 @@ final class PydanticGenerator(using sv: SchemaView)
   /** Python's C3 method resolution order of a class, or an error if Python can't make one. */
   private def mro(
       cls: ClassView,
-      generated: Set[String],
-      memo: mutable.HashMap[String, List[String]],
-  ): List[String] =
+      generated: Set[ClassName],
+      memo: mutable.HashMap[ClassName, List[ClassName]],
+  ): List[ClassName] =
     memo.getOrElseUpdate(
       cls.name, {
         val parents = bases(cls, generated)
@@ -647,8 +648,8 @@ final class PydanticGenerator(using sv: SchemaView)
     }
     // Parents first, since Python needs a base class before its subclasses
     val generated = classes.map(_.name).toSet
-    val memo = mutable.HashMap.empty[String, List[String]]
-    val written = mutable.HashSet.empty[String]
+    val memo = mutable.HashMap.empty[ClassName, List[ClassName]]
+    val written = mutable.HashSet.empty[ClassName]
     def write(cls: ClassView): Unit =
       if written.add(cls.name) then {
         val parents = bases(cls, generated)
@@ -793,7 +794,7 @@ object PydanticGenerator {
   private final case class Context(options: PydanticGeneratorOptions, moduleNames: Set[String]) {
     val imports: Imports = Imports()
     val helpers: mutable.Set[Helper] = mutable.Set.empty
-    val fieldNames: mutable.HashMap[String, Map[String, String]] = mutable.HashMap.empty
+    val fieldNames: mutable.HashMap[ClassName, Map[DataName, TargetName]] = mutable.HashMap.empty
 
     def uses(helper: Helper): Unit = helpers.add(helper)
   }

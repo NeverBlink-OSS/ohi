@@ -58,7 +58,9 @@ object PyBindingsGen {
        |class Generators:
        |    \"\"\"Mixin holding one method per generator. Mixed into :class:`ohi_linkml.Schema`.\"\"\"
        |
-       |${(generators.map(renderGenerator) ++ generators.flatMap(_.withWarnings).map(renderWithWarnings))
+       |${(generators.map(renderGenerator) ++ generators.flatMap(_.withWarnings).map(
+        renderWithWarnings,
+      ))
         .mkString("\n")}
        |${textImporters.map(renderImporter).mkString("\n\n")}
        |

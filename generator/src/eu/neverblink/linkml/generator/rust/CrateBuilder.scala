@@ -1,5 +1,7 @@
 package eu.neverblink.linkml.generator.rust
 
+import eu.neverblink.linkml.generator.jsonschema.JsonRenamer
+import eu.neverblink.linkml.generator.util.{DataName, TargetName}
 import eu.neverblink.linkml.generator.options.{RustDateType, RustGeneratorOptions, RustPython}
 import eu.neverblink.linkml.generator.util.{metadataLanguage, DocLines}
 import eu.neverblink.linkml.metamodel.CommonMetadata
@@ -21,7 +23,7 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
     val types = sv.types.values.toSeq.sortBy(t => sv.elementOrder(t._type))
       .map(t => t -> TypeAlias(RustRenamer.typeName(t), aliasTarget(t)))
     val slotAliases = slots.map { s =>
-      val target = rustType(s.derivedRange.value)
+      val target = rustType(ElementName.of(s.derivedRange))
       s -> TypeAlias(
         RustRenamer.slotName(s),
         if s.slot.multivalued then s"Vec<$target>" else target,
@@ -69,7 +71,7 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
     */
   private lazy val slots: Seq[SlotView] = {
     def sorted(slots: Iterable[SlotView]) = slots.toSeq.sortBy(s => sv.elementOrder(s.slot))
-    val attributes = sv.sortedClasses.flatMap(c => c.cls.attributes.keys.map(_ -> c))
+    val attributes = sv.sortedClasses.flatMap(c => c.cls.attributes.keys.map(SlotName(_) -> c))
       .distinctBy(_._1)
       .filterNot((name, _) => sv.slotDefinitions.contains(name))
       .map((name, c) => c.definedSlot(name).get)
@@ -109,14 +111,18 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
   private def aliasTarget(t: TypeView): String = baseType(t).getOrElse(parentTarget(t))
 
   private def parentTarget(t: TypeView): String =
-    t._type.typeof.flatMap(p => sv.types.get(p.value)).fold("String")(typeTarget)
+    t._type.typeof.flatMap(p => sv.types.get(TypeName.of(p))).fold("String")(typeTarget)
 
   /** The Rust type of a value of [[range]], which names a type, an enum or a class. */
-  private def rustType(range: String): String =
-    sv.types.get(range).map(typeTarget)
-      .orElse(sv.enums.get(range).map(RustRenamer.enumName))
-      .orElse(sv.classes.get(range).map(RustRenamer.className))
+  private def rustType(range: ElementName): String =
+    sv.types.get(TypeName.narrow(range)).map(typeTarget)
+      .orElse(sv.enums.get(EnumName.narrow(range)).map(RustRenamer.enumName))
+      .orElse(classRange(range).map(RustRenamer.className))
       .getOrElse("String")
+
+  /** The class that [[range]] names, or None if it names a type or an enum. */
+  private def classRange(range: ElementName): Option[ClassView] =
+    sv.classes.get(ClassName.narrow(range))
 
   // Enums
 
@@ -127,9 +133,7 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
     if !RustGenerator.definesEnum(e) then TypeAlias(RustRenamer.enumName(e), "String")
     else {
       val values = unique(e._enum.permissibleValues.values.toSeq.map { pv =>
-        // scalafix:off PermissibleValueName, the value itself
-        RustRenamer.permissibleValueName(e, pv) -> pv.text
-        // scalafix:on PermissibleValueName
+        RustRenamer.permissibleValueName(e, pv) -> JsonRenamer.permissibleValueName(e, pv)
       })
       val descriptions = values.zip(e._enum.permissibleValues.values).flatMap { case ((v, _), pv) =>
         docText(pv).map(v -> _)
@@ -140,11 +144,11 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
   /** Appends `_` to a variant name until it differs from the names before it. For example, `m`
     * after `M` becomes `M_`.
     */
-  private def unique(variants: Seq[(String, String)]): Seq[(String, String)] = {
+  private def unique(variants: Seq[(TargetName, DataName)]): Seq[(TargetName, DataName)] = {
     val names = mutable.HashSet.empty[String]
     variants.map { (name, text) =>
       var unique = name
-      while !names.add(unique) do unique += "_"
+      while !names.add(unique) do unique = TargetName(unique + "_")
       unique -> text
     }
   }
@@ -152,7 +156,7 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
   /** The enums of the slots with `subproperty_of`, by slot name. `None` for a slot whose enum would
     * have no variants.
     */
-  private val subproperties = mutable.LinkedHashMap.empty[String, Option[RustEnum]]
+  private val subproperties = mutable.LinkedHashMap.empty[SlotName, Option[RustEnum]]
 
   /** The enum of a slot with `subproperty_of: X`: a variant for `X` and for each descendant of `X`
     * by `is_a` and mixins. In the data, a variant is the CURIE of its slot if the range of [[slot]]
@@ -165,14 +169,14 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
           def withDescendants(s: SlotView): Seq[SlotView] = s +: slots
             .filter(c => (c.slot.isA ++ c.slot.mixins).exists(_.value == s.name))
             .flatMap(withDescendants)
-          val uriRange = sv.types.get(slot.derivedRange.value)
+          val uriRange = sv.types.get(TypeName(slot.derivedRange.value))
             .exists(_.ancestorsWithSelf.exists(t => Set("uri", "curie", "uriorcurie")(t.name)))
           val values = slots.filter(_.name == root.value).flatMap(withDescendants).sortBy(_.name)
             .map { s =>
               val text =
                 if !uriRange then RustRenamer.underscore(s.name)
                 else Option(s.definingPrefixes.compactOrNull(s.uriStr)).getOrElse(s.uriStr)
-              RustRenamer.variantName(s.name) -> text
+              RustRenamer.variantName(s.name) -> DataName(text)
             }.distinctBy(_._1)
           Option.when(values.nonEmpty)(RustEnum(RustRenamer.subpropertyEnumName(slot), values))
         },
@@ -194,13 +198,13 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
   private lazy val anyClass: Option[ClassView] =
     anyClasses.sortBy(_.name != "Anything").headOption
 
-  private val slotsByClass = mutable.HashMap.empty[String, Seq[SlotView]]
+  private val slotsByClass = mutable.HashMap.empty[ClassName, Seq[SlotView]]
 
   /** The slots of a class, own and inherited. */
   private def classSlots(cls: ClassView): Seq[SlotView] =
     slotsByClass.getOrElseUpdate(cls.name, cls.sortedAttributeViews.map(_.slotView))
 
-  private val descendantsByClass = mutable.HashMap.empty[String, Seq[ClassView]]
+  private val descendantsByClass = mutable.HashMap.empty[ClassName, Seq[ClassView]]
 
   /** The descendants of a class, by `is_a` and mixins, depth first. */
   private def descendants(cls: ClassView): Seq[ClassView] =
@@ -219,14 +223,16 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
   /** The ranges of a slot: the ranges of its `exactly_one_of` and `any_of`, which replace its
     * `range` as in SHACL, or else its `range`. A `union_of` type is replaced by its members.
     */
-  private def ranges(slot: SlotView): Seq[String] = {
-    val members = (slot.slot.exactlyOneOf ++ slot.slot.anyOf).flatMap(_.range.map(_.value))
-    (if members.isEmpty then Seq(slot.derivedRange.value) else members).flatMap { r =>
-      sv.types.get(r).map(_.unionAlternatives).filter(_.nonEmpty).fold(Seq(r))(_.map(_.name))
+  private def ranges(slot: SlotView): Seq[ElementName] = {
+    val members = (slot.slot.exactlyOneOf ++ slot.slot.anyOf).flatMap(_.range.map(ElementName.of))
+    (if members.isEmpty then Seq(ElementName.of(slot.derivedRange)) else members).flatMap { r =>
+      sv.types.get(TypeName.narrow(r)).map(_.unionAlternatives).filter(_.nonEmpty).fold(Seq(r))(
+        _.map(_.name),
+      )
     }.distinct
   }
 
-  private val keyOrIdentifierByClass = mutable.HashMap.empty[String, Option[SlotView]]
+  private val keyOrIdentifierByClass = mutable.HashMap.empty[ClassName, Option[SlotView]]
 
   /** The identifier of a class, or else its key. */
   private def keyOrIdentifier(cls: ClassView): Option[SlotView] =
@@ -260,7 +266,7 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
     }
 
   /** The ranges of [[slot]] in [[cls]] and its descendants. */
-  private def unionRanges(slot: SlotView, cls: ClassView): Seq[String] =
+  private def unionRanges(slot: SlotView, cls: ClassView): Seq[ElementName] =
     (ranges(slot) ++ descendants(cls).flatMap { d =>
       d.derivedAttributes.get(slot.name).toSeq.flatMap(ranges)
     }).distinct
@@ -274,7 +280,7 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
     // Ranges with the same Rust type, such as `integer` and a type derived from it, share a
     // variant. The variant of a class with subclasses contains its `OrSubtype` enum, as the fields
     // with that class as their range do.
-    val variants = slotRanges.map(r => rustType(r) -> sv.classes.get(r).exists(_.children.nonEmpty))
+    val variants = slotRanges.map(r => rustType(r) -> classRange(r).exists(_.children.nonEmpty))
       .map((t, subtypes) => t -> (if subtypes then t + "OrSubtype" else t))
     val getterVariants =
       if !traitSlots(cls).exists(_.name == slot.name) then Nil
@@ -298,7 +304,7 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
       range,
       slot.slot.required,
       slot.slot.multivalued,
-      sv.classes.get(slot.derivedRange.value).exists(inlinedAsDict),
+      classRange(ElementName.of(slot.derivedRange)).exists(inlinedAsDict),
       merge,
       docText(slot.slot),
       defaultValue(slot, range),
@@ -312,17 +318,16 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
     if slot.slot.multivalued || range.isUnion then None
     else {
       val name = slot.derivedRange.value
-      val enumValue = sv.enums.get(name).flatMap { ev =>
+      val enumValue = sv.enums.get(EnumName(name)).flatMap { ev =>
         rustEnum(ev) match {
           case e: RustEnum if range.tpe == e.name =>
-            // scalafix:off PermissibleValueName, the value itself
-            slot.ifAbsent(ev).flatMap(pv => e.values.find(_._2 == pv.text))
-              // scalafix:on PermissibleValueName
+            slot.ifAbsent(ev)
+              .flatMap(pv => e.values.find(_._2 == JsonRenamer.permissibleValueName(ev, pv)))
               .map((variant, _) => s"${e.name}::$variant")
           case _ => None
         }
       }
-      enumValue.orElse(sv.types.get(name).flatMap(slot.ifAbsent(_)).collect {
+      enumValue.orElse(sv.types.get(TypeName(name)).flatMap(slot.ifAbsent(_)).collect {
         case s: String if range.tpe == "String" => RustWriter.rustString(s) + ".to_owned()"
         case i: Int if range.tpe == "i64" => i.toString
         case b: Boolean if range.tpe == "bool" => b.toString
@@ -342,7 +347,7 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
     * `inlined_as_list`.
     */
   private def slotMode(slot: SlotView): (Option[Container], SlotInline) =
-    sv.classes.get(slot.derivedRange.value) match {
+    classRange(ElementName.of(slot.derivedRange)) match {
       case None =>
         (Option.when(slot.slot.multivalued)(Container.List), SlotInline.Primitive)
       case Some(_) if slot.slot.multivalued && slot.slot.inlinedAsList =>
@@ -356,7 +361,7 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
         else (Some(Container.List), SlotInline.Inline)
     }
 
-  private val rangesWithSubproperty = mutable.HashMap.empty[(String, String), RustRange]
+  private val rangesWithSubproperty = mutable.HashMap.empty[(ClassName, SlotName), RustRange]
 
   /** The Rust type of the field of [[slot]] in the struct of [[cls]], or the enum of the slot if it
     * has `subproperty_of`.
@@ -374,7 +379,7 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
     val (container, inlining) = slotMode(slot)
     val reference = inlining == SlotInline.Reference
     val slotRanges = ranges(slot)
-    def classWithSubtypes(range: String) = sv.classes.get(range).exists(_.children.nonEmpty)
+    def classWithSubtypes(range: ElementName) = classRange(range).exists(_.children.nonEmpty)
     // Ranges with the same Rust type, such as `string` and `uri`, share it
     val single = slotRanges.map(rustType).distinct.sizeIs == 1
     // A reference is the identifier of the object, also when the slot has several class ranges
@@ -386,7 +391,7 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
         else rustType(slotRanges.head),
       optional = !slot.slot.required,
       container = container,
-      isClassRange = single && sv.classes.contains(slotRanges.head),
+      isClassRange = single && classRange(slotRanges.head).isDefined,
       isReference = reference,
       boxNeeded = boxNeeded(cls, slot),
       hasClassSubtypes = single && classWithSubtypes(slotRanges.head),
@@ -397,7 +402,7 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
           unionRanges(slot, cls).map { r =>
             RustRange(
               rustType(r),
-              isClassRange = sv.classes.contains(r),
+              isClassRange = classRange(r).isDefined,
               hasClassSubtypes = classWithSubtypes(r),
             )
           }.distinctBy(_.tpe),
@@ -407,9 +412,9 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
   /** The Rust type of a reference to an object of [[classes]]: the type of their identifier, or
     * `String` if they have identifiers of different types.
     */
-  private def referenceType(classes: Seq[String]): String =
-    classes.flatMap(sv.classes.get).flatMap(_.identifier).map(i => rustType(i.derivedRange.value))
-      .distinct match {
+  private def referenceType(classes: Seq[ElementName]): String =
+    classes.flatMap(classRange).flatMap(_.identifier)
+      .map(i => rustType(ElementName.of(i.derivedRange))).distinct match {
       case Seq(t) => t
       case _ => "String"
     }
@@ -418,7 +423,7 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
   private def unionType(cls: ClassView, slot: SlotView): String =
     RustRenamer.unionModuleName(cls) + "::" + SlotUnion.name(RustRenamer.slotName(slot))
 
-  private val boxes = mutable.HashMap.empty[(String, String), Boolean]
+  private val boxes = mutable.HashMap.empty[(ClassName, SlotName), Boolean]
 
   /** Whether the field of [[slot]] in the struct of [[cls]] needs a `Box`: when its value can
     * contain an object of [[cls]], through the ranges of the slots of the classes in between, or
@@ -434,26 +439,26 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
   /** Whether a value of [[slot]], a slot of [[cls]], can contain an object of [[cls]] through one
     * of its class ranges.
     */
-  private def reachesBack(slot: SlotView, cls: String): Boolean =
-    ranges(slot).exists(r => sv.classes.contains(r) && canReach(r, cls))
+  private def reachesBack(slot: SlotView, cls: ClassName): Boolean =
+    ranges(slot).exists(r => classRange(r).isDefined && canReach(r, cls))
 
   /** Whether a value of [[range]], the range of a slot of [[cls]], can contain an object of
     * [[cls]], through the ranges of the slots of the classes in between. As [[cls]] has [[range]]
     * among its [[slotRanges]], that's when both are in the same strongly connected component.
     */
-  private def canReach(range: String, cls: String): Boolean =
+  private def canReach(range: ElementName, cls: ClassName): Boolean =
     rangeComponents(range) == rangeComponents(cls)
 
   /** The strongly connected components of the graph from each class to its [[slotRanges]]. */
   private lazy val rangeComponents = components(sv.classes.keys, slotRanges)
 
-  private val rangesByClass = mutable.HashMap.empty[String, IndexedSeq[String]]
+  private val rangesByClass = mutable.HashMap.empty[ElementName, IndexedSeq[ElementName]]
 
   /** The ranges of the slots of a class, or none for a type or an enum. */
-  private def slotRanges(cls: String): IndexedSeq[String] =
+  private def slotRanges(cls: ElementName): IndexedSeq[ElementName] =
     rangesByClass.getOrElseUpdate(
       cls,
-      sv.classes.get(cls).fold(Vector.empty)(c => classSlots(c).flatMap(ranges).distinct.toVector),
+      classRange(cls).fold(Vector.empty)(c => classSlots(c).flatMap(ranges).distinct.toVector),
     )
 
   /** Whether a value of [[slot]], an inlined slot of [[cls]] that [[canReach]] doesn't box, can
@@ -471,23 +476,23 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
   private lazy val heldComponents = components(sv.classes.keys, heldDirectly)
 
   /** The classes that a value of [[slot]] can be: its class ranges and their descendants. */
-  private def held(slot: SlotView): Seq[String] =
-    ranges(slot).flatMap(sv.classes.get).flatMap(c => c +: descendants(c)).map(_.name)
+  private def held(slot: SlotView): Seq[ClassName] =
+    ranges(slot).flatMap(classRange).flatMap(c => c +: descendants(c)).map(_.name)
 
-  private val heldByClass = mutable.HashMap.empty[String, IndexedSeq[String]]
+  private val heldByClass = mutable.HashMap.empty[ElementName, IndexedSeq[ClassName]]
 
   /** The classes held by the fields of a class that [[containsItself]] follows. */
-  private def heldDirectly(cls: String): IndexedSeq[String] =
+  private def heldDirectly(cls: ElementName): IndexedSeq[ClassName] =
     heldByClass.getOrElseUpdate(
       cls,
-      sv.classes.get(cls).fold(Vector.empty) { c =>
+      classRange(cls).fold(Vector.empty) { c =>
         classSlots(c).filter { s =>
           slotMode(s) == (None, SlotInline.Inline) && !reachesBack(s, c.name)
         }.flatMap(held).distinct.toVector
       },
     )
 
-  private val keyValues = mutable.HashMap.empty[String, Option[KeyValue]]
+  private val keyValues = mutable.HashMap.empty[ClassName, Option[KeyValue]]
 
   /** The `InlinedPair` implementation of a class, which lets it be inlined as a dict. `None` unless
     * the class has exactly one key or identifier slot.
@@ -508,18 +513,20 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
             others.filter(_.slot.annotations.contains("simple_dict_value")),
             others.filter(_.slot.required),
           ).collectFirst { case Seq(v) => v }.filter { v =>
-            !v.slot.multivalued && sv.classes.get(v.derivedRange.value).forall(anyClasses.contains)
+            !v.slot.multivalued && classRange(ElementName.of(v.derivedRange)).forall(
+              anyClasses.contains,
+            )
           }
           KeyValue(
             RustRenamer.slotName(key),
             keyName,
-            rustType(key.derivedRange.value),
+            rustType(ElementName.of(key.derivedRange)),
             keyAlias.toSeq,
             simple.map { v =>
               SimpleValue(
                 RustRenamer.slotName(v),
                 keys(v)._1,
-                rustType(v.derivedRange.value),
+                rustType(ElementName.of(v.derivedRange)),
                 !v.slot.required,
               )
             },
@@ -541,7 +548,7 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
           variants.map(v => RustRenamer.className(v) -> v.typeDesignatorValues).toMap,
         ),
         keyOrIdentifier(cls).filter(_ => inlinedAsDict(cls))
-          .map(k => rustType(k.derivedRange.value)),
+          .map(k => rustType(ElementName.of(k.derivedRange))),
       )
     }
 
@@ -555,9 +562,9 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
   // Traits
 
   private def supers(cls: ClassView): Seq[ClassView] =
-    (cls.cls.isA.toSeq ++ cls.cls.mixins).map(p => sv.classes(p.value))
+    (cls.cls.isA.toSeq ++ cls.cls.mixins).map(p => sv.classes(ClassName.of(p)))
 
-  private val traitSlotsByClass = mutable.HashMap.empty[String, Seq[SlotView]]
+  private val traitSlotsByClass = mutable.HashMap.empty[ClassName, Seq[SlotView]]
 
   /** The slots that the trait of [[cls]] has getters for: the slots that its `is_a` parent and its
     * mixins don't have.
@@ -593,7 +600,7 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
     )
   }
 
-  private val traitRanges = mutable.HashMap.empty[(String, String), RustRange]
+  private val traitRanges = mutable.HashMap.empty[(ClassName, SlotName), RustRange]
 
   /** The return type of the trait getter of [[slot]]: [[promotedRange]], or a union of the field
     * types of [[slot]] in [[cls]] and its descendants, if [[promotedRange]] can't return all of
@@ -642,8 +649,8 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
       )
 
   /** The classes that have each class as a mixin, by the name of the mixin. */
-  private lazy val mixinUsers: Map[String, Seq[ClassView]] =
-    sv.sortedClasses.flatMap(c => c.cls.mixins.map(_.value).distinct.map(_ -> c))
+  private lazy val mixinUsers: Map[ClassName, Seq[ClassView]] =
+    sv.sortedClasses.flatMap(c => c.cls.mixins.map(ClassName.of).distinct.map(_ -> c))
       .groupMap(_._1)(_._2)
 
   /** The return type of the trait getter of [[slot]] as LinkML-Py computes it: the Rust types of
@@ -662,7 +669,7 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
       // `anyClasses`
       val types = definitions.flatMap { d =>
         ranges(d).flatMap { r =>
-          sv.classes.get(r) match {
+          classRange(r) match {
             case Some(c) if anyClasses.contains(c) => Some(r -> rustType(r))
             case Some(_) if d.slot.inlined => Some(r -> rustType(r))
             case Some(_) => None
@@ -686,7 +693,7 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
             optional,
             container,
             isClassRange = !primitives(t),
-            hasClassSubtypes = sv.classes.get(range).exists(_.children.nonEmpty),
+            hasClassSubtypes = classRange(range).exists(_.children.nonEmpty),
           )
         }
     }
@@ -758,19 +765,19 @@ private object CrateBuilder {
     * recursion, as the paths can be long.
     */
   private def components(
-      nodes: Iterable[String],
-      edges: String => IndexedSeq[String],
-  ): collection.Map[String, Int] = {
-    val index = mutable.HashMap.empty[String, Int]
+      nodes: Iterable[ElementName],
+      edges: ElementName => IndexedSeq[ElementName],
+  ): collection.Map[ElementName, Int] = {
+    val index = mutable.HashMap.empty[ElementName, Int]
     // The lowest index that can be reached from a node through the nodes not yet in a component
-    val low = mutable.HashMap.empty[String, Int]
-    val open = mutable.ArrayBuffer.empty[String]
-    val isOpen = mutable.HashSet.empty[String]
-    val component = mutable.HashMap.empty[String, Int]
+    val low = mutable.HashMap.empty[ElementName, Int]
+    val open = mutable.ArrayBuffer.empty[ElementName]
+    val isOpen = mutable.HashSet.empty[ElementName]
+    val component = mutable.HashMap.empty[ElementName, Int]
     var components = 0
     // The nodes being visited, each with the position of the next edge to follow
-    val path = mutable.Stack.empty[(String, Int)]
-    def visit(node: String): Unit = {
+    val path = mutable.Stack.empty[(ElementName, Int)]
+    def visit(node: ElementName): Unit = {
       index(node) = index.size
       low(node) = index(node)
       open += node
@@ -789,7 +796,7 @@ private object CrateBuilder {
           else if isOpen(target) then low(node) = low(node) min index(target)
         } else {
           if low(node) == index(node) then {
-            var member = ""
+            var member: ElementName = null
             while member != node do {
               member = open.remove(open.size - 1)
               isOpen -= member

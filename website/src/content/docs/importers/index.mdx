@@ -16,6 +16,6 @@ To generate another format straight from the imported schema, see [Chaining conv
 
 ## Names in other scripts
 
-Names of LinkML elements are ASCII. The importers write each other character of a name as `u` and its UTF-16 code, so `重量` becomes `u91cdu91cf` and `Größe` becomes `Gru00f6u00dfe`. The `alias` keeps the original name, and the Ossie and Neo4j generators write it back. Typographic spaces and punctuation, such as `–` or `’`, become `_`, like in ASCII names. A name of only symbols, such as `+`, is written as codes too.
+LinkML element names are ASCII. The importers replace each non-ASCII character with `u` and its UTF-16 code: `重量` becomes `u91cdu91cf`. They keep the original name in `alias`, and the Ossie and Neo4j generators use it. The same goes for permissible values.
 
-Permissible values that aren't ASCII are treated the same way.
+Typographic spaces and punctuation, such as `–`, become `_`. Names with only symbols, such as `+`, also become codes.

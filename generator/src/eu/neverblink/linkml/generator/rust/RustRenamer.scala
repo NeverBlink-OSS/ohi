@@ -1,6 +1,6 @@
 package eu.neverblink.linkml.generator.rust
 
-import eu.neverblink.linkml.generator.util.Renamer
+import eu.neverblink.linkml.generator.util.{Renamer, TargetName}
 import eu.neverblink.linkml.metamodel.{PermissibleValue, SlotDefinition}
 import eu.neverblink.linkml.schemaview.*
 
@@ -123,22 +123,24 @@ object RustRenamer extends Renamer {
     "yield",
   )
 
-  def className(el: ClassView): String = pascal(el.baseName)
+  def className(el: ClassView): TargetName = pascal(el.baseName)
 
-  def classAttributeName(el: ClassView, attr: SlotDefinition): String = field(attr.name)
+  def classAttributeName(el: ClassView, attr: SlotDefinition): TargetName = field(
+    SlotName(attr.name),
+  )
 
-  def slotName(el: SlotView): String = field(el.name)
+  def slotName(el: SlotView): TargetName = field(el.name)
 
-  def typeName(el: TypeView): String = snake(el.name)
+  def typeName(el: TypeView): TargetName = snake(el.name)
 
-  def enumName(el: EnumView): String = pascal(el.baseName)
+  def enumName(el: EnumView): TargetName = pascal(el.baseName)
 
-  def permissibleValueName(el: EnumView, pv: PermissibleValue): String = variantName(pv.text)
+  def permissibleValueName(el: EnumView, pv: PermissibleValue): TargetName = variantName(pv.text)
 
-  def functionName(el: FunctionView): String = snake(el.name)
+  def functionName(el: FunctionView): TargetName = snake(el.name)
 
   /** The name of an enum variant for a permissible value or a slot. */
-  def variantName(text: String): String = pascal(Case.base(text))
+  def variantName(text: String): TargetName = pascal(Case.base(text))
 
   /** The key of a slot in serialized data: its name, even if the field got a trailing `_`. */
   def serdeName(slot: SlotView): String = underscore(slot.name)
@@ -146,26 +148,29 @@ object RustRenamer extends Renamer {
   /** The name of the enum of the slots that a slot with `subproperty_of` can hold, such as
     * `PredicateEnum`.
     */
-  def subpropertyEnumName(slot: SlotView): String = pascal(slot.baseName) + "Enum"
+  def subpropertyEnumName(slot: SlotView): TargetName =
+    TargetName(pascal(slot.baseName) + "Enum")
 
   /** The name of the `OrSubtype` enum of a class, such as `NamedThingOrSubtype`. */
-  def subtypeEnumName(cls: ClassView): String = className(cls) + "OrSubtype"
+  def subtypeEnumName(cls: ClassView): TargetName = TargetName(className(cls) + "OrSubtype")
 
   /** The name of the module with the union enums of a class's slots, such as `named_thing_utl`. */
-  def unionModuleName(cls: ClassView): String = identifier(cls.baseName + "_utl")
+  def unionModuleName(cls: ClassView): TargetName = TargetName(identifier(cls.baseName + "_utl"))
 
   /** The name of the function that loads a YAML file into a class, such as `load_yaml_zoo`. */
-  def loaderName(cls: ClassView): String = "load_yaml_" + cls.baseName
+  def loaderName(cls: ClassView): TargetName = TargetName("load_yaml_" + cls.baseName)
 
   /** LinkML-Py's `underscore`: whitespace becomes `_`, `-` becomes `_` and `,` is dropped. */
   def underscore(text: String): String =
     text.strip.replaceAll("\\s+", "_").replace(",", "").replace('-', '_')
 
-  private def pascal(baseName: String): String = protect(identifier(Case.baseToPascal(baseName)))
+  private def pascal(baseName: BaseName): TargetName = protect(
+    identifier(Case.baseToPascal(baseName)),
+  )
 
-  private def snake(name: String): String = protect(identifier(underscore(name)))
+  private def snake(name: ElementName): TargetName = protect(identifier(underscore(name)))
 
-  private def field(name: String): String = {
+  private def field(name: SlotName): TargetName = {
     val field = identifier(underscore(name))
     protect(if pythonKeywords(field) then field + "_" else field)
   }
@@ -183,5 +188,6 @@ object RustRenamer extends Renamer {
   private[rust] def isIdentifierChar(c: Char): Boolean =
     (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_'
 
-  private def protect(name: String): String = if keywords(name) then name + "_" else name
+  private def protect(name: String): TargetName =
+    TargetName(if keywords(name) then name + "_" else name)
 }

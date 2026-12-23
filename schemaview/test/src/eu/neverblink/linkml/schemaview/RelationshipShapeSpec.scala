@@ -34,7 +34,7 @@ class RelationshipShapeSpec extends AnyWordSpec, Matchers {
   )
 
   private def shape(sv: SchemaView, name: String = "ActedIn"): RelationshipShape =
-    sv.classes(name).relationshipShape.get
+    sv.classes(ClassName(name)).relationshipShape.get
 
   private def names(avs: Iterable[AttributeView]): Seq[String] = avs.map(_.slotView.name).toSeq
 

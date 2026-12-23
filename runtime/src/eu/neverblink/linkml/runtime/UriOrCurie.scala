@@ -146,6 +146,8 @@ object UriOrCurie {
 
 @flatten final case class Uri(original: String) extends UriOrCurie {
   def isValid: Boolean = UriCurieValidator.isValidUri(original)
+
+  def iri: FullIri = FullIri(original)
 }
 
 object Uri {

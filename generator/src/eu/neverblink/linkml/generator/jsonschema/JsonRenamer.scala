@@ -1,6 +1,6 @@
 package eu.neverblink.linkml.generator.jsonschema
 
-import eu.neverblink.linkml.generator.util.Renamer
+import eu.neverblink.linkml.generator.util.{DataName, Renamer, TargetName}
 import eu.neverblink.linkml.metamodel.{PermissibleValue, SlotDefinition}
 import eu.neverblink.linkml.schemaview.*
 
@@ -8,26 +8,26 @@ import eu.neverblink.linkml.schemaview.*
 trait JsonRenamer extends Renamer {
 
   /** The class's key in the JSON Schema `$defs`. Not part of the data. */
-  override def className(el: ClassView): String = Case.baseToPascal(el.baseName)
+  override def className(el: ClassView): TargetName = TargetName(Case.baseToPascal(el.baseName))
 
-  override def classAttributeName(el: ClassView, attr: SlotDefinition): String =
-    slotName(el.derivedAttributes(attr.name))
+  override def classAttributeName(el: ClassView, attr: SlotDefinition): DataName =
+    slotName(el.derivedAttributes(SlotName(attr.name)))
 
   /** The slot's key in JSON objects. */
-  override def slotName(el: SlotView): String = el.aliasedName
+  override def slotName(el: SlotView): DataName = DataName(el.aliasedName)
 
   /** Types are inlined in the JSON Schema, so this name appears nowhere. */
-  override def typeName(el: TypeView): String = el.name
+  override def typeName(el: TypeView): TargetName = TargetName(el.name)
 
   /** The enum's key in the JSON Schema `$defs`. Not part of the data. */
-  override def enumName(el: EnumView): String = Case.baseToPascal(el.baseName)
+  override def enumName(el: EnumView): TargetName = TargetName(Case.baseToPascal(el.baseName))
 
   // JSON has no functions, so this is only the name a function is written with in the schema
-  override def functionName(el: FunctionView): String = el.baseName
+  override def functionName(el: FunctionView): TargetName = TargetName(el.baseName)
 
   /** The value as it appears in the data. */
-  override def permissibleValueName(el: EnumView, pv: PermissibleValue): String =
-    PermissibleValueView(pv, el).aliasedName
+  override def permissibleValueName(el: EnumView, pv: PermissibleValue): DataName =
+    DataName(PermissibleValueView(pv, el).aliasedName)
 }
 
 object JsonRenamer extends JsonRenamer
