@@ -34,8 +34,9 @@ library.model_dump()          # copy the whole object to plain Python, only when
 | `pybridge/python/linkml_bridge/` | The Python side that is the same for every schema: loading, `BridgeModel`, `LazySeq`, `LazyMap`, argument checks. `ModelMixin` (`model_dump` and friends) is shared by both backends. |
 | `pybridge/cext/pybridge_cext.h` | The C side of the extension backend that is the same for every schema: the `Model` base type, lazy `Seq` and `Map` types, argument conversion, errors. |
 | `pybridge/gen/` | A small JVM program that runs the Scala generator and the bridge generator on a schema. |
-| `pybridge/example/` | Two schemas (`library.yaml`, `ndarray.yaml`) and their functions, written by hand in Scala. |
+| `pybridge/example/` | Three schemas: `library.yaml` and `ndarray.yaml` with their functions, written by hand in Scala, and `types.yaml` with every type of `linkml:types`. |
 | `pybridge/tests/`, `pybridge/bench/` | pytest tests, run against both backends, and the benchmarks. |
+| `pybridge/catalog/` | The bridge on every model of the test model catalogue. `catalog/REPORT.md` lists what doesn't work. |
 
 ## Running it
 
@@ -50,6 +51,9 @@ PYBRIDGE_PYTHON=/path/to/venv/bin/python ./mill-native pybridge.native.cextTest
 
 # The numeric benchmark, against the package that the build lays out
 PYTHONPATH=out/pybridge/native/pythonPackage.dest python pybridge/bench/bench_ndarray.py
+
+# Every model of the test model catalogue, on both backends. See catalog/REPORT.md.
+PYBRIDGE_PYTHON=/path/to/venv/bin/python ./mill-native pybridge.catalog.native.catalogTest --tb=no
 
 # ctypes against the C extension, on the same calls
 python pybridge/bench/bench_backends.py \
@@ -88,7 +92,15 @@ Any other exception becomes a `BridgeError` with the message.
 `model_dump_json()`, `model_validate()`, `model_validate_json()` and `model_copy(update=...)`.
 `__eq__` and `__hash__` are those of the Scala case class. Abstract classes and `is_a` turn into a
 Python class hierarchy. When a value's range is abstract or has subclasses, Python asks Scala which
-concrete class it is (`library_class_of`) and wraps it in the matching class.
+concrete class it is (`library_class_of`) and wraps it in the matching class. In the other
+direction, `model_validate` reads the type designator, if the class has one, and builds the class
+it names.
+
+**Field types.** Strings, integers, floats, doubles, booleans, enums and inlined classes cross as
+themselves. URIs, CURIEs, references, dates, decimals, language strings, unions of types and
+`linkml:Any` cross as text, with a conversion on each side: `Uri(s)` and `.original` in Scala,
+`Decimal` or `json.loads` in Python, for example. A type derived with `typeof` is bridged as its
+base. `catalog/REPORT.md` has the table.
 
 **Bulk numeric path.** A `LazySeq` of numbers also has `to_numpy()`, `to_array()` and
 `to_list()`, each one call that copies with `memcpy` when Scala holds an unboxed
@@ -214,11 +226,13 @@ Its handle table for Scala objects held by Python is the same idea as ours.
 
 ## Not done / next steps
 
+`catalog/REPORT.md` has the details of what fails on the test model catalogue: `any_of` slots
+(which the Scala generator types as `String`), dicts in compact or simple form, and constraints,
+which aren't checked.
 
-- **Field types.** Fields of strings, integers, floats, doubles, booleans, enums and inlined
-  classes work both ways. Dates, URIs, decimals, references to other objects and `linkml:Any` can
-  only be read, as their Scala `toString`. A class with such a field that is required can't be
-  built from Python.
+- **Field types.** A type with no known base, and a union with a member that isn't a string, number
+  or boolean, can still only be read, as their Scala `toString`. Dates are passed as text without
+  checking their format.
 - **Packaging the C extension.** It is built for one Python version, with `cc`, on Linux only. A
   wheel would need the Limited API (abi3) or one build per version, and Windows and macOS linking.
   `pybridge_cext.h` uses a few calls outside the Limited API (`PyTuple_GET_ITEM`, static types).

@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import array
 import ctypes
+import datetime
+import decimal
 import enum
 import json
 import os
@@ -183,6 +185,8 @@ class Kind:
 
 class _Str(Kind):
     name = "str"
+    encode: Callable[[Any], str] | None = None
+    decode: Callable[[str], Any] | None = None
 
     def read(self, lib: Library, h: int, i: int) -> Any:
         return lib.string(lib.dll.pybridge_seq_str, h, i)
@@ -260,6 +264,92 @@ STR: Kind = _Str()
 INT: Kind = _Int()
 FLOAT: Kind = _Float()
 BOOL: Kind = _Bool()
+
+
+# Values that cross as text, such as dates, decimals and unions of types
+
+
+def iso_text(value: Any) -> str:
+    """A date, a time or a date and time: ISO 8601 text, or a ``datetime`` value."""
+    if isinstance(value, str):
+        return value
+    if isinstance(value, (datetime.date, datetime.time)):
+        return value.isoformat()
+    raise TypeError(f"expected a string, a date or a time, got {type(value).__name__}")
+
+
+def decimal_text(value: Any) -> str:
+    """A decimal: a ``Decimal``, an int, a float or the text of a number."""
+    if isinstance(value, bool):
+        raise TypeError("expected a number, got bool")
+    if isinstance(value, (int, decimal.Decimal)):
+        return str(value)
+    if isinstance(value, float):
+        return repr(value)
+    if isinstance(value, str):
+        try:
+            return str(decimal.Decimal(value))
+        except decimal.InvalidOperation:
+            raise ValueError(f"{value!r} is not a number") from None
+    raise TypeError(f"expected a number, got {type(value).__name__}")
+
+
+def int_id_text(value: Any) -> str:
+    """The identifier of an object whose identifier is an integer."""
+    if isinstance(value, int) and not isinstance(value, bool):
+        return str(value)
+    if isinstance(value, str):
+        try:
+            return str(int(value))
+        except ValueError:
+            raise ValueError(f"{value!r} is not an integer") from None
+    raise TypeError(f"expected an integer, got {type(value).__name__}")
+
+
+def json_text(value: Any) -> str:
+    return json.dumps(_dump(value), ensure_ascii=False, default=_json_default)
+
+
+def json_value(text: str) -> Any:
+    """The value of JSON text. Text that is not JSON, such as YAML that Scala made, stays text."""
+    try:
+        return json.loads(text)
+    except ValueError:
+        return text
+
+
+class TextKind(_Str):
+    """Values that cross as strings, with ``encode`` and ``decode`` on the Python side."""
+
+    def __init__(
+        self, name: str, encode: Callable[[Any], str], decode: Callable[[str], Any] | None
+    ) -> None:
+        self.name = name
+        self.encode = encode  # type: ignore[assignment]
+        self.decode = decode  # type: ignore[assignment]
+
+    def arg(self, value: Any) -> bytes:
+        return str_arg(self.encode(value))  # type: ignore[misc]
+
+    def out(self, text: str | None) -> Any:
+        if text is None or self.decode is None:
+            return text
+        return self.decode(text)
+
+    def read(self, lib: Library, h: int, i: int) -> Any:
+        return self.out(super().read(lib, h, i))
+
+    def build(self, lib: Library, values: Any) -> int:
+        return super().build(lib, [self.encode(v) for v in values])  # type: ignore[misc]
+
+
+TEXT_ISO = TextKind("iso", iso_text, None)
+TEXT_DECIMAL = TextKind("decimal", decimal_text, decimal.Decimal)
+TEXT_INT_ID = TextKind("int_id", int_id_text, int)
+TEXT_JSON = TextKind("json", json_text, json_value)
+
+#: By position, as ``PyText`` in the generator and the C extension number them.
+TEXT_KINDS: tuple[_Str, ...] = (STR, TEXT_ISO, TEXT_DECIMAL, TEXT_INT_ID, TEXT_JSON)
 
 
 class ObjKind(Kind):
@@ -540,6 +630,16 @@ def obj_arg(value: Any, cls: type[BridgeModel]) -> BridgeModel:
     raise TypeError(f"expected {cls.__name__} or a mapping, got {type(value).__name__}")
 
 
+def unsendable(value: Any, name: str) -> None:
+    """Check an argument that the bridge cannot send to Scala: only leaving it out, ``None`` or an
+    empty list or map is allowed, as ``model_dump()`` gives for a field without a value."""
+    if value is UNSET or value is None:
+        return
+    if isinstance(value, (Sequence, Mapping)) and not isinstance(value, str) and len(value) == 0:
+        return
+    raise TypeError(f"the bridge cannot send `{name}` to Scala yet")
+
+
 def state(value: Any) -> int:
     if value is UNSET:
         return STATE_UNSET
@@ -590,6 +690,13 @@ def _dump(value: Any) -> Any:
     return value
 
 
+def _json_default(value: Any) -> Any:
+    """Decimals in JSON, which has only one kind of number."""
+    if isinstance(value, decimal.Decimal):
+        return int(value) if value == value.to_integral_value() else float(value)
+    raise TypeError(f"{type(value).__name__} is not JSON serializable")
+
+
 Model = TypeVar("Model", bound="ModelMixin")
 
 
@@ -604,6 +711,10 @@ class ModelMixin:
 
     model_fields: ClassVar[dict[str, FieldInfo]] = {}
 
+    #: The type designator: the field, the class that each of its values names, and whether the
+    #: field is required. ``model_validate`` builds the class that the value names.
+    _designator: ClassVar[tuple[str, dict[str, type], bool] | None] = None
+
     def __setattr__(self, name: str, value: Any) -> None:
         raise TypeError(f"{type(self).__name__} is frozen, use model_copy(update=...)")
 
@@ -613,6 +724,23 @@ class ModelMixin:
             return data
         if not isinstance(data, Mapping):
             raise TypeError(f"expected a mapping for {cls.__name__}")
+        designator = cls._designator
+        if designator is not None:
+            field, members, required = designator
+            value = data.get(field)
+            if value is None:
+                if required:
+                    raise ValueError(f"{cls.__name__}: the type designator `{field}` is missing")
+            else:
+                key = value.value if isinstance(value, enum.Enum) else value
+                target = members.get(key) if isinstance(key, str) else None
+                if target is None:
+                    raise ValueError(
+                        f"{cls.__name__}: {value!r} is not the type designator of {cls.__name__} "
+                        f"or a subclass, which are {', '.join(map(repr, members))}"
+                    )
+                if target is not cls:
+                    return target(**data)  # type: ignore[return-value]
         return cls(**data)
 
     @classmethod
@@ -630,7 +758,9 @@ class ModelMixin:
         return out
 
     def model_dump_json(self, exclude_none: bool = False, indent: int | None = None) -> str:
-        return json.dumps(self.model_dump(exclude_none=exclude_none), indent=indent)
+        return json.dumps(
+            self.model_dump(exclude_none=exclude_none), indent=indent, default=_json_default
+        )
 
     def model_copy(self: Model, update: Mapping[str, Any] | None = None) -> Model:
         """A new Scala object with some fields changed. The other fields are passed as handles,

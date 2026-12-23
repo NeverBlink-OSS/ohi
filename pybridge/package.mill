@@ -12,7 +12,8 @@ import millbuild.*
   *
   *   - `gen` runs [[eu.neverblink.linkml.generator.pybridge.PyBridgeGenerator]] on a schema.
   *   - `native` links the generated classes, the bridge and the hand-written functions of the
-  *     example schema into `liblibrary_bridge.so`. Hidden unless `./mill-native`.
+  *     example schemas into `libpybridge_examples.so`. Hidden unless `./mill-native`.
+  *   - `catalog` does the same for every model of the test model catalogue, without functions.
   */
 object `package` extends Module, NativeOptional {
 
@@ -25,6 +26,7 @@ object `package` extends Module, NativeOptional {
   private val examples = Seq(
     ("library.yaml", "library", "example.library", "example.library.LibraryImpl"),
     ("ndarray.yaml", "ndarray", "example.ndarray", "example.ndarray.NdArrayImpl"),
+    ("types.yaml", "types", "example.types", "-"),
   )
 
   def exampleSchemas = Task.Sources(examples.map((file, _, _, _) => moduleDir / "example" / file)*)
@@ -50,6 +52,8 @@ object `package` extends Module, NativeOptional {
   /** The one library that holds every example. Loading two copies would start two runtimes. */
   private val libraryName = "libpybridge_examples.so"
 
+  private def pybridgeDir: os.Path = moduleDir
+
   /** The Python runtime of the bridge. */
   def pythonRuntime = Task.Source("python/linkml_bridge")
 
@@ -59,21 +63,31 @@ object `package` extends Module, NativeOptional {
   /** The Python of `PYBRIDGE_PYTHON`, which needs pytest and numpy for the tests, or else `python3`. */
   private def python = Task.Input(Task.env.getOrElse("PYBRIDGE_PYTHON", "python3"))
 
-  object native extends ScalaNativeModule, ScalafmtModule {
+  /** A shared library with the bridge of some schemas, and the Python packages of both backends
+    * around it.
+    */
+  trait BridgeLibrary extends ScalaNativeModule, ScalafmtModule {
     def scalaVersion = Version.scala
     def scalaNativeVersion = Version.scalaNative
     def moduleDeps = Seq(build.runtime.native)
     def scalacOptions = Seq("-Wunused:imports")
 
-    override def sources = Task.Sources(
-      moduleDir / os.up / "runtime" / "src",
-      moduleDir / os.up / "example" / "scala",
-    )
+    /** The file name of the library, which the generated Python and C ask for. */
+    def libraryName: String
 
-    override def resources = Task.Sources(moduleDir / os.up / "runtime" / "resources")
+    /** The C symbols that the library exports, besides those of the runtime. */
+    def exportedSymbols: Seq[String]
+
+    /** The generator output: `scala/`, `python/` and `cext/`. */
+    def generated: T[PathRef]
+
+    /** The directory of the pytest tests. */
+    def testsDir: os.Path
+
+    override def resources = Task.Sources(pybridgeDir / "runtime" / "resources")
 
     override def generatedSources = Task {
-      Seq(PathRef(exampleGenerated().path / "scala"))
+      Seq(PathRef(generated().path / "scala"))
     }
 
     override def nativeBuildTarget = BuildTarget.LibraryDynamic
@@ -85,7 +99,7 @@ object `package` extends Module, NativeOptional {
       val script = Task.dest / "exports.map"
       os.write.over(
         script,
-        examples.map((_, name, _, _) => s"${name}_*;").mkString(
+        exportedSymbols.mkString(
           "{\n  global:\n    pybridge_*;\n    ScalaNativeInit;\n    ",
           "\n    ",
           "\n  local:\n    *;\n};\n",
@@ -96,26 +110,26 @@ object `package` extends Module, NativeOptional {
         Seq(s"-Wl,--version-script=$script", s"-Wl,-soname,$libraryName")
     }
 
-    /** The Python package of the example: the runtime, the generated module and the library. */
+    /** The Python package on the ctypes backend: the runtime, the generated modules and the
+      * library.
+      */
     def pythonPackage = Task {
       val out = Task.dest
       os.copy(pythonRuntime().path, out / "linkml_bridge")
-      for (_, name, _, _) <- examples do
-        os.copy.into(exampleGenerated().path / "python" / s"${name}_bridge.py", out)
+      for file <- os.list(generated().path / "python") do os.copy.into(file, out)
       os.copy(nativeLink().path, out / libraryName)
       PathRef(out)
     }
 
-    /** The example as Python package on the C extension backend: the runtime, the generated
-      * modules, their extensions compiled against the Python of [[python]], and the library.
+    /** The Python package on the C extension backend: the runtime, the generated modules, their
+      * extensions compiled against the Python of [[python]], and the library.
       */
     def cextPackage = Task {
       val out = Task.dest
-      val py = python()
       val config = os
         .call(
           Seq(
-            py,
+            python(),
             "-c",
             "import sysconfig; print(sysconfig.get_paths()['include']); print(sysconfig.get_config_var('EXT_SUFFIX'))",
           ),
@@ -125,9 +139,9 @@ object `package` extends Module, NativeOptional {
       val (include, suffix) = (config(0), config(1))
       os.copy(pythonRuntime().path, out / "linkml_bridge")
       os.copy(nativeLink().path, out / libraryName)
-      for (_, name, _, _) <- examples do {
-        val generated = exampleGenerated().path / "cext"
-        os.copy.into(generated / s"${name}_bridge.py", out)
+      val sources = generated().path / "cext"
+      for file <- os.list(sources) if file.ext == "py" do os.copy.into(file, out)
+      for file <- os.list(sources) if file.ext == "c" do
         os.call(
           Seq(
             Task.env.getOrElse("CC", "cc"),
@@ -139,36 +153,97 @@ object `package` extends Module, NativeOptional {
             "-Wno-unused-function",
             s"-I$include",
             s"-I${cextRuntime().path}",
-            (generated / s"_${name}_cext.c").toString,
+            file.toString,
             "-o",
-            (out / s"_${name}_cext$suffix").toString,
+            (out / s"${file.baseName}$suffix").toString,
             s"-L$out",
             s"-l:$libraryName",
             "-Wl,-rpath,$ORIGIN",
           ),
           stderr = os.Inherit,
         )
-      }
       PathRef(out)
     }
 
-    private def pytest(pkg: os.Path, py: String, args: Seq[String]): Unit =
+    /** Run pytest in [[testsDir]] on the package [[pkg]], and return whether every test passed. */
+    protected def pytest(pkg: os.Path, py: String, args: Seq[String], env: Map[String, String]): Boolean =
       os.call(
         Seq(py, "-m", "pytest", "-q", "-p", "no:cacheprovider") ++ args,
-        cwd = moduleDir / os.up / "tests",
-        env = Map("PYTHONPATH" -> pkg.toString),
+        cwd = testsDir,
+        env = env + ("PYTHONPATH" -> pkg.toString),
         stdout = os.Inherit,
         stderr = os.Inherit,
-      )
+        check = false,
+      ).exitCode == 0
+
+    protected def passOrFail(passed: Boolean*): Unit =
+      if passed.contains(false) then throw new Exception("pytest failed")
+  }
+
+  /** The examples in `example/`, with their hand-written functions, linked into
+    * `libpybridge_examples.so`. Hidden unless `./mill-native`.
+    */
+  object native extends BridgeLibrary {
+    def libraryName = "libpybridge_examples.so"
+    def exportedSymbols = examples.map((_, name, _, _) => s"${name}_*;")
+    def generated = exampleGenerated
+    def testsDir = pybridgeDir / "tests"
+
+    override def sources = Task.Sources(
+      pybridgeDir / "runtime" / "src",
+      pybridgeDir / "example" / "scala",
+    )
 
     /** Run the tests in `pybridge/tests` against [[pythonPackage]], the ctypes backend. */
     def pythonTest(args: String*) = Task.Command(exclusive = true) {
-      pytest(pythonPackage().path, python(), args)
+      passOrFail(pytest(pythonPackage().path, python(), args, Map.empty))
     }
 
     /** Run the same tests against [[cextPackage]], the C extension backend. */
     def cextTest(args: String*) = Task.Command(exclusive = true) {
-      pytest(cextPackage().path, python(), args)
+      passOrFail(pytest(cextPackage().path, python(), args, Map.empty))
+    }
+  }
+
+  /** The bridge of every model of the test model catalogue, tested by `catalog/tests`. */
+  object catalog extends Module, NativeOptional {
+
+    /** Runs the generators on every catalogue model. */
+    object gen extends ScalaModule, ScalafmtModule {
+      def scalaVersion = Version.scala
+      def moduleDeps = Seq(build.generator.jvm, build.tests.jvm)
+    }
+
+    /** Catalogue models whose generated Scala is left out of the library, as it doesn't compile.
+      * `catalog/REPORT.md` says why.
+      */
+    private val excluded = Seq[String]()
+
+    /** The generated Scala, Python and C of every catalogue model, and a manifest for the tests. */
+    def generated = Task {
+      gen.runner().run(
+        Seq(Task.dest.toString, "libpybridge_catalog.so", excluded.mkString(",")),
+      )
+      PathRef(Task.dest)
+    }
+
+    /** Every catalogue model linked into `libpybridge_catalog.so`. Hidden unless `./mill-native`. */
+    object native extends BridgeLibrary {
+      def libraryName = "libpybridge_catalog.so"
+      def exportedSymbols = Seq("cat_*;")
+      def generated = catalog.generated
+      def testsDir = catalog.moduleDir / "tests"
+
+      override def sources = Task.Sources(pybridgeDir / "runtime" / "src")
+
+      /** Run `catalog/tests` against both backends. */
+      def catalogTest(args: String*) = Task.Command(exclusive = true) {
+        val manifest = Map("CATALOG_MANIFEST" -> (catalog.generated().path / "manifest.json").toString)
+        val ctypes =
+          pytest(pythonPackage().path, python(), args, manifest + ("CATALOG_BACKEND" -> "ctypes"))
+        val cext = pytest(cextPackage().path, python(), args, manifest + ("CATALOG_BACKEND" -> "cext"))
+        passOrFail(ctypes, cext)
+      }
     }
   }
 }

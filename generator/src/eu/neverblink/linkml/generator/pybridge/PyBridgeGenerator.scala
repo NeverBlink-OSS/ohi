@@ -17,11 +17,15 @@ import eu.neverblink.linkml.schemaview.*
   * @param library
   *   the file name of the shared library, next to the Python module, by default
   *   `lib<schema>_bridge.so`. Several schemas can share one library.
+  * @param prefix
+  *   the prefix of the C symbols and the name of the Python module (`<prefix>_bridge`), by default
+  *   the schema name. Schemas that share a library need different prefixes.
   */
 final case class PyBridgeOptions(
     `package`: String,
     implementation: Option[String] = None,
     library: Option[String] = None,
+    prefix: Option[String] = None,
 )
 
 /** Generates bindings that let Python use the Scala classes of a schema, compiled with Scala Native
@@ -36,9 +40,11 @@ final case class PyBridgeOptions(
   * Values stay in Scala. Python holds handles, reads the fields of an object one at a time, and
   * sees lists and maps as lazy views. A value that came from Scala goes back to it as its handle.
   *
-  * Fields of strings, integers, floats, doubles, booleans, enums and inlined classes are bridged
-  * both ways. Any other field, such as a date or a reference, can only be read, as the Scala
-  * `toString` of its value. A class with such a field that is required cannot be built from Python.
+  * Fields of strings, integers, floats, doubles, booleans, enums and inlined classes cross as
+  * themselves. URIs, CURIEs, references, dates, decimals, language strings, unions of types and
+  * `linkml:Any` cross as text, with a conversion on each side (see [[Elem.Text]]). Any other field
+  * can only be read, as the Scala `toString` of its value. A class with such a field that is
+  * required cannot be built from Python.
   */
 final class PyBridgeGenerator(using sv: SchemaView) {
   import PyBridgeGenerator.*
@@ -74,7 +80,7 @@ final class PyBridgeGenerator(using sv: SchemaView) {
   // The model of what is bridged, shared by both sides
 
   private final class Model(val options: PyBridgeOptions, val scalaOptions: ScalaGeneratorOptions) {
-    val prefix: String = cName(sv.root.name)
+    val prefix: String = options.prefix.getOrElse(cName(sv.root.name))
     val bridgeObject: String = Case.baseToPascal(Case.base(sv.root.name)) + "Bridge"
 
     val classes: Vector[ClassView] =
@@ -137,6 +143,22 @@ final class PyBridgeGenerator(using sv: SchemaView) {
 
     def scalaEnum(ev: EnumView): String = scalaGen.enumName(ev)
 
+    /** The type designator of [[cv]], as `model_validate` uses it to pick the class: the Python
+      * field, each designator value with the class it names, and whether the field is required.
+      * None if the class has no designator, or one whose values do not name classes.
+      */
+    def designator(cv: ClassView): Option[(String, Seq[(String, ClassView)], Boolean)] =
+      cv.typeDesignatorView.flatMap { d =>
+        val members = cv.typeDesignatorMembers.filter(c => classes.exists(_.name == c.name))
+        Option.when(members.nonEmpty && members.forall(_.typeDesignatorValues.nonEmpty))(
+          (
+            PydanticRenamer.attribute(d.slotView.aliasedName, _ => false),
+            members.flatMap(c => c.typeDesignatorValues.map(_ -> c)),
+            d.slotView.slot.required,
+          ),
+        )
+      }
+
     def scalaMember(ev: EnumView, pv: PermissibleValue): String =
       s"${scalaGen.enumName(ev)}.${scalaGen.permissibleValueName(ev, pv)}"
 
@@ -146,8 +168,8 @@ final class PyBridgeGenerator(using sv: SchemaView) {
 
     /** What a function returns. */
     def returns(fv: FunctionView): Elem = fv.returns.foldFast(Elem.Unit) {
-      case cv: ClassView => if cv.isAny then Elem.Other else Elem.Obj(cv)
-      case tv: TypeView => typeElem(tv)
+      case cv: ClassView => if cv.isAny then anyElem else Elem.Obj(cv)
+      case tv: TypeView => typeElem(tv, scalaGen.typeToRuntime(tv))
       case ev: EnumView => if ScalaGenerator.definesEnum(ev) then Elem.Enum(ev) else Elem.Str
       case _ => Elem.Other
     }
@@ -164,10 +186,17 @@ final class PyBridgeGenerator(using sv: SchemaView) {
       val elemType = sf.valueType.scalaType
       val elem = av match {
         case c: ClassInlineAttributeView if !c.classView.isAny => Elem.Obj(c.classView)
-        case t: TypeAttributeView => typeElem(t.typeView)
+        case _: ClassInlineAttributeView | _: AnyView => anyElem
+        case r: ClassReferenceAttributeView =>
+          val idIsInt = r.identifierView.typeView.runtimeType == IntegerType
+          Elem.Text(
+            v => s"$rt.$elemType($v)",
+            v => s"$v.value",
+            if idIsInt then PyText.IntId else PyText.Plain,
+          )
+        case t: TypeAttributeView => typeElem(t.typeView, elemType)
         case e: EnumAttributeView =>
           if ScalaGenerator.definesEnum(e.enumView) then Elem.Enum(e.enumView) else Elem.Str
-        case _ => Elem.Other
       }
       val linkml = av.slotView.name
       Field(
@@ -184,17 +213,69 @@ final class PyBridgeGenerator(using sv: SchemaView) {
     }
   }
 
-  private def typeElem(tv: TypeView): Elem =
-    if !tv.isPrimitive || tv.isUnion then Elem.Other
+  /** The package of the runtime classes, in full, as a schema may have a class of the same name. */
+  private val rt = "_root_.eu.neverblink.linkml.runtime"
+
+  /** `linkml:Any`, whose Scala value holds YAML text, which JSON is a subset of. */
+  private val anyElem: Elem = Elem.Text(v => s"$rt.LinkmlAny($v)", v => s"$v.value", PyText.Json)
+
+  /** What a value of a type is. A type derived with `typeof` is a Scala alias of its base, so it is
+    * bridged as the base.
+    *
+    * @param scalaType
+    *   the Scala type of a value, which a union needs to cast to
+    */
+  private def typeElem(tv: TypeView, scalaType: String): Elem =
+    if tv.isUnion then
+      unionFlags(tv).fold(Elem.Other)(flags =>
+        Elem.Text(
+          v => s"pb.union($v, \"$flags\").asInstanceOf[$scalaType]",
+          v => s"pb.json($v)",
+          PyText.Json,
+        ),
+      )
     else
       tv.runtimeType match {
-        case StringType => Elem.Str
+        case StringType | NcNameType => Elem.Str
         case IntegerType => Elem.I32
         case FloatType => Elem.F32
         case DoubleType => Elem.F64
         case BooleanType => Elem.Bool
-        case _ => Elem.Other
+        case DecimalType =>
+          Elem.Text(v => s"_root_.scala.math.BigDecimal($v)", v => s"$v.toString", PyText.Decimal)
+        case UriType => Elem.Text(v => s"$rt.Uri($v)", v => s"$v.original", PyText.Plain)
+        case CurieType => Elem.Text(v => s"$rt.Curie($v)", v => s"$v.original", PyText.Plain)
+        case UriOrCurieType =>
+          Elem.Text(v => s"pb.uriOrCurie($v)", v => s"$v.original", PyText.Plain)
+        case DateType => Elem.Text(v => s"$rt.LinkmlDate($v)", v => s"$v.value", PyText.Iso)
+        case DateTimeType => Elem.Text(v => s"$rt.LinkmlDateTime($v)", v => s"$v.value", PyText.Iso)
+        case TimeType => Elem.Text(v => s"$rt.LinkmlTime($v)", v => s"$v.value", PyText.Iso)
+        case LocalizedTextType =>
+          Elem.Text(v => s"pb.localizedText($v)", v => s"pb.localizedJson($v)", PyText.Json)
+        case AnyType => anyElem
+        case UnknownType => Elem.Other
       }
+
+  /** The kinds of JSON values that a union of types takes, as `Bridge.union` reads them: `s` for
+    * strings, `i` integers, `f` floats, `d` doubles, `n` decimals and `b` booleans. None if a
+    * member is of another type, such as a date.
+    */
+  private def unionFlags(tv: TypeView): Option[String] = {
+    val flags = tv.unionAlternatives.map(m =>
+      if m.isUnion then None
+      else
+        m.runtimeType match {
+          case StringType | NcNameType => Some("s")
+          case IntegerType => Some("i")
+          case FloatType => Some("f")
+          case DoubleType => Some("d")
+          case DecimalType => Some("n")
+          case BooleanType => Some("b")
+          case _ => None
+        },
+    )
+    Option.when(flags.forall(_.isDefined))(flags.flatten.distinct.mkString)
+  }
 
   // The Scala side
 
@@ -215,9 +296,9 @@ final class PyBridgeGenerator(using sv: SchemaView) {
          |
          |package ${m.options.`package`}
          |
-         |import eu.neverblink.linkml.pybridge.Bridge
+         |import _root_.eu.neverblink.linkml.pybridge.Bridge as pb
          |
-         |import scala.scalanative.unsafe.*
+         |import _root_.scala.scalanative.unsafe as sn
          |
          |/** The C ABI of the `${sv.root.name}` schema, for its Python bridge. */
          |object ${m.bridgeObject} {
@@ -238,13 +319,13 @@ final class PyBridgeGenerator(using sv: SchemaView) {
          |$cases
          |  }
          |
-         |  @exported("${p}_seq_get_$c")
-         |  def seqGet$c(h: CLongLong, i: CLongLong): CInt =
-         |    ${c}Ordinal(Bridge.seq(h)(i.toInt).asInstanceOf[$name])
+         |  @sn.exported("${p}_seq_get_$c")
+         |  def seqGet$c(h: sn.CLongLong, i: sn.CLongLong): sn.CInt =
+         |    ${c}Ordinal(pb.seq(h)(i.toInt).asInstanceOf[$name])
          |
-         |  @exported("${p}_seq_from_$c")
-         |  def seqFrom$c(ordinals: Ptr[CLongLong], n: CLongLong): CLongLong =
-         |    Bridge.handle(Vector.tabulate(n.toInt)(i => ${c}Values(ordinals(i).toInt)))""".stripMargin
+         |  @sn.exported("${p}_seq_from_$c")
+         |  def seqFrom$c(ordinals: sn.Ptr[sn.CLongLong], n: sn.CLongLong): sn.CLongLong =
+         |    pb.handle(Vector.tabulate(n.toInt)(i => ${c}Values(ordinals(i).toInt)))""".stripMargin
     }
 
     private def classOf: String = {
@@ -252,8 +333,8 @@ final class PyBridgeGenerator(using sv: SchemaView) {
         .map((cv, i) => s"    case _: ${m.caseClass(cv)} => $i")
         .mkString("\n")
       s"""  /** Which concrete class the value of a handle is, as its position in the Python module. */
-         |  @exported("${p}_class_of")
-         |  def classOf(h: CLongLong): CInt = Bridge.value(h) match {
+         |  @sn.exported("${p}_class_of")
+         |  def classOf(h: sn.CLongLong): sn.CInt = pb.value(h) match {
          |$cases
          |    case _ => -1
          |  }""".stripMargin
@@ -264,10 +345,10 @@ final class PyBridgeGenerator(using sv: SchemaView) {
       val c = s"${p}_${cName(cv.name)}"
       val fields = m.fields(cv)
       val getters = fields.map { f =>
-        val read = s"Bridge.get[$impl](h).${f.scala}"
+        val read = s"pb.get[$impl](h).${f.scala}"
         val (extra, result, body) = getter(f, read)
-        s"""  @exported("${c}_get_${f.c}")
-           |  def ${c}_get_${f.c}(h: CLongLong$extra): $result =
+        s"""  @sn.exported("${c}_get_${f.c}")
+           |  def ${c}_get_${f.c}(h: sn.CLongLong$extra): $result =
            |    $body""".stripMargin
       }
       val constructor =
@@ -279,63 +360,79 @@ final class PyBridgeGenerator(using sv: SchemaView) {
             .map(f => s"        ${f.scala} = ${argValue(f)},")
           val call =
             if args.isEmpty then s"$impl()" else s"$impl(\n${args.mkString("\n")}\n      )"
-          Seq(s"""  @exported("${c}_new")
+          Seq(s"""  @sn.exported("${c}_new")
                  |  def ${c}_new(
                  |${(params ++ errorParams).map("      " + _ + ",").mkString("\n")}
-                 |  ): CLongLong =
+                 |  ): sn.CLongLong =
                  |    try {
                  |      val value = $call
-                 |      Bridge.ok(code, error)
-                 |      Bridge.handle(value)
+                 |      pb.ok(code, error)
+                 |      pb.handle(value)
                  |    } catch {
                  |      case t: Throwable =>
-                 |        Bridge.fail(code, error, -1, t)
+                 |        pb.fail(code, error, -1, t)
                  |        0L
                  |    }""".stripMargin)
         }
       (getters ++ constructor).mkString("\n\n")
     }
 
-    private val errorParams = Seq("code: Ptr[CInt]", "error: Ptr[CLongLong]")
+    private val errorParams = Seq("code: sn.Ptr[sn.CInt]", "error: sn.Ptr[sn.CLongLong]")
 
     /** The extra parameters, the C result type and the body of the getter of [[f]]. */
     private def getter(f: Field, read: String): (String, String, String) = {
-      val len = ", len: Ptr[CSize]"
-      val present = ", present: Ptr[CInt]"
+      val len = ", len: sn.Ptr[sn.CSize]"
+      val present = ", present: sn.Ptr[sn.CInt]"
       f.wrap match {
-        case Wrap.List => ("", "CLongLong", s"Bridge.seqHandle($read)")
-        case Wrap.Dict => ("", "CLongLong", s"Bridge.mapHandle($read)")
+        case Wrap.List =>
+          f.elem match {
+            case Elem.Text(_, encode, _) =>
+              ("", "sn.CLongLong", s"pb.seqHandle($read.map(v => ${encode("v")}))")
+            case _ => ("", "sn.CLongLong", s"pb.seqHandle($read)")
+          }
+        case Wrap.Dict =>
+          f.elem match {
+            case Elem.Text(_, encode, _) =>
+              ("", "sn.CLongLong", s"pb.mapHandle($read.map((k, v) => k -> ${encode("v")}))")
+            case _ => ("", "sn.CLongLong", s"pb.mapHandle($read)")
+          }
         case Wrap.Plain =>
           f.elem match {
-            case Elem.Str => (len, "Ptr[Byte]", s"Bridge.returnString($read, len)")
-            case Elem.Other => (len, "Ptr[Byte]", s"Bridge.returnString($read.toString, len)")
-            case Elem.I32 => ("", "CLongLong", s"$read.toLong")
-            case Elem.F32 | Elem.F64 => ("", "CDouble", s"$read.toDouble")
-            case Elem.Bool => ("", "CInt", s"if $read then 1 else 0")
-            case Elem.Enum(ev) => ("", "CInt", s"${cName(ev.name)}Ordinal($read)")
-            case Elem.Obj(_) => ("", "CLongLong", s"Bridge.handle($read)")
+            case Elem.Str => (len, "sn.Ptr[Byte]", s"pb.returnString($read, len)")
+            case Elem.Text(_, encode, _) =>
+              (len, "sn.Ptr[Byte]", s"pb.returnString(${encode(read)}, len)")
+            case Elem.Other => (len, "sn.Ptr[Byte]", s"pb.returnString($read.toString, len)")
+            case Elem.I32 => ("", "sn.CLongLong", s"$read.toLong")
+            case Elem.F32 => ("", "sn.CDouble", s"pb.floatToDouble($read)")
+            case Elem.F64 => ("", "sn.CDouble", s"$read.toDouble")
+            case Elem.Bool => ("", "sn.CInt", s"if $read then 1 else 0")
+            case Elem.Enum(ev) => ("", "sn.CInt", s"${cName(ev.name)}Ordinal($read)")
+            case Elem.Obj(_) => ("", "sn.CLongLong", s"pb.handle($read)")
             case Elem.Unit => ("", "Unit", "()")
           }
         case Wrap.Opt =>
           f.elem match {
-            case Elem.Str => (len, "Ptr[Byte]", s"Bridge.returnString($read.orNull, len)")
+            case Elem.Str => (len, "sn.Ptr[Byte]", s"pb.returnString($read.orNull, len)")
+            case Elem.Text(_, encode, _) =>
+              (len, "sn.Ptr[Byte]", s"pb.returnString($read.map(v => ${encode("v")}).orNull, len)")
             case Elem.Other =>
-              (len, "Ptr[Byte]", s"Bridge.returnString($read.map(_.toString).orNull, len)")
+              (len, "sn.Ptr[Byte]", s"pb.returnString($read.map(_.toString).orNull, len)")
             case Elem.I32 =>
               (
                 present,
-                "CLongLong",
+                "sn.CLongLong",
                 s"$read match {\n      case Some(v) => !present = 1; v.toLong\n      case None => !present = 0; 0L\n    }",
               )
             case Elem.F32 | Elem.F64 =>
+              val toDouble = if f.elem == Elem.F32 then "pb.floatToDouble(v)" else "v.toDouble"
               (
                 present,
-                "CDouble",
-                s"$read match {\n      case Some(v) => !present = 1; v.toDouble\n      case None => !present = 0; 0.0\n    }",
+                "sn.CDouble",
+                s"$read match {\n      case Some(v) => !present = 1; $toDouble\n      case None => !present = 0; 0.0\n    }",
               )
-            case Elem.Bool => ("", "CInt", s"$read.fold(-1)(v => if v then 1 else 0)")
-            case Elem.Enum(ev) => ("", "CInt", s"$read.fold(-1)(${cName(ev.name)}Ordinal)")
-            case Elem.Obj(_) => ("", "CLongLong", s"$read.fold(0L)(Bridge.handle)")
+            case Elem.Bool => ("", "sn.CInt", s"$read.fold(-1)(v => if v then 1 else 0)")
+            case Elem.Enum(ev) => ("", "sn.CInt", s"$read.fold(-1)(${cName(ev.name)}Ordinal)")
+            case Elem.Obj(_) => ("", "sn.CLongLong", s"$read.fold(0L)(pb.handle)")
             case Elem.Unit => ("", "Unit", "()")
           }
       }
@@ -345,39 +442,42 @@ final class PyBridgeGenerator(using sv: SchemaView) {
     private def paramDecls(f: Field): Seq[String] = {
       val n = f.arg
       val value = f.wrap match {
-        case Wrap.List | Wrap.Dict => Seq(s"$n: CLongLong")
+        case Wrap.List | Wrap.Dict => Seq(s"$n: sn.CLongLong")
         case _ =>
           f.elem match {
-            case Elem.Str => Seq(s"${n}Ptr: Ptr[Byte]", s"${n}Len: CSize")
-            case Elem.I32 | Elem.Obj(_) => Seq(s"$n: CLongLong")
-            case Elem.F32 | Elem.F64 => Seq(s"$n: CDouble")
-            case Elem.Bool | Elem.Enum(_) => Seq(s"$n: CInt")
+            case Elem.Str | Elem.Text(_, _, _) =>
+              Seq(s"${n}Ptr: sn.Ptr[Byte]", s"${n}Len: sn.CSize")
+            case Elem.I32 | Elem.Obj(_) => Seq(s"$n: sn.CLongLong")
+            case Elem.F32 | Elem.F64 => Seq(s"$n: sn.CDouble")
+            case Elem.Bool | Elem.Enum(_) => Seq(s"$n: sn.CInt")
             case Elem.Other | Elem.Unit => Nil
           }
       }
       if f.elem == Elem.Other then Nil
-      else value ++ Option.when(f.hasState)(s"${n}State: CInt")
+      else value ++ Option.when(f.hasState)(s"${n}State: sn.CInt")
     }
 
     /** The Scala value of one element from its C parameters. */
     private def single(f: Field): String = f.elem match {
-      case Elem.Str => s"Bridge.utf8(${f.arg}Ptr, ${f.arg}Len)"
-      case Elem.I32 => s"Bridge.toInt(${f.arg})"
+      case Elem.Str => s"pb.utf8(${f.arg}Ptr, ${f.arg}Len)"
+      case Elem.Text(decode, _, _) => decode(s"pb.utf8(${f.arg}Ptr, ${f.arg}Len)")
+      case Elem.I32 => s"pb.toInt(${f.arg})"
       case Elem.F32 => s"${f.arg}.toFloat"
       case Elem.F64 => s"${f.arg}"
       case Elem.Bool => s"${f.arg} != 0"
       case Elem.Enum(ev) => s"${cName(ev.name)}Values(${f.arg})"
-      case Elem.Obj(_) => s"Bridge.get[${f.elemType}](${f.arg})"
+      case Elem.Obj(_) => s"pb.get[${f.elemType}](${f.arg})"
       case Elem.Other | Elem.Unit => "???"
     }
 
     /** How a value of a list or a map, of static type `Any`, becomes the element type. */
     private def element(f: Field, v: String): String = f.elem match {
       case Elem.Str => s"$v.asInstanceOf[String]"
-      case Elem.I32 => s"Bridge.asInt($v)"
-      case Elem.F32 => s"Bridge.asDouble($v).toFloat"
-      case Elem.F64 => s"Bridge.asDouble($v)"
-      case Elem.Bool => s"Bridge.asBoolean($v)"
+      case Elem.Text(decode, _, _) => decode(s"$v.asInstanceOf[String]")
+      case Elem.I32 => s"pb.asInt($v)"
+      case Elem.F32 => s"pb.asDouble($v).toFloat"
+      case Elem.F64 => s"pb.asDouble($v)"
+      case Elem.Bool => s"pb.asBoolean($v)"
       case Elem.Enum(_) | Elem.Obj(_) => s"$v.asInstanceOf[${f.elemType}]"
       case Elem.Other | Elem.Unit => "???"
     }
@@ -385,14 +485,15 @@ final class PyBridgeGenerator(using sv: SchemaView) {
     private def collection(f: Field): String = f.wrap match {
       case Wrap.List =>
         f.elem match {
-          case Elem.Str => s"Bridge.strings(${f.arg})"
-          case Elem.I32 => s"Bridge.ints(${f.arg})"
-          case Elem.F32 => s"Bridge.floats(${f.arg})"
-          case Elem.F64 => s"Bridge.doubles(${f.arg})"
-          case Elem.Bool => s"Bridge.booleans(${f.arg})"
-          case _ => s"Bridge.objects[${f.elemType}](${f.arg})"
+          case Elem.Str => s"pb.strings(${f.arg})"
+          case Elem.Text(decode, _, _) => s"pb.strings(${f.arg}).map(s => ${decode("s")})"
+          case Elem.I32 => s"pb.ints(${f.arg})"
+          case Elem.F32 => s"pb.floats(${f.arg})"
+          case Elem.F64 => s"pb.doubles(${f.arg})"
+          case Elem.Bool => s"pb.booleans(${f.arg})"
+          case _ => s"pb.objects[${f.elemType}](${f.arg})"
         }
-      case _ => s"Bridge.map(${f.arg}).map((k, v) => k -> ${element(f, "v")})"
+      case _ => s"pb.map(${f.arg}).map((k, v) => k -> ${element(f, "v")})"
     }
 
     private def argValue(f: Field): String = {
@@ -414,15 +515,28 @@ final class PyBridgeGenerator(using sv: SchemaView) {
       val returns = m.returns(fv)
       val c = s"${p}_fn_${cName(fv.name)}"
       val (lenParam, result, convert, zero) = returns match {
-        case Elem.Obj(_) => (Nil, "CLongLong", "Bridge.handle(result)", "0L")
+        case Elem.Obj(_) => (Nil, "sn.CLongLong", "pb.handle(result)", "0L")
         case Elem.Str =>
-          (Seq("len: Ptr[CSize]"), "Ptr[Byte]", "Bridge.returnString(result, len)", "null")
+          (Seq("len: sn.Ptr[sn.CSize]"), "sn.Ptr[Byte]", "pb.returnString(result, len)", "null")
+        case Elem.Text(_, encode, _) =>
+          (
+            Seq("len: sn.Ptr[sn.CSize]"),
+            "sn.Ptr[Byte]",
+            s"pb.returnString(${encode("result")}, len)",
+            "null",
+          )
         case Elem.Other =>
-          (Seq("len: Ptr[CSize]"), "Ptr[Byte]", "Bridge.returnString(result.toString, len)", "null")
-        case Elem.I32 => (Nil, "CLongLong", "result.toLong", "0L")
-        case Elem.F32 | Elem.F64 => (Nil, "CDouble", "result.toDouble", "0.0")
-        case Elem.Bool => (Nil, "CInt", "if result then 1 else 0", "0")
-        case Elem.Enum(ev) => (Nil, "CInt", s"${cName(ev.name)}Ordinal(result)", "0")
+          (
+            Seq("len: sn.Ptr[sn.CSize]"),
+            "sn.Ptr[Byte]",
+            "pb.returnString(result.toString, len)",
+            "null",
+          )
+        case Elem.I32 => (Nil, "sn.CLongLong", "result.toLong", "0L")
+        case Elem.F32 => (Nil, "sn.CDouble", "pb.floatToDouble(result)", "0.0")
+        case Elem.F64 => (Nil, "sn.CDouble", "result.toDouble", "0.0")
+        case Elem.Bool => (Nil, "sn.CInt", "if result then 1 else 0", "0")
+        case Elem.Enum(ev) => (Nil, "sn.CInt", s"${cName(ev.name)}Ordinal(result)", "0")
         case Elem.Unit => (Nil, "Unit", "()", "()")
       }
       val decls = params.flatMap(paramDecls) ++ lenParam ++ errorParams
@@ -432,10 +546,10 @@ final class PyBridgeGenerator(using sv: SchemaView) {
         .mkString("\n")
       val declared = fv.errors.zipWithIndex.map { (cv, i) =>
         s"""      case e: ${m.exceptionClass(cv)} =>
-           |        Bridge.fail(code, error, ${i + 1}, e.error)
+           |        pb.fail(code, error, ${i + 1}, e.error)
            |        $zero""".stripMargin
       }
-      s"""  @exported("$c")
+      s"""  @sn.exported("$c")
          |  def $c(
          |${decls.map("      " + _ + ",").mkString("\n")}
          |  ): $result =
@@ -443,10 +557,10 @@ final class PyBridgeGenerator(using sv: SchemaView) {
          |      val result = impl.${m.scalaFunction(fv)}(
          |$args
          |      )
-         |      Bridge.ok(code, error)
+         |      pb.ok(code, error)
          |      $convert
          |    } catch {
-         |${(declared :+ s"      case t: Throwable =>\n        Bridge.fail(code, error, -1, t)\n        $zero").mkString(
+         |${(declared :+ s"      case t: Throwable =>\n        pb.fail(code, error, -1, t)\n        $zero").mkString(
           "\n",
         )}
          |    }""".stripMargin
@@ -506,6 +620,8 @@ final class PyBridgeGenerator(using sv: SchemaView) {
          |from __future__ import annotations
          |
          |import ctypes as _ct
+         |import datetime
+         |import decimal
          |import enum
          |import os
          |from collections.abc import Mapping, Sequence
@@ -543,12 +659,22 @@ final class PyBridgeGenerator(using sv: SchemaView) {
          |${kinds.mkString("\n")}
          |${functionKinds.result().mkString("\n")}
          |
-         |${modelFields.mkString("\n")}
+         |${(modelFields ++ designatorLines).mkString("\n")}
          |
          |_lib.declare({
          |${signatures.result().mkString("\n")}
          |})
          |""".stripMargin
+    }
+
+    /** For each class with a type designator, the line that tells `model_validate` about it. */
+    def designatorLines: Vector[String] = m.classes.flatMap { cv =>
+      m.designator(cv).map { (field, members, required) =>
+        val table = members.map((v, c) => s"${pyString(v)}: ${pyClass(c)}").mkString(", ")
+        s"${pyClass(cv)}._designator = (${pyString(field)}, {$table}, ${
+            if required then "True" else "False"
+          })"
+      }
     }
 
     /** An exception class for each error that a function declares. */
@@ -594,6 +720,7 @@ final class PyBridgeGenerator(using sv: SchemaView) {
 
     def elemHint(e: Elem): String = e match {
       case Elem.Str | Elem.Other => "str"
+      case Elem.Text(_, _, t) => t.readHint
       case Elem.I32 => "int"
       case Elem.F32 | Elem.F64 => "float"
       case Elem.Bool => "bool"
@@ -613,6 +740,7 @@ final class PyBridgeGenerator(using sv: SchemaView) {
       val e = f.elem match {
         case Elem.Obj(cv) => s"${pyClass(cv)} | Mapping[str, Any]"
         case Elem.Enum(ev) => s"${pyEnum(ev)} | str"
+        case Elem.Text(_, _, t) => t.argHint
         case other => elemHint(other)
       }
       f.wrap match {
@@ -625,6 +753,7 @@ final class PyBridgeGenerator(using sv: SchemaView) {
 
     private def kindExpr(e: Elem): String = e match {
       case Elem.Str => "STR"
+      case Elem.Text(_, _, t) => s"_b.${t.kind}"
       case Elem.I32 => "INT"
       case Elem.F32 | Elem.F64 => "FLOAT"
       case Elem.Bool => "BOOL"
@@ -643,7 +772,7 @@ final class PyBridgeGenerator(using sv: SchemaView) {
           case Wrap.List | Wrap.Dict => Seq("c_int64")
           case _ =>
             f.elem match {
-              case Elem.Str => Seq("c_char_p", "c_size_t")
+              case Elem.Str | Elem.Text(_, _, _) => Seq("c_char_p", "c_size_t")
               case Elem.I32 | Elem.Obj(_) => Seq("c_int64")
               case Elem.F32 | Elem.F64 => Seq("c_double")
               case Elem.Bool | Elem.Enum(_) => Seq("c_int")
@@ -659,10 +788,7 @@ final class PyBridgeGenerator(using sv: SchemaView) {
       val a = s"_a_${f.py}"
       if f.elem == Elem.Other then
         (
-          Seq(
-            s"if $v is not _b.UNSET:",
-            s"    raise TypeError(\"the bridge cannot send `${f.linkml}` to Scala yet\")",
-          ),
+          Seq(s"_b.unsendable($v, ${pyString(f.linkml)})"),
           Nil,
         )
       else
@@ -682,14 +808,18 @@ final class PyBridgeGenerator(using sv: SchemaView) {
             val stateLine =
               if !f.hasState then Nil
               else if w == Wrap.Opt then Seq(s"$s = _b.state($v)")
-              else Seq(s"$s = 0 if $v is _b.UNSET else 2")
+              else Seq(s"$s = 0 if $v is _b.UNSET or $v is None else 2")
             val guard = if f.hasState then s" if $s == 2 else " else ""
             def guarded(expr: String, zero: String) =
               if f.hasState then s"$expr$guard$zero" else expr
             val (lines, args) = f.elem match {
-              case Elem.Str =>
+              case Elem.Str | Elem.Text(_, _, _) =>
+                val arg = f.elem match {
+                  case Elem.Text(_, _, t) if t != PyText.Plain => s"_b.${t.kind}.arg($v)"
+                  case _ => s"_b.str_arg($v)"
+                }
                 (
-                  Seq(s"$a = ${guarded(s"_b.str_arg($v)", "None")}"),
+                  Seq(s"$a = ${guarded(arg, "None")}"),
                   Seq(a, if f.hasState then s"len($a) if $a is not None else 0" else s"len($a)"),
                 )
               case Elem.I32 => (Seq(s"$a = ${guarded(s"_b.int_arg($v)", "0")}"), Seq(a))
@@ -787,6 +917,13 @@ final class PyBridgeGenerator(using sv: SchemaView) {
           f.elem match {
             case Elem.Str | Elem.Other =>
               (Seq("POINTER(c_size_t)"), "c_void_p", s"return _lib.string($fn, $h)")
+            case Elem.Text(_, _, t) =>
+              val read = s"_lib.string($fn, $h)"
+              (
+                Seq("POINTER(c_size_t)"),
+                "c_void_p",
+                if t == PyText.Plain then s"return $read" else s"return _b.${t.kind}.out($read)",
+              )
             case Elem.I32 | Elem.F32 | Elem.F64 =>
               val ct = if f.elem == Elem.I32 then "c_int64" else "c_double"
               if opt then
@@ -833,7 +970,7 @@ final class PyBridgeGenerator(using sv: SchemaView) {
       functionKinds ++= params.map(f => kindLine(s"${name}_${f.py}", f))
       val converted = params.map(f => convert(f, s"${name}_${f.py}"))
       val returns = m.returns(fv)
-      val stringResult = returns == Elem.Str || returns == Elem.Other
+      val stringResult = isString(returns)
       val args = converted.flatMap(_._2) ++ Option.when(stringResult)("_ct.byref(n)") :+
         "_ct.byref(code)" :+ "_ct.byref(error)"
       val errors = fv.errors.map(cv => s"(${pyClass(cv)}, ${PydanticRenamer.errorName(cv)})")
@@ -842,6 +979,13 @@ final class PyBridgeGenerator(using sv: SchemaView) {
         case Elem.Obj(cv) => ("c_int64", pyClass(cv), s"return ${wrap(cv)}(result)")
         case Elem.Str | Elem.Other =>
           ("c_void_p", "str", "return _ct.string_at(result, n.value).decode(\"utf-8\")")
+        case Elem.Text(_, _, t) =>
+          val read = "_ct.string_at(result, n.value).decode(\"utf-8\")"
+          (
+            "c_void_p",
+            t.readHint,
+            if t == PyText.Plain then s"return $read" else s"return _b.${t.kind}.out($read)",
+          )
         case Elem.I32 => ("c_int64", "int", "return result")
         case Elem.F32 | Elem.F64 => ("c_double", "float", "return result")
         case Elem.Bool => ("c_int", "bool", "return result != 0")
@@ -1040,8 +1184,12 @@ final class PyBridgeGenerator(using sv: SchemaView) {
     /** Define the kind of the values of a list or map field, and return its name. */
     private def kind(owner: String, f: Field): String = {
       val name = s"kind_${owner}_${f.py}"
+      val text = f.elem match {
+        case Elem.Text(_, _, t) => t.ordinal
+        case _ => 0
+      }
       val (tag, en, cls, wrap) = f.elem match {
-        case Elem.Str => ("PB_STR", "NULL", "NULL", "NULL")
+        case Elem.Str | Elem.Text(_, _, _) => ("PB_STR", "NULL", "NULL", "NULL")
         case Elem.I32 => ("PB_INT", "NULL", "NULL", "NULL")
         case Elem.F32 | Elem.F64 => ("PB_FLOAT", "NULL", "NULL", "NULL")
         case Elem.Bool => ("PB_BOOL", "NULL", "NULL", "NULL")
@@ -1049,7 +1197,7 @@ final class PyBridgeGenerator(using sv: SchemaView) {
         case Elem.Obj(cv) => ("PB_OBJ", "NULL", s"&cls_${pyClass(cv)}", s"wrap_${pyClass(cv)}")
         case Elem.Other | Elem.Unit => ("PB_OTHER", "NULL", "NULL", "NULL")
       }
-      kinds(name) = s"static PbKind $name = {$tag, $en, $cls, $wrap};"
+      kinds(name) = s"static PbKind $name = {$tag, $en, $cls, $wrap, $text};"
       name
     }
 
@@ -1062,7 +1210,7 @@ final class PyBridgeGenerator(using sv: SchemaView) {
           case Wrap.List | Wrap.Dict => Seq("int64_t")
           case _ =>
             f.elem match {
-              case Elem.Str => Seq("const char *", "size_t")
+              case Elem.Str | Elem.Text(_, _, _) => Seq("const char *", "size_t")
               case Elem.I32 | Elem.Obj(_) => Seq("int64_t")
               case Elem.F32 | Elem.F64 => Seq("double")
               case Elem.Bool | Elem.Enum(_) => Seq("int32_t")
@@ -1085,6 +1233,12 @@ final class PyBridgeGenerator(using sv: SchemaView) {
                 "const char *",
                 Seq("size_t *"),
                 s"size_t len = 0;\n    const char *ptr = $fn(h, &len);\n    return pb_str(ptr, len);",
+              )
+            case Elem.Text(_, _, t) =>
+              (
+                "const char *",
+                Seq("size_t *"),
+                s"size_t len = 0;\n    const char *ptr = $fn(h, &len);\n    return pb_text_out(${t.ordinal}, pb_str(ptr, len));",
               )
             case Elem.I32 | Elem.F32 | Elem.F64 =>
               val (ct, make) =
@@ -1143,9 +1297,7 @@ final class PyBridgeGenerator(using sv: SchemaView) {
         if f.elem == Elem.Other then
           Args(
             Nil,
-            Seq(
-              s"if ($v != NULL) {\n        PyErr_SetString(PyExc_TypeError, ${cString(s"the bridge cannot send `${f.linkml}` to Scala yet")});\n        goto done;\n    }",
-            ),
+            Seq(s"if (pb_unsendable($v, ${cString(f.linkml)}) < 0)\n        goto done;"),
             Nil,
             Nil,
           )
@@ -1174,6 +1326,13 @@ final class PyBridgeGenerator(using sv: SchemaView) {
                     s"pb_arg_str($v, $name, &$a)",
                     Seq(s"$a.ptr", s"(size_t)$a.len"),
                     Nil,
+                  )
+                case Elem.Text(_, _, t) =>
+                  (
+                    Seq(s"PbStr $a = {NULL, 0};", s"PyObject *$k = NULL;"),
+                    s"pb_arg_text($v, ${t.ordinal}, $name, &$k, &$a)",
+                    Seq(s"$a.ptr", s"(size_t)$a.len"),
+                    Seq(s"Py_XDECREF($k);"),
                   )
                 case Elem.I32 =>
                   (Seq(s"int64_t $a = 0;"), s"pb_arg_i64($v, $name, &$a)", Seq(a), Nil)
@@ -1205,7 +1364,7 @@ final class PyBridgeGenerator(using sv: SchemaView) {
               val state = f.wrap match {
                 case Wrap.List | Wrap.Dict => s"$v == NULL || $v == Py_None ? 0 : 2"
                 case Wrap.Opt => s"pb_state($v)"
-                case Wrap.Plain => s"$v == NULL ? 0 : 2"
+                case Wrap.Plain => s"$v == NULL || $v == Py_None ? 0 : 2"
               }
               s"$s = $state;\n    if ($s == 2 && $conv < 0)\n        goto done;"
             }
@@ -1307,10 +1466,11 @@ final class PyBridgeGenerator(using sv: SchemaView) {
       val params = m.parameters(fv)
       val a = arguments(name, name, params)
       val returns = m.returns(fv)
-      val stringResult = returns == Elem.Str || returns == Elem.Other
+      val stringResult = isString(returns)
       val (result, convert) = returns match {
         case Elem.Obj(cv) => ("int64_t", s"wrap_${pyClass(cv)}(r)")
         case Elem.Str | Elem.Other => ("const char *", "pb_str(r, len)")
+        case Elem.Text(_, _, t) => ("const char *", s"pb_text_out(${t.ordinal}, pb_str(r, len))")
         case Elem.I32 => ("int64_t", "PyLong_FromLongLong(r)")
         case Elem.F32 | Elem.F64 => ("double", "PyFloat_FromDouble(r)")
         case Elem.Bool => ("int32_t", "PyBool_FromLong(r)")
@@ -1403,6 +1563,8 @@ final class PyBridgeGenerator(using sv: SchemaView) {
          |
          |from __future__ import annotations
          |
+         |import datetime
+         |import decimal
          |import enum
          |from collections.abc import Mapping, Sequence
          |from typing import TYPE_CHECKING, Any
@@ -1429,7 +1591,7 @@ final class PyBridgeGenerator(using sv: SchemaView) {
          |$body
          |
          |
-         |${modelFields.mkString("\n")}
+         |${(modelFields ++ py.designatorLines).mkString("\n")}
          |
          |$setup
          |""".stripMargin
@@ -1492,6 +1654,40 @@ object PyBridgeGenerator {
     case Str, I32, F32, F64, Bool, Other, Unit
     case Enum(ev: EnumView)
     case Obj(cv: ClassView)
+
+    /** A value that crosses the bridge as a string, such as a URI, a date or a reference.
+      *
+      * @param decode
+      *   the Scala expression that makes the value from the Scala string expression it is given
+      * @param encode
+      *   the Scala expression that makes the string from the value expression it is given
+      * @param py
+      *   what Python does with the string
+      */
+    case Text(decode: String => String, encode: String => String, py: PyText)
+  }
+
+  /** How Python sends and reads the string of an [[Elem.Text]]. The order is that of
+    * `linkml_bridge.TEXT_KINDS`, which the C extension indexes by position.
+    */
+  enum PyText(val kind: String, val readHint: String, val argHint: String) {
+
+    /** Sent and read as is, such as a URI. */
+    case Plain extends PyText("STR", "str", "str")
+
+    /** A date, a time or a date and time, in ISO 8601. Sent as a string or as a `datetime` value.
+      */
+    case Iso extends PyText("TEXT_ISO", "str", "str | datetime.date | datetime.time")
+
+    /** A decimal, read as a `decimal.Decimal`. */
+    case Decimal
+        extends PyText("TEXT_DECIMAL", "decimal.Decimal", "decimal.Decimal | int | float | str")
+
+    /** A reference to an object whose identifier is an integer. */
+    case IntId extends PyText("TEXT_INT_ID", "int", "int | str")
+
+    /** Any JSON value, such as a union of types, a language string or `linkml:Any`. */
+    case Json extends PyText("TEXT_JSON", "Any", "Any")
   }
 
   /** How many values a field holds. */
@@ -1529,6 +1725,12 @@ object PyBridgeGenerator {
 
     /** The name of its C parameter in Scala, which cannot clash with the fixed ones. */
     def arg: String = "p_".concat(c)
+  }
+
+  /** Whether a value crosses the bridge as a string. */
+  def isString(e: Elem): Boolean = e match {
+    case Elem.Str | Elem.Other | Elem.Text(_, _, _) => true
+    case _ => false
   }
 
   /** A name usable in a C symbol. */

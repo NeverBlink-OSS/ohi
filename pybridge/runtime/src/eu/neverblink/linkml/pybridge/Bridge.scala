@@ -8,6 +8,15 @@ import scala.scalanative.libc.{stdlib, string}
 import scala.scalanative.unsafe.*
 import scala.scalanative.unsigned.*
 
+import eu.neverblink.linkml.runtime.{
+  Curie,
+  LocalizedText,
+  MultilingualText,
+  PlainText,
+  Uri,
+  UriOrCurie,
+}
+
 /** The part of the Python bridge that does not depend on the schema: the handle table, strings,
   * sequences, maps and errors. The generated `<Schema>Bridge` objects build on it.
   *
@@ -130,15 +139,70 @@ object Bridge {
 
   def asDouble(v: Any): Double = v match {
     case d: Double => d
-    case f: Float => f.toDouble
+    case f: Float => floatToDouble(f)
     case i: Int => i.toDouble
     case l: Long => l.toDouble
     case other => throw new ClassCastException(s"Expected a number, got $other")
   }
 
+  /** A `Float`, which the generated classes use for LinkML's `float`, as the double of its shortest
+    * decimal text: 1.2f becomes 1.2, not 1.2000000476837158. It goes back as the same `Float`.
+    */
+  def floatToDouble(f: Float): Double = java.lang.Float.toString(f).toDouble
+
   def asBoolean(v: Any): Boolean = v match {
     case b: Boolean => b
     case other => throw new ClassCastException(s"Expected a boolean, got $other")
+  }
+
+  // Values that cross as text
+
+  /** A URI or a CURIE from its text. Without the prefixes of the schema, a CURIE is text that looks
+    * like one and not like a full URI.
+    */
+  def uriOrCurie(text: String): UriOrCurie =
+    if UriOrCurie.isCurie(text) && !UriOrCurie.isFullUri(text) then Curie(text) else Uri(text)
+
+  /** The value of a union of types from its JSON text. [[flags]] says which kinds of value the
+    * union takes: `s` strings, `i` integers, `f` floats, `d` doubles, `n` decimals, `b` booleans.
+    */
+  def union(text: String, flags: String): Any = {
+    def no(): Nothing = throw new IllegalArgumentException(s"$text is not a value of this union")
+    Json.parse(text) match {
+      case s: String if flags.contains('s') => s
+      case b: Boolean if flags.contains('b') => b
+      case l: Long =>
+        if flags.contains('i') && l.toInt.toLong == l then l.toInt
+        else if flags.contains('n') then BigDecimal(l)
+        else if flags.contains('d') then l.toDouble
+        else if flags.contains('f') then l.toFloat
+        else no()
+      case d: BigDecimal =>
+        if flags.contains('n') then d
+        else if flags.contains('d') then d.toDouble
+        else if flags.contains('f') then d.toFloat
+        else no()
+      case _ => no()
+    }
+  }
+
+  /** A string, number or boolean as JSON text. */
+  def json(value: Any): String = Json.write(value)
+
+  /** A language string from its JSON text: a string, or an object of language tags to strings. */
+  def localizedText(text: String): LocalizedText = Json.parse(text) match {
+    case s: String => PlainText(s)
+    case m: Map[?, ?] =>
+      MultilingualText(m.map {
+        case (k: String, v: String) => k -> v
+        case (k, v) => throw new IllegalArgumentException(s"$k: $v is not a string")
+      })
+    case _ => throw new IllegalArgumentException(s"$text is not a language string")
+  }
+
+  def localizedJson(value: LocalizedText): String = value match {
+    case PlainText(s) => Json.write(s)
+    case MultilingualText(m) => Json.write(m)
   }
 
   // Sequences: a list field, or a list built in Python, is an IndexedSeq behind a handle

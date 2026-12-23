@@ -221,7 +221,31 @@ typedef struct {
     PbEnum *e;                    /* PB_ENUM */
     PyTypeObject **cls;           /* PB_OBJ: the registered Python class of the range */
     PyObject *(*wrap)(int64_t h); /* PB_OBJ: the object of the right class for a handle */
+    int text;                     /* PB_STR: the text kind, see below, or 0 for plain strings */
 } PbKind;
+
+/* Text kinds: values that cross as strings, such as dates, decimals and unions of types, with an
+ * encode and a decode function on the Python side. Their positions are those of
+ * linkml_bridge.TEXT_KINDS, which _setup reads. 0 is plain strings, with neither. */
+#define PB_TEXT_COUNT 5
+static PyObject *pb_text_encode[PB_TEXT_COUNT];
+static PyObject *pb_text_decode[PB_TEXT_COUNT];
+
+/* The Python value of a string of text kind `text`. Steals `s`, which may be NULL or None. */
+static PyObject *pb_text_out(int text, PyObject *s) {
+    if (s == NULL || s == Py_None || pb_text_decode[text] == NULL)
+        return s;
+    PyObject *value = PyObject_CallOneArg(pb_text_decode[text], s);
+    Py_DECREF(s);
+    return value;
+}
+
+/* The text of `value` for text kind `text`, or a new reference to `value` itself. */
+static PyObject *pb_text_in(int text, PyObject *value) {
+    if (pb_text_encode[text] == NULL)
+        return Py_NewRef(value);
+    return PyObject_CallOneArg(pb_text_encode[text], value);
+}
 
 static int pb_enum_setup(PbEnum *e, PyObject *cls) {
     PyObject *members = PySequence_Tuple(cls);
@@ -349,6 +373,30 @@ static int pb_arg_str(PyObject *value, const char *name, PbStr *out) {
     return out->ptr == NULL ? -1 : 0;
 }
 
+/* A string argument of text kind `text`. `*keep` owns the encoded text until after the call. */
+static int pb_arg_text(PyObject *value, int text, const char *name, PyObject **keep, PbStr *out) {
+    *keep = pb_text_in(text, value);
+    if (*keep == NULL)
+        return -1;
+    return pb_arg_str(*keep, name, out);
+}
+
+/* An argument that the bridge cannot send to Scala: only leaving it out, None or an empty list or
+ * map is allowed, as model_dump() gives for a field without a value. */
+static int pb_unsendable(PyObject *value, const char *name) {
+    if (value == NULL || value == Py_None || value == pb_unset)
+        return 0;
+    if (!PyUnicode_Check(value) && (PySequence_Check(value) || PyMapping_Check(value))) {
+        Py_ssize_t n = PyObject_Length(value);
+        if (n == 0)
+            return 0;
+        if (n < 0)
+            PyErr_Clear();
+    }
+    PyErr_Format(PyExc_TypeError, "the bridge cannot send `%s` to Scala yet", name);
+    return -1;
+}
+
 static int pb_arg_i64(PyObject *value, const char *name, int64_t *out) {
     PyObject *index = PyNumber_Index(value);
     if (index == NULL)
@@ -444,7 +492,7 @@ static PyObject *pb_read(int64_t h, Py_ssize_t i, const PbKind *kind) {
     switch (kind->tag) {
     case PB_STR: {
         const char *ptr = pybridge_seq_str(h, i, &len);
-        return pb_str(ptr, len);
+        return pb_text_out(kind->text, pb_str(ptr, len));
     }
     case PB_INT:
         return PyLong_FromLongLong(pybridge_seq_i64(h, i));
@@ -629,7 +677,30 @@ static PyTypeObject pb_seq_type = {
 };
 
 /* A new Scala list of the values of `value`, an iterable, in `*out`. */
+static PbKind pb_str_kind;
+
 static int pb_build_seq(PyObject *value, const PbKind *kind, int64_t *out) {
+    if (kind->tag == PB_STR && pb_text_encode[kind->text] != NULL) {
+        /* Encode every value first, then send the strings */
+        PyObject *fast = PySequence_Fast(value, "expected a list");
+        if (fast == NULL)
+            return -1;
+        Py_ssize_t n = PySequence_Fast_GET_SIZE(fast);
+        PyObject *encoded = PyList_New(n);
+        for (Py_ssize_t i = 0; encoded != NULL && i < n; i++) {
+            PyObject *text = pb_text_in(kind->text, PySequence_Fast_GET_ITEM(fast, i));
+            if (text == NULL)
+                Py_CLEAR(encoded);
+            else
+                PyList_SET_ITEM(encoded, i, text);
+        }
+        Py_DECREF(fast);
+        if (encoded == NULL)
+            return -1;
+        int result = pb_build_seq(encoded, &pb_str_kind, out);
+        Py_DECREF(encoded);
+        return result;
+    }
     if (PyUnicode_Check(value) || PyBytes_Check(value)) {
         PyErr_SetString(PyExc_TypeError, "expected a list, got a string");
         return -1;
@@ -812,7 +883,7 @@ typedef struct {
     PyObject *values; /* Seq of the values, made when first needed */
 } PbMap;
 
-static PbKind pb_str_kind = {PB_STR, NULL, NULL, NULL};
+static PbKind pb_str_kind = {PB_STR, NULL, NULL, NULL, 0};
 
 static PyObject *pb_map_new(int64_t h, const PbKind *kind) {
     PbMap *map = (PbMap *)pb_wrap(pb_map_class, h);
@@ -956,6 +1027,34 @@ static int pb_setup_runtime(PyObject *seq_class, PyObject *map_class, PyObject *
     Py_XSETREF(pb_map_class, (PyTypeObject *)Py_NewRef(map_class));
     Py_XSETREF(pb_bridge_error, Py_NewRef(bridge_error));
     Py_XSETREF(pb_unset, Py_NewRef(unset));
+    /* The encode and decode functions of the text kinds */
+    PyObject *runtime = PyImport_ImportModule("linkml_bridge");
+    PyObject *kinds = runtime == NULL ? NULL : PyObject_GetAttrString(runtime, "TEXT_KINDS");
+    Py_XDECREF(runtime);
+    if (kinds == NULL)
+        return -1;
+    if (!PyTuple_Check(kinds) || PyTuple_GET_SIZE(kinds) != PB_TEXT_COUNT) {
+        Py_DECREF(kinds);
+        PyErr_SetString(PyExc_TypeError, "linkml_bridge.TEXT_KINDS does not match the C extension");
+        return -1;
+    }
+    for (Py_ssize_t i = 0; i < PB_TEXT_COUNT; i++) {
+        PyObject *kind = PyTuple_GET_ITEM(kinds, i);
+        PyObject *encode = PyObject_GetAttrString(kind, "encode");
+        PyObject *decode = encode == NULL ? NULL : PyObject_GetAttrString(kind, "decode");
+        if (decode == NULL) {
+            Py_XDECREF(encode);
+            Py_DECREF(kinds);
+            return -1;
+        }
+        if (encode == Py_None)
+            Py_CLEAR(encode);
+        if (decode == Py_None)
+            Py_CLEAR(decode);
+        Py_XSETREF(pb_text_encode[i], encode);
+        Py_XSETREF(pb_text_decode[i], decode);
+    }
+    Py_DECREF(kinds);
     return 0;
 }
 
