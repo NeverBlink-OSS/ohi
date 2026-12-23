@@ -1,6 +1,11 @@
 package eu.neverblink.linkml.generator.docs
 
-import eu.neverblink.linkml.generator.options.{DocsGeneratorOptions, DocsLinkStyle, PruningMode}
+import eu.neverblink.linkml.generator.options.{
+  DocsFormat,
+  DocsGeneratorOptions,
+  DocsLinkStyle,
+  PruningMode,
+}
 import eu.neverblink.linkml.generator.util.GeneratedHeader
 import eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}
 import eu.neverblink.linkml.tests.ModelCatalogue
@@ -86,6 +91,15 @@ class DocsHtmlSpec extends AnyWordSpec, Matchers {
       HtmlDocsGenerator().generateFiles(
         DocsGeneratorOptions(onlyFile = Some("classes/child_class.md")),
       ) shouldBe empty
+    }
+
+    "write the same pages with format html, and no single file" in {
+      given SchemaView = ModelCatalogue.inheritance.model
+      val html = DocsGeneratorOptions(format = DocsFormat.Html)
+      val expected = HtmlDocsGenerator().generateFiles(DocsGeneratorOptions())
+      DocsGenerator().generateFiles(html) shouldBe expected
+      DocsGenerator().generateFiles(html.copy(singleFile = true)) shouldBe expected
+      an[IllegalArgumentException] should be thrownBy DocsGenerator().serialize(html)
     }
 
     "write the same pages when threads share the generator" in {

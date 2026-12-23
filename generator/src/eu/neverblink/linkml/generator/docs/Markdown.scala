@@ -82,7 +82,7 @@ final class Markdown private[docs] (sink: CharSink, headingOffset: Int)
 
   def endHeading(): Unit = blockEnd()
 
-  /** End a heading started with [[startHeading]], from before [[DocWriter]]. */
+  /** The old name of [[endHeading]], from before [[DocWriter]]. */
   @deprecated("Use endHeading", "0.19.4")
   def endBlock(): Unit = blockEnd()
 

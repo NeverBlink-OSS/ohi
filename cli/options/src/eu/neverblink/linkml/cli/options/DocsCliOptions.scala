@@ -10,7 +10,11 @@ import eu.neverblink.linkml.generator.options.*
 /** The command line options of [[DocsGeneratorOptions]]. */
 final case class DocsCliOptions(
     @HelpMessage(
-      "How the pages link to each other. Has no effect with `single_file`. `file`: Links to the Markdown files, like `../slots/name.md`. For GitHub, GitLab, Docusaurus, MkDocs and VitePress. `folder`: Links to folders, like `../../slots/name/`. For Astro, which serves each page as a folder. Default: file",
+      "The format of the pages. HTML pages are always files of their own, so `single_file` and `page_title` have no effect with `html`. `markdown`: Markdown, for any place that shows Markdown files, and for static site generators. `html`: HTML, one file for each page, such as `classes/person.html`. A page has no `<html>` or `<body>`, so that it can go into a site's template. The Markdown in descriptions becomes HTML too. Default: markdown",
+    )
+    format: DocsFormat = DocsFormat.Markdown,
+    @HelpMessage(
+      "How the pages link to each other. Has no effect with `single_file`. `file`: Links to the files, like `../slots/name.md`. For GitHub, GitLab, Docusaurus, MkDocs and VitePress. `folder`: Links to folders, like `../../slots/name/`. For Astro, which serves each page as a folder. Default: file",
     )
     linkStyle: DocsLinkStyle = DocsLinkStyle.File,
     @HelpMessage(
@@ -18,7 +22,7 @@ final case class DocsCliOptions(
     )
     metadataLanguage: String = "en",
     @HelpMessage(
-      "Write only the file with this path, such as `index.md` or `classes/person.md`, instead of all of them. Writing one page of a large schema is much faster than writing all of them. A path that is not one of the files gives no files.",
+      "Write only the file with this path, such as `index.md` or `classes/person.md`, or `classes/person.html` with `html`, instead of all of them. Writing one page of a large schema is much faster than writing all of them. A path that is not one of the files gives no files.",
     )
     onlyFile: Option[String] = None,
     @HelpMessage(
@@ -46,6 +50,7 @@ final case class DocsCliOptions(
   /** The same options, for the generator. */
   def toOptions: DocsGeneratorOptions =
     DocsGeneratorOptions(
+      format = format,
       linkStyle = linkStyle,
       metadataLanguage = metadataLanguage,
       onlyFile = onlyFile,

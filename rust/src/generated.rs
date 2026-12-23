@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 
 use crate::{Result, Schema};
 
+pub use crate::options::DocsFormat;
 pub use crate::options::DocsGeneratorOptions;
 pub use crate::options::DocsLinkStyle;
 pub use crate::options::DocsPageTitle;
@@ -56,9 +57,9 @@ pub use crate::options::TypeScriptErrorHandling;
 pub use crate::options::TypeScriptGeneratorOptions;
 
 impl Schema {
-    /// Generate Markdown documentation. The files are `index.md` plus a page for each class, slot,
-    /// enum, type and function, such as `classes/<name>.md`, or only `docs.md` with `single_file`.
-    /// With `only_file`, only that one file.
+    /// Generate documentation in Markdown or HTML. The files are `index.md` plus a page for each
+    /// class, slot, enum, type and function, such as `classes/<name>.md`, or only `docs.md` with
+    /// `single_file`. With `html`, they end in `.html`. With `only_file`, only that one file.
     pub fn docs(&self, options: &DocsGeneratorOptions) -> Result<BTreeMap<String, String>> {
         self.json("linkml_docs", options)
     }

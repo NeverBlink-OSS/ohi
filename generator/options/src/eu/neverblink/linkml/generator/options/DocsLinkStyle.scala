@@ -14,8 +14,8 @@ sealed abstract class DocsLinkStyle derives Stringify
 
 object DocsLinkStyle {
 
-  /** Links to the Markdown files, like `../slots/name.md`. For GitHub, GitLab, Docusaurus, MkDocs
-    * and VitePress.
+  /** Links to the files, like `../slots/name.md`. For GitHub, GitLab, Docusaurus, MkDocs and
+    * VitePress.
     *
     * @see
     *   From schema: https://linkml.ohi.dev/model/converter/generator/docs

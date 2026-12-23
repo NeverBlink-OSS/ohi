@@ -10,7 +10,7 @@ import scala.collection.mutable
   *
   * The HTML is what a CommonMark renderer makes of the [[Markdown]] pages, plus:
   *   - Headings have an `id`, as GitHub makes them, so links can lead to them.
-  *   - Headings in Markdown from the schema are 2 levels lower, so they come under the page's.
+  *   - Headings in Markdown from the schema are 2 levels lower, under the headings of the page.
   *   - The first cell of each table row, usually a name, is in `<span class="md-name">`, with
   *     `<wbr>` between its words, so a long name can wrap. The playground's styles use the class.
   *   - Links to other sites have [[Html.external]], as these URLs come from the schema.
@@ -66,7 +66,7 @@ final class Html private[docs] (sink: CharSink) extends DocWriter {
 
   /** A unique id for a heading with [[text]], as GitHub makes them: in lower case, with spaces as
     * `-`, and without punctuation other than `-` and `_`. A repeated one gets `-1`, `-2` and so on.
-    * An id would be empty for text of punctuation alone, so it is `section` then.
+    * Text of punctuation alone gets `section`, as an id can't be empty.
     */
   private def id(text: String): String = {
     val base = java.lang.StringBuilder()
@@ -315,7 +315,7 @@ object Html {
   }
 
   /** The paragraphs of [[markdown]]: its text between blank lines, without the whitespace around.
-    * Reading stops after [[max]] of them.
+    * Only the first [[max]] are read.
     */
   private def paragraphs(markdown: String, max: Int = Int.MaxValue): Seq[String] = {
     val result = Vector.newBuilder[String]
