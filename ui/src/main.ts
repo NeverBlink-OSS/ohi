@@ -5,7 +5,7 @@ import "./chrome/help.js";
 import "./chrome/repo-stats.js";
 import "./chrome/splitter.js";
 import "./chrome/theme.js";
-import { scheduleGenerate, startWorker } from "./generation.js";
+import { pageMarkdown, scheduleGenerate, startWorker } from "./generation.js";
 import { inputDoc } from "./input/documents.js";
 import { $ } from "./lib/dom.js";
 import { incomingImporter, incomingLink, incomingOhi, incomingTarget, syncLinkParams } from "./input/links.js";
@@ -14,7 +14,7 @@ import { pickOhiFormat } from "./input/ohi-search.js";
 import { markInputShown, renderInputLabels, setInput, swapInput } from "./input/pane.js";
 import { knownOptions, openShareLink, shareFragment, type SharedState } from "./input/share.js";
 import { ohiChoices } from "./input/documents.js";
-import { onPageChanged } from "./output/page-view.js";
+import { onCopyPage, onPageChanged } from "./output/page-view.js";
 import { onIntermediateToggled, onReversed, renderPanelLabels, updateReverseButton } from "./output/panel.js";
 import { onIntermediateTab } from "./output/view-tabs.js";
 import {
@@ -98,6 +98,7 @@ onIntermediateTab((pick) => {
 });
 
 onPageChanged(() => scheduleGenerate(0));
+onCopyPage(pageMarkdown);
 
 /** Put the state that a share link carries on screen. */
 function applySharedState(shared: SharedState): void {
