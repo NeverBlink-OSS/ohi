@@ -192,7 +192,10 @@ each call costs only a few atomic operations. The GC keeps working while the sco
 catch: no other thread can call the library until the scope is released. Such a call would wait
 forever, holding the GIL, so the whole process would hang. Every entry point of the extension
 therefore checks the thread first, and a call from another thread raises `RuntimeError`. Objects
-that another thread lets go of in the meantime are released at `leave_scope()`.
+that another thread lets go of in the meantime are released at `leave_scope()`. Who holds the
+scope is kept in the library, not in each extension, since every extension of one library shares
+its runtime. A thread that ends while holding the scope would make Scala Native abort the process,
+so the scope is also left when the thread ends.
 
 Measured with `bench/bench_backends.py`, on the generated code of both backends:
 
@@ -245,7 +248,11 @@ crashed or hung at least one backend before these fixes:
 | a call from another thread while `enter_scope()` is held | hang (C ext) | `RuntimeError` |
 | `2**64` as an integer | stored as 0 (ctypes) | `OverflowError` |
 | `book.__init__(...)` again | changed the "frozen" object | `TypeError` |
-| `copy.copy`, `copy.deepcopy`, `pickle` | `TypeError` | the object itself; pickling sends `model_dump()` |
+| `copy.copy`, `copy.deepcopy`, `pickle` of a model | `TypeError` | the object itself; pickling sends `model_dump()` |
+| `copy.copy` of a list or a map | two owners of one handle: after both were released, an `Author` read another object's name (ctypes) | the object itself; pickling sends a `list` or `dict` |
+| a thread that calls `enter_scope()` and ends without `leave_scope()` | abort (C ext) | the scope is left when the thread ends |
+| `enter_scope()` in one extension, a call through another extension of the same library from another thread | hang (C ext) | `RuntimeError` |
+| a `str` subclass that overrides `encode()` | its `encode()` was sent (ctypes) | its text is sent |
 
 What made most of them possible: a generated getter has no error parameters, and a Scala exception
 that leaves an `@exported` function aborts the process. Now every export that can fail catches its
@@ -253,6 +260,25 @@ exception, keeps it, sets a flag and returns a zero value (`Bridge.guard`). The 
 flag after every call into Scala and raises the exception as a `BridgeError`. The ctypes backend
 does the same in an `errcheck` hook, which costs about 150 ns a call (ctypes calls take 1–9 µs). On
 the C extension, the checks cost about 10–30 ns a call.
+
+**ABI versions.** A library and a Python module built apart must match exactly: if the exports
+take other arguments or return other values, a call reads garbage, with no error. Two checks
+refuse such a pair with an `ImportError` when the module is imported:
+
+- The runtime exports (`pybridge_*`) have a version, `AbiVersion` in `Bridge.scala`, bumped by hand
+  with every change that breaks a caller. `linkml_bridge` (`RUNTIME_ABI_VERSION`) and
+  `pybridge_cext.h` (`PB_RUNTIME_ABI_VERSION`) check it when they load the library, and the C
+  extension also checks that it matches `linkml_bridge`.
+- The exports of each schema have a fingerprint: a 64-bit FNV-1a hash of their generated Scala code,
+  which has their names, signatures and what they mean (the order of enum values and of classes).
+  The library returns it from `<prefix>_abi_fingerprint`, and the generated module, or the C
+  extension, compares it with the one it was generated with. A schema change that leaves the
+  exports alone, such as a new description, keeps the fingerprint.
+
+**Handles carry a generation.** A handle is an index into the table in its low 32 bits and the
+generation of that entry in the high bits, which goes up each time the entry is released. A handle
+kept after its release, by a bug like the list copies above, is refused (`BridgeError`), instead of
+reaching the value that took its entry. Releasing a handle twice frees nothing.
 
 The C extension also converts a Python list from a tuple copy (`PySequence_Tuple`), because
 converting a value can run Python code (`__index__`, `model_validate`, an encode function) that
@@ -262,8 +288,20 @@ building such a value and releasing it work at any depth.
 
 Tried and fine before any fix: strings with NUL characters or lone surrogates, 50 MB strings, NaN
 and infinities, integers too big for 32 bits, lists and maps that outlive their owner, 300,000 live
-objects, `fork()`, eight threads, and the interpreter exiting with objects alive. Not handled:
-`repr()` and `model_dump()` of a very deep tree raise Python's own `RecursionError`.
+objects, `fork()` (also with the scope held), eight threads, and the interpreter exiting with
+objects alive or the scope held. Two libraries, and so two Scala Native runtimes, in one process,
+also from six threads. Odd indexes and slices, odd numbers (`10**400`, `Decimal('sNaN')`, numpy
+scalars), numpy arrays that are empty, strided or big-endian. No handle leaks when a constructor or
+a function fails halfway, in Python or in Scala. Reloading a module, or calling a C extension's
+`_setup` again with wrong arguments. `model_validate` of a dict nested 50,000 deep raises
+`RecursionError`, even with the recursion limit raised.
+
+After `importlib.reload` of a module, its classes are new Python classes. An argument may still be
+an object of the class of the same name from before, if it comes from the same library; Scala
+checks its class as for any other.
+
+Not handled: `repr()` and `model_dump()` of a very deep tree raise Python's own `RecursionError`.
+A C extension object can't be weakly referenced.
 
 ## Not done / next steps
 

@@ -20,6 +20,19 @@ import array, copy, gc, pickle, sys, threading
 import library_bridge as lb
 import types_bridge as tb
 
+def live():
+    gc.collect()
+    mod = sys.modules.get("_library_cext")
+    return mod.live_handles() if mod else lb._lib.live_handles()
+
+# Whether a copy owns the handle too: releasing both would free a slot another object took
+def shared_handle(make_copy, owner):
+    c = make_copy(owner); del owner; gc.collect()
+    a = lb.Author(name="victim")
+    del c; gc.collect()
+    b = lb.Author(name="intruder")
+    return a.name != "victim"
+
 def book(i=1):
     return lb.Book(isbn=str(i), title="t", authors=[lb.Author(name="a", born=1)], tags=["x"])
 
@@ -43,12 +56,22 @@ except BaseException as e:
 """
 
 
-def run(code: str) -> str:
-    """Run `code` as the body of attack(), and return what it printed."""
-    script = PRELUDE + textwrap.indent(textwrap.dedent(code).strip(), "    ") + "\n" + EPILOGUE
+def run(code: str, prelude: bool = True, env: dict[str, str] | None = None) -> str:
+    """Run `code` as the body of attack(), and return what it printed. Without `prelude`, nothing
+    is imported first."""
+    script = (
+        (PRELUDE if prelude else "import sys\ndef attack():\n")
+        + textwrap.indent(textwrap.dedent(code).strip(), "    ")
+        + "\n"
+        + EPILOGUE
+    )
     try:
         done = subprocess.run(
-            [sys.executable, "-c", script], capture_output=True, text=True, timeout=60, env=os.environ
+            [sys.executable, "-c", script],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            env=env or os.environ,
         )
     except subprocess.TimeoutExpired:
         pytest.fail("the process hung")
@@ -165,6 +188,63 @@ CASES = {
     "deep_scala_string": ("print(deep(5000).scala_string())", raises("BridgeError")),
     "deep_dict_hash": ("print(hash(deep(5000, 'named')))", raises("BridgeError")),
     "shallow_enough_hash": ("t = deep(400); print(hash(t) == hash(deep(400)), t == deep(400))", prints("True True")),
+    # Copies of lists and maps, which own a handle too
+    "copy_seq": ("print(shared_handle(copy.copy, lib().books), shared_handle(copy.deepcopy, lib().books))", prints("False False")),
+    "copy_map": ("print(shared_handle(copy.copy, deep(3, 'named').named))", prints("False")),
+    "pickle_seq_and_map": (
+        "s = pickle.loads(pickle.dumps(lib().books)); m = pickle.loads(pickle.dumps(deep(3, 'named').named)); print(type(s).__name__, s[1].isbn, type(m).__name__, list(m))",
+        prints("list 2 dict ['n1']"),
+    ),
+    # A handle kept after its release no longer reaches the value that took its slot
+    "stale_handle": (
+        """
+        a = lb.Author(name="a"); h = a._h; del a; gc.collect()
+        b = lb.Author(name="b")
+        print(b._h != h, b._h & 0xFFFFFFFF == h & 0xFFFFFFFF)
+        """,
+        prints("True True"),
+    ),
+    "index_with_dunder_index": (
+        """
+        class I:
+            def __index__(self): gc.collect(); return 1
+        print(lib().books[I()].isbn, lib().books[-1].isbn)
+        """,
+        prints("2 2"),
+    ),
+    "str_subclass_sends_its_text": (
+        """
+        class S(str):
+            def encode(self, *a): return b"evil"
+        print(lb.Author(name=S("good")).name)
+        """,
+        prints("good"),
+    ),
+    # Errors on the way in must not keep the values built so far
+    "no_leak_on_errors": (
+        """
+        base = live(); l = lib()
+        for _ in range(100):
+            for f in (
+                lambda: lb.Library(name="L", books=[book(1), book(2), {"isbn": 3}]),
+                lambda: lb.Book(isbn="1", title="t", authors=[lb.Author(name="a")] * 5, pages="x"),
+                lambda: lb.find_book(isbn="nope", library=l),
+                lambda: tb.Multivalued(decimal_value=["1", "x"]),
+            ):
+                try: f()
+                except Exception: pass
+        del l, f; print(live() - base)
+        """,
+        prints("0"),
+    ),
+    "deep_dict_validate": (
+        """
+        d = {"id": "n0"}
+        for i in range(1, 50000): d = {"id": f"n{i}", "children": [d]}
+        tb.Tree.model_validate(d)
+        """,
+        raises("RecursionError"),
+    ),
     # Lifetimes
     "seq_outlives_owner": ("s = lib().books; gc.collect(); print(s[1].title)", prints("t")),
     "map_outlives_owner": ("m = deep(3, 'named').named; gc.collect(); print(list(m), m['n1'].id)", prints("['n1'] n1")),
@@ -220,3 +300,90 @@ def test_scope_held_by_another_thread():
     )
     # Dropping the objects on the other thread defers their release to leave_scope()
     assert out == "False ['RuntimeError', 'RuntimeError', 'RuntimeError', 'ok'] b 0", out
+
+
+@pytest.mark.skipif(not CEXT, reason="the managed scope is only in the C extension")
+def test_scope_held_by_a_thread_of_another_module():
+    # Every extension of one library shares its runtime, and so the scope
+    out = run(
+        """
+        mod = sys.modules["_library_cext"]
+        m = tb.Multivalued(string_value=["x"])
+        mod.enter_scope(); out = []
+        def other():
+            try: out.append(m.string_value[0])
+            except RuntimeError: out.append("RuntimeError")
+        t = threading.Thread(target=other); t.start(); t.join(10)
+        mod.leave_scope(); print(t.is_alive(), out)
+        """
+    )
+    assert out == "False ['RuntimeError']", out
+
+
+@pytest.mark.skipif(not CEXT, reason="the managed scope is only in the C extension")
+def test_thread_ends_holding_the_scope():
+    # Scala Native aborts when a thread ends inside a managed scope, so the scope is left then
+    out = run(
+        """
+        mod = sys.modules["_library_cext"]
+        for i in range(20):
+            t = threading.Thread(target=lambda: (mod.enter_scope(), lb.Author(name="x").name)); t.start(); t.join()
+        mod.enter_scope()
+        print(lb.Author(name="main").name, live())
+        """
+    )
+    assert out == "main 0", out
+
+
+def test_reload_accepts_objects_made_before():
+    out = run(
+        """
+        import importlib
+        old = book(); old_author = lb.Author(name="x")
+        importlib.reload(lb)
+        new = book()
+        library = lb.Library(name="L", books=[old, new])
+        print(library.books[0] == old, old == new, isinstance(library.books[0], lb.Book))
+        print(lb.count_pages(library=lb.Library(name="L", books=[old, {"isbn": "2", "title": "t", "pages": 5}])))
+        try:
+            lb.Library(name="L", books=[old_author])
+        except TypeError:
+            print("TypeError")
+        """
+    )
+    assert out.splitlines() == ["True True True", "5", "TypeError"], out
+
+
+def test_library_of_another_runtime_version():
+    # A library whose pybridge_* exports differ is refused on loading, before any call
+    out = run(
+        """
+        import linkml_bridge
+        linkml_bridge.RUNTIME_ABI_VERSION = 99
+        import library_bridge
+        """,
+        prelude=False,
+    )
+    assert out == "raised ImportError", out
+
+
+@pytest.mark.skipif(CEXT, reason="the C extension's fingerprint is compiled in (checked by hand)")
+def test_library_of_another_schema_version(tmp_path):
+    # The module of a schema refuses a library built from another version of it
+    import library_bridge
+
+    source = open(library_bridge.__file__).read()
+    stale = "".join(
+        line.replace(line.split(", ")[2], "12345") if line.startswith("_b.check_fingerprint(") else line
+        for line in source.splitlines(keepends=True)
+    )
+    assert stale != source
+    (tmp_path / "library_bridge.py").write_text(stale)
+    package = os.path.dirname(library_bridge.__file__)
+    env = dict(
+        os.environ,
+        PYTHONPATH=os.pathsep.join([str(tmp_path), package]),
+        LIBRARY_BRIDGE_LIB=os.path.join(package, "libpybridge_examples.so"),
+    )
+    out = run("import library_bridge", prelude=False, env=env)
+    assert out == "raised ImportError", out

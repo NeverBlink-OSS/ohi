@@ -32,22 +32,42 @@ object Bridge {
 
   // The handle table
 
-  private val table = ArrayBuffer[AnyRef](null) // Handle 0 is "no value"
+  // A handle is an index into the table in its low 32 bits, and the generation of that entry in
+  // the high bits. An entry gets a new generation each time it is released, so a handle kept after
+  // its release (by a bug, or a Python object that was copied with its handle) no longer reaches
+  // the value that took its entry: it is refused instead.
+
+  private val table = ArrayBuffer[AnyRef](null) // Index 0 is never used: handle 0 is "no value"
+  private var generations = new Array[Int](16)
   private var free = new Array[Int](16)
   private var freeCount = 0
+
+  private inline def indexOf(h: CLongLong): Int = (h & 0xffffffffL).toInt
+  private inline def generationOf(h: CLongLong): Int = (h >>> 32).toInt
+
+  /** Whether `h` is a handle that has not been released. */
+  private def live(h: CLongLong): Boolean = {
+    val index = indexOf(h)
+    h > 0 && index > 0 && index < table.length && generations(index) == generationOf(h) &&
+    table(index) != null
+  }
 
   /** A new handle for [[value]], which keeps it alive until [[release]]. */
   def handle(value: Any): CLongLong = {
     val ref = value.asInstanceOf[AnyRef]
-    if freeCount > 0 then {
-      freeCount -= 1
-      val index = free(freeCount)
-      table(index) = ref
-      index.toLong
-    } else {
-      table += ref
-      (table.length - 1).toLong
-    }
+    val index =
+      if freeCount > 0 then {
+        freeCount -= 1
+        free(freeCount)
+      } else {
+        table += null
+        if table.length > generations.length then
+          generations = java.util.Arrays.copyOf(generations, generations.length * 2)
+        generations(table.length - 1) = 1
+        table.length - 1
+      }
+    table(index) = ref
+    (generations(index).toLong << 32) | index.toLong
   }
 
   /** The value of a handle, cast to what the generated code expects. A handle of another class
@@ -56,18 +76,23 @@ object Bridge {
   inline def get[T](h: CLongLong): T = value(h).asInstanceOf[T]
 
   def value(h: CLongLong): AnyRef = {
-    if h <= 0 || h >= table.length then throw new IllegalArgumentException(s"Bad handle $h")
-    val v = table(h.toInt)
-    if v == null then throw new IllegalArgumentException(s"Released handle $h")
-    v
+    if !live(h) then
+      throw new IllegalArgumentException(
+        if h == 0 then "Bad handle 0" else s"Released or unknown handle $h",
+      )
+    table(indexOf(h))
   }
 
+  /** Give back a handle. One that is not live is ignored, so releasing twice frees nothing. */
   @exported("pybridge_release")
   def release(h: CLongLong): Unit =
-    if h > 0 && h < table.length && table(h.toInt) != null then {
-      table(h.toInt) = null
+    if live(h) then {
+      val index = indexOf(h)
+      table(index) = null
+      // Generations stay positive, so a handle is never negative or 0
+      generations(index) = if generations(index) == Int.MaxValue then 1 else generations(index) + 1
       if freeCount == free.length then free = java.util.Arrays.copyOf(free, free.length * 2)
-      free(freeCount) = h.toInt
+      free(freeCount) = index
       freeCount += 1
     }
 
@@ -105,6 +130,16 @@ object Bridge {
         !errorFlag = 1
         zero
     }
+
+  /** The version of the `pybridge_*` exports and of what they mean, such as the layout of a handle.
+    * Bump it with every change that breaks a caller, and `RUNTIME_ABI_VERSION` in `linkml_bridge`
+    * and `PB_RUNTIME_ABI_VERSION` in `pybridge_cext.h` with it. They refuse a library of another
+    * version on loading it. (The exports of each schema are checked by a fingerprint instead.)
+    */
+  final val AbiVersion = 1
+
+  @exported("pybridge_abi_version")
+  def abiVersion(): CInt = AbiVersion
 
   /** How many handles are live, for tests that check nothing leaks. */
   @exported("pybridge_live_handles")

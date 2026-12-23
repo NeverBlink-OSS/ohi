@@ -47,8 +47,19 @@ extern int32_t pybridge_equals(int64_t a, int64_t b);
 extern int64_t pybridge_hash(int64_t h);
 extern const char *pybridge_to_string(int64_t h, size_t *len);
 extern const char *pybridge_error_message(int64_t h, size_t *len);
+/* The version of the runtime exports (pybridge_*) that this header speaks: AbiVersion in
+ * Bridge.scala, and RUNTIME_ABI_VERSION in linkml_bridge. */
+#define PB_RUNTIME_ABI_VERSION 1
+extern int32_t pybridge_abi_version(void);
 extern int32_t *pybridge_error_flag(void);
 extern int64_t pybridge_take_error(void);
+typedef struct {
+    uintptr_t scope;
+    unsigned long thread;
+    int64_t *deferred;
+    int64_t deferred_len, deferred_cap;
+} PybridgeScopeState;
+extern PybridgeScopeState *pybridge_scope_state(void);
 extern uintptr_t pybridge_enter_managed(void);
 extern void pybridge_leave_managed(uintptr_t scope);
 
@@ -125,13 +136,13 @@ static PyObject *pb_raise_pending(void) {
     return NULL;
 }
 
-/* The managed scope of enter_scope(), and the thread that holds it. While one thread holds it, a
- * call into Scala from another thread waits forever, and holds the GIL while it waits, so the
- * holder can never leave the scope. Every entry point that calls into Scala checks first. */
-static uintptr_t pb_scope = 0;
-static unsigned long pb_scope_thread = 0;
+/* The managed scope of enter_scope(), and the thread that holds it, in the library, shared by
+ * every extension that links it. While one thread holds the scope, a call into Scala from another
+ * thread waits forever, and holds the GIL while it waits, so the holder can never leave the scope.
+ * Every entry point that calls into Scala checks first. */
+static PybridgeScopeState *pb_ss;
 
-#define PB_SCOPE_BLOCKED() (pb_scope != 0 && PyThread_get_thread_ident() != pb_scope_thread)
+#define PB_SCOPE_BLOCKED() (pb_ss->scope != 0 && PyThread_get_thread_ident() != pb_ss->thread)
 
 static void pb_scope_error(void) {
     PyErr_SetString(PyExc_RuntimeError,
@@ -148,25 +159,21 @@ static void pb_scope_error(void) {
         }                          \
     } while (0)
 
-/* Handles let go of by other threads while the scope was held, released when it is left. Guarded
- * by the GIL. */
-static int64_t *pb_deferred = NULL;
-static Py_ssize_t pb_deferred_len = 0, pb_deferred_cap = 0;
-
+/* Release `h` now, or, when another thread holds the scope, when it leaves it. */
 static void pb_release_from_any_thread(int64_t h) {
     if (!PB_SCOPE_BLOCKED()) {
         pybridge_release(h);
         return;
     }
-    if (pb_deferred_len == pb_deferred_cap) {
-        Py_ssize_t cap = pb_deferred_cap == 0 ? 64 : pb_deferred_cap * 2;
-        int64_t *grown = PyMem_RawRealloc(pb_deferred, (size_t)cap * sizeof(int64_t));
+    if (pb_ss->deferred_len == pb_ss->deferred_cap) {
+        int64_t cap = pb_ss->deferred_cap == 0 ? 64 : pb_ss->deferred_cap * 2;
+        int64_t *grown = realloc(pb_ss->deferred, (size_t)cap * sizeof(int64_t));
         if (grown == NULL)
             return; /* Leak the value rather than wait forever */
-        pb_deferred = grown;
-        pb_deferred_cap = cap;
+        pb_ss->deferred = grown;
+        pb_ss->deferred_cap = cap;
     }
-    pb_deferred[pb_deferred_len++] = h;
+    pb_ss->deferred[pb_ss->deferred_len++] = h;
 }
 
 /* Model */
@@ -300,6 +307,8 @@ typedef struct {
  * encode and a decode function on the Python side. Their positions are those of
  * linkml_bridge.TEXT_KINDS, which _setup reads. 0 is plain strings, with neither. */
 #define PB_TEXT_COUNT 5
+/* linkml_bridge.same_class */
+static PyObject *pb_same_class;
 static PyObject *pb_text_encode[PB_TEXT_COUNT];
 static PyObject *pb_text_decode[PB_TEXT_COUNT];
 
@@ -520,6 +529,21 @@ static int pb_arg_obj(PyObject *value, PyTypeObject *cls, PyObject **keep, int64
     if (PyObject_TypeCheck(value, cls)) {
         *out = PB_H(value);
         return 0;
+    }
+    /* An object of this extension, so of this library, whose class has the name of `cls` but is
+     * not it: one made before importlib.reload() of the module. Scala checks its class. */
+    if (PyObject_TypeCheck(value, &pb_model_type) && pb_same_class != NULL) {
+        PyObject *same = PyObject_CallFunctionObjArgs(pb_same_class, value, (PyObject *)cls, NULL);
+        if (same == NULL)
+            return -1;
+        int yes = PyObject_IsTrue(same);
+        Py_DECREF(same);
+        if (yes < 0)
+            return -1;
+        if (yes) {
+            *out = PB_H(value);
+            return 0;
+        }
     }
     if (!PyUnicode_Check(value) && PyObject_HasAttrString(value, "keys")) {
         PyObject *built = PyObject_CallMethod((PyObject *)cls, "model_validate", "O", value);
@@ -1133,24 +1157,64 @@ static PyObject *pb_live_handles(PyObject *module, PyObject *unused) {
     return PyLong_FromLongLong(pybridge_live_handles());
 }
 
+/* Leave the scope, if this thread holds it */
+static void pb_scope_leave(void) {
+    if (pb_ss->scope == 0 || PyThread_get_thread_ident() != pb_ss->thread)
+        return;
+    for (int64_t i = 0; i < pb_ss->deferred_len; i++)
+        pybridge_release(pb_ss->deferred[i]);
+    pb_ss->deferred_len = 0;
+    pybridge_leave_managed(pb_ss->scope);
+    pb_ss->scope = 0;
+}
+
+/* A thread that ends while it holds the scope makes Scala Native abort the process. So entering
+ * puts a capsule in the thread's state dict, which Python clears when the thread ends, before
+ * Scala Native's own thread-exit check: freeing the capsule leaves the scope. */
+static void pb_scope_guard_free(PyObject *capsule) {
+    pb_scope_leave();
+}
+
+static PyObject *pb_scope_key(void) {
+    return PyUnicode_FromFormat("pybridge_scope_%p", (void *)pb_ss);
+}
+
 static PyObject *pb_enter_scope(PyObject *module, PyObject *unused) {
     PB_SCOPE_CHECK(NULL);
-    if (pb_scope == 0) {
-        pb_scope_thread = PyThread_get_thread_ident();
-        pb_scope = pybridge_enter_managed();
+    if (pb_ss->scope != 0)
+        Py_RETURN_NONE;
+    PyObject *dict = PyThreadState_GetDict();
+    PyObject *key = pb_scope_key();
+    PyObject *guard = PyCapsule_New((void *)pb_ss, "pybridge_scope", pb_scope_guard_free);
+    if (dict == NULL || key == NULL || guard == NULL) {
+        Py_XDECREF(key);
+        Py_XDECREF(guard);
+        if (!PyErr_Occurred())
+            PyErr_SetString(PyExc_RuntimeError, "no thread state dict");
+        return NULL;
+    }
+    pb_ss->thread = PyThread_get_thread_ident();
+    pb_ss->scope = pybridge_enter_managed();
+    int failed = PyDict_SetItem(dict, key, guard);
+    Py_DECREF(key);
+    Py_DECREF(guard);
+    if (failed) {
+        pb_scope_leave();
+        return NULL;
     }
     Py_RETURN_NONE;
 }
 
 static PyObject *pb_leave_scope(PyObject *module, PyObject *unused) {
     PB_SCOPE_CHECK(NULL);
-    if (pb_scope != 0) {
-        for (Py_ssize_t i = 0; i < pb_deferred_len; i++)
-            pybridge_release(pb_deferred[i]);
-        pb_deferred_len = 0;
-        pybridge_leave_managed(pb_scope);
-        pb_scope = 0;
-    }
+    pb_scope_leave();
+    PyObject *dict = PyThreadState_GetDict();
+    PyObject *key = pb_scope_key();
+    if (dict != NULL && key != NULL && PyDict_DelItem(dict, key) < 0)
+        PyErr_Clear();
+    Py_XDECREF(key);
+    if (PyErr_Occurred())
+        return NULL;
     Py_RETURN_NONE;
 }
 
@@ -1178,8 +1242,23 @@ static int pb_setup_runtime(PyObject *seq_class, PyObject *map_class, PyObject *
     Py_XSETREF(pb_unset, Py_NewRef(unset));
     /* The encode and decode functions of the text kinds */
     PyObject *runtime = PyImport_ImportModule("linkml_bridge");
-    PyObject *kinds = runtime == NULL ? NULL : PyObject_GetAttrString(runtime, "TEXT_KINDS");
-    Py_XDECREF(runtime);
+    if (runtime == NULL)
+        return -1;
+    PyObject *version = PyObject_GetAttrString(runtime, "RUNTIME_ABI_VERSION");
+    long v = version == NULL ? -1 : PyLong_AsLong(version);
+    Py_XDECREF(version);
+    if (v != PB_RUNTIME_ABI_VERSION) {
+        Py_DECREF(runtime);
+        PyErr_Clear();
+        PyErr_Format(PyExc_ImportError,
+                     "linkml_bridge speaks bridge runtime ABI version %ld, but the C extension was "
+                     "built for %d",
+                     v, PB_RUNTIME_ABI_VERSION);
+        return -1;
+    }
+    Py_XSETREF(pb_same_class, PyObject_GetAttrString(runtime, "same_class"));
+    PyObject *kinds = pb_same_class == NULL ? NULL : PyObject_GetAttrString(runtime, "TEXT_KINDS");
+    Py_DECREF(runtime);
     if (kinds == NULL)
         return -1;
     if (!PyTuple_Check(kinds) || PyTuple_GET_SIZE(kinds) != PB_TEXT_COUNT) {
@@ -1209,7 +1288,15 @@ static int pb_setup_runtime(PyObject *seq_class, PyObject *map_class, PyObject *
 
 /* Get the runtime types ready and add them to the module, named after it. */
 static int pb_add_runtime_types(PyObject *module, const char *module_name) {
+    if (pybridge_abi_version() != PB_RUNTIME_ABI_VERSION) {
+        PyErr_Format(PyExc_ImportError,
+                     "%s: the library speaks bridge runtime ABI version %d, but the extension was "
+                     "built for %d. Build the library and the extension together.",
+                     module_name, (int)pybridge_abi_version(), PB_RUNTIME_ABI_VERSION);
+        return -1;
+    }
     pb_error_flag = pybridge_error_flag();
+    pb_ss = pybridge_scope_state();
     static char model_name[128], seq_name[128], map_name[128];
     PyOS_snprintf(model_name, sizeof model_name, "%s.Model", module_name);
     PyOS_snprintf(seq_name, sizeof seq_name, "%s.Seq", module_name);

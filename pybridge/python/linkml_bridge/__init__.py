@@ -17,6 +17,7 @@ import datetime
 import decimal
 import enum
 import json
+import operator
 import os
 import threading
 from collections.abc import Iterable, Iterator, Mapping, Sequence
@@ -54,6 +55,9 @@ class _Unset:
 UNSET: Any = _Unset()
 
 # States of an optional argument, as the generated Scala expects them
+# The version of the runtime exports (pybridge_*) that this package speaks: AbiVersion in Bridge.scala
+RUNTIME_ABI_VERSION = 1
+
 STATE_UNSET = 0
 STATE_NONE = 1
 STATE_VALUE = 2
@@ -110,6 +114,7 @@ class Library:
     def __init__(self, path: str) -> None:
         self.path = path
         self.dll = ctypes.PyDLL(path)
+        check_runtime_abi(path, self.dll)
         # A string comes back in one buffer that the next call overwrites, so reading one takes
         # the call and the copy together.
         self.lock = threading.RLock()
@@ -170,6 +175,44 @@ class Library:
             wrapper, exception = errors[c - 1]
             raise exception(wrapper._wrap(error.value))
         raise BridgeError(self.error_message(error.value))
+
+
+def check_runtime_abi(path: str, dll: Any) -> None:
+    """Refuse a library whose runtime exports differ from those this package expects."""
+    try:
+        fn = dll.pybridge_abi_version
+    except AttributeError:
+        version = None
+    else:
+        fn.argtypes = []
+        fn.restype = c_int
+        version = fn()
+    if version != RUNTIME_ABI_VERSION:
+        speaks = "is an older build, without a version" if version is None else f"speaks version {version}"
+        raise ImportError(
+            f"{path} {speaks} of the bridge runtime ABI, but this linkml_bridge expects version "
+            f"{RUNTIME_ABI_VERSION}. Build the library and the Python package together."
+        )
+
+
+def check_fingerprint(lib: Library, symbol: str, expected: int, schema: str) -> None:
+    """Refuse a library whose exports for ``schema`` are not the ones the module was generated for:
+    calling them would pass the wrong arguments, or read the wrong results."""
+    try:
+        fn = getattr(lib.dll, symbol)
+    except AttributeError:
+        actual = None
+    else:
+        fn.argtypes = []
+        fn.restype = c_int64
+        actual = fn()
+    if actual != expected:
+        found = "no exports for it" if actual is None else f"exports with fingerprint {actual & (2**64 - 1):016x}"
+        raise ImportError(
+            f"{lib.path} has {found}, but the Python module of the `{schema}` schema was generated "
+            f"for {expected & (2**64 - 1):016x}. Generate and build the library and the module "
+            "together."
+        )
 
 
 _libraries: dict[str, Library] = {}
@@ -441,6 +484,9 @@ OTHER: Kind = _Other()
 # Lazy views of Scala collections
 
 
+_H = TypeVar("_H", bound="_Handle")
+
+
 class _Handle:
     """Owns one handle, and releases it when garbage collected."""
 
@@ -456,6 +502,15 @@ class _Handle:
                 self._lib.release(h)
             except Exception:  # The library may be gone at interpreter shutdown
                 pass
+
+    # The Scala value is immutable, so a copy is the object itself. A copy that took the handle
+    # along would release it a second time.
+
+    def __copy__(self: _H) -> _H:
+        return self
+
+    def __deepcopy__(self: _H, memo: dict[int, Any]) -> _H:
+        return self
 
 
 _CHUNK = 65536
@@ -491,6 +546,7 @@ class LazySeq(_Handle, Sequence[Any]):
     def __getitem__(self, index: Any) -> Any:
         if isinstance(index, slice):
             return [self[i] for i in range(*index.indices(self._len))]
+        index = operator.index(index)
         if index < 0:
             index += self._len
         if not 0 <= index < self._len:
@@ -557,6 +613,10 @@ class LazySeq(_Handle, Sequence[Any]):
         return repr(self.to_list())
 
 
+    def __reduce__(self) -> tuple[Any, ...]:
+        return (list, (self.to_list(),))
+
+
 class LazyMap(_Handle, Mapping[str, Any]):
     """A Scala map with string keys, for a slot inlined as a dict."""
 
@@ -600,6 +660,9 @@ class LazyMap(_Handle, Mapping[str, Any]):
     def __repr__(self) -> str:
         return repr(dict(self.items()))
 
+    def __reduce__(self) -> tuple[Any, ...]:
+        return (dict, (dict(self.items()),))
+
 
 # Arguments
 
@@ -607,7 +670,8 @@ class LazyMap(_Handle, Mapping[str, Any]):
 def str_arg(value: Any) -> bytes:
     if not isinstance(value, str):
         raise TypeError(f"expected a string, got {type(value).__name__}")
-    return value.encode("utf-8")
+    # str.encode, not value.encode: a subclass may override encode()
+    return str.encode(value, "utf-8")
 
 
 _I64_MIN, _I64_MAX = -(2**63), 2**63 - 1
@@ -616,8 +680,6 @@ _I64_MIN, _I64_MAX = -(2**63), 2**63 - 1
 def int_arg(value: Any) -> int:
     if isinstance(value, bool) or not isinstance(value, int):
         try:
-            import operator
-
             value = operator.index(value)
         except TypeError:
             raise TypeError(f"expected an integer, got {type(value).__name__}") from None
@@ -651,9 +713,19 @@ def enum_arg(value: Any, cls: type[enum.Enum]) -> int:
     return cls._ordinals[member]  # type: ignore[attr-defined]
 
 
+def same_class(value: Any, cls: type) -> bool:
+    """Whether ``value`` is of a class with the module and name of ``cls``, such as one made before
+    ``importlib.reload()`` of its module. The caller checks that it comes from the same library."""
+    key = (cls.__module__, cls.__qualname__)
+    return any((c.__module__, c.__qualname__) == key for c in type(value).__mro__)
+
+
 def obj_arg(value: Any, cls: type[BridgeModel]) -> BridgeModel:
     """A Scala object of ``cls``: the value itself, or one built from a mapping of its fields."""
     if isinstance(value, cls):
+        return value
+    # An object of the same library, of the class before a reload: Scala checks its class
+    if isinstance(value, BridgeModel) and value._lib is cls._lib and same_class(value, cls):
         return value
     if isinstance(value, Mapping):
         return cls.model_validate(value)
@@ -906,6 +978,17 @@ class SeqMixin(Sequence[Any]):
     def __repr__(self) -> str:
         return repr(self.to_list())
 
+    # Immutable, so a copy is the list itself. Pickling sends a plain list.
+
+    def __copy__(self) -> Any:
+        return self
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> Any:
+        return self
+
+    def __reduce__(self) -> tuple[Any, ...]:
+        return (list, (self.to_list(),))
+
 
 class MapMixin(Mapping[str, Any]):
     """Mixed into the map type of a generated C extension."""
@@ -914,6 +997,15 @@ class MapMixin(Mapping[str, Any]):
 
     def __repr__(self) -> str:
         return repr(dict(self.items()))
+
+    def __copy__(self) -> Any:
+        return self
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> Any:
+        return self
+
+    def __reduce__(self) -> tuple[Any, ...]:
+        return (dict, (dict(self.items()),))
 
 
 def register_cext(seq_class: type, map_class: type) -> None:

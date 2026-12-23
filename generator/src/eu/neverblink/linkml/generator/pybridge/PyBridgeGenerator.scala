@@ -97,6 +97,13 @@ final class PyBridgeGenerator(using sv: SchemaView) {
     /** The classes that functions declare as errors, each once. */
     val errors: Vector[ClassView] = functions.flatMap(_.errors).distinctBy(_.name)
 
+    /** A hash of the Scala code of the exports: their names, signatures, and what they mean, such
+      * as the order of enum values and of classes. The library returns it from
+      * `<prefix>_abi_fingerprint`, and the Python side checks it on loading, so a module is never
+      * used with a library made from another version of the schema.
+      */
+    lazy val fingerprint: Long = PyBridgeGenerator.fnv1a64(ScalaSide(this).exports)
+
     def values(ev: EnumView): Seq[PermissibleValue] = ev._enum.permissibleValues.values.toSeq
 
     /** The classes as [[ScalaGenerator]] prints them, by LinkML name. */
@@ -282,12 +289,17 @@ final class PyBridgeGenerator(using sv: SchemaView) {
   private final class ScalaSide(m: Model) {
     private val p = m.prefix
 
-    def file: String = {
+    /** The exports of the schema. */
+    def exports: String = {
       val parts = Vector.newBuilder[String]
       m.enums.foreach(ev => parts += enumCode(ev))
       parts += classOf
       m.concrete.foreach(cv => parts += classCode(cv))
       m.functions.foreach(fv => parts += functionCode(fv))
+      parts.result().mkString("\n\n")
+    }
+
+    def file: String = {
       val impl = m.options.implementation.fold("")(i =>
         s"\n  private def impl: ${scalaGen.functionsTraitName(sv)} = $i\n",
       )
@@ -303,7 +315,11 @@ final class PyBridgeGenerator(using sv: SchemaView) {
          |/** The C ABI of the `${sv.root.name}` schema, for its Python bridge. */
          |object ${m.bridgeObject} {
          |$impl
-         |${parts.result().mkString("\n\n")}
+         |  /** A hash of the exports below, which the Python side checks on loading the library. */
+         |  @sn.exported("${p}_abi_fingerprint")
+         |  def abiFingerprint(): sn.CLongLong = ${m.fingerprint}L
+         |
+         |$exports
          |}
          |""".stripMargin
     }
@@ -655,6 +671,9 @@ final class PyBridgeGenerator(using sv: SchemaView) {
           s"lib${p}_bridge.so",
         )}"),
          |)
+         |_b.check_fingerprint(_lib, "${p}_abi_fingerprint", ${m.fingerprint}, ${pyString(
+          sv.root.name,
+        )})
          |_dll = _lib.dll
          |
          |
@@ -1160,7 +1179,18 @@ final class PyBridgeGenerator(using sv: SchemaView) {
          |    .m_methods = module_methods,
          |};
          |
+         |extern int64_t ${p}_abi_fingerprint(void);
+         |
          |PyMODINIT_FUNC PyInit_$module(void) {
+         |    /* The library must have the exports this extension was generated for */
+         |    if (${p}_abi_fingerprint() != (int64_t)UINT64_C(0x${f"${m.fingerprint}%016x"})) {
+         |        PyErr_Format(PyExc_ImportError,
+         |                     "the library has exports with fingerprint %016llx for the `${sv.root.name}` "
+         |                     "schema, but this extension was generated for ${f"${m.fingerprint}%016x"}. Generate and "
+         |                     "build the library and the extension together.",
+         |                     (unsigned long long)${p}_abi_fingerprint());
+         |        return NULL;
+         |    }
          |    PyObject *module = PyModule_Create(&module_def);
          |    if (module == NULL)
          |        return NULL;
@@ -1691,6 +1721,12 @@ final class PyBridgeGenerator(using sv: SchemaView) {
 }
 
 object PyBridgeGenerator {
+
+  /** FNV-1a, 64 bits, of the UTF-8 of [[text]]: a fingerprint, not for security. */
+  def fnv1a64(text: String): Long =
+    text.getBytes(java.nio.charset.StandardCharsets.UTF_8).foldLeft(0xcbf29ce484222325L) { (h, b) =>
+      (h ^ (b & 0xff)) * 0x100000001b3L
+    }
 
   /** What a value is, without its wrapper. */
   enum Elem {
