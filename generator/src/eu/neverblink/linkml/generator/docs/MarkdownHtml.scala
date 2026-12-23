@@ -1,0 +1,1831 @@
+package eu.neverblink.linkml.generator.docs
+
+import scala.collection.mutable
+
+/** Turns Markdown from a schema, such as a description, into HTML. Plain Scala without libraries,
+  * so it works the same on every platform.
+  *
+  * It follows CommonMark 0.31, plus the tables and the links of bare URLs and email addresses of
+  * GitHub Flavored Markdown, for the syntax that descriptions use. The rest shows as text:
+  *
+  * | Left out                   | Why                                                       |
+  * |:---------------------------|:----------------------------------------------------------|
+  * | HTML blocks and raw HTML   | Unsafe. Only [[inlineTags]] without attributes are kept   |
+  * | Images                     | Pages show no images from schemas                         |
+  * | Link reference definitions | Rare in descriptions                                      |
+  * | Most named entities        | Only [[entities]] are decoded. The browser decodes others |
+  * | Strikethrough              | Rare in descriptions                                      |
+  *
+  * Links keep only relative URLs and `http`, `https` and `mailto` ones, as [[Markdown]] does. Other
+  * links stay text.
+  *
+  * Schema text is untrusted, so the work grows linearly with its length. Containers nest at most
+  * [[MaxDepth]] deep, and a link's destination and title are at most [[MaxLinkLength]] long.
+  *
+  * `CommonMarkSpecSpec` runs the examples of both specs against it, and lists the ones that fail.
+  */
+private[docs] object MarkdownHtml {
+
+  /** The deepest block quotes and list items nest. Deeper markers are text. */
+  val MaxDepth: Int = 32
+
+  /** How far a link's destination and title can reach after the `(`. A longer one is no link. */
+  val MaxLinkLength: Int = 4096
+
+  /** The HTML of [[markdown]] as blocks, such as paragraphs, lists and tables.
+    *
+    * @param external
+    *   Attributes for each link to another site (see [[leadsElsewhere]]), after its `href`, such as
+    *   ` class="external"`. Escaped already.
+    * @param headingShift
+    *   How many levels lower headings go, down to `<h6>`, so that the headings of a description
+    *   come under the ones of the page
+    */
+  def blocks(markdown: String, external: String = "", headingShift: Int = 0): String = {
+    val out = java.lang.StringBuilder()
+    renderBlocks(parse(lines(markdown), 0).blocks, out, tight = false, external, headingShift)
+    out.toString
+  }
+
+  /** The HTML of [[markdown]] as the content of one paragraph, without the `<p>`.
+    *
+    * @param external
+    *   See [[blocks]]
+    */
+  def inlines(markdown: String, external: String = ""): String = {
+    val out = java.lang.StringBuilder()
+    InlineParser(paragraphText(lines(markdown)), external).render(out)
+    out.toString
+  }
+
+  // Lines
+
+  /** The lines of [[text]], split at `\n`, `\r\n` and `\r`. See [[prepare]]. */
+  private def lines(text: String): collection.IndexedSeq[String] = {
+    val result = mutable.ArrayBuffer.empty[String]
+    val n = text.length
+    var start = 0
+    var i = 0
+    while (i < n) {
+      val c = text.charAt(i)
+      if (c == '\n' || c == '\r') {
+        result += prepare(text, start, i)
+        if (c == '\r' && i + 1 < n && text.charAt(i + 1) == '\n') i += 1
+        start = i + 1
+      }
+      i += 1
+    }
+    if (start < n) result += prepare(text, start, n)
+    result
+  }
+
+  /** The characters from [[from]] to [[to]] of [[text]] as a line. Tabs in its indentation become
+    * spaces up to the next multiple of 4 columns, and NUL becomes U+FFFD, as CommonMark asks.
+    */
+  private def prepare(text: String, from: Int, to: Int): String = {
+    val sb = java.lang.StringBuilder(to - from)
+    var leading = true
+    var i = from
+    while (i < to) {
+      val c = text.charAt(i)
+      if (c == '\t' && leading) {
+        var k = 4 - sb.length % 4
+        while (k > 0) {
+          sb.append(' ')
+          k -= 1
+        }
+      } else {
+        if (c != ' ') leading = false
+        sb.append(if (c == '\u0000') '�' else c)
+      }
+      i += 1
+    }
+    sb.toString
+  }
+
+  private def isSpaceOrTab(c: Char): Boolean = c == ' ' || c == '\t'
+
+  private def indentOf(line: String): Int = {
+    var i = 0
+    while (i < line.length && line.charAt(i) == ' ') i += 1
+    i
+  }
+
+  private def isBlank(line: String): Boolean = {
+    var i = 0
+    while (i < line.length && isSpaceOrTab(line.charAt(i))) i += 1
+    i == line.length
+  }
+
+  /** The ATX heading on [[line]], such as `## Title`, or null. */
+  private def atxHeading(line: String): Heading = {
+    val indent = indentOf(line)
+    if (indent > 3) return null
+    var i = indent
+    while (i < line.length && line.charAt(i) == '#') i += 1
+    val level = i - indent
+    if (level == 0 || level > 6) return null
+    if (i < line.length && !isSpaceOrTab(line.charAt(i))) return null
+    var end = line.length
+    while (end > i && isSpaceOrTab(line.charAt(end - 1))) end -= 1
+    // A closing sequence of `#` after a space is left out, as in `## Title ##`
+    var hashes = end
+    while (hashes > i && line.charAt(hashes - 1) == '#') hashes -= 1
+    if (hashes < end && isSpaceOrTab(line.charAt(hashes - 1))) {
+      end = hashes
+      while (end > i && isSpaceOrTab(line.charAt(end - 1))) end -= 1
+    }
+    var start = i
+    while (start < end && isSpaceOrTab(line.charAt(start))) start += 1
+    Heading(level, line.substring(start, end))
+  }
+
+  /** Whether [[line]] is a thematic break, such as `---` or `* * *`. */
+  private def isThematicBreak(line: String): Boolean = {
+    val indent = indentOf(line)
+    if (indent > 3 || indent >= line.length) return false
+    val c = line.charAt(indent)
+    if (c != '*' && c != '-' && c != '_') return false
+    var count = 0
+    var i = indent
+    while (i < line.length) {
+      val d = line.charAt(i)
+      if (d == c) count += 1
+      else if (!isSpaceOrTab(d)) return false
+      i += 1
+    }
+    count >= 3
+  }
+
+  /** The level of the setext heading that [[line]] underlines: 1 for `===`, 2 for `---`, or 0. */
+  private def setextLevel(line: String): Int = {
+    val indent = indentOf(line)
+    if (indent > 3 || indent >= line.length) return 0
+    val c = line.charAt(indent)
+    if (c != '=' && c != '-') return 0
+    var i = indent
+    while (i < line.length && line.charAt(i) == c) i += 1
+    while (i < line.length && isSpaceOrTab(line.charAt(i))) i += 1
+    if (i < line.length) 0 else if (c == '=') 1 else 2
+  }
+
+  /** The opening fence of a fenced code block.
+    *
+    * @param indent
+    *   How far the fence is indented. Up to as many spaces are left out of each line of the code.
+    * @param info
+    *   What follows the fence, such as the language
+    */
+  private final class Fence(val char: Char, val length: Int, val indent: Int, val info: String)
+
+  /** The fence that [[line]] opens, or null. */
+  private def fenceOpen(line: String): Fence = {
+    val indent = indentOf(line)
+    if (indent > 3 || indent >= line.length) return null
+    val c = line.charAt(indent)
+    if (c != '`' && c != '~') return null
+    var i = indent
+    while (i < line.length && line.charAt(i) == c) i += 1
+    if (i - indent < 3) return null
+    val info = line.substring(i).trim
+    if (c == '`' && info.indexOf('`') >= 0) return null
+    Fence(c, i - indent, indent, info)
+  }
+
+  /** Whether [[line]] closes the code block that [[fence]] opened. */
+  private def isFenceClose(line: String, fence: Fence): Boolean = {
+    val indent = indentOf(line)
+    if (indent > 3) return false
+    var i = indent
+    while (i < line.length && line.charAt(i) == fence.char) i += 1
+    if (i - indent < fence.length) return false
+    while (i < line.length && isSpaceOrTab(line.charAt(i))) i += 1
+    i == line.length
+  }
+
+  private def isQuoteStart(line: String): Boolean = {
+    val indent = indentOf(line)
+    indent <= 3 && indent < line.length && line.charAt(indent) == '>'
+  }
+
+  /** [[line]], which starts a block quote, without its `>` and the space after it. */
+  private def stripQuote(line: String): String = {
+    val i = indentOf(line) + 1
+    if (i < line.length && line.charAt(i) == '\t') {
+      // The tab counts as the space after `>`, and the rest of its columns stay
+      val rest = " " * (3 - i % 4) + line.substring(i + 1)
+      prepare(rest, 0, rest.length)
+    } else if (i < line.length && line.charAt(i) == ' ') prepare(line, i + 1, line.length)
+    else prepare(line, i, line.length)
+  }
+
+  /** The marker of a list item, such as `-` or `1.`, at the start of a line.
+    *
+    * @param char
+    *   `-`, `+` or `*` for a bullet list, `.` or `)` for an ordered one
+    * @param width
+    *   The column where the item's content starts. Lines indented this far continue the item.
+    * @param content
+    *   The rest of the line, the first line of the item's content
+    */
+  private final class Marker(
+      val ordered: Boolean,
+      val char: Char,
+      val start: Int,
+      val width: Int,
+      val content: String,
+  ) {
+    def empty: Boolean = isBlank(content)
+
+    def sameList(other: Marker): Boolean = ordered == other.ordered && char == other.char
+  }
+
+  /** The list marker at the start of [[line]], or null. */
+  private def listMarker(line: String): Marker = {
+    val indent = indentOf(line)
+    if (indent > 3 || indent >= line.length) return null
+    var i = indent
+    val c = line.charAt(i)
+    var ordered = false
+    var char = c
+    var start = 1
+    if (c == '-' || c == '+' || c == '*') i += 1
+    else if (c >= '0' && c <= '9') {
+      var number = 0
+      while (i < line.length && i - indent < 9 && isDigit(line.charAt(i))) {
+        number = number * 10 + (line.charAt(i) - '0')
+        i += 1
+      }
+      if (i >= line.length || (line.charAt(i) != '.' && line.charAt(i) != ')')) return null
+      ordered = true
+      char = line.charAt(i)
+      start = number
+      i += 1
+    } else return null
+    val markerEnd = i
+    if (i < line.length && !isSpaceOrTab(line.charAt(i))) return null
+    // The columns of whitespace after the marker. A tab goes to the next multiple of 4.
+    var column = markerEnd
+    while (i < line.length && isSpaceOrTab(line.charAt(i))) {
+      column = if (line.charAt(i) == '\t') column + 4 - column % 4 else column + 1
+      i += 1
+    }
+    val spaces = column - markerEnd
+    if (i >= line.length) Marker(ordered, char, start, markerEnd + 1, "")
+    // 5 or more spaces: the content starts with indented code, one space after the marker
+    else if (spaces > 4)
+      Marker(ordered, char, start, markerEnd + 1, " " * (spaces - 1) + line.substring(i))
+    else Marker(ordered, char, start, column, line.substring(i))
+  }
+
+  /** Whether [[line]] starts a block that ends a paragraph before it. Containers are text deeper
+    * than [[MaxDepth]]. A list can end a paragraph only with a first item that isn't empty, and an
+    * ordered one only if it starts at 1.
+    */
+  private def interruptsParagraph(line: String, depth: Int): Boolean =
+    indentOf(line) <= 3 && (
+      atxHeading(line) != null || fenceOpen(line) != null || isThematicBreak(line) ||
+        (depth < MaxDepth && (isQuoteStart(line) || {
+          val marker = listMarker(line)
+          marker != null && !marker.empty && (!marker.ordered || marker.start == 1)
+        }))
+    )
+
+  /** The cells of a table row, without the pipes at its ends. `\|` is a pipe in a cell. */
+  private def cells(line: String): Array[String] = {
+    var s = line.trim
+    if (s.startsWith("|")) s = s.substring(1)
+    if (s.endsWith("|") && !s.endsWith("\\|")) s = s.substring(0, s.length - 1)
+    val result = mutable.ArrayBuffer.empty[String]
+    val cell = java.lang.StringBuilder()
+    var i = 0
+    while (i < s.length) {
+      val c = s.charAt(i)
+      if (c == '\\' && i + 1 < s.length && s.charAt(i + 1) == '|') {
+        cell.append('|')
+        i += 2
+      } else {
+        if (c == '|') {
+          result += cell.toString.trim
+          cell.setLength(0)
+        } else cell.append(c)
+        i += 1
+      }
+    }
+    result += cell.toString.trim
+    result.toArray
+  }
+
+  /** The alignment of each column, `left`, `center`, `right` or null, if [[line]] is the delimiter
+    * row of a table, such as `| --- | :-: |`. Null if it isn't one.
+    */
+  private def delimiterRow(line: String): Array[String] = {
+    if (line.indexOf('|') < 0) return null
+    val row = cells(line)
+    val aligns = new Array[String](row.length)
+    var k = 0
+    while (k < row.length) {
+      val cell = row(k)
+      val left = cell.startsWith(":")
+      val right = cell.length > 1 && cell.endsWith(":")
+      val from = if (left) 1 else 0
+      val to = if (right) cell.length - 1 else cell.length
+      if (to <= from) return null
+      var i = from
+      while (i < to) {
+        if (cell.charAt(i) != '-') return null
+        i += 1
+      }
+      aligns(k) =
+        if (left && right) "center" else if (left) "left" else if (right) "right" else null
+      k += 1
+    }
+    aligns
+  }
+
+  /** The content of a paragraph: its lines without their indentation, and without the whitespace at
+    * its end.
+    */
+  private def paragraphText(lines: collection.Seq[String]): String = {
+    val sb = java.lang.StringBuilder()
+    lines.foreach { line =>
+      if (sb.length > 0) sb.append('\n')
+      var i = 0
+      while (i < line.length && isSpaceOrTab(line.charAt(i))) i += 1
+      sb.append(line.substring(i))
+    }
+    var end = sb.length
+    while (end > 0 && Character.isWhitespace(sb.charAt(end - 1))) end -= 1
+    sb.setLength(end)
+    sb.toString
+  }
+
+  // Blocks
+
+  private sealed trait Block
+
+  private final class Paragraph(val text: String) extends Block
+
+  private final class Heading(val level: Int, val text: String) extends Block
+
+  private object ThematicBreak extends Block
+
+  private final class Code(val info: String, val text: String) extends Block
+
+  private final class Quote(val children: Seq[Block]) extends Block
+
+  /** @param tight
+    *   Whether no blank lines separate the items or the blocks in them. The paragraphs of a tight
+    *   list have no `<p>`.
+    */
+  private final class ListBlock(
+      val ordered: Boolean,
+      val start: Int,
+      val tight: Boolean,
+      val items: Seq[Seq[Block]],
+  ) extends Block
+
+  /** @param aligns
+    *   The alignment of each column, as [[delimiterRow]] gives it
+    */
+  private final class Table(
+      val aligns: Array[String],
+      val header: Array[String],
+      val rows: Seq[Array[String]],
+  ) extends Block
+
+  /** The blocks of some lines.
+    *
+    * @param blankBetween
+    *   Whether a blank line separates two of the blocks, which makes the list they are in loose
+    */
+  private final class Parsed(val blocks: Vector[Block], val blankBetween: Boolean)
+
+  /** The blocks of [[lines]], which are [[depth]] containers deep. */
+  private def parse(lines: collection.IndexedSeq[String], depth: Int): Parsed = {
+    val blocks = Vector.newBuilder[Block]
+    var any = false
+    var blank = false
+    var blankBetween = false
+    var i = 0
+    while (i < lines.length) {
+      if (isBlank(lines(i))) {
+        blank = any
+        i += 1
+      } else {
+        if (blank) blankBetween = true
+        blank = false
+        i = block(lines, i, depth, blocks)
+        any = true
+      }
+    }
+    Parsed(blocks.result(), blankBetween)
+  }
+
+  /** Add the block that starts at line [[start]] of [[lines]] to [[out]].
+    *
+    * @return
+    *   The index of the line after the block
+    */
+  private def block(
+      lines: collection.IndexedSeq[String],
+      start: Int,
+      depth: Int,
+      out: mutable.Growable[Block],
+  ): Int = {
+    val line = lines(start)
+    if (indentOf(line) >= 4) return indentedCode(lines, start, out)
+    val fence = fenceOpen(line)
+    if (fence ne null) return fencedCode(lines, start, fence, out)
+    val heading = atxHeading(line)
+    if (heading ne null) {
+      out += heading
+      return start + 1
+    }
+    if (isThematicBreak(line)) {
+      out += ThematicBreak
+      return start + 1
+    }
+    if (depth < MaxDepth) {
+      if (isQuoteStart(line)) return quote(lines, start, depth, out)
+      val marker = listMarker(line)
+      if (marker ne null) return list(lines, start, marker, depth, out)
+    }
+    paragraph(lines, start, depth, out)
+  }
+
+  private def indentedCode(
+      lines: collection.IndexedSeq[String],
+      start: Int,
+      out: mutable.Growable[Block],
+  ): Int = {
+    // Blank lines inside the block are kept, the ones after it are not
+    var last = start
+    var i = start
+    while (i < lines.length && (isBlank(lines(i)) || indentOf(lines(i)) >= 4)) {
+      if (!isBlank(lines(i))) last = i
+      i += 1
+    }
+    val text = java.lang.StringBuilder()
+    i = start
+    while (i <= last) {
+      val line = lines(i)
+      text.append(line.substring(Math.min(4, indentOf(line)))).append('\n')
+      i += 1
+    }
+    out += Code("", text.toString)
+    last + 1
+  }
+
+  /** A fenced code block. Without a closing fence, it ends with the container it is in. */
+  private def fencedCode(
+      lines: collection.IndexedSeq[String],
+      start: Int,
+      fence: Fence,
+      out: mutable.Growable[Block],
+  ): Int = {
+    val text = java.lang.StringBuilder()
+    var i = start + 1
+    while (i < lines.length && !isFenceClose(lines(i), fence)) {
+      val line = lines(i)
+      text.append(line.substring(Math.min(fence.indent, indentOf(line)))).append('\n')
+      i += 1
+    }
+    out += Code(fence.info, text.toString)
+    if (i < lines.length) i + 1 else i
+  }
+
+  /** A paragraph, or a setext heading, or a table whose header row is the paragraph's last line. */
+  private def paragraph(
+      lines: collection.IndexedSeq[String],
+      start: Int,
+      depth: Int,
+      out: mutable.Growable[Block],
+  ): Int = {
+    val text = mutable.ArrayBuffer(lines(start))
+    var i = start + 1
+    while (i < lines.length) {
+      val line = lines(i)
+      if (isBlank(line)) {
+        out += Paragraph(paragraphText(text))
+        return i
+      }
+      if (indentOf(line) <= 3) {
+        val level = setextLevel(line)
+        if (level > 0) {
+          out += Heading(level, paragraphText(text))
+          return i + 1
+        }
+        val aligns = delimiterRow(line)
+        if (aligns ne null) {
+          val header = cells(text.last)
+          if (header.length == aligns.length) {
+            if (text.length > 1) out += Paragraph(paragraphText(text.init))
+            return table(lines, i + 1, header, aligns, depth, out)
+          }
+        }
+        if (interruptsParagraph(line, depth)) {
+          out += Paragraph(paragraphText(text))
+          return i
+        }
+      }
+      text += line
+      i += 1
+    }
+    out += Paragraph(paragraphText(text))
+    i
+  }
+
+  /** The rows of a table, from [[start]] to a blank line or the start of another block. Rows have
+    * as many cells as the header: missing ones are empty, and more are left out.
+    */
+  private def table(
+      lines: collection.IndexedSeq[String],
+      start: Int,
+      header: Array[String],
+      aligns: Array[String],
+      depth: Int,
+      out: mutable.Growable[Block],
+  ): Int = {
+    val rows = Vector.newBuilder[Array[String]]
+    var i = start
+    while (i < lines.length && !isBlank(lines(i)) && !interruptsParagraph(lines(i), depth)) {
+      val row = cells(lines(i))
+      rows += Array.tabulate(header.length)(k => if (k < row.length) row(k) else "")
+      i += 1
+    }
+    out += Table(aligns, header, rows.result())
+    i
+  }
+
+  /** A block quote: the lines that start with `>`, and lazy continuation lines of a paragraph in
+    * it, which don't.
+    */
+  private def quote(
+      lines: collection.IndexedSeq[String],
+      start: Int,
+      depth: Int,
+      out: mutable.Growable[Block],
+  ): Int = {
+    val content = mutable.ArrayBuffer.empty[String]
+    val state = OpenParagraph(depth)
+    var i = start
+    var open = true
+    while (open && i < lines.length) {
+      val line = lines(i)
+      if (isQuoteStart(line)) {
+        val stripped = stripQuote(line)
+        content += stripped
+        state.update(stripped)
+        i += 1
+      } else if (!isBlank(line) && state.isOpen && !endsContainer(line, depth)) {
+        content += line
+        i += 1
+      } else open = false
+    }
+    out += Quote(parse(content, depth + 1).blocks)
+    i
+  }
+
+  /** A list: items with markers of the same kind, such as `-` or `1.`, until a line that isn't in
+    * one.
+    */
+  private def list(
+      lines: collection.IndexedSeq[String],
+      start: Int,
+      first: Marker,
+      depth: Int,
+      out: mutable.Growable[Block],
+  ): Int = {
+    val items = Vector.newBuilder[Seq[Block]]
+    var loose = false
+    var marker = first
+    var i = start
+    var more = true
+    while (more) {
+      val (content, end) = item(lines, i, marker, depth)
+      val parsed = parse(content, depth + 1)
+      if (parsed.blankBetween) loose = true
+      items += parsed.blocks
+      // The next item can come after blank lines, which make the list loose
+      var next = end
+      while (next < lines.length && isBlank(lines(next))) next += 1
+      val nextMarker =
+        if (next < lines.length && !isThematicBreak(lines(next))) listMarker(lines(next)) else null
+      if ((nextMarker ne null) && first.sameList(nextMarker)) {
+        if (next > end) loose = true
+        marker = nextMarker
+        i = next
+      } else {
+        more = false
+        i = end
+      }
+    }
+    out += ListBlock(first.ordered, first.start, !loose, items.result())
+    i
+  }
+
+  /** The content lines of the list item at [[start]], without the indentation that puts them in the
+    * item, and the index of the line after the item. Blank lines at the end are left out.
+    */
+  private def item(
+      lines: collection.IndexedSeq[String],
+      start: Int,
+      marker: Marker,
+      depth: Int,
+  ): (collection.IndexedSeq[String], Int) = {
+    val content = mutable.ArrayBuffer(marker.content)
+    val state = OpenParagraph(depth)
+    state.update(marker.content)
+    var last = start
+    var i = start + 1
+    var open = true
+    while (open && i < lines.length) {
+      val line = lines(i)
+      if (isBlank(line)) {
+        // An item can start with at most one blank line
+        if (marker.empty && i == start + 1) open = false
+        else {
+          content += ""
+          state.update("")
+          i += 1
+        }
+      } else if (indentOf(line) >= marker.width) {
+        val stripped = prepare(line, marker.width, line.length)
+        content += stripped
+        state.update(stripped)
+        last = i
+        i += 1
+      } else if (state.isOpen && !endsContainer(line, depth)) {
+        // A lazy continuation line of the paragraph the item ends with
+        content += line
+        last = i
+        i += 1
+      } else open = false
+    }
+    content.dropRightInPlace(content.length - (last - start + 1))
+    (content, last + 1)
+  }
+
+  /** Whether [[line]], which is not in the container at [[depth]], ends the container rather than
+    * continue the paragraph the container ends with. It does if it starts a block that ends a
+    * paragraph. Any list item does too, even an ordered one that doesn't start at 1, because it
+    * starts outside the paragraph's container.
+    */
+  private def endsContainer(line: String, depth: Int): Boolean =
+    interruptsParagraph(line, depth + 1) || (depth < MaxDepth && (listMarker(line) ne null))
+
+  /** Follows the content of a container line by line, to tell whether it ends in a paragraph that a
+    * lazy continuation line can continue.
+    *
+    * @param depth
+    *   The depth of the container
+    */
+  private final class OpenParagraph(depth: Int) {
+    private var fence: Fence = null
+
+    var isOpen = false
+
+    def update(line: String): Unit = {
+      // Its content is at depth + 1, so containers in it can be up to MaxDepth - depth - 1 deep
+      val content = innerContent(line, MaxDepth - depth - 1)
+      if (fence ne null) {
+        if (isFenceClose(content, fence)) fence = null
+        isOpen = false
+      } else if (isBlank(content)) isOpen = false
+      else if (!isOpen && indentOf(content) >= 4) isOpen = false
+      else {
+        fence = fenceOpen(content)
+        isOpen = (fence eq null) && (atxHeading(content) eq null) && !isThematicBreak(content) &&
+          !(isOpen && setextLevel(content) > 0)
+      }
+    }
+  }
+
+  /** [[line]] without the block quote markers and list markers at its start, at most [[levels]] of
+    * them. Markers past that are text, as [[parse]] reads them.
+    */
+  private def innerContent(line: String, levels: Int): String = {
+    var s = line
+    var more = true
+    var n = 0
+    while (more && n < levels) {
+      if (isQuoteStart(s)) s = stripQuote(s)
+      else {
+        val marker = if (isThematicBreak(s)) null else listMarker(s)
+        if (marker ne null) s = marker.content else more = false
+      }
+      n += 1
+    }
+    s
+  }
+
+  // Rendering blocks
+
+  /** Write a line break, unless [[out]] is empty or ends with one. */
+  private def cr(out: java.lang.StringBuilder): Unit =
+    if (out.length > 0 && out.charAt(out.length - 1) != '\n') out.append('\n')
+
+  /** @param tight
+    *   Whether the blocks are the content of an item of a tight list
+    * @param external
+    *   See [[blocks]]
+    * @param headingShift
+    *   See [[blocks]]
+    */
+  private def renderBlocks(
+      blocks: Seq[Block],
+      out: java.lang.StringBuilder,
+      tight: Boolean,
+      external: String,
+      headingShift: Int,
+  ): Unit =
+    blocks.foreach(render(_, out, tight, external, headingShift))
+
+  private def render(
+      block: Block,
+      out: java.lang.StringBuilder,
+      tight: Boolean,
+      external: String,
+      headingShift: Int,
+  ): Unit =
+    block match {
+      case p: Paragraph =>
+        if (tight) InlineParser(p.text, external).render(out)
+        else {
+          cr(out)
+          out.append("<p>")
+          InlineParser(p.text, external).render(out)
+          out.append("</p>\n")
+        }
+      case h: Heading =>
+        val level = Math.min(6, h.level + headingShift)
+        cr(out)
+        out.append("<h").append(level).append('>')
+        InlineParser(h.text, external).render(out)
+        out.append("</h").append(level).append(">\n")
+      case ThematicBreak =>
+        cr(out)
+        out.append("<hr />\n")
+      case c: Code =>
+        cr(out)
+        out.append("<pre><code")
+        val language = firstWord(c.info)
+        if (language.nonEmpty) {
+          out.append(" class=\"language-")
+          escape(unescape(language), out)
+          out.append('"')
+        }
+        out.append('>')
+        escape(c.text, out)
+        out.append("</code></pre>\n")
+      case q: Quote =>
+        cr(out)
+        out.append("<blockquote>\n")
+        renderBlocks(q.children, out, tight = false, external, headingShift)
+        cr(out)
+        out.append("</blockquote>\n")
+      case l: ListBlock =>
+        cr(out)
+        if (!l.ordered) out.append("<ul>\n")
+        else if (l.start == 1) out.append("<ol>\n")
+        else out.append("<ol start=\"").append(l.start).append("\">\n")
+        l.items.foreach { item =>
+          out.append("<li>")
+          renderBlocks(item, out, l.tight, external, headingShift)
+          out.append("</li>\n")
+        }
+        out.append(if (l.ordered) "</ol>\n" else "</ul>\n")
+      case t: Table =>
+        cr(out)
+        out.append("<table>\n<thead>\n")
+        row(t.header, t.aligns, "th", out, external)
+        out.append("</thead>\n")
+        if (t.rows.nonEmpty) {
+          out.append("<tbody>\n")
+          t.rows.foreach(row(_, t.aligns, "td", out, external))
+          out.append("</tbody>\n")
+        }
+        out.append("</table>\n")
+    }
+
+  private def row(
+      cells: Array[String],
+      aligns: Array[String],
+      tag: String,
+      out: java.lang.StringBuilder,
+      external: String,
+  ): Unit = {
+    out.append("<tr>\n")
+    var k = 0
+    while (k < cells.length) {
+      out.append('<').append(tag)
+      if (aligns(k) ne null) out.append(" align=\"").append(aligns(k)).append('"')
+      out.append('>')
+      InlineParser(cells(k), external).render(out)
+      out.append("</").append(tag).append(">\n")
+      k += 1
+    }
+    out.append("</tr>\n")
+  }
+
+  private def firstWord(text: String): String = {
+    var i = 0
+    while (i < text.length && !isSpaceOrTab(text.charAt(i))) i += 1
+    text.substring(0, i)
+  }
+
+  // Characters
+
+  private def isDigit(c: Char): Boolean = c >= '0' && c <= '9'
+
+  private def isAsciiLetter(c: Char): Boolean = (c | 0x20) >= 'a' && (c | 0x20) <= 'z'
+
+  private def isAsciiLetterOrDigit(c: Char): Boolean = isAsciiLetter(c) || isDigit(c)
+
+  private def isAsciiPunctuation(c: Char): Boolean =
+    (c >= '!' && c <= '/') || (c >= ':' && c <= '@') || (c >= '[' && c <= '`') ||
+      (c >= '{' && c <= '~')
+
+  /** Whitespace as emphasis sees it. The start and end of the text count as `\n`. */
+  private def isWhitespace(c: Char): Boolean =
+    c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' ||
+      Character.getType(c) == Character.SPACE_SEPARATOR
+
+  /** Punctuation as emphasis sees it: ASCII punctuation, and Unicode punctuation and symbols. */
+  private def isPunctuation(c: Char): Boolean = isAsciiPunctuation(c) || {
+    val t = Character.getType(c)
+    t == Character.CONNECTOR_PUNCTUATION || t == Character.DASH_PUNCTUATION ||
+    t == Character.START_PUNCTUATION || t == Character.END_PUNCTUATION ||
+    t == Character.INITIAL_QUOTE_PUNCTUATION || t == Character.FINAL_QUOTE_PUNCTUATION ||
+    t == Character.OTHER_PUNCTUATION || t == Character.MATH_SYMBOL ||
+    t == Character.CURRENCY_SYMBOL || t == Character.MODIFIER_SYMBOL ||
+    t == Character.OTHER_SYMBOL
+  }
+
+  private def escape(c: Char, out: java.lang.StringBuilder): Unit = c match {
+    case '&' => out.append("&amp;")
+    case '<' => out.append("&lt;")
+    case '>' => out.append("&gt;")
+    case '"' => out.append("&quot;")
+    case _ => out.append(c)
+  }
+
+  private def escape(text: String, out: java.lang.StringBuilder): Unit = {
+    var i = 0
+    while (i < text.length) {
+      escape(text.charAt(i), out)
+      i += 1
+    }
+  }
+
+  /** The named character references that are decoded, such as `&amp;`. In a link's URL or title,
+    * others stay text. In text, they go to the browser as they are (see [[namedReference]]).
+    */
+  private val entities: Map[String, String] = Map(
+    "amp" -> "&",
+    "lt" -> "<",
+    "gt" -> ">",
+    "quot" -> "\"",
+    "apos" -> "'",
+    "nbsp" -> "\u00a0",
+    "shy" -> "\u00ad",
+    "copy" -> "©",
+    "reg" -> "®",
+    "trade" -> "™",
+    "deg" -> "°",
+    "plusmn" -> "±",
+    "times" -> "×",
+    "divide" -> "÷",
+    "micro" -> "µ",
+    "middot" -> "·",
+    "para" -> "¶",
+    "sect" -> "§",
+    "laquo" -> "«",
+    "raquo" -> "»",
+    "lsquo" -> "‘",
+    "rsquo" -> "’",
+    "ldquo" -> "“",
+    "rdquo" -> "”",
+    "ndash" -> "–",
+    "mdash" -> "—",
+    "hellip" -> "…",
+    "bull" -> "•",
+    "euro" -> "€",
+    "pound" -> "£",
+    "yen" -> "¥",
+    "cent" -> "¢",
+  )
+
+  /** Decode the character reference at [[from]] of [[text]], such as `&amp;` or `&#123;`, into
+    * [[out]].
+    *
+    * @return
+    *   The index after the reference, or -1 if there is none, which writes nothing
+    */
+  private def entity(text: String, from: Int, out: java.lang.StringBuilder): Int = {
+    var i = from + 1
+    if (i < text.length && text.charAt(i) == '#') {
+      i += 1
+      val hex = i < text.length && (text.charAt(i) | 0x20) == 'x'
+      if (hex) i += 1
+      val digitsStart = i
+      var code = 0
+      while (
+        i < text.length && i - digitsStart < (if (hex) 6 else 7) && {
+          val c = text.charAt(i)
+          isDigit(c) || (hex && (c | 0x20) >= 'a' && (c | 0x20) <= 'f')
+        }
+      ) {
+        val c = text.charAt(i)
+        code = code * (if (hex) 16 else 10) + (if (isDigit(c)) c - '0' else (c | 0x20) - 'a' + 10)
+        i += 1
+      }
+      if (i == digitsStart || i >= text.length || text.charAt(i) != ';') return -1
+      if (code == 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) out.append('�')
+      else out.appendCodePoint(code)
+      i + 1
+    } else {
+      while (i < text.length && i - from <= 32 && isAsciiLetterOrDigit(text.charAt(i))) i += 1
+      if (i == from + 1 || i >= text.length || text.charAt(i) != ';') return -1
+      val value = entities.getOrElse(text.substring(from + 1, i), null)
+      if (value eq null) return -1
+      out.append(value)
+      i + 1
+    }
+  }
+
+  /** The index after the named character reference at [[from]] of [[text]], such as `&eacute;`, or
+    * -1 if there is none. Only its form is checked, not that HTML knows the name.
+    *
+    * Text keeps such a reference as it is, for the browser to decode. A name that HTML doesn't know
+    * shows as written, except one that starts with an old name, like `&notit;`, which browsers
+    * decode up to the old name without `;`.
+    */
+  private def namedReference(text: String, from: Int): Int = {
+    var i = from + 1
+    if (i >= text.length || !isAsciiLetter(text.charAt(i))) return -1
+    while (i < text.length && i - from <= 32 && isAsciiLetterOrDigit(text.charAt(i))) i += 1
+    if (i < text.length && text.charAt(i) == ';') i + 1 else -1
+  }
+
+  /** [[text]] with its backslash escapes and character references decoded, for a link's URL and
+    * title and a code block's language.
+    */
+  private def unescape(text: String): String =
+    if (text.indexOf('\\') < 0 && text.indexOf('&') < 0) text
+    else {
+      val out = java.lang.StringBuilder()
+      var i = 0
+      while (i < text.length) {
+        val c = text.charAt(i)
+        if (c == '\\' && i + 1 < text.length && isAsciiPunctuation(text.charAt(i + 1))) {
+          out.append(text.charAt(i + 1))
+          i += 2
+        } else if (c == '&') {
+          val end = entity(text, i, out)
+          if (end < 0) {
+            out.append(c)
+            i += 1
+          } else i = end
+        } else {
+          out.append(c)
+          i += 1
+        }
+      }
+      out.toString
+    }
+
+  /** Whether [[scheme]] is one that a link can have: `http`, `https` or `mailto`, in any case. */
+  private def isSafeScheme(scheme: String): Boolean =
+    scheme.equalsIgnoreCase("http") || scheme.equalsIgnoreCase("https") ||
+      scheme.equalsIgnoreCase("mailto")
+
+  /** Whether [[url]], decoded already, has no scheme or a safe one (see [[isSafeScheme]]). */
+  private def isSafeUrl(url: String): Boolean = {
+    val s = scheme(url)
+    (s eq null) || isSafeScheme(s)
+  }
+
+  /** Whether [[url]], decoded already, leads to another site: it has a scheme, or starts with two
+    * slashes, as in `//example.org`. Browsers read `\` as `/` there, skip spaces and control
+    * characters at the start, and skip tabs and line breaks anywhere.
+    */
+  private def leadsElsewhere(url: String): Boolean = (scheme(url) ne null) || {
+    var i = 0
+    while (i < url.length && url.charAt(i) <= ' ') i += 1
+    var slashes = 0
+    while (
+      i < url.length && slashes < 2 && {
+        val c = url.charAt(i)
+        c == '/' || c == '\\' || c == '\t' || c == '\n' || c == '\r'
+      }
+    ) {
+      if (url.charAt(i) == '/' || url.charAt(i) == '\\') slashes += 1
+      i += 1
+    }
+    slashes == 2
+  }
+
+  /** The scheme of [[url]], decoded already, or null if it has none. Spaces and control characters
+    * are skipped, as browsers skip them.
+    */
+  private def scheme(url: String): String = {
+    val name = java.lang.StringBuilder()
+    var i = 0
+    while (i < url.length) {
+      val c = url.charAt(i)
+      if (c <= ' ' || c == '\u007f') {
+        // Skipped
+      } else if (c == ':') return name.toString
+      else if (
+        isAsciiLetter(c) || (name.length > 0 && (isDigit(c) || c == '+' || c == '-' || c == '.'))
+      ) name.append(c)
+      else return null
+      i += 1
+    }
+    null
+  }
+
+  /** [[url]] as the value of an `href`: percent-encoded as UTF-8 where URLs need it, with `&` as
+    * `&amp;`. An existing `%XX` stays.
+    */
+  private def href(url: String, out: java.lang.StringBuilder): Unit = {
+    var i = 0
+    while (i < url.length) {
+      val c = url.charAt(i)
+      if (
+        c == '%' && i + 2 < url.length && isHexDigit(url.charAt(i + 1)) &&
+        isHexDigit(url.charAt(i + 2))
+      ) {
+        out.append(url, i, i + 3)
+        i += 3
+      } else {
+        if (c == '&') out.append("&amp;")
+        else if (isAsciiLetterOrDigit(c) || ";/?:@=+$,-_.!~*'()#".indexOf(c) >= 0) out.append(c)
+        else {
+          val code = url.codePointAt(i)
+          if (Character.charCount(code) == 2) i += 1
+          percentEncode(code, out)
+        }
+        i += 1
+      }
+    }
+  }
+
+  private def isHexDigit(c: Char): Boolean = isDigit(c) || ((c | 0x20) >= 'a' && (c | 0x20) <= 'f')
+
+  /** Write [[code]] as UTF-8 bytes, each as `%XX`. */
+  private def percentEncode(code: Int, out: java.lang.StringBuilder): Unit = {
+    def byte(b: Int): Unit = {
+      out.append('%')
+      out.append("0123456789ABCDEF".charAt((b >> 4) & 0xf))
+      out.append("0123456789ABCDEF".charAt(b & 0xf))
+    }
+    if (code < 0x80) byte(code)
+    else if (code < 0x800) {
+      byte(0xc0 | (code >> 6))
+      byte(0x80 | (code & 0x3f))
+    } else if (code < 0x10000) {
+      byte(0xe0 | (code >> 12))
+      byte(0x80 | ((code >> 6) & 0x3f))
+      byte(0x80 | (code & 0x3f))
+    } else {
+      byte(0xf0 | (code >> 18))
+      byte(0x80 | ((code >> 12) & 0x3f))
+      byte(0x80 | ((code >> 6) & 0x3f))
+      byte(0x80 | (code & 0x3f))
+    }
+  }
+
+  /** The HTML tags that inline text from the schema can have, without attributes: those of
+    * [[Markdown.safeTags]] that are not blocks, so they can't break the structure of the page.
+    */
+  private val inlineTags =
+    Array("b", "i", "em", "strong", "code", "sub", "sup", "s", "del", "u", "small", "mark", "kbd")
+
+  // Inlines
+
+  /** A piece of the HTML of some inline text, in a linked list, or a run of `*` or `_` that may
+    * become emphasis. Runs are also in the stack of delimiters, through [[prevDelim]] and
+    * [[nextDelim]].
+    */
+  private final class Node(var html: String) {
+    var prev: Node = null
+    var next: Node = null
+
+    /** `*` or `_` for a run, or 0 */
+    var delim: Char = 0
+
+    /** How many of the run's characters are left, not used for emphasis */
+    var count = 0
+
+    /** How many characters the run had */
+    var origCount = 0
+
+    var canOpen = false
+    var canClose = false
+    var prevDelim: Node = null
+    var nextDelim: Node = null
+
+    def text: String = if (delim == 0) html else delim.toString * count
+  }
+
+  /** A `[` that may start a link.
+    *
+    * @param bottom
+    *   The top of the stack of delimiters when the `[` was read. Emphasis in the link's text only
+    *   uses the delimiters above it.
+    * @param tags
+    *   How many [[inlineTags]] were opened before the `[`. The ones opened after it close in the
+    *   link's text.
+    */
+  private final class Bracket(val node: Node, val bottom: Node, val prev: Bracket, val tags: Int) {
+
+    /** False once a link before it is made, as links can't be in links */
+    var active = true
+  }
+
+  private final class Link(val destination: String, val title: String, val end: Int)
+
+  /** Turns inline Markdown into HTML, as CommonMark's appendix describes: text first, with a stack
+    * of `*` and `_` runs and one of `[`, then emphasis, each time a link closes and at the end.
+    */
+  private final class InlineParser(text: String, external: String) {
+    private val n = text.length
+    private var head: Node = null
+    private var tail: Node = null
+    private var lastDelim: Node = null
+    private var brackets: Bracket = null
+
+    /** HTML not in a node yet */
+    private val pending = java.lang.StringBuilder()
+
+    /** The [[inlineTags]] that are open, innermost last. Closed at the end. */
+    private val openTags = mutable.ArrayBuffer.empty[String]
+
+    /** For each tag in [[openTags]], how many tags were opened before it */
+    private val tagNumbers = mutable.ArrayBuffer.empty[Int]
+
+    /** How many tags were opened so far */
+    private var tagsOpened = 0
+
+    /** The start of each run of backticks, by its length, after the closing runs already used. Made
+      * at the first code span, so finding closing runs takes one pass over the text.
+      */
+    private var backtickRuns: mutable.HashMap[Int, mutable.ArrayDeque[Int]] = null
+
+    def render(out: java.lang.StringBuilder): Unit = {
+      var i = 0
+      while (i < n) i = step(i)
+      flush()
+      processEmphasis(null)
+      var node = head
+      while (node ne null) {
+        out.append(node.text)
+        node = node.next
+      }
+      var k = openTags.length - 1
+      while (k >= 0) {
+        out.append("</").append(openTags(k)).append('>')
+        k -= 1
+      }
+    }
+
+    /** Read what starts at [[i]].
+      *
+      * @return
+      *   The index after it
+      */
+    private def step(i: Int): Int = {
+      val c = text.charAt(i)
+      if (c == '\\') backslash(i)
+      else if (c == '`') codeSpan(i)
+      else if (c == '*' || c == '_') delimiterRun(i)
+      else if (c == '[') {
+        flush()
+        val node = add(Node("["))
+        brackets = Bracket(node, lastDelim, brackets, tagsOpened)
+        i + 1
+      } else if (c == ']') closeBracket(i)
+      else if (c == '<') angle(i)
+      else if (c == '&') {
+        val decoded = java.lang.StringBuilder()
+        val end = entity(text, i, decoded)
+        if (end >= 0) {
+          escape(decoded.toString, pending)
+          end
+        } else {
+          val other = namedReference(text, i)
+          if (other >= 0) {
+            pending.append(text, i, other)
+            other
+          } else {
+            pending.append("&amp;")
+            i + 1
+          }
+        }
+      } else if (c == '\n') lineBreak(i)
+      else if ((c == 'h' || c == 'H' || c == 'w') && startsBareUrl(i)) bareUrl(i)
+      else if (c == '@' && (brackets eq null)) bareEmail(i)
+      else {
+        escape(c, pending)
+        i + 1
+      }
+    }
+
+    private def flush(): Unit =
+      if (pending.length > 0) {
+        add(Node(pending.toString))
+        pending.setLength(0)
+      }
+
+    private def add(node: Node): Node = {
+      if (tail eq null) head = node
+      else {
+        tail.next = node
+        node.prev = tail
+      }
+      tail = node
+      node
+    }
+
+    private def insertAfter(at: Node, html: String): Unit = {
+      val node = Node(html)
+      node.prev = at
+      node.next = at.next
+      if (at.next ne null) at.next.prev = node else tail = node
+      at.next = node
+    }
+
+    private def insertBefore(at: Node, html: String): Unit = {
+      val node = Node(html)
+      node.next = at
+      node.prev = at.prev
+      if (at.prev ne null) at.prev.next = node else head = node
+      at.prev = node
+    }
+
+    private def unlink(node: Node): Unit = {
+      if (node.prev ne null) node.prev.next = node.next else head = node.next
+      if (node.next ne null) node.next.prev = node.prev else tail = node.prev
+    }
+
+    /** Take [[d]] off the stack of delimiters. Its node stays, as text. */
+    private def removeDelim(d: Node): Unit = {
+      if (d.prevDelim ne null) d.prevDelim.nextDelim = d.nextDelim
+      if (d.nextDelim ne null) d.nextDelim.prevDelim = d.prevDelim else lastDelim = d.prevDelim
+    }
+
+    private def skipSpaces(from: Int): Int = {
+      var i = from
+      while (i < n && isSpaceOrTab(text.charAt(i))) i += 1
+      i
+    }
+
+    private def backslash(i: Int): Int = {
+      if (i + 1 < n) {
+        val next = text.charAt(i + 1)
+        if (next == '\n') {
+          pending.append("<br />\n")
+          return skipSpaces(i + 2)
+        }
+        if (isAsciiPunctuation(next)) {
+          escape(next, pending)
+          return i + 2
+        }
+      }
+      pending.append('\\')
+      i + 1
+    }
+
+    /** A line break: a hard one after two or more spaces, otherwise a soft one. The spaces around
+      * it are left out.
+      */
+    private def lineBreak(i: Int): Int = {
+      var spaces = 0
+      while (spaces < pending.length && pending.charAt(pending.length - 1 - spaces) == ' ')
+        spaces += 1
+      pending.setLength(pending.length - spaces)
+      pending.append(if (spaces >= 2) "<br />\n" else "\n")
+      skipSpaces(i + 1)
+    }
+
+    /** A code span, from a run of backticks to the next run of the same length. Without one, the
+      * backticks are text.
+      */
+    private def codeSpan(i: Int): Int = {
+      var j = i
+      while (j < n && text.charAt(j) == '`') j += 1
+      val length = j - i
+      val close = closingBackticks(length, j)
+      if (close < 0) {
+        pending.append(text, i, j)
+        return j
+      }
+      // Line breaks are spaces, and one space at both ends is left out
+      var content = text.substring(j, close).replace('\n', ' ')
+      if (
+        content.length >= 2 && content.charAt(0) == ' ' &&
+        content.charAt(content.length - 1) == ' ' && !isBlank(content)
+      ) content = content.substring(1, content.length - 1)
+      pending.append("<code>")
+      escape(content, pending)
+      pending.append("</code>")
+      close + length
+    }
+
+    /** The start of the first run of exactly [[length]] backticks at or after [[from]], or -1. */
+    private def closingBackticks(length: Int, from: Int): Int = {
+      if (backtickRuns eq null) {
+        backtickRuns = mutable.HashMap.empty
+        var i = 0
+        while (i < n) {
+          if (text.charAt(i) == '`') {
+            val start = i
+            while (i < n && text.charAt(i) == '`') i += 1
+            backtickRuns.getOrElseUpdate(i - start, mutable.ArrayDeque.empty) += start
+          } else i += 1
+        }
+      }
+      val runs = backtickRuns.getOrElse(length, null)
+      if (runs eq null) return -1
+      while (runs.nonEmpty && runs.head < from) runs.removeHead()
+      if (runs.isEmpty) -1 else runs.removeHead()
+    }
+
+    /** A run of `*` or `_`. CommonMark's flanking rules decide whether it can open or close
+      * emphasis.
+      */
+    private def delimiterRun(i: Int): Int = {
+      val c = text.charAt(i)
+      var j = i
+      while (j < n && text.charAt(j) == c) j += 1
+      val before = if (i == 0) '\n' else text.charAt(i - 1)
+      val after = if (j >= n) '\n' else text.charAt(j)
+      val left = !isWhitespace(after) &&
+        (!isPunctuation(after) || isWhitespace(before) || isPunctuation(before))
+      val right = !isWhitespace(before) &&
+        (!isPunctuation(before) || isWhitespace(after) || isPunctuation(after))
+      val canOpen = if (c == '*') left else left && (!right || isPunctuation(before))
+      val canClose = if (c == '*') right else right && (!left || isPunctuation(after))
+      // A run that can neither open nor close is text, as in `share_class`
+      if (!canOpen && !canClose) {
+        pending.append(text, i, j)
+        return j
+      }
+      flush()
+      val node = add(Node(null))
+      node.delim = c
+      node.count = j - i
+      node.origCount = j - i
+      node.canOpen = canOpen
+      node.canClose = canClose
+      node.prevDelim = lastDelim
+      if (lastDelim ne null) lastDelim.nextDelim = node
+      lastDelim = node
+      j
+    }
+
+    /** Match the delimiters above [[bottom]] into emphasis, then take them off the stack. Null is
+      * the bottom of the whole stack.
+      */
+    private def processEmphasis(bottom: Node): Unit = {
+      // The lowest opener that can still match each kind of closer, by its character, whether it
+      // can open, and its length modulo 3. Keeps the search linear.
+      val openersBottom = Array.fill[Node](12)(bottom)
+      // The first delimiter above the bottom
+      var closer: Node = null
+      var d = lastDelim
+      while ((d ne null) && (d ne bottom)) {
+        closer = d
+        d = d.prevDelim
+      }
+      while (closer ne null) {
+        if (!closer.canClose) closer = closer.nextDelim
+        else {
+          val kind = (if (closer.delim == '_') 6 else 0) + (if (closer.canOpen) 3 else 0) +
+            closer.origCount % 3
+          var opener = closer.prevDelim
+          var found = false
+          while (
+            !found && (opener ne null) && (opener ne bottom) && (opener ne openersBottom(kind))
+          ) {
+            // CommonMark's rule of 3: if either run can both open and close, their lengths must
+            // not add up to a multiple of 3, unless both lengths are multiples of 3
+            val oddMatch = (closer.canOpen || opener.canClose) && closer.origCount % 3 != 0 &&
+              (opener.origCount + closer.origCount) % 3 == 0
+            if (opener.delim == closer.delim && opener.canOpen && !oddMatch) found = true
+            else opener = opener.prevDelim
+          }
+          if (found) {
+            val use = if (closer.count >= 2 && opener.count >= 2) 2 else 1
+            opener.count -= use
+            closer.count -= use
+            insertAfter(opener, if (use == 2) "<strong>" else "<em>")
+            insertBefore(closer, if (use == 2) "</strong>" else "</em>")
+            var between = closer.prevDelim
+            while (between ne opener) {
+              val prev = between.prevDelim
+              removeDelim(between)
+              between = prev
+            }
+            if (opener.count == 0) {
+              unlink(opener)
+              removeDelim(opener)
+            }
+            if (closer.count == 0) {
+              val next = closer.nextDelim
+              unlink(closer)
+              removeDelim(closer)
+              closer = next
+            }
+          } else {
+            openersBottom(kind) = closer.prevDelim
+            val next = closer.nextDelim
+            if (!closer.canOpen) removeDelim(closer)
+            closer = next
+          }
+        }
+      }
+      while (lastDelim ne bottom) removeDelim(lastDelim)
+    }
+
+    /** A `]`: closes a link if a `[` is open and an inline link's `(...)` follows. */
+    private def closeBracket(i: Int): Int = {
+      val opener = brackets
+      if (opener eq null) {
+        pending.append(']')
+        return i + 1
+      }
+      brackets = opener.prev
+      val link = if (opener.active) inlineLink(i + 1) else null
+      if (link eq null) {
+        pending.append(']')
+        return i + 1
+      }
+      flush()
+      processEmphasis(opener.bottom)
+      val html = java.lang.StringBuilder("<a href=\"")
+      href(link.destination, html)
+      html.append('"')
+      if (link.title ne null) {
+        html.append(" title=\"")
+        escape(link.title, html)
+        html.append('"')
+      }
+      if (leadsElsewhere(link.destination)) html.append(external)
+      html.append('>')
+      var node = opener.node.next
+      while (node ne null) {
+        html.append(node.text)
+        node = node.next
+      }
+      // Tags opened in the link's text close before `</a>`, so the HTML nests
+      while (tagNumbers.nonEmpty && tagNumbers.last >= opener.tags) {
+        html.append("</").append(openTags.last).append('>')
+        openTags.dropRightInPlace(1)
+        tagNumbers.dropRightInPlace(1)
+      }
+      html.append("</a>")
+      opener.node.next = null
+      tail = opener.node
+      opener.node.html = html.toString
+      var b = brackets
+      while (b ne null) {
+        b.active = false
+        b = b.prev
+      }
+      link.end
+    }
+
+    private def skipWhitespace(from: Int): Int = {
+      var i = from
+      while (i < n && (isSpaceOrTab(text.charAt(i)) || text.charAt(i) == '\n')) i += 1
+      i
+    }
+
+    /** The `(destination "title")` of an inline link at [[from]], or null if there is none, or if
+      * its destination has an unsafe scheme (see [[isSafeUrl]]).
+      */
+    private def inlineLink(from: Int): Link = {
+      if (from >= n || text.charAt(from) != '(') return null
+      val limit = Math.min(n, from + MaxLinkLength)
+      var i = skipWhitespace(from + 1)
+      var destination = ""
+      if (i < n && text.charAt(i) == '<') {
+        var j = i + 1
+        while (j < limit && ">\n<".indexOf(text.charAt(j)) < 0)
+          j += (if (text.charAt(j) == '\\') 2 else 1)
+        if (j >= limit || text.charAt(j) != '>') return null
+        destination = unescape(text.substring(i + 1, j))
+        i = j + 1
+      } else {
+        // Up to whitespace, a control character, or a `)` outside balanced parentheses
+        var j = i
+        var depth = 0
+        var going = true
+        while (going && j < limit) {
+          val c = text.charAt(j)
+          if (c == '\\' && j + 1 < n && isAsciiPunctuation(text.charAt(j + 1))) j += 2
+          else if (c == '(') {
+            depth += 1
+            if (depth > 32) return null
+            j += 1
+          } else if (c == ')') {
+            if (depth == 0) going = false
+            else {
+              depth -= 1
+              j += 1
+            }
+          } else if (c <= ' ' || c == '\u007f') going = false
+          else j += 1
+        }
+        if (going || depth != 0) return null
+        destination = unescape(text.substring(i, j))
+        i = j
+      }
+      val afterDestination = i
+      i = skipWhitespace(i)
+      var title: String = null
+      if (i < n && i > afterDestination) {
+        val open = text.charAt(i)
+        if (open == '"' || open == '\'' || open == '(') {
+          val close = if (open == '(') ')' else open
+          var j = i + 1
+          while (j < limit && text.charAt(j) != close) {
+            if (open == '(' && text.charAt(j) == '(') return null
+            j += (if (text.charAt(j) == '\\') 2 else 1)
+          }
+          if (j >= limit) return null
+          title = unescape(text.substring(i + 1, j))
+          i = skipWhitespace(j + 1)
+        }
+      }
+      if (i >= n || text.charAt(i) != ')' || !isSafeUrl(destination)) return null
+      Link(destination, title, i + 1)
+    }
+
+    /** A `<`: an autolink, one of [[inlineTags]], or text. */
+    private def angle(i: Int): Int = {
+      val autolink = uriAutolink(i)
+      if (autolink > 0) return autolink
+      val email = emailAutolink(i)
+      if (email > 0) return email
+      val tag = inlineTag(i)
+      if (tag > 0) return tag
+      pending.append("&lt;")
+      i + 1
+    }
+
+    /** An autolink like `<https://w3id.org/linkml>` at [[i]], written as a link if its scheme is
+      * safe and as text otherwise.
+      *
+      * @return
+      *   The index after it, or -1 if there is none
+      */
+    private def uriAutolink(i: Int): Int = {
+      val schemeStart = i + 1
+      if (schemeStart >= n || !isAsciiLetter(text.charAt(schemeStart))) return -1
+      var j = schemeStart + 1
+      while (
+        j < n && j - schemeStart < 32 && {
+          val c = text.charAt(j)
+          isAsciiLetterOrDigit(c) || c == '+' || c == '-' || c == '.'
+        }
+      ) j += 1
+      if (j >= n || text.charAt(j) != ':' || j - schemeStart < 2) return -1
+      val scheme = text.substring(schemeStart, j)
+      j += 1
+      while (
+        j < n && {
+          val c = text.charAt(j)
+          c > ' ' && c != '<' && c != '>' && c != '\u007f'
+        }
+      ) j += 1
+      if (j >= n || text.charAt(j) != '>') return -1
+      val uri = text.substring(schemeStart, j)
+      if (isSafeScheme(scheme)) {
+        pending.append("<a href=\"")
+        href(uri, pending)
+        pending.append('"').append(external).append('>')
+        escape(uri, pending)
+        pending.append("</a>")
+      } else {
+        pending.append("&lt;")
+        escape(uri, pending)
+        pending.append("&gt;")
+      }
+      j + 1
+    }
+
+    /** An autolink like `<someone@example.org>` at [[i]], written as a `mailto` link.
+      *
+      * @return
+      *   The index after it, or -1 if there is none
+      */
+    private def emailAutolink(i: Int): Int = {
+      var j = i + 1
+      while (
+        j < n && (isAsciiLetterOrDigit(text.charAt(j)) ||
+          ".!#$%&'*+/=?^_`{|}~-".indexOf(text.charAt(j)) >= 0)
+      ) j += 1
+      if (j == i + 1 || j >= n || text.charAt(j) != '@') return -1
+      j += 1
+      // Labels of letters, digits and inner hyphens, up to 63 long, separated by dots
+      var going = true
+      while (going) {
+        val start = j
+        while (
+          j < n && j - start < 63 && (isAsciiLetterOrDigit(text.charAt(j)) || text.charAt(j) == '-')
+        ) j += 1
+        if (j == start || text.charAt(start) == '-' || text.charAt(j - 1) == '-') return -1
+        if (j < n && text.charAt(j) == '.') j += 1 else going = false
+      }
+      if (j >= n || text.charAt(j) != '>') return -1
+      val address = text.substring(i + 1, j)
+      pending.append("<a href=\"mailto:")
+      href(address, pending)
+      pending.append('"').append(external).append('>')
+      escape(address, pending)
+      pending.append("</a>")
+      j + 1
+    }
+
+    /** One of [[inlineTags]] at [[i]], like `<sub>` or `</sub>`, or `<br>`. A closing tag must
+      * close one that is open: tags opened after it are closed first. Others are text.
+      *
+      * @return
+      *   The index after it, or -1 if there is none
+      */
+    private def inlineTag(i: Int): Int = {
+      var j = i + 1
+      val closing = j < n && text.charAt(j) == '/'
+      if (closing) j += 1
+      val nameStart = j
+      while (j < n && isAsciiLetterOrDigit(text.charAt(j))) j += 1
+      val length = j - nameStart
+      while (j < n && text.charAt(j) == ' ') j += 1
+      val selfClosing = !closing && j < n && text.charAt(j) == '/'
+      if (selfClosing) j += 1
+      if (j >= n || text.charAt(j) != '>') return -1
+      if (length == 2 && text.regionMatches(true, nameStart, "br", 0, 2)) {
+        if (closing) return -1
+        pending.append("<br />")
+        return j + 1
+      }
+      if (selfClosing) return -1
+      var name: String = null
+      var t = 0
+      while ((name eq null) && t < inlineTags.length) {
+        val tag = inlineTags(t)
+        if (tag.length == length && text.regionMatches(true, nameStart, tag, 0, length)) name = tag
+        t += 1
+      }
+      if (name eq null) return -1
+      if (!closing) {
+        pending.append('<').append(name).append('>')
+        openTags += name
+        tagNumbers += tagsOpened
+        tagsOpened += 1
+      } else {
+        val open = openTags.lastIndexOf(name)
+        if (open < 0) return -1
+        while (openTags.length > open) {
+          pending.append("</").append(openTags.last).append('>')
+          openTags.dropRightInPlace(1)
+          tagNumbers.dropRightInPlace(1)
+        }
+      }
+      j + 1
+    }
+
+    /** Whether a bare URL can start at [[i]]: at the start of the text, or after whitespace or one
+      * of `*`, `_`, `~` and `(`, as GFM says, and not in a link's text.
+      */
+    private def startsBareUrl(i: Int): Boolean =
+      (brackets eq null) && (i == 0 || {
+        val before = text.charAt(i - 1)
+        isWhitespace(before) || before == '*' || before == '_' || before == '~' || before == '('
+      })
+
+    /** A bare URL at [[i]], starting with `http://`, `https://` or `www.`, written as a link. It
+      * ends at whitespace or `<`, without trailing punctuation, unbalanced `)` and a character
+      * reference at the end, as GFM says. Without a valid domain, the first character is text.
+      */
+    private def bareUrl(i: Int): Int = {
+      val www = text.startsWith("www.", i)
+      val domainStart =
+        if (www) i
+        else if (text.regionMatches(true, i, "https://", 0, 8)) i + 8
+        else if (text.regionMatches(true, i, "http://", 0, 7)) i + 7
+        else -1
+      if (domainStart < 0) {
+        escape(text.charAt(i), pending)
+        return i + 1
+      }
+      var domainEnd = domainStart
+      while (
+        domainEnd < n && {
+          val c = text.charAt(domainEnd)
+          isAsciiLetterOrDigit(c) || c == '-' || c == '_' || c == '.' || c >= '\u0080'
+        }
+      ) domainEnd += 1
+      var end = domainEnd
+      var opens = 0
+      var closes = 0
+      while (end < n && !isWhitespace(text.charAt(end)) && text.charAt(end) != '<') {
+        if (text.charAt(end) == '(') opens += 1 else if (text.charAt(end) == ')') closes += 1
+        end += 1
+      }
+      // Trailing punctuation is left out, also at the end of the domain, as in `www.example.org.`
+      var trimming = true
+      while (trimming && end > domainStart) {
+        val c = text.charAt(end - 1)
+        if ("?!.,:*_~".indexOf(c) >= 0) end -= 1
+        else if (c == ')' && closes > opens) {
+          closes -= 1
+          end -= 1
+        } else if (c == ';') {
+          var a = end - 2
+          while (a > domainStart && isAsciiLetterOrDigit(text.charAt(a))) a -= 1
+          if (a < end - 2 && text.charAt(a) == '&') end = a else trimming = false
+        } else trimming = false
+      }
+      if (!isValidDomain(domainStart, Math.min(end, domainEnd))) {
+        escape(text.charAt(i), pending)
+        return i + 1
+      }
+      val url = text.substring(i, end)
+      pending.append("<a href=\"")
+      href(if (www) "http://" + url else url, pending)
+      pending.append('"').append(external).append('>')
+      escape(url, pending)
+      pending.append("</a>")
+      end
+    }
+
+    /** A bare email address around the `@` at [[i]], written as a `mailto` link, as GFM says. Its
+      * local part is the letters, digits, `.`, `_`, `+` and `-` right before the `@`, which are
+      * still in [[pending]]. Its domain has letters, digits, `-`, `_` and at least one dot, without
+      * a dot at the end, and doesn't end with `-` or `_`. Without either, the `@` is text.
+      */
+    private def bareEmail(i: Int): Int = {
+      var local = pending.length
+      while (local > 0 && isEmailLocal(pending.charAt(local - 1))) local -= 1
+      var end = i + 1
+      while (
+        end < n && {
+          val c = text.charAt(end)
+          isAsciiLetterOrDigit(c) || c == '-' || c == '_' || c == '.'
+        }
+      ) end += 1
+      while (end > i + 1 && text.charAt(end - 1) == '.') end -= 1
+      val domain = text.substring(i + 1, end)
+      if (
+        local == pending.length || domain.indexOf('.') < 0 || domain.endsWith("-") ||
+        domain.endsWith("_")
+      ) {
+        pending.append('@')
+        return i + 1
+      }
+      val address = pending.substring(local) + "@" + domain
+      pending.setLength(local)
+      pending.append("<a href=\"mailto:")
+      href(address, pending)
+      pending.append('"').append(external).append('>')
+      escape(address, pending)
+      pending.append("</a>")
+      end
+    }
+
+    private def isEmailLocal(c: Char): Boolean =
+      isAsciiLetterOrDigit(c) || c == '.' || c == '_' || c == '+' || c == '-'
+
+    /** Whether the text from [[from]] to [[to]] is a domain as GFM's bare URLs need: segments
+      * separated by dots, at least one dot, and no `_` in the last two segments.
+      */
+    private def isValidDomain(from: Int, to: Int): Boolean = {
+      var dots = 0
+      var underscoreInSegment = false
+      var underscoreBeforeLast = false
+      var segment = 0
+      var i = from
+      while (i < to) {
+        val c = text.charAt(i)
+        if (c == '.') {
+          if (segment == 0) return false
+          dots += 1
+          underscoreBeforeLast = underscoreInSegment
+          underscoreInSegment = false
+          segment = 0
+        } else {
+          if (c == '_') underscoreInSegment = true
+          segment += 1
+        }
+        i += 1
+      }
+      dots > 0 && segment > 0 && !underscoreInSegment && !underscoreBeforeLast
+    }
+  }
+}
