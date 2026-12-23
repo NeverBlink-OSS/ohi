@@ -137,24 +137,23 @@ change the file names of the others, and links to them from outside the document
 
 From Scala, extend `DocsGenerator` and override `indexSections` or `elementSections` to add
 sections at the end of the index page or of each element's page, or `elementTopSections` to add
-them after the facts at the top of each element's page. Write them with the `Markdown` writer they
-get:
+them after the facts at the top of each element's page. Write them with the `DocWriter` they get:
 
 - Headings get the right level, both on a page of its own and in one document. `heading` writes
-  a fixed title. For a title from the schema, use `startHeading`, then `text`, then `endBlock`.
+  a fixed title. For a title from the schema, use `startHeading`, then `text`, then `endHeading`.
 - `text` and `code` escape text from the schema, so that it shows as written.
 - `codeBlock` writes a fenced code block whose fence cannot be ended by the text in it.
 
 For example, a Mermaid diagram of the whole schema on the index page, which GitHub draws:
 
 ```scala
-import eu.neverblink.linkml.generator.docs.{DocsGenerator, DocsSite, Markdown}
+import eu.neverblink.linkml.generator.docs.{DocWriter, DocsGenerator, DocsSite}
 import eu.neverblink.linkml.generator.erdiagram.ErDiagramGenerator
 import eu.neverblink.linkml.generator.options.ErDiagramGeneratorOptions
 import eu.neverblink.linkml.schemaview.SchemaView
 
 class DocsWithDiagram(using SchemaView) extends DocsGenerator {
-  override protected def indexSections(md: Markdown, site: DocsSite): Unit = {
+  override protected def indexSections(md: DocWriter, site: DocsSite): Unit = {
     md.heading(2, "Diagram")
     md.codeBlock("mermaid", ErDiagramGenerator().serialize(ErDiagramGeneratorOptions()))
   }
@@ -165,6 +164,32 @@ class DocsWithDiagram(using SchemaView) extends DocsGenerator {
 `pageOf` gives an element's page, and `appendHref` writes a link to it from another page.
 Override `classLabel` to name classes in "Where you can use it" by something other than their
 name.
+
+## HTML pages
+
+From Scala, `HtmlDocsGenerator` writes the same pages as HTML: `index.html`, `classes/<name>.html`
+and so on, each without `<html>` or `<body>`, to go into a site's template. The generator renders
+descriptions with its own small Markdown renderer. Tables, links and inline tags like `<sub>` work.
+Other raw HTML, images and link reference definitions show as text. Headings in descriptions are
+two levels lower, so that they come under the headings of the page. With `link_style: folder`, the
+pages link to each other as folders, for a site that serves `classes/person.html` at
+`classes/person/`.
+
+For a site that renders one page at a time, `page` gives a page's title apart from its content,
+and `nav` gives the links of a sidebar. Keep one generator for the whole site, so the schema is
+read once. Threads can share it, and it writes one page at a time.
+
+```scala
+import eu.neverblink.linkml.generator.docs.HtmlDocsGenerator
+import eu.neverblink.linkml.generator.options.DocsGeneratorOptions
+import eu.neverblink.linkml.schemaview.SchemaView
+
+def personPage(using SchemaView): String =
+  HtmlDocsGenerator()
+    .generateFiles(DocsGeneratorOptions(onlyFile = Some("classes/person.html")))
+    .head
+    .content
+```
 
 ## Publishing
 

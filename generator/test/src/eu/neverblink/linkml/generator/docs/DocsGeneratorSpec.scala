@@ -331,7 +331,7 @@ class DocsGeneratorSpec extends AnyWordSpec, Matchers {
       val sv = ModelCatalogue.inheritance.model
       val generator = new DocsGenerator(using sv) {
         override protected def elementTopSections(
-            md: Markdown,
+            md: DocWriter,
             el: ElementView[?, ?],
             site: DocsSite,
         ): Unit = {
@@ -352,7 +352,7 @@ class DocsGeneratorSpec extends AnyWordSpec, Matchers {
     "add the sections of a subclass at the end of the pages" in {
       val sv = ModelCatalogue.inheritance.model
       val generator = new DocsGenerator(using sv) {
-        override protected def indexSections(md: Markdown, site: DocsSite): Unit = {
+        override protected def indexSections(md: DocWriter, site: DocsSite): Unit = {
           md.heading(2, "Diagram")
           md.codeBlock(
             "mermaid",
@@ -361,13 +361,13 @@ class DocsGeneratorSpec extends AnyWordSpec, Matchers {
         }
 
         override protected def elementSections(
-            md: Markdown,
+            md: DocWriter,
             el: ElementView[?, ?],
             site: DocsSite,
         ): Unit = {
           md.startHeading(2)
           md.text("Notes on " + el.name)
-          md.endBlock()
+          md.endHeading()
         }
       }
       val pages = generator.generateFiles().map(_.toTuple).toMap
