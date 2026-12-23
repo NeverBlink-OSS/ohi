@@ -95,8 +95,18 @@ $diagramView.addEventListener(
   { passive: false },
 );
 
+/** Whether a pointer event landed on a label's text. Mermaid draws labels as HTML inside a
+ * `foreignObject`; the span hugs the text, where the foreignObject can be wider. */
+function onDiagramLabel(e: Event): boolean {
+  return e.target instanceof Element && e.target.closest("foreignObject span") !== null;
+}
+
 $diagramView.addEventListener("pointerdown", (e: PointerEvent) => {
   if (!$diagramView.classList.contains("diagram--interactive") || e.button !== 0) return;
+  // With a mouse, a drag that starts on a label selects its text, the way it would anywhere else on
+  // the page. Everywhere else it pans, and styles.css keeps it from also starting a selection. A
+  // finger always pans: touch screens select with a long press instead.
+  if (e.pointerType !== "touch" && onDiagramLabel(e)) return;
   const startX = e.clientX - diagramFrame.x;
   const startY = e.clientY - diagramFrame.y;
   $diagramView.setPointerCapture(e.pointerId);
@@ -119,6 +129,7 @@ $diagramView.addEventListener("pointerdown", (e: PointerEvent) => {
   $diagramView.addEventListener("pointercancel", up);
 });
 
-$diagramView.addEventListener("dblclick", () => {
-  if ($diagramView.classList.contains("diagram--interactive")) fitDiagram();
+$diagramView.addEventListener("dblclick", (e: MouseEvent) => {
+  // On a label a double-click selects a word, so leave the framing alone.
+  if ($diagramView.classList.contains("diagram--interactive") && !onDiagramLabel(e)) fitDiagram();
 });
