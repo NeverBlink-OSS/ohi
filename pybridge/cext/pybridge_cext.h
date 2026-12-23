@@ -47,6 +47,8 @@ extern int32_t pybridge_equals(int64_t a, int64_t b);
 extern int64_t pybridge_hash(int64_t h);
 extern const char *pybridge_to_string(int64_t h, size_t *len);
 extern const char *pybridge_error_message(int64_t h, size_t *len);
+extern int32_t *pybridge_error_flag(void);
+extern int64_t pybridge_take_error(void);
 extern uintptr_t pybridge_enter_managed(void);
 extern void pybridge_leave_managed(uintptr_t scope);
 
@@ -112,6 +114,61 @@ static int pb_check(int32_t code, int64_t error, const PbError *errors, int coun
     return -1;
 }
 
+/* An export without error parameters, such as a getter, that fails sets the flag at
+ * `pb_error_flag` and returns a zero value. Every call of one is followed by PB_FAILED(). */
+static int32_t *pb_error_flag;
+#define PB_FAILED() (*pb_error_flag != 0)
+
+/* Raise the exception of the failed export, and clear the flag. */
+static PyObject *pb_raise_pending(void) {
+    pb_check(-1, pybridge_take_error(), NULL, 0);
+    return NULL;
+}
+
+/* The managed scope of enter_scope(), and the thread that holds it. While one thread holds it, a
+ * call into Scala from another thread waits forever, and holds the GIL while it waits, so the
+ * holder can never leave the scope. Every entry point that calls into Scala checks first. */
+static uintptr_t pb_scope = 0;
+static unsigned long pb_scope_thread = 0;
+
+#define PB_SCOPE_BLOCKED() (pb_scope != 0 && PyThread_get_thread_ident() != pb_scope_thread)
+
+static void pb_scope_error(void) {
+    PyErr_SetString(PyExc_RuntimeError,
+                    "another thread holds the bridge's scope (enter_scope()): a call from this "
+                    "thread would wait for it forever");
+}
+
+/* Fail with NULL or -1 when another thread holds the scope */
+#define PB_SCOPE_CHECK(fail)       \
+    do {                           \
+        if (PB_SCOPE_BLOCKED()) {  \
+            pb_scope_error();      \
+            return fail;           \
+        }                          \
+    } while (0)
+
+/* Handles let go of by other threads while the scope was held, released when it is left. Guarded
+ * by the GIL. */
+static int64_t *pb_deferred = NULL;
+static Py_ssize_t pb_deferred_len = 0, pb_deferred_cap = 0;
+
+static void pb_release_from_any_thread(int64_t h) {
+    if (!PB_SCOPE_BLOCKED()) {
+        pybridge_release(h);
+        return;
+    }
+    if (pb_deferred_len == pb_deferred_cap) {
+        Py_ssize_t cap = pb_deferred_cap == 0 ? 64 : pb_deferred_cap * 2;
+        int64_t *grown = PyMem_RawRealloc(pb_deferred, (size_t)cap * sizeof(int64_t));
+        if (grown == NULL)
+            return; /* Leak the value rather than wait forever */
+        pb_deferred = grown;
+        pb_deferred_cap = cap;
+    }
+    pb_deferred[pb_deferred_len++] = h;
+}
+
 /* Model */
 
 typedef struct {
@@ -126,7 +183,7 @@ typedef struct {
 static void pb_model_dealloc(PyObject *self) {
     int64_t h = PB_H(self);
     if (h != 0)
-        pybridge_release(h);
+        pb_release_from_any_thread(h);
     Py_TYPE(self)->tp_free(self);
 }
 
@@ -138,8 +195,11 @@ static PyObject *pb_model_get_h(PyObject *self, void *closure) {
 }
 
 static PyObject *pb_model_scala_string(PyObject *self, PyObject *unused) {
+    PB_SCOPE_CHECK(NULL);
     size_t len = 0;
     const char *ptr = pybridge_to_string(PB_H(self), &len);
+    if (PB_FAILED())
+        return pb_raise_pending();
     return pb_str(ptr, len);
 }
 
@@ -170,17 +230,29 @@ static PyObject *pb_model_richcompare(PyObject *a, PyObject *b, int op) {
     if ((op != Py_EQ && op != Py_NE) || !PyObject_TypeCheck(a, &pb_model_type) ||
         !PyObject_TypeCheck(b, &pb_model_type))
         Py_RETURN_NOTIMPLEMENTED;
-    int equal = pybridge_equals(PB_H(a), PB_H(b)) == 1;
+    PB_SCOPE_CHECK(NULL);
+    int32_t result = pybridge_equals(PB_H(a), PB_H(b));
+    if (PB_FAILED())
+        return pb_raise_pending();
+    int equal = result == 1;
     return PyBool_FromLong(op == Py_EQ ? equal : !equal);
 }
 
 static Py_hash_t pb_model_hash(PyObject *self) {
+    PB_SCOPE_CHECK(-1);
     Py_hash_t hash = (Py_hash_t)pybridge_hash(PB_H(self));
+    if (PB_FAILED()) {
+        pb_raise_pending();
+        return -1;
+    }
     return hash == -1 ? -2 : hash;
 }
 
-/* An object of `type`, a registered Python class, for the handle `h`, which it now owns. */
+/* An object of `type`, a registered Python class, for the handle `h`, which it now owns. `h` is
+ * what an export returned: if it failed, this raises its exception instead. */
 static PyObject *pb_wrap(PyTypeObject *type, int64_t h) {
+    if (PB_FAILED())
+        return pb_raise_pending();
     if (type == NULL) {
         pybridge_release(h);
         pb_not_set_up();
@@ -483,31 +555,48 @@ static PyObject *pb_seq_new(int64_t h, const PbKind *kind) {
     if (seq != NULL) {
         seq->kind = kind;
         seq->len = (Py_ssize_t)pybridge_seq_len(h);
+        if (PB_FAILED()) {
+            Py_DECREF(seq);
+            return pb_raise_pending();
+        }
     }
     return (PyObject *)seq;
 }
 
 static PyObject *pb_read(int64_t h, Py_ssize_t i, const PbKind *kind) {
+    PB_SCOPE_CHECK(NULL);
     size_t len = 0;
     switch (kind->tag) {
     case PB_STR: {
         const char *ptr = pybridge_seq_str(h, i, &len);
+        if (PB_FAILED())
+            return pb_raise_pending();
         return pb_text_out(kind->text, pb_str(ptr, len));
     }
-    case PB_INT:
-        return PyLong_FromLongLong(pybridge_seq_i64(h, i));
-    case PB_FLOAT:
-        return PyFloat_FromDouble(pybridge_seq_f64(h, i));
-    case PB_BOOL:
-        return PyBool_FromLong(pybridge_seq_bool(h, i));
-    case PB_ENUM:
-        return pb_enum_member(kind->e, kind->e->seq_get(h, i));
+    case PB_INT: {
+        int64_t value = pybridge_seq_i64(h, i);
+        return PB_FAILED() ? pb_raise_pending() : PyLong_FromLongLong(value);
+    }
+    case PB_FLOAT: {
+        double value = pybridge_seq_f64(h, i);
+        return PB_FAILED() ? pb_raise_pending() : PyFloat_FromDouble(value);
+    }
+    case PB_BOOL: {
+        int32_t value = pybridge_seq_bool(h, i);
+        return PB_FAILED() ? pb_raise_pending() : PyBool_FromLong(value);
+    }
+    case PB_ENUM: {
+        int32_t value = kind->e->seq_get(h, i);
+        return PB_FAILED() ? pb_raise_pending() : pb_enum_member(kind->e, value);
+    }
     case PB_OBJ:
         return kind->wrap(pybridge_seq_obj(h, i));
     default: {
         int64_t value = pybridge_seq_obj(h, i);
+        if (PB_FAILED())
+            return pb_raise_pending();
         const char *ptr = pybridge_to_string(value, &len);
-        PyObject *text = pb_str(ptr, len);
+        PyObject *text = PB_FAILED() ? pb_raise_pending() : pb_str(ptr, len);
         pybridge_release(value);
         return text;
     }
@@ -527,6 +616,7 @@ static PyObject *pb_seq_item(PyObject *self, Py_ssize_t i) {
 
 /* The whole list as a Python list. Numbers come in one call. */
 static PyObject *pb_seq_to_list(PyObject *self, PyObject *unused) {
+    PB_SCOPE_CHECK(NULL);
     PbSeq *seq = (PbSeq *)self;
     PyObject *list = PyList_New(seq->len);
     if (list == NULL || seq->len == 0)
@@ -542,6 +632,11 @@ static PyObject *pb_seq_to_list(PyObject *self, PyObject *unused) {
             pybridge_seq_copy_f64(seq->h, 0, seq->len, buffer);
         else
             pybridge_seq_copy_i64(seq->h, 0, seq->len, buffer);
+        if (PB_FAILED()) {
+            PyMem_Free(buffer);
+            Py_DECREF(list);
+            return pb_raise_pending();
+        }
         for (Py_ssize_t i = 0; i < seq->len; i++) {
             PyObject *value = tag == PB_FLOAT ? PyFloat_FromDouble(((double *)buffer)[i])
                                               : PyLong_FromLongLong(((int64_t *)buffer)[i]);
@@ -602,32 +697,44 @@ static PyObject *pb_seq_iter(PyObject *self) {
     return it;
 }
 
-/* Copy `n` numbers from `start` to the memory at `address`, for to_numpy() and to_array(). */
+/* Copy the `n` numbers from `start` into `target`, a writable, contiguous buffer of 8-byte items
+ * (an array.array or a numpy array) with room for them, for to_numpy() and to_array(). */
 static PyObject *pb_seq_copy_into(PyObject *self, PyObject *const *args, Py_ssize_t nargs) {
     PbSeq *seq = (PbSeq *)self;
     if (nargs != 3) {
-        PyErr_SetString(PyExc_TypeError, "_copy_into(address, start, n)");
+        PyErr_SetString(PyExc_TypeError, "_copy_into(target, start, n)");
         return NULL;
     }
-    void *address = PyLong_AsVoidPtr(args[0]);
     Py_ssize_t start = PyLong_AsSsize_t(args[1]);
     Py_ssize_t n = PyLong_AsSsize_t(args[2]);
     if (PyErr_Occurred())
         return NULL;
-    if (start < 0 || n < 0 || start + n > seq->len) {
+    if (start < 0 || n < 0 || start > seq->len || n > seq->len - start) {
         PyErr_SetString(PyExc_IndexError, "copy out of range");
         return NULL;
     }
-    if (n == 0)
-        Py_RETURN_NONE;
-    if (seq->kind->tag == PB_FLOAT)
-        pybridge_seq_copy_f64(seq->h, start, n, address);
-    else if (seq->kind->tag == PB_INT)
-        pybridge_seq_copy_i64(seq->h, start, n, address);
-    else {
+    if (seq->kind->tag != PB_FLOAT && seq->kind->tag != PB_INT) {
         PyErr_SetString(PyExc_TypeError, "only lists of numbers can be copied in bulk");
         return NULL;
     }
+    PB_SCOPE_CHECK(NULL);
+    Py_buffer view;
+    if (PyObject_GetBuffer(args[0], &view, PyBUF_WRITABLE | PyBUF_C_CONTIGUOUS) < 0)
+        return NULL;
+    if (view.itemsize != 8 || view.len < n * 8) {
+        PyBuffer_Release(&view);
+        PyErr_SetString(PyExc_ValueError, "the target is not a buffer of n 8-byte numbers");
+        return NULL;
+    }
+    if (n > 0) {
+        if (seq->kind->tag == PB_FLOAT)
+            pybridge_seq_copy_f64(seq->h, start, n, view.buf);
+        else
+            pybridge_seq_copy_i64(seq->h, start, n, view.buf);
+    }
+    PyBuffer_Release(&view);
+    if (PB_FAILED())
+        return pb_raise_pending();
     Py_RETURN_NONE;
 }
 
@@ -679,10 +786,19 @@ static PyTypeObject pb_seq_type = {
 /* A new Scala list of the values of `value`, an iterable, in `*out`. */
 static PbKind pb_str_kind;
 
+/* The handle of a new Scala list of `value`.
+ *
+ * The values are read from a tuple copy of `value`. Converting a value can run Python code (an
+ * __index__, a model_validate, an encode function), which could change a list that is read in
+ * place, and free the values that the loop or the strings it has sent still point to. */
 static int pb_build_seq(PyObject *value, const PbKind *kind, int64_t *out) {
+    if (PyUnicode_Check(value) || PyBytes_Check(value)) {
+        PyErr_SetString(PyExc_TypeError, "expected a list, got a string");
+        return -1;
+    }
     if (kind->tag == PB_STR && pb_text_encode[kind->text] != NULL) {
         /* Encode every value first, then send the strings */
-        PyObject *fast = PySequence_Fast(value, "expected a list");
+        PyObject *fast = PySequence_Tuple(value);
         if (fast == NULL)
             return -1;
         Py_ssize_t n = PySequence_Fast_GET_SIZE(fast);
@@ -701,10 +817,6 @@ static int pb_build_seq(PyObject *value, const PbKind *kind, int64_t *out) {
         Py_DECREF(encoded);
         return result;
     }
-    if (PyUnicode_Check(value) || PyBytes_Check(value)) {
-        PyErr_SetString(PyExc_TypeError, "expected a list, got a string");
-        return -1;
-    }
     if ((kind->tag == PB_FLOAT || kind->tag == PB_INT) && PyObject_CheckBuffer(value)) {
         Py_buffer view;
         if (PyObject_GetBuffer(value, &view, PyBUF_FORMAT | PyBUF_C_CONTIGUOUS) == 0) {
@@ -719,16 +831,20 @@ static int pb_build_seq(PyObject *value, const PbKind *kind, int64_t *out) {
                 *out = kind->tag == PB_FLOAT ? pybridge_seq_from_f64(view.buf, n)
                                              : pybridge_seq_from_i64(view.buf, n);
                 PyBuffer_Release(&view);
+                if (PB_FAILED()) {
+                    pb_raise_pending();
+                    return -1;
+                }
                 return 0;
             }
             PyBuffer_Release(&view);
         } else
             PyErr_Clear();
     }
-    PyObject *fast = PySequence_Fast(value, "expected a list");
+    PyObject *fast = PySequence_Tuple(value);
     if (fast == NULL)
         return -1;
-    Py_ssize_t n = PySequence_Fast_GET_SIZE(fast);
+    Py_ssize_t n = PyTuple_GET_SIZE(fast);
     PyObject **items = PySequence_Fast_ITEMS(fast);
     int result = -1;
     switch (kind->tag) {
@@ -856,6 +972,10 @@ static int pb_build_seq(PyObject *value, const PbKind *kind, int64_t *out) {
         PyErr_SetString(PyExc_TypeError, "the bridge cannot send these values to Scala yet");
     }
     Py_DECREF(fast);
+    if (result == 0 && PB_FAILED()) {
+        pb_raise_pending();
+        result = -1;
+    }
     return result;
 }
 
@@ -916,7 +1036,10 @@ static PyObject *pb_map_subscript(PyObject *self, PyObject *key) {
     PbStr s;
     if (pb_arg_str(key, "key", &s) < 0)
         return NULL;
+    PB_SCOPE_CHECK(NULL);
     int64_t i = pybridge_map_index(map->h, s.ptr, (size_t)s.len);
+    if (PB_FAILED())
+        return pb_raise_pending();
     if (i < 0) {
         PyErr_SetObject(PyExc_KeyError, key);
         return NULL;
@@ -959,12 +1082,27 @@ static int pb_arg_map(PyObject *value, const PbKind *kind, int64_t *out, int *ow
         *owned = 0;
         return 0;
     }
-    PyObject *keys = PyMapping_Keys(value);
-    if (keys == NULL)
+    /* Keys and values from one list of items, so that they are as many even if the mapping changes
+     * or its keys() and values() disagree */
+    PyObject *items = PyMapping_Items(value);
+    if (items == NULL)
         return -1;
-    PyObject *values = PyMapping_Values(value);
-    if (values == NULL) {
-        Py_DECREF(keys);
+    Py_ssize_t n = PyList_GET_SIZE(items);
+    PyObject *keys = PyList_New(n), *values = PyList_New(n);
+    for (Py_ssize_t i = 0; keys != NULL && values != NULL && i < n; i++) {
+        PyObject *item = PyList_GET_ITEM(items, i);
+        if (!PyTuple_Check(item) || PyTuple_GET_SIZE(item) != 2) {
+            PyErr_SetString(PyExc_TypeError, "items() did not give pairs");
+            Py_CLEAR(keys);
+            break;
+        }
+        PyList_SET_ITEM(keys, i, Py_NewRef(PyTuple_GET_ITEM(item, 0)));
+        PyList_SET_ITEM(values, i, Py_NewRef(PyTuple_GET_ITEM(item, 1)));
+    }
+    Py_DECREF(items);
+    if (keys == NULL || values == NULL) {
+        Py_XDECREF(keys);
+        Py_XDECREF(values);
         return -1;
     }
     int64_t k = 0, v = 0;
@@ -974,6 +1112,11 @@ static int pb_arg_map(PyObject *value, const PbKind *kind, int64_t *out, int *ow
             *out = pybridge_map_from(k, v);
             *owned = 1;
             result = 0;
+            if (PB_FAILED()) {
+                pb_raise_pending();
+                *owned = 0;
+                result = -1;
+            }
             pybridge_release(v);
         }
         pybridge_release(k);
@@ -985,20 +1128,26 @@ static int pb_arg_map(PyObject *value, const PbKind *kind, int64_t *out, int *ow
 
 /* Module functions every extension has */
 
-static uintptr_t pb_scope = 0;
-
 static PyObject *pb_live_handles(PyObject *module, PyObject *unused) {
+    PB_SCOPE_CHECK(NULL);
     return PyLong_FromLongLong(pybridge_live_handles());
 }
 
 static PyObject *pb_enter_scope(PyObject *module, PyObject *unused) {
-    if (pb_scope == 0)
+    PB_SCOPE_CHECK(NULL);
+    if (pb_scope == 0) {
+        pb_scope_thread = PyThread_get_thread_ident();
         pb_scope = pybridge_enter_managed();
+    }
     Py_RETURN_NONE;
 }
 
 static PyObject *pb_leave_scope(PyObject *module, PyObject *unused) {
+    PB_SCOPE_CHECK(NULL);
     if (pb_scope != 0) {
+        for (Py_ssize_t i = 0; i < pb_deferred_len; i++)
+            pybridge_release(pb_deferred[i]);
+        pb_deferred_len = 0;
         pybridge_leave_managed(pb_scope);
         pb_scope = 0;
     }
@@ -1010,8 +1159,8 @@ static PyObject *pb_leave_scope(PyObject *module, PyObject *unused) {
      "How many Scala values Python holds, for checking that nothing leaks."},                  \
         {"enter_scope", pb_enter_scope, METH_NOARGS,                                           \
          "Keep this thread inside Scala Native's managed state between calls, which makes "    \
-         "every call much cheaper. Until leave_scope(), no other thread may call the library: " \
-         "it would wait forever."},                                                            \
+         "every call much cheaper. Until leave_scope(), a call from another thread raises "     \
+         "RuntimeError."},                                                                     \
         {"leave_scope", pb_leave_scope, METH_NOARGS, "Undo enter_scope()."}
 
 /* _setup's part that is the same for every schema: the Python subclasses of Seq and Map, the
@@ -1060,6 +1209,7 @@ static int pb_setup_runtime(PyObject *seq_class, PyObject *map_class, PyObject *
 
 /* Get the runtime types ready and add them to the module, named after it. */
 static int pb_add_runtime_types(PyObject *module, const char *module_name) {
+    pb_error_flag = pybridge_error_flag();
     static char model_name[128], seq_name[128], map_name[128];
     PyOS_snprintf(model_name, sizeof model_name, "%s.Model", module_name);
     PyOS_snprintf(seq_name, sizeof seq_name, "%s.Seq", module_name);

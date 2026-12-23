@@ -3,6 +3,7 @@ package eu.neverblink.linkml.pybridge
 import java.nio.charset.StandardCharsets.UTF_8
 
 import scala.collection.immutable.ArraySeq
+import scala.reflect.ClassTag
 import scala.collection.mutable.ArrayBuffer
 import scala.scalanative.libc.{stdlib, string}
 import scala.scalanative.unsafe.*
@@ -70,6 +71,41 @@ object Bridge {
       freeCount += 1
     }
 
+  // Errors of exports that have no error parameters, such as getters. An exception must not leave
+  // an exported function: Scala Native would abort the process. So [[guard]] catches it, keeps it,
+  // and sets a flag in C memory that Python checks after the call, then takes it with
+  // [[takeError]] and raises it.
+
+  private val errorFlag: Ptr[CInt] = {
+    val p = stdlib.malloc(4.toUSize).asInstanceOf[Ptr[CInt]]
+    !p = 0
+    p
+  }
+  private var pendingError: Throwable = null
+
+  /** Where the flag is: 1 after an export failed, until [[takeError]]. */
+  @exported("pybridge_error_flag")
+  def errorFlagAddress(): Ptr[CInt] = errorFlag
+
+  /** A handle for the exception of the last failed export, for [[errorMessage]], and clear it. */
+  @exported("pybridge_take_error")
+  def takeError(): CLongLong = {
+    val t = if pendingError == null then new IllegalStateException("no error") else pendingError
+    pendingError = null
+    !errorFlag = 0
+    handle(t)
+  }
+
+  /** Run the body of an export, and on an exception, keep it for Python and return [[zero]]. */
+  inline def guard[T](zero: T)(inline body: T): T =
+    try body
+    catch {
+      case t: Throwable =>
+        pendingError = t
+        !errorFlag = 1
+        zero
+    }
+
   /** How many handles are live, for tests that check nothing leaks. */
   @exported("pybridge_live_handles")
   def liveHandles(): CLongLong = (table.length - 1 - freeCount).toLong
@@ -79,7 +115,7 @@ object Bridge {
   def probeNoop(h: CLongLong): CLongLong = h
 
   @exported("pybridge_probe_lookup")
-  def probeLookup(h: CLongLong): CLongLong = if value(h) eq null then 0L else 1L
+  def probeLookup(h: CLongLong): CLongLong = guard(0L)(if value(h) eq null then 0L else 1L)
 
   // Strings
 
@@ -234,65 +270,84 @@ object Bridge {
   }
   def booleans(h: CLongLong): Seq[Boolean] = seq(h).map(asBoolean)
   def strings(h: CLongLong): Seq[String] = seq(h).map(_.asInstanceOf[String])
-  def objects[T](h: CLongLong): Seq[T] = seq(h).map(_.asInstanceOf[T])
+
+  /** The values of the handle as objects of [[T]]. Each is checked, as a list that came from Scala
+    * can be passed back for a field of another class.
+    */
+  def objects[T](h: CLongLong)(using ct: ClassTag[T]): Seq[T] = seq(h).map { v =>
+    if !ct.runtimeClass.isInstance(v) then
+      throw new ClassCastException(s"Expected a ${ct.runtimeClass.getSimpleName}, got $v")
+    v.asInstanceOf[T]
+  }
 
   @exported("pybridge_seq_len")
-  def seqLen(h: CLongLong): CLongLong = seq(h).length.toLong
+  def seqLen(h: CLongLong): CLongLong = guard(0L)(seq(h).length.toLong)
 
   @exported("pybridge_seq_obj")
-  def seqObj(h: CLongLong, i: CLongLong): CLongLong = handle(seq(h)(i.toInt))
+  def seqObj(h: CLongLong, i: CLongLong): CLongLong = guard(0L)(handle(seq(h)(i.toInt)))
 
   @exported("pybridge_seq_i64")
-  def seqI64(h: CLongLong, i: CLongLong): CLongLong = asLong(seq(h)(i.toInt))
+  def seqI64(h: CLongLong, i: CLongLong): CLongLong = guard(0L)(asLong(seq(h)(i.toInt)))
 
   @exported("pybridge_seq_f64")
-  def seqF64(h: CLongLong, i: CLongLong): CDouble = asDouble(seq(h)(i.toInt))
+  def seqF64(h: CLongLong, i: CLongLong): CDouble = guard(0.0)(asDouble(seq(h)(i.toInt)))
 
   @exported("pybridge_seq_bool")
-  def seqBool(h: CLongLong, i: CLongLong): CInt = if asBoolean(seq(h)(i.toInt)) then 1 else 0
+  def seqBool(h: CLongLong, i: CLongLong): CInt =
+    guard(0)(if asBoolean(seq(h)(i.toInt)) then 1 else 0)
 
   @exported("pybridge_seq_str")
   def seqStr(h: CLongLong, i: CLongLong, len: Ptr[CSize]): Ptr[Byte] =
-    returnString(seq(h)(i.toInt).asInstanceOf[String], len)
+    guard(null: Ptr[Byte])(returnString(seq(h)(i.toInt).asInstanceOf[String], len))
+
+  private def checkRange(values: IndexedSeq[?], start: CLongLong, n: CLongLong): Unit =
+    if start < 0 || n < 0 || start + n > values.length then
+      throw new IndexOutOfBoundsException(s"$n values from $start of ${values.length}")
 
   /** Copy `n` values from index `start` into `out`, in one call instead of one per value. */
   @exported("pybridge_seq_copy_f64")
   def seqCopyF64(h: CLongLong, start: CLongLong, n: CLongLong, out: Ptr[CDouble]): Unit =
-    seq(h) match {
-      case d: ArraySeq.ofDouble =>
-        if n > 0 then
-          string.memcpy(
-            out,
-            d.unsafeArray.asInstanceOf[Array[Double]].at(start.toInt),
-            (n * 8).toUSize,
-          )
-      case other =>
-        var i = 0
-        while i < n do {
-          out(i) = asDouble(other(start.toInt + i))
-          i += 1
-        }
+    guard(()) {
+      val values = seq(h)
+      checkRange(values, start, n)
+      values match {
+        case d: ArraySeq.ofDouble =>
+          if n > 0 then
+            string.memcpy(
+              out,
+              d.unsafeArray.asInstanceOf[Array[Double]].at(start.toInt),
+              (n * 8).toUSize,
+            )
+        case other =>
+          var i = 0
+          while i < n do {
+            out(i) = asDouble(other(start.toInt + i))
+            i += 1
+          }
+      }
     }
 
   @exported("pybridge_seq_copy_i64")
-  def seqCopyI64(h: CLongLong, start: CLongLong, n: CLongLong, out: Ptr[CLongLong]): Unit = {
-    val values = seq(h)
-    var i = 0
-    while i < n do {
-      out(i) = asLong(values(start.toInt + i))
-      i += 1
+  def seqCopyI64(h: CLongLong, start: CLongLong, n: CLongLong, out: Ptr[CLongLong]): Unit =
+    guard(()) {
+      val values = seq(h)
+      checkRange(values, start, n)
+      var i = 0
+      while i < n do {
+        out(i) = asLong(values(start.toInt + i))
+        i += 1
+      }
     }
-  }
 
   @exported("pybridge_seq_from_f64")
-  def seqFromF64(values: Ptr[CDouble], n: CLongLong): CLongLong = {
+  def seqFromF64(values: Ptr[CDouble], n: CLongLong): CLongLong = guard(0L) {
     val array = new Array[Double](n.toInt)
     if n > 0 then string.memcpy(array.at(0), values, (n * 8).toUSize)
     handle(ArraySeq.unsafeWrapArray(array))
   }
 
   @exported("pybridge_seq_from_i64")
-  def seqFromI64(values: Ptr[CLongLong], n: CLongLong): CLongLong = {
+  def seqFromI64(values: Ptr[CLongLong], n: CLongLong): CLongLong = guard(0L) {
     val array = new Array[Long](n.toInt)
     if n > 0 then string.memcpy(array.at(0), values, (n * 8).toUSize)
     handle(ArraySeq.unsafeWrapArray(array))
@@ -300,15 +355,15 @@ object Bridge {
 
   @exported("pybridge_seq_from_bool")
   def seqFromBool(values: Ptr[Byte], n: CLongLong): CLongLong =
-    handle(ArraySeq.unsafeWrapArray(Array.tabulate(n.toInt)(i => values(i) != 0)))
+    guard(0L)(handle(ArraySeq.unsafeWrapArray(Array.tabulate(n.toInt)(i => values(i) != 0))))
 
   @exported("pybridge_seq_from_handles")
   def seqFromHandles(handles: Ptr[CLongLong], n: CLongLong): CLongLong =
-    handle(Vector.tabulate(n.toInt)(i => value(handles(i))))
+    guard(0L)(handle(Vector.tabulate(n.toInt)(i => value(handles(i)))))
 
   @exported("pybridge_seq_from_strs")
   def seqFromStrs(ptrs: Ptr[Ptr[Byte]], lens: Ptr[CSize], n: CLongLong): CLongLong =
-    handle(Vector.tabulate(n.toInt)(i => utf8(ptrs(i), lens(i))))
+    guard(0L)(handle(Vector.tabulate(n.toInt)(i => utf8(ptrs(i), lens(i)))))
 
   // Maps: the keys in a fixed order, so Python can go through them by index
 
@@ -323,7 +378,7 @@ object Bridge {
 
   /** A map from Python: the keys and the values as two sequences of the same length. */
   @exported("pybridge_map_from")
-  def mapFrom(keys: CLongLong, values: CLongLong): CLongLong = {
+  def mapFrom(keys: CLongLong, values: CLongLong): CLongLong = guard(0L) {
     val k = seq(keys)
     val v = seq(values)
     if k.length != v.length then throw new IllegalArgumentException("keys and values differ")
@@ -331,25 +386,76 @@ object Bridge {
   }
 
   @exported("pybridge_map_keys")
-  def mapKeys(h: CLongLong): CLongLong = handle(get[MapView](h).keys)
+  def mapKeys(h: CLongLong): CLongLong = guard(0L)(handle(get[MapView](h).keys))
 
   @exported("pybridge_map_values")
-  def mapValues(h: CLongLong): CLongLong = handle(get[MapView](h).values)
+  def mapValues(h: CLongLong): CLongLong = guard(0L)(handle(get[MapView](h).values))
 
   @exported("pybridge_map_index")
   def mapIndex(h: CLongLong, key: Ptr[Byte], len: CSize): CLongLong =
-    get[MapView](h).keys.indexOf(utf8(key, len)).toLong
+    guard(-1L)(get[MapView](h).keys.indexOf(utf8(key, len)).toLong)
 
-  // Any value
+  // Any value. Equality, hashing and toString of case classes recurse, so a value nested deeper
+  // than the stack holds would crash the process. They check the depth first.
+
+  /** How deep a value may be nested for [[equals]], [[hash]] and [[toString]], as Python's own
+    * default recursion limit. About 100 bytes of stack a level for hashing.
+    */
+  final val MaxDepth = 1000
+
+  /** Throw if [[root]] holds values nested deeper than [[MaxDepth]]. Walks the value without
+    * recursion, and stops at the first level too deep.
+    */
+  def checkDepth(root: Any): Unit = {
+    val stack = scala.collection.mutable.Stack[(Iterator[Any], Int)]()
+    def children(v: Any): Iterator[Any] = v match {
+      case _: String | _: ArraySeq.ofDouble | _: ArraySeq.ofLong | _: ArraySeq.ofInt =>
+        Iterator.empty
+      case m: MapView => m.map.valuesIterator
+      case m: Map[?, ?] => m.valuesIterator
+      case p: Product => p.productIterator
+      case i: Iterable[?] => i.iterator
+      case _ => Iterator.empty
+    }
+    stack.push((children(root), 1))
+    while stack.nonEmpty do {
+      val (it, depth) = stack.top
+      if !it.hasNext then stack.pop()
+      else {
+        val next = children(it.next())
+        if next.hasNext then {
+          if depth + 1 > MaxDepth then
+            throw new IllegalArgumentException(s"The value is nested deeper than $MaxDepth levels")
+          stack.push((next, depth + 1))
+        }
+      }
+    }
+  }
 
   @exported("pybridge_equals")
-  def equals(a: CLongLong, b: CLongLong): CInt = if value(a) == value(b) then 1 else 0
+  def equals(a: CLongLong, b: CLongLong): CInt = guard(0) {
+    val (x, y) = (value(a), value(b))
+    // Equality goes no deeper than the shallower value, and stops at once if they're the same
+    if x eq y then 1
+    else {
+      checkDepth(x)
+      if x == y then 1 else 0
+    }
+  }
 
   @exported("pybridge_hash")
-  def hash(h: CLongLong): CLongLong = value(h).hashCode.toLong
+  def hash(h: CLongLong): CLongLong = guard(0L) {
+    val v = value(h)
+    checkDepth(v)
+    v.hashCode.toLong
+  }
 
   @exported("pybridge_to_string")
-  def toString(h: CLongLong, len: Ptr[CSize]): Ptr[Byte] = returnString(value(h).toString, len)
+  def toString(h: CLongLong, len: Ptr[CSize]): Ptr[Byte] = guard(null: Ptr[Byte]) {
+    val v = value(h)
+    checkDepth(v)
+    returnString(v.toString, len)
+  }
 
   // Errors
 
@@ -369,13 +475,16 @@ object Bridge {
 
   @exported("pybridge_error_message")
   def errorMessage(h: CLongLong, len: Ptr[CSize]): Ptr[Byte] = {
-    val message = value(h) match {
-      case t: Throwable =>
-        val m = t.getMessage
-        val name = t.getClass.getName
-        if m == null then name else s"$name: $m"
-      case other => other.toString
-    }
+    val message =
+      try
+        value(h) match {
+          case t: Throwable =>
+            val m = t.getMessage
+            val name = t.getClass.getName
+            if m == null then name else s"$name: $m"
+          case other => other.toString
+        }
+      catch { case t: Throwable => s"No error message: $t" }
     returnString(message, len)
   }
 }

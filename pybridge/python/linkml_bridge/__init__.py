@@ -87,6 +87,17 @@ _RUNTIME_SIGNATURES: dict[str, tuple[list[Any], Any]] = {
     "pybridge_hash": ([c_int64], c_int64),
     "pybridge_to_string": ([c_int64, POINTER(c_size_t)], c_void_p),
     "pybridge_error_message": ([c_int64, POINTER(c_size_t)], c_void_p),
+    "pybridge_error_flag": ([], POINTER(c_int)),
+    "pybridge_take_error": ([], c_int64),
+}
+
+# Functions that never fail, so need no check of the error flag after a call
+_NEVER_FAIL = {
+    "pybridge_release",
+    "pybridge_live_handles",
+    "pybridge_error_message",
+    "pybridge_error_flag",
+    "pybridge_take_error",
 }
 
 
@@ -102,7 +113,10 @@ class Library:
         # A string comes back in one buffer that the next call overwrites, so reading one takes
         # the call and the copy together.
         self.lock = threading.RLock()
+        # An export without error parameters, such as a getter, sets this flag when it fails
+        self._failed = None
         self.declare(_RUNTIME_SIGNATURES)
+        self._failed = self.dll.pybridge_error_flag()
         self.release = self.dll.pybridge_release
 
     def declare(self, signatures: Mapping[str, tuple[list[Any], Any]]) -> None:
@@ -110,6 +124,14 @@ class Library:
             fn = getattr(self.dll, name)
             fn.argtypes = argtypes
             fn.restype = restype
+            if name not in _NEVER_FAIL:
+                fn.errcheck = self._errcheck
+
+    def _errcheck(self, result: Any, fn: Any, args: Any) -> Any:
+        """Raise the exception of a call that failed in Scala, which returned a zero value."""
+        if self._failed is not None and self._failed[0]:
+            raise BridgeError(self.error_message(self.dll.pybridge_take_error()))
+        return result
 
     def fn(self, name: str) -> Any:
         return getattr(self.dll, name)
@@ -551,8 +573,10 @@ class LazyMap(_Handle, Mapping[str, Any]):
     def build(cls, lib: Library, values: Any, kind: Kind) -> LazyMap:
         if isinstance(values, LazyMap):
             return values
-        keys = LazySeq.build(lib, list(values.keys()), STR)
-        vals = LazySeq.build(lib, list(values.values()), kind)
+        # Keys and values from one list of items, so that they are as many
+        items = list(values.items())
+        keys = LazySeq.build(lib, [k for k, _ in items], STR)
+        vals = LazySeq.build(lib, [v for _, v in items], kind)
         return cls(lib, lib.dll.pybridge_map_from(keys._h, vals._h), kind)
 
     def _vals(self) -> LazySeq:
@@ -586,14 +610,20 @@ def str_arg(value: Any) -> bytes:
     return value.encode("utf-8")
 
 
+_I64_MIN, _I64_MAX = -(2**63), 2**63 - 1
+
+
 def int_arg(value: Any) -> int:
     if isinstance(value, bool) or not isinstance(value, int):
         try:
             import operator
 
-            return operator.index(value)
+            value = operator.index(value)
         except TypeError:
             raise TypeError(f"expected an integer, got {type(value).__name__}") from None
+    # ctypes would silently keep the low 64 bits
+    if not _I64_MIN <= value <= _I64_MAX:
+        raise OverflowError(f"{value} does not fit in 64 bits")
     return value
 
 
@@ -773,6 +803,21 @@ class ModelMixin:
         fields = ", ".join(f"{name}={getattr(self, name)!r}" for name in self.model_fields)
         return f"{type(self).__name__}({fields})"
 
+    # The objects are immutable, so a copy is the object itself. Pickling sends the data.
+
+    def __copy__(self: Model) -> Model:
+        return self
+
+    def __deepcopy__(self: Model, memo: dict[int, Any]) -> Model:
+        return self
+
+    def __reduce__(self) -> tuple[Any, ...]:
+        return (_rebuild, (type(self), self.model_dump()))
+
+
+def _rebuild(cls: type[Model], data: dict[str, Any]) -> Model:
+    return cls.model_validate(data)
+
 
 class BridgeModel(_Handle, ModelMixin):
     """A frozen Python view of a Scala object, through ctypes. Reading a field calls into Scala.
@@ -790,6 +835,9 @@ class BridgeModel(_Handle, ModelMixin):
         return obj
 
     def _set_handle(self, h: int) -> None:
+        if getattr(self, "_h", 0):
+            self._lib.release(h)
+            raise TypeError(f"{type(self).__name__} is frozen, use model_copy(update=...)")
         object.__setattr__(self, "_h", h)
 
     def __eq__(self, other: object) -> bool:
@@ -820,7 +868,7 @@ class SeqMixin(Sequence[Any]):
     _h: int
     _bulk: str | None
 
-    def _copy_into(self, address: int, start: int, n: int) -> None:
+    def _copy_into(self, target: Any, start: int, n: int) -> None:
         raise NotImplementedError
 
     def to_list(self) -> list[Any]:
@@ -833,7 +881,7 @@ class SeqMixin(Sequence[Any]):
         n = len(self)
         out = array.array("d" if self._bulk == "f64" else "q", bytes(8 * n))
         if n:
-            self._copy_into(out.buffer_info()[0], 0, n)
+            self._copy_into(out, 0, n)
         return out
 
     def to_numpy(self) -> Any:
@@ -845,7 +893,7 @@ class SeqMixin(Sequence[Any]):
         n = len(self)
         out = np.empty(n, dtype=np.float64 if self._bulk == "f64" else np.int64)
         if n:
-            self._copy_into(out.ctypes.data, 0, n)
+            self._copy_into(out, 0, n)
         return out
 
     def __eq__(self, other: object) -> bool:

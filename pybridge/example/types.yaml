@@ -226,3 +226,18 @@ classes:
       string_or_integer_value:
         range: string_or_integer
         multivalued: true
+
+  Tree:
+    description: A recursive class, for the tests of deeply nested values (tests/test_safety.py).
+    attributes:
+      id:
+        identifier: true
+      children:
+        range: Tree
+        multivalued: true
+        inlined_as_list: true
+      named:
+        description: The same, as a dict by id.
+        range: Tree
+        multivalued: true
+        inlined: true

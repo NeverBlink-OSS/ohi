@@ -321,22 +321,24 @@ final class PyBridgeGenerator(using sv: SchemaView) {
          |
          |  @sn.exported("${p}_seq_get_$c")
          |  def seqGet$c(h: sn.CLongLong, i: sn.CLongLong): sn.CInt =
-         |    ${c}Ordinal(pb.seq(h)(i.toInt).asInstanceOf[$name])
+         |    pb.guard(0)(${c}Ordinal(pb.seq(h)(i.toInt).asInstanceOf[$name]))
          |
          |  @sn.exported("${p}_seq_from_$c")
          |  def seqFrom$c(ordinals: sn.Ptr[sn.CLongLong], n: sn.CLongLong): sn.CLongLong =
-         |    pb.handle(Vector.tabulate(n.toInt)(i => ${c}Values(ordinals(i).toInt)))""".stripMargin
+         |    pb.guard(0L)(pb.handle(Vector.tabulate(n.toInt)(i => ${c}Values(ordinals(i).toInt))))""".stripMargin
     }
 
     private def classOf: String = {
       val cases = m.concrete.zipWithIndex
-        .map((cv, i) => s"    case _: ${m.caseClass(cv)} => $i")
+        .map((cv, i) => s"      case _: ${m.caseClass(cv)} => $i")
         .mkString("\n")
       s"""  /** Which concrete class the value of a handle is, as its position in the Python module. */
          |  @sn.exported("${p}_class_of")
-         |  def classOf(h: sn.CLongLong): sn.CInt = pb.value(h) match {
+         |  def classOf(h: sn.CLongLong): sn.CInt = pb.guard(-1) {
+         |    pb.value(h) match {
          |$cases
-         |    case _ => -1
+         |      case _ => -1
+         |    }
          |  }""".stripMargin
     }
 
@@ -347,9 +349,18 @@ final class PyBridgeGenerator(using sv: SchemaView) {
       val getters = fields.map { f =>
         val read = s"pb.get[$impl](h).${f.scala}"
         val (extra, result, body) = getter(f, read)
+        val zero = result match {
+          case "sn.CLongLong" => "0L"
+          case "sn.CDouble" => "0.0"
+          case "sn.CInt" => "0"
+          case "Unit" => "()"
+          case _ => s"null: $result"
+        }
+        // A getter has no error parameters: on an exception, the guard sets the error flag
         s"""  @sn.exported("${c}_get_${f.c}")
-           |  def ${c}_get_${f.c}(h: sn.CLongLong$extra): $result =
-           |    $body""".stripMargin
+           |  def ${c}_get_${f.c}(h: sn.CLongLong$extra): $result = pb.guard($zero) {
+           |    $body
+           |  }""".stripMargin
       }
       val constructor =
         if !m.constructible(cv) then Nil
@@ -594,7 +605,11 @@ final class PyBridgeGenerator(using sv: SchemaView) {
       val concreteList = m.concrete.map(pyClass).mkString(", ")
       val wrappers = m.classes.filter(m.polymorphic).map { cv =>
         s"""def _wrap_${pyClass(cv)}(h: int) -> ${pyClass(cv)}:
-           |    return _CONCRETE[_dll.${p}_class_of(h)]._wrap(h)""".stripMargin
+           |    position = _dll.${p}_class_of(h)
+           |    if position < 0:
+           |        _lib.release(h)
+           |        raise RuntimeError("a Scala value of a class the bridge does not know")
+           |    return _CONCRETE[position]._wrap(h)""".stripMargin
       }
       declare(s"${p}_class_of", Seq("c_int64"), "c_int")
       m.enums.foreach { ev =>
@@ -1170,7 +1185,14 @@ final class PyBridgeGenerator(using sv: SchemaView) {
           s"    case $i:\n        return pb_wrap(cls_${pyClass(c)}, h);",
         )
         s"""static PyObject *wrap_$name(int64_t h) {
-           |    switch (${p}_class_of(h)) {
+           |    if (PB_FAILED())
+           |        return pb_raise_pending();
+           |    int32_t position = ${p}_class_of(h);
+           |    if (PB_FAILED()) {
+           |        pybridge_release(h);
+           |        return pb_raise_pending();
+           |    }
+           |    switch (position) {
            |${cases.mkString("\n")}
            |    default:
            |        pybridge_release(h);
@@ -1232,13 +1254,13 @@ final class PyBridgeGenerator(using sv: SchemaView) {
               (
                 "const char *",
                 Seq("size_t *"),
-                s"size_t len = 0;\n    const char *ptr = $fn(h, &len);\n    return pb_str(ptr, len);",
+                s"size_t len = 0;\n    const char *ptr = $fn(h, &len);\n    if (PB_FAILED())\n        return pb_raise_pending();\n    return pb_str(ptr, len);",
               )
             case Elem.Text(_, _, t) =>
               (
                 "const char *",
                 Seq("size_t *"),
-                s"size_t len = 0;\n    const char *ptr = $fn(h, &len);\n    return pb_text_out(${t.ordinal}, pb_str(ptr, len));",
+                s"size_t len = 0;\n    const char *ptr = $fn(h, &len);\n    if (PB_FAILED())\n        return pb_raise_pending();\n    return pb_text_out(${t.ordinal}, pb_str(ptr, len));",
               )
             case Elem.I32 | Elem.F32 | Elem.F64 =>
               val (ct, make) =
@@ -1248,25 +1270,39 @@ final class PyBridgeGenerator(using sv: SchemaView) {
                 (
                   ct,
                   Seq("int32_t *"),
-                  s"int32_t present = 0;\n    $ct value = $fn(h, &present);\n    if (!present)\n        Py_RETURN_NONE;\n    return $make(value);",
+                  s"int32_t present = 0;\n    $ct value = $fn(h, &present);\n    if (PB_FAILED())\n        return pb_raise_pending();\n    if (!present)\n        Py_RETURN_NONE;\n    return $make(value);",
                 )
-              else (ct, Nil, s"return $make($fn(h));")
+              else
+                (
+                  ct,
+                  Nil,
+                  s"$ct value = $fn(h);\n    if (PB_FAILED())\n        return pb_raise_pending();\n    return $make(value);",
+                )
             case Elem.Bool =>
               if opt then
                 (
                   "int32_t",
                   Nil,
-                  s"int32_t value = $fn(h);\n    if (value < 0)\n        Py_RETURN_NONE;\n    return PyBool_FromLong(value);",
+                  s"int32_t value = $fn(h);\n    if (PB_FAILED())\n        return pb_raise_pending();\n    if (value < 0)\n        Py_RETURN_NONE;\n    return PyBool_FromLong(value);",
                 )
-              else ("int32_t", Nil, s"return PyBool_FromLong($fn(h));")
+              else
+                (
+                  "int32_t",
+                  Nil,
+                  s"int32_t value = $fn(h);\n    if (PB_FAILED())\n        return pb_raise_pending();\n    return PyBool_FromLong(value);",
+                )
             case Elem.Enum(ev) =>
-              ("int32_t", Nil, s"return pb_enum_member(&enum_${pyEnum(ev)}, $fn(h));")
+              (
+                "int32_t",
+                Nil,
+                s"int32_t value = $fn(h);\n    if (PB_FAILED())\n        return pb_raise_pending();\n    return pb_enum_member(&enum_${pyEnum(ev)}, value);",
+              )
             case Elem.Obj(cv) =>
               if opt then
                 (
                   "int64_t",
                   Nil,
-                  s"int64_t value = $fn(h);\n    if (value == 0)\n        Py_RETURN_NONE;\n    return wrap_${pyClass(cv)}(value);",
+                  s"int64_t value = $fn(h);\n    if (PB_FAILED())\n        return pb_raise_pending();\n    if (value == 0)\n        Py_RETURN_NONE;\n    return wrap_${pyClass(cv)}(value);",
                 )
               else ("int64_t", Nil, s"return wrap_${pyClass(cv)}($fn(h));")
             case Elem.Unit => ("void", Nil, "Py_RETURN_NONE;")
@@ -1274,6 +1310,7 @@ final class PyBridgeGenerator(using sv: SchemaView) {
       }
       extern(result, fn, "int64_t" +: extra)
       s"""static PyObject *get_${owner}_${f.py}(PyObject *self, void *closure) {
+         |    PB_SCOPE_CHECK(NULL);
          |    int64_t h = PB_H(self);
          |    $body
          |}""".stripMargin
@@ -1419,6 +1456,11 @@ final class PyBridgeGenerator(using sv: SchemaView) {
              |    PyObject *values[${fields.size.max(1)}];
              |    int result = -1;
              |${a.decls.map("    " + _).mkString("\n")}
+             |    if (PB_H(self) != 0) {
+             |        PyErr_SetString(PyExc_TypeError, "$name is frozen, use model_copy(update=...)");
+             |        return -1;
+             |    }
+             |    PB_SCOPE_CHECK(-1);
              |    if (pb_parse_kwargs(args, kwargs, names_$name, count_$name, values, "$name") < 0)
              |        return -1;
              |${a.convert.map("    " + _).mkString("\n")}
@@ -1506,6 +1548,7 @@ final class PyBridgeGenerator(using sv: SchemaView) {
          |    PyObject *values[${params.size.max(1)}];
          |    PyObject *result = NULL;
          |${a.decls.map("    " + _).mkString("\n")}
+         |    PB_SCOPE_CHECK(NULL);
          |    if (pb_parse_fastcall(args, nargs, kwnames, names_$name, count_$name, values, "$name") < 0)
          |        return NULL;
          |${a.convert.map("    " + _).mkString("\n")}

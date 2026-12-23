@@ -83,7 +83,7 @@ private[pybridge] object Json {
     var i = 0
 
     def fail(what: String): Nothing =
-      throw new IllegalArgumentException(s"Invalid JSON at $i: $what, in $text")
+      throw new IllegalArgumentException(s"Invalid JSON at $i: $what, in ${text.take(100)}")
 
     def skipSpace(): Unit =
       while i < text.length && " \t\r\n".indexOf(text.charAt(i)) >= 0 do i += 1
@@ -91,12 +91,23 @@ private[pybridge] object Json {
     private def expect(word: String): Unit =
       if text.startsWith(word, i) then i += word.length else fail(s"expected $word")
 
+    /** How deep arrays and objects are nested here. The reader recurses, so this is limited. */
+    private var depth = 0
+
+    private def nested[T](read: => T): T = {
+      depth += 1
+      if depth > Bridge.MaxDepth then fail(s"nested deeper than ${Bridge.MaxDepth} levels")
+      val value = read
+      depth -= 1
+      value
+    }
+
     def value(): Any = {
       if i >= text.length then fail("expected a value")
       text.charAt(i) match {
         case '"' => string()
-        case '{' => obj()
-        case '[' => array()
+        case '{' => nested(obj())
+        case '[' => nested(array())
         case 't' => expect("true"); true
         case 'f' => expect("false"); false
         case 'n' => expect("null"); null

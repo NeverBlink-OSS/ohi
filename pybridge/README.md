@@ -176,7 +176,7 @@ function around each getter. The C extension backend replaces that layer. `gener
   create objects of.
 
 Abstract classes and `is_a` work as before: `BookLoan` subclasses both `_library_cext.BookLoan` and
-the Python `Loan`, and a polymorphic value asks Scala for its class. The same 23 tests pass on both
+the Python `Loan`, and a polymorphic value asks Scala for its class. The same tests pass on both
 backends. Look at `out/pybridge/exampleGenerated.dest/cext/` after a build to see the generated
 code.
 
@@ -189,7 +189,10 @@ takes an ownership lock and registers the thread with the GC, and leaving undoes
 about 200 ns per call, whoever the caller is. Nested calls skip it. `pybridge_scope.c` exports
 `pybridge_enter_managed` / `pybridge_leave_managed`, so the host can hold one outer scope, and then
 each call costs only a few atomic operations. The GC keeps working while the scope is held. The
-catch: no other thread can call the library until the scope is released (it would wait forever).
+catch: no other thread can call the library until the scope is released. Such a call would wait
+forever, holding the GIL, so the whole process would hang. Every entry point of the extension
+therefore checks the thread first, and a call from another thread raises `RuntimeError`. Objects
+that another thread lets go of in the meantime are released at `leave_scope()`.
 
 Measured with `bench/bench_backends.py`, on the generated code of both backends:
 
@@ -224,6 +227,44 @@ are worth borrowing if the extension were written in Scala Native instead of C: 
 `@extern` CPython declarations, and its trick of handing `CFuncPtr`s to CPython as `PyMethodDef`s.
 Its handle table for Scala objects held by Python is the same idea as ours.
 
+## Trying to break it
+
+The bridge is native code, so a mistake is a segfault, not an exception. `tests/test_safety.py`
+holds the attempts to crash it, each in its own process, run on both backends. Every case there
+crashed or hung at least one backend before these fixes:
+
+| attempt | was | now |
+|---|---|---|
+| `Book.__new__(Book)` (no `__init__`), then read, hash, compare or pass it | abort (C ext) | `BridgeError` |
+| a list of `Book` where a list of `Author` is expected; a list of strings as ints | abort | `BridgeError` |
+| `object.__setattr__(book, "__class__", Author)` | abort (ctypes) | `BridgeError` |
+| `__index__`, `isoformat()` or a dict's `keys()` that clears the list being converted | segfault, or values read from freed memory (C ext) | the C ext converts a copy of the list |
+| a mapping whose `keys()` and `values()` disagree in length | abort | keys and values come from `items()` |
+| `_copy_into` with address 0 or a buffer that is too small | segfault (C ext) | it takes a writable buffer and checks its size |
+| hashing, comparing or `scala_string()` of a tree 5,000 levels deep | segfault (Scala stack) | `BridgeError` past 1,000 levels |
+| a call from another thread while `enter_scope()` is held | hang (C ext) | `RuntimeError` |
+| `2**64` as an integer | stored as 0 (ctypes) | `OverflowError` |
+| `book.__init__(...)` again | changed the "frozen" object | `TypeError` |
+| `copy.copy`, `copy.deepcopy`, `pickle` | `TypeError` | the object itself; pickling sends `model_dump()` |
+
+What made most of them possible: a generated getter has no error parameters, and a Scala exception
+that leaves an `@exported` function aborts the process. Now every export that can fail catches its
+exception, keeps it, sets a flag and returns a zero value (`Bridge.guard`). The C extension reads the
+flag after every call into Scala and raises the exception as a `BridgeError`. The ctypes backend
+does the same in an `errcheck` hook, which costs about 150 ns a call (ctypes calls take 1–9 µs). On
+the C extension, the checks cost about 10–30 ns a call.
+
+The C extension also converts a Python list from a tuple copy (`PySequence_Tuple`), because
+converting a value can run Python code (`__index__`, `model_validate`, an encode function) that
+changes the list and frees the values that the loop, or the strings already sent, still point to.
+The JSON reader, `equals`, `hashCode` and `toString` refuse values nested deeper than 1,000 levels;
+building such a value and releasing it work at any depth.
+
+Tried and fine before any fix: strings with NUL characters or lone surrogates, 50 MB strings, NaN
+and infinities, integers too big for 32 bits, lists and maps that outlive their owner, 300,000 live
+objects, `fork()`, eight threads, and the interpreter exiting with objects alive. Not handled:
+`repr()` and `model_dump()` of a very deep tree raise Python's own `RecursionError`.
+
 ## Not done / next steps
 
 `catalog/REPORT.md` has the details of what fails on the test model catalogue: `any_of` slots
@@ -238,8 +279,8 @@ which aren't checked.
   `pybridge_cext.h` uses a few calls outside the Limited API (`PyTuple_GET_ITEM`, static types).
 - **Threads.** The library is single-threaded Scala Native. `PyDLL` keeps the GIL during a call,
   and string results take a lock, so concurrent Python threads don't corrupt anything. But no Scala
-  code runs in parallel. Calling from many threads isn't tested, and free-threaded Python isn't
-  handled.
+  code runs in parallel. Eight threads reading and building objects at once work
+  (`tests/test_safety.py`), and free-threaded Python isn't handled.
 - **Scala calling Python.** Implementing the functions trait in Python, with Scala calling back
   through C function pointers, would also work. Not tried.
 - **Hooking into the CLI** (`linkml to python-bridge`) would need generator options in
