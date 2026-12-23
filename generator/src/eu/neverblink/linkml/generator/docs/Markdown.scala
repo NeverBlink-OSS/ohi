@@ -67,7 +67,7 @@ final class Markdown private[docs] (sink: CharSink, headingOffset: Int)
   def heading(level: Int, title: String): Unit = {
     startHeading(level)
     sink.append(title)
-    endBlock()
+    blockEnd()
   }
 
   /** Start a heading. Write its text with the inline methods, then call [[endHeading]]. */
@@ -80,10 +80,14 @@ final class Markdown private[docs] (sink: CharSink, headingOffset: Int)
     sink.append(' ')
   }
 
-  def endHeading(): Unit = endBlock()
+  def endHeading(): Unit = blockEnd()
+
+  /** End a heading started with [[startHeading]], from before [[DocWriter]]. */
+  @deprecated("Use endHeading", "0.19.4")
+  def endBlock(): Unit = blockEnd()
 
   /** End a heading, a paragraph, a note or a code block. */
-  private def endBlock(): Unit = sink.append("\n\n")
+  private def blockEnd(): Unit = sink.append("\n\n")
 
   /** A paragraph of Markdown from the schema, without the whitespace around it.
     *
@@ -97,7 +101,7 @@ final class Markdown private[docs] (sink: CharSink, headingOffset: Int)
       sink.append('\n')
       sink.append(fence)
     }
-    endBlock()
+    blockEnd()
   }
 
   /** A block quote that starts with a bold label, such as a deprecation notice. [[text]] is
@@ -109,7 +113,7 @@ final class Markdown private[docs] (sink: CharSink, headingOffset: Int)
     sink.append(label)
     sink.append(":** ")
     lines(text, ">")
-    endBlock()
+    blockEnd()
   }
 
   /** [[text]] without the whitespace around it, with [[prefix]] at the start of each line but the
@@ -267,7 +271,7 @@ final class Markdown private[docs] (sink: CharSink, headingOffset: Int)
     sink.append(text)
     if (!text.endsWith("\n")) sink.append('\n')
     backticks(fence)
-    endBlock()
+    blockEnd()
   }
 
   /** Start an HTML anchor that a link can point to with `#id`. Write the id with [[append]], then
