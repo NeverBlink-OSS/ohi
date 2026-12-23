@@ -40,6 +40,7 @@ export default defineConfig({
     },
   },
   redirects: {
+    '/getting-started/first-ontology': '/docs/getting-started/first-steps/',
     '/search': '/docs/reference/sdks/#search',
     '/locks': '/docs/reference/sdks/#save-and-reload-file-selections',
     '/reference': '/docs/reference/sdks/#metadata',
@@ -70,7 +71,7 @@ export default defineConfig({
           label: 'Getting started',
           items: [
             'getting-started/install',
-            'getting-started/first-ontology',
+            'getting-started/first-steps',
             'getting-started/adding-ontologies',
             { label: 'FAQ', slug: 'faq' },
           ],
@@ -90,6 +91,7 @@ export default defineConfig({
             'reference/cli',
             'reference/sdks',
             'reference/project-files',
+            'reference/errors',
             'reference/compatibility',
             'reference/revisions',
             'reference/quality-seal',

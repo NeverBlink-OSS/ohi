@@ -4,6 +4,7 @@ description: Arguments, options and defaults for the ohi CLI.
 ---
 
 Run `ohi --help` for the command overview, or `ohi <command> --help` for a command's options.
+If a command fails, see [Errors](/docs/reference/errors/).
 
 | Command | Purpose |
 | --- | --- |
@@ -137,7 +138,8 @@ ohi get w3c/prov-o@2013 --format owl-turtle
 | `--to <directory>` | Choose a download folder for this command. Relative paths start at the current directory. |
 
 Downloads go into `download_dir` from the current directory's `ohi.yaml`, or `.ohi/` if there
-is no project. With the default folder, this example saves `.ohi/w3c/prov-o/2013/prov-o.owl.ttl`.
+is no project. With the default folder, this example saves
+`.ohi/w3c/prov-o/2013-revision-2026-12-21/prov-o.owl.ttl`, or a later [revision](/docs/reference/revisions/).
 See [Downloaded files](/docs/reference/project-files/#downloaded-files) for naming and Git settings.
 
 Files are verified using SHA-256 checksums. Matching local files are reused. If a local file has

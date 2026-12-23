@@ -43,7 +43,7 @@ Open Ontologies can also download the ontologies from ohi.dev itself. You name e
    ohi add foaf/foaf@2014-01-14
    ```
 
-   Each one lands in its own folder, such as `ontologies/w3c/org/2014/`, along with any ontologies it depends on.
+   Each one lands in its own folder, such as `ontologies/w3c/org/2014-revision-2026-12-21/`, along with any ontologies it depends on. The folder name ends with the [revision](/docs/reference/revisions/) ohi locked, so yours may have a later date.
 
 3. Check that the files are there:
 
@@ -71,11 +71,11 @@ Open Ontologies can also download the ontologies from ohi.dev itself. You name e
    acme:alice foaf:name "Alice" ; org:memberOf acme:engineering .
    ```
 
-2. Save this batch file as `reason.batch` in the project folder. It loads the ontologies and your data, reasons over them, writes a certificate and lists Alice's types:
+2. Save this batch file as `reason.batch` in the project folder. It loads the ontologies and your data, reasons over them, writes a certificate and lists Alice's types. In the first two lines, use the folder names from your project if they are different:
 
    ```text
-   load ontologies/w3c/org/2014/org.owl.ttl
-   load ontologies/foaf/foaf/2014-01-14/foaf.owl.ttl
+   load ontologies/w3c/org/2014-revision-2026-12-21/org.owl.ttl
+   load ontologies/foaf/foaf/2014-01-14-revision-2026-12-21/foaf.owl.ttl
    load acme.ttl
    reason --profile owl-rl --certificate certificate
    query SELECT ?type WHERE { <https://example.com/acme/alice> a ?type }
@@ -91,7 +91,7 @@ Open Ontologies can also download the ontologies from ohi.dev itself. You name e
 
    ![Terminal output of open-ontologies batch reason.batch: the three loaded files, 389 triples inferred, sample inferences such as Alice being a foaf:Agent, and the query result listing Alice's types](../../../assets/integrations/open-ontologies-output.png)
 
-   If it says `0 triple(s) inferred`, Open Ontologies didn't find the files: run it from the project folder.
+   If it says `0 triple(s) inferred`, Open Ontologies didn't find the files: run it from the project folder, and check the paths in `reason.batch`.
 
 To try it on your own data, replace `acme.ttl` with your file, or add a `load` line for it.
 

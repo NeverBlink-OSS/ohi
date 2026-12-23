@@ -58,9 +58,11 @@ Use the ontology name and version from the result, with your chosen format:
 ohi get w3c/dcat@3 --format owl-turtle
 ```
 
-Without a project in the current directory, this saves `.ohi/w3c/dcat/3/dcat.owl.ttl`.
+Without a project in the current directory, this saves
+`.ohi/w3c/dcat/3-revision-2026-12-21/dcat.owl.ttl`. The folder name ends with the
+[revision](/docs/reference/revisions/) you got, so yours may have a later date.
 If `ohi.yaml` is present there, `get` uses its `download_dir`. Add `--to ./ontologies` to save
-`ontologies/w3c/dcat/3/dcat.owl.ttl` instead. Omit `@3` to select the latest version.
+it under `ontologies/` instead. Omit `@3` to select the latest version.
 
 To record this choice in a project and download its dependencies, follow
 [Manage ontology projects](/docs/guides/projects/).

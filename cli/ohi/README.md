@@ -26,7 +26,7 @@ ohi linkml validate model.yaml
 
 Next steps:
 
-- [Download your first ontology](https://ohi.dev/docs/getting-started/first-ontology/)
+- [First steps](https://ohi.dev/docs/getting-started/first-steps/)
 - [Manage ontology projects](https://ohi.dev/docs/guides/projects/) with `ohi.yaml` and `ohi.lock.json`
 - [CLI reference](https://ohi.dev/docs/reference/cli/)
 

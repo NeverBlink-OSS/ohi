@@ -43,7 +43,7 @@ To use other ontologies, search on [ohi.dev](/docs/guides/search/) or use `ohi s
    ohi add foaf/foaf@2014-01-14
    ```
 
-   Each one lands in its own folder, such as `ontologies/w3c/org/2014/`, along with any ontologies it depends on.
+   Each one lands in its own folder, such as `ontologies/w3c/org/2014-revision-2026-12-21/`, along with any ontologies it depends on. The folder name ends with the [revision](/docs/reference/revisions/) ohi locked, so yours may have a later date.
 
 3. Check that the files are there:
 
