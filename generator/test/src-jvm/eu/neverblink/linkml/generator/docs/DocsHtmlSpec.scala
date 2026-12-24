@@ -4,6 +4,7 @@ import eu.neverblink.linkml.generator.options.{
   DocsFormat,
   DocsGeneratorOptions,
   DocsLinkStyle,
+  DocsSlotLayout,
   PruningMode,
 }
 import eu.neverblink.linkml.generator.util.GeneratedHeader
@@ -12,6 +13,7 @@ import eu.neverblink.linkml.tests.ModelCatalogue
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
 
+import scala.collection.mutable
 import scala.concurrent.duration.*
 import scala.concurrent.{Await, ExecutionContext, Future}
 
@@ -64,6 +66,18 @@ class DocsHtmlSpec extends AnyWordSpec, Matchers {
       }
     }
 
+    // The text comparison above passes even when a list is left open before a heading
+    "close every tag, and put no heading where it can't be, in every slot layout" in {
+      val layouts = Seq(DocsSlotLayout.List, DocsSlotLayout.Grouped, DocsSlotLayout.Table)
+      for (name, sv) <- schemas; layout <- layouts do {
+        given SchemaView = sv
+        val options = DocsGeneratorOptions(pruningMode = PruningMode.Skip, slotLayout = layout)
+        HtmlDocsGenerator().generateFiles(options).foreach { page =>
+          withClue(s"$name, $layout, ${page.path}: ")(tagProblems(page.content) shouldBe empty)
+        }
+      }
+    }
+
     "give a page's title apart from its content, and the sidebar" in {
       given SchemaView = ModelCatalogue.inheritance.model
       val generator = HtmlDocsGenerator()
@@ -100,6 +114,7 @@ class DocsHtmlSpec extends AnyWordSpec, Matchers {
       DocsGenerator().generateFiles(html) shouldBe expected
       DocsGenerator().generateFiles(html.copy(singleFile = true)) shouldBe expected
       an[IllegalArgumentException] should be thrownBy DocsGenerator().serialize(html)
+      an[IllegalArgumentException] should be thrownBy HtmlDocsGenerator().serialize()
     }
 
     "write the same pages when threads share the generator" in {
@@ -123,6 +138,46 @@ object DocsHtmlSpec {
   private val Tag = "<[^>]*>".r
 
   private val Href = "href=\"([^\"]*)\"".r
+
+  /** An opening or closing tag, with its name and attributes. Comments don't match. */
+  private val TagParts = "<(/?)([a-zA-Z][a-zA-Z0-9]*)([^>]*)>".r
+
+  private val VoidTags = Set("br", "wbr", "hr", "img")
+
+  /** Tags that a heading can't be in */
+  private val InlineTags =
+    Set("p", "td", "th", "a", "strong", "em", "code", "span", "h1", "h2", "h3", "h4", "h5", "h6")
+
+  /** The problems with the tags of [[html]]:
+    *   - a closing tag that doesn't close the innermost open one,
+    *   - tags left open at the end,
+    *   - a heading in a paragraph, a table cell, inline text or another heading,
+    *   - an `<h1>` or `<h2>` inside another element. Only the generator writes them, and only at
+    *     the top level, as headings from descriptions are 2 levels lower. Those can be in a list
+    *     item or a block quote of the description.
+    */
+  def tagProblems(html: String): Seq[String] = {
+    val problems = Seq.newBuilder[String]
+    val open = mutable.ArrayBuffer.empty[String]
+    TagParts.findAllMatchIn(html).foreach { m =>
+      val name = m.group(2).toLowerCase(java.util.Locale.ROOT)
+      val attributes = m.group(3)
+      if (!VoidTags(name) && !attributes.endsWith("/")) {
+        if (m.group(1) == "/") {
+          if (open.lastOption.contains(name)) open.dropRightInPlace(1)
+          else problems += s"</$name> closes <${open.lastOption.getOrElse("nothing")}>"
+        } else {
+          if (
+            name.matches("h[1-6]") &&
+            (open.exists(InlineTags) || ((name == "h1" || name == "h2") && open.nonEmpty))
+          ) problems += s"<$name> is inside <${open.mkString("> <")}>"
+          open += name
+        }
+      }
+    }
+    if (open.nonEmpty) problems += s"<${open.mkString("> <")}> left open"
+    problems.result()
+  }
 
   /** The text that [[html]] shows, with each run of whitespace as one space. Tags count as spaces,
     * except `<wbr>`. The zero-width spaces that [[Markdown]] adds to schema text are left out.

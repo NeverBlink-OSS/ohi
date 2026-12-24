@@ -9,7 +9,8 @@ import scala.collection.mutable
   * `<body>`, to go into a site's template. Markdown from the schema goes through [[MarkdownHtml]].
   *
   * The HTML is what a CommonMark renderer makes of the [[Markdown]] pages, plus:
-  *   - Headings have an `id`, as GitHub makes them, so links can lead to them.
+  *   - Headings have an `id`, as GitHub makes them, so links can lead to them. The headings in
+  *     Markdown from the schema count with those of the page, so no two get the same `id`.
   *   - Headings in Markdown from the schema are 2 levels lower, under the headings of the page.
   *   - The first cell of each table row, usually a name, is in `<span class="md-name">`, with
   *     `<wbr>` between its words, so a long name can wrap. The playground's styles use the class.
@@ -92,10 +93,10 @@ final class Html private[docs] (sink: CharSink) extends DocWriter {
   // Blocks
 
   def paragraph(markdown: String): Unit =
-    write(MarkdownHtml.blocks(markdown, external, SchemaHeadingShift))
+    write(MarkdownHtml.blocks(markdown, external, SchemaHeadingShift, id))
 
   def note(label: String, markdown: String): Unit = {
-    val html = MarkdownHtml.blocks(markdown, external, SchemaHeadingShift)
+    val html = MarkdownHtml.blocks(markdown, external, SchemaHeadingShift, id)
     val strong = s"<strong>${escape(label)}:</strong>"
     write("<blockquote>\n")
     if (html.startsWith("<p>")) write(s"<p>$strong ${html.substring(3)}")

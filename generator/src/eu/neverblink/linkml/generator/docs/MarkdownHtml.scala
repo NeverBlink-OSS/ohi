@@ -19,14 +19,18 @@ import scala.collection.mutable
   * Links keep only relative URLs and `http`, `https` and `mailto` ones, as [[Markdown]] does. Other
   * links stay text.
   *
-  * Schema text is untrusted, so the work grows linearly with its length. Containers nest at most
-  * [[MaxDepth]] deep, and a link's destination and title are at most [[MaxLinkLength]] long.
+  * Schema text is untrusted, so the work grows linearly with its length. Containers and
+  * [[inlineTags]] nest at most [[MaxDepth]] deep, and a link's destination and title are at most
+  * [[MaxLinkLength]] long. `MarkdownHtmlSpec` checks the inputs that would otherwise take quadratic
+  * time.
   *
   * `CommonMarkSpecSpec` runs the examples of both specs against it, and lists the ones that fail.
   */
 private[docs] object MarkdownHtml {
 
-  /** The deepest block quotes and list items nest. Deeper markers are text. */
+  /** The deepest block quotes, list items and [[inlineTags]] nest. Deeper markers and tags are
+    * text.
+    */
   val MaxDepth: Int = 32
 
   /** How far a link's destination and title can reach after the `(`. A longer one is no link. */
@@ -40,10 +44,25 @@ private[docs] object MarkdownHtml {
     * @param headingShift
     *   How many levels lower headings go, down to `<h6>`, so that the headings of a description
     *   come under the headings of the page
+    * @param headingId
+    *   The `id` of a heading with the given text, or null for headings without one. The text is
+    *   what the heading shows, without tags and with character references decoded.
     */
-  def blocks(markdown: String, external: String = "", headingShift: Int = 0): String = {
+  def blocks(
+      markdown: String,
+      external: String = "",
+      headingShift: Int = 0,
+      headingId: String => String = null,
+  ): String = {
     val out = java.lang.StringBuilder()
-    renderBlocks(parse(lines(markdown), 0).blocks, out, tight = false, external, headingShift)
+    renderBlocks(
+      parse(lines(markdown), 0).blocks,
+      out,
+      tight = false,
+      external,
+      headingShift,
+      headingId,
+    )
     out.toString
   }
 
@@ -732,6 +751,8 @@ private[docs] object MarkdownHtml {
     *   See [[blocks]]
     * @param headingShift
     *   See [[blocks]]
+    * @param headingId
+    *   See [[blocks]]
     */
   private def renderBlocks(
       blocks: Seq[Block],
@@ -739,8 +760,9 @@ private[docs] object MarkdownHtml {
       tight: Boolean,
       external: String,
       headingShift: Int,
+      headingId: String => String,
   ): Unit =
-    blocks.foreach(render(_, out, tight, external, headingShift))
+    blocks.foreach(render(_, out, tight, external, headingShift, headingId))
 
   private def render(
       block: Block,
@@ -748,6 +770,7 @@ private[docs] object MarkdownHtml {
       tight: Boolean,
       external: String,
       headingShift: Int,
+      headingId: String => String,
   ): Unit =
     block match {
       case p: Paragraph =>
@@ -760,9 +783,16 @@ private[docs] object MarkdownHtml {
         }
       case h: Heading =>
         val level = Math.min(6, h.level + headingShift)
+        val content = java.lang.StringBuilder()
+        InlineParser(h.text, external).render(content)
         cr(out)
-        out.append("<h").append(level).append('>')
-        InlineParser(h.text, external).render(out)
+        out.append("<h").append(level)
+        if (headingId ne null) {
+          out.append(" id=\"")
+          escape(headingId(textOf(content)), out)
+          out.append('"')
+        }
+        out.append('>').append(content)
         out.append("</h").append(level).append(">\n")
       case ThematicBreak =>
         cr(out)
@@ -782,7 +812,7 @@ private[docs] object MarkdownHtml {
       case q: Quote =>
         cr(out)
         out.append("<blockquote>\n")
-        renderBlocks(q.children, out, tight = false, external, headingShift)
+        renderBlocks(q.children, out, tight = false, external, headingShift, headingId)
         cr(out)
         out.append("</blockquote>\n")
       case l: ListBlock =>
@@ -792,7 +822,7 @@ private[docs] object MarkdownHtml {
         else out.append("<ol start=\"").append(l.start).append("\">\n")
         l.items.foreach { item =>
           out.append("<li>")
-          renderBlocks(item, out, l.tight, external, headingShift)
+          renderBlocks(item, out, l.tight, external, headingShift, headingId)
           out.append("</li>\n")
         }
         out.append(if (l.ordered) "</ol>\n" else "</ul>\n")
@@ -833,6 +863,35 @@ private[docs] object MarkdownHtml {
     var i = 0
     while (i < text.length && !isSpaceOrTab(text.charAt(i))) i += 1
     text.substring(0, i)
+  }
+
+  /** The text that [[html]], written by [[InlineParser]], shows: without tags, and with `&amp;`,
+    * `&lt;`, `&gt;` and `&quot;` decoded. Other named references, which the browser decodes, are
+    * left out.
+    */
+  private def textOf(html: java.lang.CharSequence): String = {
+    val text = java.lang.StringBuilder(html.length)
+    var i = 0
+    while (i < html.length) {
+      val c = html.charAt(i)
+      if (c == '<' || c == '&') {
+        var end = i + 1
+        val close = if (c == '<') '>' else ';'
+        while (end < html.length && html.charAt(end) != close) end += 1
+        if (c == '&') html.subSequence(i, Math.min(end + 1, html.length)).toString match {
+          case "&amp;" => text.append('&')
+          case "&lt;" => text.append('<')
+          case "&gt;" => text.append('>')
+          case "&quot;" => text.append('"')
+          case _ =>
+        }
+        i = end + 1
+      } else {
+        text.append(c)
+        i += 1
+      }
+    }
+    text.toString
   }
 
   // Characters
@@ -1491,8 +1550,9 @@ private[docs] object MarkdownHtml {
       opener.node.next = null
       tail = opener.node
       opener.node.html = html.toString
+      // The inactive brackets are always the lowest ones, so the loop stops at the first of them
       var b = brackets
-      while (b ne null) {
+      while ((b ne null) && b.active) {
         b.active = false
         b = b.prev
       }
@@ -1653,7 +1713,8 @@ private[docs] object MarkdownHtml {
     }
 
     /** One of [[inlineTags]] at [[i]], like `<sub>` or `</sub>`, or `<br>`. A closing tag must
-      * close one that is open: tags opened after it are closed first. Others are text.
+      * close one that is open: tags opened after it are closed first. At most [[MaxDepth]] tags are
+      * open at once, so finding the one to close stays short. Others are text.
       *
       * @return
       *   The index after it, or -1 if there is none
@@ -1684,6 +1745,7 @@ private[docs] object MarkdownHtml {
       }
       if (name eq null) return -1
       if (!closing) {
+        if (openTags.length >= MaxDepth) return -1
         pending.append('<').append(name).append('>')
         openTags += name
         tagNumbers += tagsOpened

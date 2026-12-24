@@ -87,6 +87,29 @@ class MarkdownHtmlSpec extends AnyWordSpec, Matchers {
       html.split("<blockquote>", -1).length - 1 shouldBe MarkdownHtml.MaxDepth
     }
 
+    "keep at most MaxDepth inline tags open, and write the rest as text" in {
+      val html = inlines("<b>" * (MarkdownHtml.MaxDepth + 8) + "x")
+      html.split("<b>", -1).length - 1 shouldBe MarkdownHtml.MaxDepth
+      html.split("&lt;b&gt;", -1).length - 1 shouldBe 8
+    }
+
+    // Each input would take minutes with work that grows quadratically, and takes milliseconds
+    // when it grows linearly. The limit is generous, so that a slow machine doesn't fail the test.
+    "take linear time on inputs that could take quadratic time" in {
+      val inputs = Seq(
+        // Each link marks the `[` below it inactive
+        "unclosed brackets" -> ("[" * 100000 + "[a](b)" * 50000),
+        // Each closing tag looks for its opening tag among the open ones
+        "open tags" -> ("<b>" * 50000 + "</i>" * 50000),
+      )
+      inputs.foreach { (name, input) =>
+        val start = System.nanoTime()
+        inlines(input)
+        val seconds = (System.nanoTime() - start) / 1e9
+        withClue(s"$name: ")(seconds should be < 3.0)
+      }
+    }
+
     "write inline text without a paragraph" in {
       inlines("first *line*\nsecond") shouldBe "first <em>line</em>\nsecond"
     }
@@ -102,6 +125,11 @@ class MarkdownHtmlSpec extends AnyWordSpec, Matchers {
       blocks("[a](//example.org) [b](/\\example.org) [c](../c.html)", external) shouldBe
         "<p><a href=\"//example.org\" class=\"external\">a</a> " +
         "<a href=\"/%5Cexample.org\" class=\"external\">b</a> <a href=\"../c.html\">c</a></p>\n"
+    }
+
+    "give headings the id that headingId makes of their text" in {
+      blocks("> # A *b* &amp; c", headingId = text => s"[$text]") shouldBe
+        "<blockquote>\n<h1 id=\"[A b &amp; c]\">A <em>b</em> &amp; c</h1>\n</blockquote>\n"
     }
 
     "move headings down by headingShift, to h6 at most" in {

@@ -295,13 +295,14 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
   }
 
   /** The documentation as one Markdown document: the index, then a section for each documented
-    * element. Fails for HTML, which has a file for each page.
+    * element. Fails with `IllegalArgumentException` for HTML, which has a file for each page, and
+    * so always in [[HtmlDocsGenerator]].
     *
     * @param options
     *   What to document. See [[DocsGeneratorOptions]].
     */
   override protected def writeChars(sink: CharSink, options: DocsGeneratorOptions): Unit = {
-    if (options.format == DocsFormat.Html)
+    if (pageOptions(options).format == DocsFormat.Html)
       throw IllegalArgumentException(
         "HTML documentation is a file for each page, written with generateFiles. One document " +
           "is Markdown only.",

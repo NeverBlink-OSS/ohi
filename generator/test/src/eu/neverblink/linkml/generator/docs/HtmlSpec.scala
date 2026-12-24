@@ -28,6 +28,14 @@ class HtmlSpec extends AnyWordSpec, Matchers {
         "<h2 id=\"slots\">Slots</h2>\n<h2 id=\"slots-1\">Slots</h2>\n"
     }
 
+    "give the headings of descriptions ids that the page's own headings don't have" in {
+      html { h =>
+        h.heading(2, "Examples")
+        h.paragraph("# Examples\n\n## *Use* & reuse")
+      } shouldBe "<h2 id=\"examples\">Examples</h2>\n<h3 id=\"examples-1\">Examples</h3>\n" +
+        "<h4 id=\"use--reuse\"><em>Use</em> &amp; reuse</h4>\n"
+    }
+
     "escape text from the schema" in {
       html(_.text("a<b>&\"\nc")) shouldBe "a&lt;b&gt;&amp;&quot; c"
     }
@@ -95,7 +103,7 @@ class HtmlSpec extends AnyWordSpec, Matchers {
     }
 
     "put the headings of schema Markdown under the ones of the page" in {
-      html(_.paragraph("# Notes\n\nText.")) shouldBe "<h3>Notes</h3>\n<p>Text.</p>\n"
+      html(_.paragraph("# Notes\n\nText.")) shouldBe "<h3 id=\"notes\">Notes</h3>\n<p>Text.</p>\n"
     }
 
     "write a badge with a class" in {
