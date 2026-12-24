@@ -80,6 +80,8 @@ jobs:
           ./mill --no-server generator.jvm.test.python.venv
           # The Kotlin compiler and libraries, to compile the generated Kotlin
           ./mill --no-server generator.jvm.test.kotlinCompiler + generator.jvm.test.kotlinSerializationPlugin + generator.jvm.test.kotlinJvmLibraries + generator.jvm.test.kotlinJsLibraries
+          # protoc and protobuf-es, for the protobuf specs, and the catalogue sources that the proto catalogue modules compile
+          ./mill --no-server generator.jvm.test.protoc + generator.jvm.test.protobufEs + proto.catalogueSources
 
       - name: Save the okf CLI
         if: github.ref == 'refs/heads/main' && steps.okf-cache.outputs.cache-hit != 'true'

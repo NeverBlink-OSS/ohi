@@ -33,6 +33,7 @@ object `package` extends Module, NativeOptional {
           build.tests.conformance.jvm,
           build.cli.jvm,
           build.rdf.jvm.test,
+          build.proto.jvm,
         )
 
       override def mvnDeps = super.mvnDeps() ++ Seq(
@@ -49,7 +50,49 @@ object `package` extends Module, NativeOptional {
         mvn"org.scala-lang::scala3-compiler:${v.scala}",
         mvn"io.github.edadma::markdown:${v.markdown}",
         mvn"org.neo4j.spec.graph:ontology-graph-spec-java:3.0.1",
+        // The protobuf tests check the generated schemas and codecs against the official library
+        mvn"com.google.protobuf:protobuf-java:$protobufVersion",
+        mvn"com.google.protobuf:protobuf-java-util:$protobufVersion",
       )
+
+      /** The version of protoc and protobuf-java for the protobuf tests. */
+      def protobufVersion = "4.37.1"
+
+      /** Downloads protoc for this platform from Maven Central and makes it executable. */
+      def protoc = Task {
+        val os0 = System.getProperty("os.name").toLowerCase
+        val arch = System.getProperty("os.arch") match {
+          case "amd64" | "x86_64" => "x86_64"
+          case "aarch64" | "arm64" => "aarch_64"
+          case "ppc64le" => "ppcle_64"
+          case "s390x" => "s390_64"
+          case other => other
+        }
+        val platform =
+          if os0.contains("mac") then s"osx-$arch"
+          else if os0.contains("win") then s"windows-$arch"
+          else s"linux-$arch"
+        val exe = defaultResolver().classpath(
+          Seq(mvn"com.google.protobuf:protoc:$protobufVersion;classifier=$platform;type=exe"),
+          artifactTypes = Some(Set(coursier.Type("exe"))),
+        ).head.path
+        val dest = Task.dest / (if os0.contains("win") then "protoc.exe" else "protoc")
+        os.copy.over(exe, dest)
+        os.perms.set(dest, "rwxr-xr-x")
+        PathRef(dest)
+      }
+
+      /** The npm project with the pinned protobuf-es, which `ProtobufInteropSpec` uses to generate
+        * and run JavaScript classes.
+        */
+      def protobufEsProject = Task.Sources(
+        Seq("package.json", "package-lock.json", "roundtrip.mjs").map(moduleDir / "protobuf-es" / _)*,
+      )
+
+      /** protobuf-es for `ProtobufInteropSpec`. Requires Node.js 20+ and npm on the PATH. */
+      def protobufEs = Task {
+        installNpmProject(protobufEsProject(), npmVersion(), Task.dest, Task.log)
+      }
 
       /** Fetch the linkml-benchmark-schemas datasets: the LinkML schemas in `benchmark_data` that
         * `BenchmarkSchemaSpec` loads, the ontologies in `owl` and `rdfs` that `OwlCorpusSpec` and
@@ -287,6 +330,8 @@ object `package` extends Module, NativeOptional {
         "LINKML_KOTLIN_PLUGIN" -> paths(kotlinSerializationPlugin()),
         "LINKML_KOTLIN_JVM_LIBRARIES" -> paths(kotlinJvmLibraries()),
         "LINKML_KOTLIN_JS_LIBRARIES" -> paths(kotlinJsLibraries()),
+        "LINKML_PROTOC" -> protoc().path.toString,
+        "LINKML_PROTOBUF_ES" -> protobufEs().path.toString,
       ) ++
         // From the shell that runs `./mill`, not from the Mill daemon, which may have been started
         // from another one. With CI set, TestEnvironment.missing fails tests instead of

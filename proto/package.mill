@@ -1,0 +1,70 @@
+package build.proto
+
+import mill.*
+import mill.javalib.Dep
+import millbuild.*
+
+/** The runtime that the protobuf codecs from `ProtoCodecDerivation` call: the wire format reader
+  * and writer, and helpers for the generated code. Pure Scala, for the JVM, Scala.js and Scala
+  * Native. Experimental, and not used yet.
+  *
+  * `catalogue` runs the codecs of the model catalogue on each platform. The generator tests
+  * generate its sources and check the same cases against protobuf-java on the JVM.
+  */
+object `package` extends Module, NativeOptional {
+
+  /** The catalogue's classes, codecs and test cases, from `WriteCatalogueSources`. */
+  def catalogueSources = Task {
+    build.generator.jvm.test.runner().run(
+      Seq(Task.dest.toString),
+      mainClass = "eu.neverblink.linkml.generator.protobuf.WriteCatalogueSources",
+    )
+    PathRef(Task.dest)
+  }
+
+  def catalogueSpec = Task.Sources(moduleDir / "catalogue" / "src")
+
+  object jvm extends CommonModule {
+    def moduleDeps = Seq(build.yaml.jvm)
+
+    object test extends ScalaTests, CommonTestModule
+
+    object catalogue extends ScalaTests, CommonTestModule {
+      override def sources = catalogueSpec()
+      override def generatedSources = Task { super.generatedSources() :+ catalogueSources() }
+      // The generated code is checked by the generator's tests, not linted here
+      override def scalacOptions = Task { Seq("-release", "17") }
+    }
+  }
+
+  object js extends CommonModule, NoBspModule, CommonScalaJsModule {
+    def moduleDeps = Seq(build.yaml.js)
+
+    object test extends ScalaJSTests, CommonTestModule
+
+    object catalogue extends ScalaJSTests, CommonTestModule {
+      override def sources = catalogueSpec()
+      override def generatedSources = Task { super.generatedSources() :+ catalogueSources() }
+      override def scalacOptions = Task { Seq("-release", "17") }
+    }
+  }
+
+  object native extends CommonModule, NoBspModule, CommonScalaNativeModule {
+    def moduleDeps = Seq(build.yaml.native)
+
+    object test extends ScalaNativeTests, SingleThreadedNative, CommonTestModule {
+      override def mvnDeps: T[Seq[Dep]] = Task {
+        super[ScalaNativeTests].mvnDeps() ++ super[CommonTestModule].mvnDeps()
+      }
+    }
+
+    object catalogue extends ScalaNativeTests, SingleThreadedNative, CommonTestModule {
+      override def mvnDeps: T[Seq[Dep]] = Task {
+        super[ScalaNativeTests].mvnDeps() ++ super[CommonTestModule].mvnDeps()
+      }
+      override def sources = catalogueSpec()
+      override def generatedSources = Task { super.generatedSources() :+ catalogueSources() }
+      override def scalacOptions = Task { Seq("-release", "17") }
+    }
+  }
+}

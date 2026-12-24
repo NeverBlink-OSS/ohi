@@ -1,0 +1,10 @@
+{
+  "name": "linkml-protobuf-es-check",
+  "private": true,
+  "description": "protobuf-es, to check that its classes read and write the messages of the protobuf codecs. Used by ProtobufInteropSpec.",
+  "type": "module",
+  "dependencies": {
+    "@bufbuild/protobuf": "2.17.0",
+    "@bufbuild/protoc-gen-es": "2.17.0"
+  }
+}
