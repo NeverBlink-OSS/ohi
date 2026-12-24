@@ -17,14 +17,14 @@ import scala.collection.mutable
   *   - Links to other sites have [[Html.external]], as these URLs come from the schema.
   *   - A [[badge]] is `<em class="badge">`.
   *
-  * As in Markdown, a list item ends when the next one starts or the list ends. An item that is less
-  * deep closes the deeper lists.
+  * A list item ends when the next item starts or the list ends, as in [[Markdown]]. Starting a less
+  * deep item closes the deeper lists.
   */
 final class Html private[docs] (sink: CharSink) extends DocWriter {
   import Html.*
 
   /** Where the inline methods write: [[sink]], or a buffer while a heading or the first cell of a
-    * table row is written, which needs the whole text first.
+    * table row is written. Both need their whole text before they are written out.
     */
   private var target: CharSink = sink
 
@@ -40,7 +40,7 @@ final class Html private[docs] (sink: CharSink) extends DocWriter {
   /** The text of the heading being written, for its id */
   private val headingText = java.lang.StringBuilder()
 
-  /** The ids given so far, as GitHub's slugger counts them */
+  /** The ids given so far, with how often each was repeated, as GitHub's slugger counts them */
   private val ids = mutable.HashMap.empty[String, Int]
 
   def heading(level: Int, title: String): Unit = {
@@ -315,8 +315,8 @@ object Html {
     }
   }
 
-  /** The paragraphs of [[markdown]]: its text between blank lines, without the whitespace around.
-    * Only the first [[max]] are read.
+  /** The paragraphs of [[markdown]]: its text between blank lines, without the whitespace around
+    * each. Only the first [[max]] are read.
     */
   private def paragraphs(markdown: String, max: Int = Int.MaxValue): Seq[String] = {
     val result = Vector.newBuilder[String]
@@ -349,7 +349,9 @@ object Html {
     result.result()
   }
 
-  /** Whether [[url]] has a scheme that a link can have, as the generator writes them. */
+  /** Whether [[url]] starts with `http://`, `https://` or `mailto:`, the schemes of the links that
+    * the generator writes.
+    */
   private def hasScheme(url: String): Boolean =
     url.regionMatches(true, 0, "http://", 0, 7) || url.regionMatches(true, 0, "https://", 0, 8) ||
       url.regionMatches(true, 0, "mailto:", 0, 7)
@@ -363,8 +365,8 @@ object Html {
 
   /** [[html]] with `<wbr>` between the words of its text, where a browser can break the line:
     * before a capital letter after a small letter or a digit, as in `RegisteredShare`, and after
-    * `_`, as in `share_class`. Tags and character references stay as they are, and a word doesn't
-    * go on across them.
+    * `_`, as in `share_class`. Tags and character references are kept as they are, and end the
+    * current word.
     */
   private[docs] def addWordBreaks(html: String): String = {
     val out = java.lang.StringBuilder(html.length + 16)

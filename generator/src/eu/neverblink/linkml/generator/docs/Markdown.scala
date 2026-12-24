@@ -35,7 +35,8 @@ final class Markdown private[docs] (sink: CharSink, headingOffset: Int)
     */
   private var listHasItems = false
 
-  /** The depth of the current list item, which [[itemParagraph]] indents its paragraph by. */
+  /** The depth of the current list item. [[itemParagraph]] indents its paragraph one level deeper.
+    */
   private var itemDepth = 0
 
   def append(c: Char): Unit = {

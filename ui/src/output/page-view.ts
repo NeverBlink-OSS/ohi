@@ -31,8 +31,8 @@ const pageView: OutputView = {
     pageScrollTop = 0;
     $outputEditorHost.hidden = false;
   },
-  // The Markdown of the page, as the Docs generator writes it without the playground. Made only
-  // when Copy is clicked, as most pages are never copied.
+  // The Markdown of the page, as the Docs generator writes it without the playground. It is made
+  // only when Copy is clicked, because most pages are never copied.
   copyText: () => (shownPagePath === null ? null : pageFound ? pageMarkdown(markdownPage(shownPagePath)) : ""),
 };
 

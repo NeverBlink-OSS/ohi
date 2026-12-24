@@ -54,8 +54,8 @@ export function setInputSource(read: () => string): void {
 
 let worker: Worker | null = null;
 
-/** The requests for the Markdown of a page, for Copy, by id, with what to do with their answer. They
- * are not shown, so they don't take the place of the pending request. */
+/** The Copy requests for the Markdown of a page, by id, with the callback for each answer. Their
+ * answers are not shown, so they don't replace the pending request. */
 const copyRequests = new Map<number, (markdown: string | null) => void>();
 
 /** The worker, started if it is not running. Starting it begins loading the LinkML bundle. */

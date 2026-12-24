@@ -58,9 +58,9 @@ trait DocWriter {
     */
   def startNestedItem(depth: Int): Unit
 
-  /** Start a top-level item of a list whose items are apart, so each item can have paragraphs of
-    * its own (see [[itemParagraph]]). Write its first line with the inline methods, then call
-    * [[endItem]].
+  /** Start a top-level item of a loose list, whose items are separated by blank lines and can have
+    * paragraphs of their own (see [[itemParagraph]]). Write its first line with the inline methods,
+    * then call [[endItem]].
     */
   def startSpacedItem(): Unit
 
@@ -117,8 +117,8 @@ trait DocWriter {
 
   def number(n: Int): Unit
 
-  /** A link to what [[href]] writes, with the text that [[label]] writes. [[href]] writes a URL or
-    * a path relative to the current page, such as `../slots/name.md`, to the sink it is given.
+  /** A link with the text that [[label]] writes. [[href]] writes the link's target to the sink it
+    * gets: a URL, or a path relative to the current page, such as `../slots/name.md`.
     */
   def link(href: CharSink => Unit)(label: => Unit): Unit
 
