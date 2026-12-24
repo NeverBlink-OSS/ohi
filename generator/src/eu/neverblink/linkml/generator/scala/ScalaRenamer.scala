@@ -57,6 +57,9 @@ trait ScalaRenamer extends Renamer {
   def functionsTraitName(sv: SchemaView): String =
     scalaPascal(Case.base(sv.root.name)).concat("Functions")
 
+  /** The name of the root schema as a type name, for types that stand for the whole schema. */
+  def schemaTypeName(sv: SchemaView): String = scalaPascal(Case.base(sv.root.name))
+
   /** The name of the type of a whole document, such as `ZooDocument` for a schema named `zoo`. Only
     * the whole name is checked for reserved words, so a schema named `string` gives
     * `StringDocument`.

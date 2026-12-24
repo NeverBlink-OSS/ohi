@@ -42,36 +42,59 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
       classView: ClassView,
       options: ScalaGeneratorOptions,
   ): Option[String] =
+    typeDesignatorParts(classView, options).mapFast { (key, members) =>
+      members.map { member =>
+        val args = member.range match {
+          case UriType => member.values.map(v => s"Uri(${scalaStringLiteral(v)})")
+          case CurieType => member.values.map(v => s"Curie(${scalaStringLiteral(v)})")
+          case UriOrCurieType =>
+            // The URI and the CURIE are the same when no prefix shortens the URI, so there may be
+            // no CURIE.
+            s"Uri(${scalaStringLiteral(member.values.head)})" +:
+              member.values.drop(1).map(v => s"Curie(${scalaStringLiteral(v)})")
+          case _ => member.values.map(scalaStringLiteral)
+        }
+        s"typeDesignator.Member(classOf[${member.impl}], ${args.mkString(", ")}),"
+      }.mkString(s"@typeDesignator(\n  ${scalaStringLiteral(key)},\n  ", "\n  ", "\n)")
+    }
+
+  /** One implementation in a `@typeDesignator` annotation.
+    *
+    * @param impl
+    *   the case class of the implementation
+    * @param range
+    *   the runtime type of the designator slot, or null if its range is not a type
+    * @param values
+    *   the designator values that select it, in the order of the annotation
+    */
+  private final case class DesignatorMember(
+      impl: String,
+      range: RuntimeType | Null,
+      values: Seq[String],
+  )
+
+  /** Returns the key of the designator slot of a class and its implementations, in the order of the
+    * `@typeDesignator` annotation. None in the same cases as [[typeDesignatorAnnotation]].
+    */
+  private def typeDesignatorParts(
+      classView: ClassView,
+      options: ScalaGeneratorOptions,
+  ): Option[(String, Seq[DesignatorMember])] =
     if (classView.isTypeDesignatorUnion) {
       classView.typeDesignatorView.flatMapFast { designator =>
         val members = classView.typeDesignatorMembers
         if (members.forall(_.typeDesignatorValues.nonEmpty)) {
+          val range = designator match {
+            case tav: TypeAttributeView => tav.typeView.runtimeType
+            case _ => null
+          }
           Some(
-            members.map { member =>
+            designator.slotView.aliasedName -> members.map { member =>
               val impl = implName(member, options)
-              def withValues(args: String) = s"typeDesignator.Member(classOf[$impl], $args),"
-              def uri(v: String) = s"Uri(${scalaStringLiteral(v)})"
-              def curie(v: String) = s"Curie(${scalaStringLiteral(v)})"
-              val range = designator match {
-                case tav: TypeAttributeView => tav.typeView.runtimeType
-                case _ => null
-              }
               val values = member.typeDesignatorValues
-              val value = values.head
-              range match {
-                case UriType => withValues(uri(value))
-                case CurieType => withValues(curie(value))
-                case UriOrCurieType =>
-                  // The URI and the CURIE are the same when no prefix shortens the URI.
-                  if (values.sizeIs == 1) withValues(uri(value))
-                  else withValues(s"${uri(value)}, ${curie(values(1))}")
-                case _ => withValues(scalaStringLiteral(value)) // The LinkML class name
-              }
-            }.mkString(
-              s"@typeDesignator(\n  ${scalaStringLiteral(designator.slotView.aliasedName)},\n  ",
-              "\n  ",
-              "\n)",
-            ),
+              val count = if range == UriOrCurieType then 2 else 1 // The URI and the CURIE
+              DesignatorMember(impl, range, values.take(count))
+            },
           )
         } else None
       }
@@ -81,11 +104,15 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
     * type of a whole document when the tree root has a `tree_root_as` other than `plain`.
     * @param options
     *   What to generate. See [[ScalaGeneratorOptions]].
+    * @param inferMethods
+    *   Whether each class gets an `infer()` method. Turn it off when other generated code does the
+    *   inference.
     * @return
     *   Tuples of form (file name, file content) for all elements in the LinkML model
     */
   def generate(
       options: ScalaGeneratorOptions = ScalaGeneratorOptions(),
+      inferMethods: Boolean = true,
   ): Iterable[(String, String)] = {
     PackageName.check(options.`package`, PackageName.Language.Scala)
     val header = GeneratedHeader("//") + "\n"
@@ -95,7 +122,7 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
       fileNames.addOne(file._1.toLowerCase(Locale.ROOT))
       files.addOne((file._1, header.concat(file._2)))
     }
-    generateClasses(options).foreach(add)
+    generateClasses(options, inferMethods).foreach(add)
     generateEnums(options).foreach(add)
     generateTypeDefinitions(options).foreach(add)
     generateFunctions(options).foreachFast(add)
@@ -111,6 +138,181 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
       if (document ne null) files.addOne((name.concat(".scala"), header.concat(document)))
     }
     files.result()
+  }
+
+  /** Returns the classes, enums and document type that [[generate]] generates, as a [[ScalaModel]].
+    *
+    * @throws IllegalStateException
+    *   if the type of a field in the model differs from the type that [[generate]] prints for it,
+    *   which is a bug in this generator
+    */
+  def model(options: ScalaGeneratorOptions = ScalaGeneratorOptions()): ScalaModel = {
+    import ScalaModel as M
+    PackageName.check(options.`package`, PackageName.Language.Scala)
+    val classes = sv.sortedClasses.filterNot(_.isAny).map { classView =>
+      val collectionForm = CollectionForm.of(classView)
+      val fields = classView.sortedNarrowedAttributeViews.map { attribute =>
+        val printed = makeScalaField(attribute, collectionForm, classView, options)
+        val annotations = printed.annotations
+        val wrapper = InlineType(shapeOf(attribute)) match {
+          case InlineType.plain => M.Wrapper.Plain
+          case InlineType.optional
+              if isPlainBoolean(attribute.slotView, baseRange(attribute, options).scalaType) =>
+            M.Wrapper.FalseByDefault
+          case InlineType.optional => M.Wrapper.Optional
+          case InlineType.list => M.Wrapper.Many
+          case InlineType.dict(form) => dictWrapper(form)
+        }
+        val field = M.Field(
+          scalaName = printed.name,
+          key = attribute.slotView.aliasedName,
+          valueType = valueTypeOf(attribute, options),
+          wrapper = wrapper,
+          role =
+            if annotations.contains("@id") then M.Role.Id
+            else if annotations.contains("@value") then M.Role.Value
+            else M.Role.Regular,
+          default = printed.default,
+          serializeDefault = annotations.contains("@serializeDefault"),
+          required = annotations.contains("@required"),
+          rank = attribute.slotView.slot.rank,
+        )
+        if (field.scalaType != printed.typeName) {
+          throw IllegalStateException(
+            s"The model of '${classView.name}.${attribute.slotView.name}' has type " +
+              s"'${field.scalaType}', but the field is printed as '${printed.typeName}'",
+          )
+        }
+        field
+      }
+      M.ClassDef(
+        name = className(classView),
+        linkmlName = classView.name,
+        implName = Option.when(classView.isConcrete)(implName(classView, options)),
+        fields = fields,
+        extraSlotsAllowed = classView.allowsExtraSlots,
+        inferred = makeInferredFields(classView, options, receiver = "x").map { f =>
+          M.Inferred(f.name, f.slotName, f.optional, f.expression)
+        },
+        ancestors = classView.ancestorsWithSelf.iterator.filterNot(_ eq classView)
+          .map(className).toSeq.distinct,
+        designator = typeDesignatorParts(classView, options).mapFast { (key, members) =>
+          M.Designator(key, members.map(m => (m.impl, m.values)))
+        },
+      )
+    }
+    val enums = sv.enums.values.toSeq.filter(ScalaGenerator.definesEnum).map { ev =>
+      M.EnumDef(
+        enumName(ev),
+        ev.derivedValues.map(v => (permissibleValueName(ev, v.pv), v.aliasedName)),
+      )
+    }
+    val root = sv.treeRoot.filterNot(_.isAny)
+    // As in `generateDocument`, the codec can read the interface only if it has `@typeDesignator`
+    def elementOf(cv: ClassView): Option[M.ValueType] =
+      if (typeDesignatorParts(cv, options).isDefined) Some(M.ValueType.Interface(className(cv)))
+      else if (cv.isConcrete) Some(M.ValueType.Impl(implName(cv, options)))
+      else None
+    val document = root.flatMapFast { r =>
+      val wrapper = r.treeRootInlineType(None) match {
+        case InlineType.plain => None
+        case InlineType.optional => Some(M.Wrapper.Optional)
+        case InlineType.list => Some(M.Wrapper.Many)
+        case InlineType.dict(form) => Some(dictWrapper(form))
+      }
+      wrapper.flatMapFast(w => elementOf(r).mapFast(e => M.Document(documentName(options), e, w)))
+    }
+    ScalaModel(
+      options.`package`,
+      sv.root.name,
+      schemaTypeName(sv),
+      classes.toSeq,
+      enums,
+      root.mapFast(r => elementOf(r).getOrElseFast(M.ValueType.Interface(className(r)))),
+      document,
+    )
+  }
+
+  /** Returns the [[ScalaModel.Wrapper]] of a field or document in the dict form [[form]]. */
+  private def dictWrapper(form: CollectionForm): ScalaModel.Wrapper = form match {
+    case _: CollectionForm.SimpleDict => ScalaModel.Wrapper.Dict(ScalaModel.DictForm.Simple)
+    case _ => ScalaModel.Wrapper.Dict(ScalaModel.DictForm.Compact)
+  }
+
+  /** Returns the name that [[generate]] gives the document type. */
+  private def documentName(options: ScalaGeneratorOptions): String = {
+    val fileNames = mutable.HashSet.empty[String]
+    fileNames.addAll(fileNamesBeforeDocument(options).map(_.toLowerCase(Locale.ROOT)))
+    var name = documentTypeName(sv)
+    while (fileNames.contains(name.toLowerCase(Locale.ROOT).concat(".scala")))
+      name = name.concat("_")
+    name
+  }
+
+  /** Returns the names of the files that [[generate]] generates before the document type. */
+  private def fileNamesBeforeDocument(options: ScalaGeneratorOptions): Seq[String] =
+    sv.classes.values.filterNot(_.isAny).map(cv => className(cv).concat(".scala")).toSeq ++
+      sv.enums.values.filter(ScalaGenerator.definesEnum).map(ev => enumName(ev).concat(".scala")) ++
+      sv.types.values.filterNot(_.isPrimitive).map(tv => typeName(tv).concat(".scala")) ++
+      Option.when(sv.functions.nonEmpty)(functionsTraitName(sv).concat(".scala")) ++
+      Option.when(options.generateEmitPrefixes && sv.root.emitPrefixes.nonEmpty)("Prefixes.scala")
+
+  /** Returns the [[ScalaModel.ValueType]] of an attribute, matching the type that [[baseRange]]
+    * prints.
+    */
+  private def valueTypeOf(
+      attribute: AttributeView,
+      options: ScalaGeneratorOptions,
+  ): ScalaModel.ValueType = {
+    import ScalaModel.ValueType as V
+    attribute match {
+      case AnyView(_, _) => V.Scalar(ScalaModel.Builtin.Any)
+      case ClassInlineAttributeView(_, _, classView, _) =>
+        if (classView.isConcrete && !classView.isTypeDesignatorUnion)
+          V.Impl(implName(classView, options))
+        else V.Interface(className(classView))
+      case ClassReferenceAttributeView(_, _, classView, _) => V.Ref(className(classView))
+      case TypeAttributeView(_, _, typeView) =>
+        runtimeValueType(typeView, Option.unless(typeView.isPrimitive)(typeName(typeView)))
+      case EnumAttributeView(_, _, enumView) =>
+        if (!ScalaGenerator.definesEnum(enumView)) V.Scalar(ScalaModel.Builtin.Str)
+        else V.Enum(enumName(enumView))
+    }
+  }
+
+  /** Returns the [[ScalaModel.ValueType]] of a type, matching the type that [[typeToRuntime]]
+    * prints.
+    */
+  private def runtimeValueType(tv: TypeView, alias: Option[String]): ScalaModel.ValueType = {
+    import ScalaModel.Builtin as S
+    if (tv.isUnion) {
+      ScalaModel.ValueType.Union(
+        tv.unionAlternatives
+          .map(m => runtimeValueType(m, Option.unless(m.isPrimitive)(typeName(m))))
+          .distinctBy(_.scalaType),
+        alias,
+      )
+    } else {
+      val scalar = tv.runtimeType match {
+        case StringType => S.Str
+        case IntegerType => S.Int32
+        case FloatType => S.Float32
+        case DoubleType => S.Float64
+        case BooleanType => S.Bool
+        case DecimalType => S.Decimal
+        case AnyType => S.Any
+        case DateType => S.Date
+        case DateTimeType => S.DateTime
+        case TimeType => S.Time
+        case UriOrCurieType => S.UriOrCurie
+        case UriType => S.Uri
+        case CurieType => S.Curie
+        case NcNameType => S.NcName
+        case LocalizedTextType => S.Text
+        case UnknownType => S.Unknown(tv.derivedType.base.getOrElseFast("Unknown"))
+      }
+      ScalaModel.ValueType.Scalar(scalar, alias)
+    }
   }
 
   /** Generates the file with the type of a whole document: an `Option` or `Seq` of the class that
@@ -170,7 +372,10 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
     * @return
     *   Tuples of form (file name, file content) for all LinkML classes
     */
-  private def generateClasses(options: ScalaGeneratorOptions): Iterable[(String, String)] = {
+  private def generateClasses(
+      options: ScalaGeneratorOptions,
+      inferMethods: Boolean,
+  ): Iterable[(String, String)] = {
     sv.classes.values.flatMap { classView =>
       // Let's treat linkml:Any as a built-in: no type aliasing
       if classView.isAny then None
@@ -205,6 +410,7 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
             shouldBeTrait,
             isSlotDefinitionClass,
             makeInferredFields(classView, options),
+            inferMethods,
             // Data matching `range_expression` has to be allowed, but is not checked against it.
             classView.allowsExtraSlots,
             typeDesignatorAnnotation(classView, options),
@@ -675,6 +881,7 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
   private def makeInferredFields(
       classView: ClassView,
       options: ScalaGeneratorOptions,
+      receiver: String = "",
   ): Seq[InferredField] =
     classView.sortedNarrowedAttributeViews
       .filter(isSingleValuedString)
@@ -693,7 +900,7 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
           slotName(slot),
           slot.name,
           isOptionField(attribute, options),
-          renderExpression(classView, attribute, expression, options),
+          renderExpression(classView, attribute, expression, options, receiver),
         )
       }
 
@@ -707,6 +914,7 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
       target: AttributeView,
       expression: StringInterpolationExpression,
       options: ScalaGeneratorOptions,
+      receiver: String,
   ): String = {
     import StringInterpolationExpression.{Literal, Substitution}
     if expression.elements.isEmpty then "\"\""
@@ -720,7 +928,7 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
                 s"references slot '${substitution.pathString}', which $problem",
             )
           }
-          renderPath(substitution.path, options)
+          renderPath(substitution.path, options, receiver)
       }.mkString(" + ")
   }
 
@@ -728,8 +936,12 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
     * links along the way are unwrapped with `inferenceInput`, which fails at runtime if the value
     * is absent. Nested `equals_expression`s are not applied – the value is read as it is.
     */
-  private def renderPath(path: Seq[AttributeView], options: ScalaGeneratorOptions): String = {
-    val access = path.foldLeft(("", "")) { case ((expression, prefix), attribute) =>
+  private def renderPath(
+      path: Seq[AttributeView],
+      options: ScalaGeneratorOptions,
+      receiver: String,
+  ): String = {
+    val access = path.foldLeft((receiver, "")) { case ((expression, prefix), attribute) =>
       val name = attribute.slotView.slot.name
       val qualified = if prefix.isEmpty then name else s"$prefix.$name"
       val fieldName = slotName(attribute.slotView)
@@ -842,7 +1054,9 @@ object ScalaGenerator {
     *   Whether to generate the slot combining methods for this class.
     * @param inferredFields
     *   Fields whose value can be computed from an `equals_expression`. May be empty, in which case
-    *   `infer()` is still generated, but does nothing.
+    *   `infer()`, if [[inferMethods]] is on, does nothing.
+    * @param inferMethods
+    *   Whether to generate `infer()` at all.
     * @param extraSlotsAllowed
     *   Whether the class' `extra_slots` allows data beyond its slots, so that decoding ignores it
     *   instead of failing. Only the class' own `extra_slots` counts, as it is not inherited.
@@ -862,6 +1076,7 @@ object ScalaGenerator {
       traitInterface: Boolean,
       generateSlotCombining: Boolean,
       inferredFields: Seq[InferredField],
+      inferMethods: Boolean,
       extraSlotsAllowed: Boolean,
       typeDesignator: Option[String],
       docs: ScalaDoc,
@@ -919,8 +1134,10 @@ object ScalaGenerator {
         .mkString("\n")
       // Declared on the interface so callers can infer without knowing the implementation type.
       // The implementation narrows the return type to its own `${name}Impl`.
-      val inferDeclaration = indentMargin"""${inferDoc}def infer(): $name
+      val inferDeclaration =
+        if inferMethods then indentMargin"""${inferDoc}def infer(): $name
                 |"""
+        else ""
       // `indent` drops a trailing newline of an interpolated value. So the annotation and the
       // declaration go into one value.
       val declaration = typeDesignator.foldFast(interfaceDef)(_ + "\n" + interfaceDef)
@@ -960,15 +1177,17 @@ object ScalaGenerator {
       // TODO LNK-170: consider making infer() a typeclass, so that the generated classes are not
       // bound to inference logic.
       val inferMethod =
-        indentMargin"""
+        if !inferMethods then ""
+        else
+          indentMargin"""
           |$inferDoc
           |${if overridesInfer then "override def" else "def"} infer(): $caseClassName =
           |  ${
-            if inferredFields.isEmpty then "this"
-            else indentMargin"""copy(
+              if inferredFields.isEmpty then "this"
+              else indentMargin"""copy(
                 |  ${inferredFields.map(_.generateInferPart).mkString(",\n")}
                 |)"""
-          }
+            }
           |"""
       val combining =
         if !generateSlotCombining then ""
