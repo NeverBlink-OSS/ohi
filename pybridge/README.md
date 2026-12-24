@@ -1,9 +1,13 @@
 # Python bindings for Scala classes generated from LinkML (experiment)
 
-An experiment in the style of PyO3. A LinkML schema becomes Scala case classes (the existing Scala
-generator). Those classes are compiled with Scala Native into a shared library. Python then uses
-them through generated classes that look like frozen pydantic models. The functions of the schema
-(`functions:` in the ohi metamodel) are written in Scala and can be called from Python.
+An experiment in the style of PyO3. The Scala generator turns a LinkML schema into Scala case
+classes, and Scala Native compiles them into a shared library. Python uses them through generated
+classes that behave like frozen pydantic models. The schema's functions (`functions:` in the ohi
+metamodel) are implemented in Scala and can be called from Python.
+
+It is an experiment to improve how LinkML works with Python: the classes come from the same
+generator as the Scala ones, so Python sees exactly the data model that the schema defines. It is
+not part of the CLI or the published Python package, and it may change or be removed.
 
 The main point: **values stay in Scala**. A Python object holds a handle, a number that stands for
 the Scala object. Reading a field is one foreign call. Lists and maps come back as lazy views. A
@@ -29,7 +33,7 @@ library.model_dump()          # copy the whole object to plain Python, only when
 
 | Path | What it is |
 |---|---|
-| `generator/.../pybridge/PyBridgeGenerator.scala` | The generator. Emits `<Schema>Bridge.scala` (the C ABI) and `<schema>_bridge.py` (the Python classes). With `generateCext`, it emits `_<schema>_cext.c` (a CPython extension) and a `<schema>_bridge.py` built on it instead. It reads the case classes from `ScalaGenerator.model`, so it uses exactly the field types that the Scala generator emits. |
+| `generator/.../pybridge/PyBridgeGenerator.scala` | The generator. Emits `<Schema>Bridge.scala` (the C ABI) and `<prefix>_bridge.py` (the Python classes). With `generateCext`, it emits `_<prefix>_cext.c` (a CPython extension) and a `<prefix>_bridge.py` built on it instead. It reads the case classes from `ScalaGenerator.model`, so it uses exactly the field types that the Scala generator emits. |
 | `pybridge/runtime/` | The Scala side that is the same for every schema: the handle table, strings, sequences, maps, errors. |
 | `pybridge/python/linkml_bridge/` | The Python side that is the same for every schema: loading, `BridgeModel`, `LazySeq`, `LazyMap`, argument checks. `ModelMixin` (`model_dump` and friends) is shared by both backends. |
 | `pybridge/cext/pybridge_cext.h` | The C side of the extension backend that is the same for every schema: the `Model` base type, lazy `Seq` and `Map` types, argument conversion, errors. |
@@ -62,9 +66,10 @@ python pybridge/bench/bench_backends.py \
 
 ## How it works
 
-**Handles.** `Bridge.handle(value)` puts a Scala value in a table and returns its index. Python
-calls `pybridge_release` from `__del__`. `Bridge.get[T](h)` casts back. A handle of the wrong
-class fails with a `ClassCastException`, which Python sees as an error, not a crash.
+**Handles.** `Bridge.handle(value)` stores a Scala value in a table and returns a handle for it (see
+"Handles carry a generation" below). Python calls `pybridge_release` when the object is garbage
+collected. `Bridge.get[T](h)` returns the value cast to `T`. A handle of the wrong class fails with
+a `ClassCastException`, which Python receives as a `BridgeError`, not a crash.
 
 **Generated C ABI, per concrete class.** There is a getter per field and one constructor. They are
 typed, so nothing goes through JSON:
@@ -77,22 +82,21 @@ typed, so nothing goes through JSON:
 | inlined class | a new handle (0 means absent) | a handle |
 | list or dict | a handle to a list or map view | a handle |
 
-A class with so many fields that its constructor would pass the limit of 254 parameter slots of a
-Scala method takes them packed instead: an array of 8-byte words, one per parameter, in the same
-order. That happens for more than 100 C parameters, so for `slot_definition` and a few other
-classes of the metamodel. ctypes packs them with a `Structure` per class, made when the module is
-imported, and the C extension with an array of `PbWord`.
+A Scala method takes at most 254 parameter slots. So a constructor with more than 100 C
+parameters, such as that of `slot_definition` in the metamodel, takes its arguments packed: an
+array of 8-byte words, one per parameter, in order. ctypes packs them with one `Structure` per
+class, created when the module is imported. The C extension uses an array of `PbWord`.
 
-An argument that may be left out also carries a state: *left out*, *None* or *a value*. When it is
-left out, the generated Scala uses the field's own default (for example, `ifabsent: int(10)`
-becomes `Some(10)`). Python never needs to know the default.
+An argument that may be left out also has a state: *left out*, *None* or *a value*. When it is left
+out, the generated Scala uses the field's default (for example, `ifabsent: int(10)` becomes
+`Some(10)`), so Python never needs to know the default.
 
-**Functions.** The Scala generator already turns `functions:` into a trait
-(`LibraryFunctions`). You write an `object` that implements it and name it in the options
+**Functions.** The Scala generator turns `functions:` into a trait (`LibraryFunctions`). You
+implement it in an `object` and pass the object's name in the options
 (`example.library.LibraryImpl`). Each function gets an export that takes its parameters as above
-and returns `(code, error)`. The code is the position of the error class in the function's
-`errors:`, so Python raises `NotFoundError(NotFound)` with the error object still in Scala.
-Any other exception becomes a `BridgeError` with the message.
+and reports `(code, error)`. The code is the position of the error class in the function's
+`errors:`, so Python raises `NotFoundError(NotFound)` while the error object stays in Scala. Any
+other exception becomes a `BridgeError` with its message.
 
 **Python classes.** They are frozen and keyword-only: `model_fields`, `model_dump()`,
 `model_dump_json()`, `model_validate()`, `model_validate_json()` and `model_copy(update=...)`.
@@ -100,7 +104,7 @@ Any other exception becomes a `BridgeError` with the message.
 Python class hierarchy. When a value's range is abstract or has subclasses, Python asks Scala which
 concrete class it is (`library_class_of`) and wraps it in the matching class. In the other
 direction, `model_validate` reads the type designator, if the class has one, and builds the class
-it names.
+that the value refers to.
 
 **Field types.** Strings, integers, floats, doubles, booleans, enums and inlined classes cross as
 themselves. URIs, CURIEs, references, dates, decimals, language strings, unions of types and
@@ -152,7 +156,7 @@ thin LTO.
 | empty Scala Native export, no argtypes | 410 ns |
 | empty Scala Native export, with argtypes | 516 ns |
 
-### What the numbers say
+### Findings
 
 - **Big arrays:** the Scala loops are 6–30× faster than pure Python and 2–5× slower than numpy.
   numpy uses SIMD and pairwise summation. The Scala loops are scalar, and LLVM won't vectorise a
@@ -169,17 +173,17 @@ thin LTO.
 
 ## The C extension backend
 
-The ctypes module pays for ctypes on every call: argument conversion, `byref`, and a Python
-function around each getter. The C extension backend replaces that layer. `generateCext` emits:
+With the ctypes module, every call has the overhead of ctypes: argument conversion, `byref`, and a
+Python function around each getter. The C extension backend replaces that layer. `generateCext` emits:
 
-- `_<schema>_cext.c`: a C type per concrete class, with a getter per field (C getsets) and a
+- `_<prefix>_cext.c`: a C type per concrete class, with a getter per field (C getsets) and a
   constructor (`tp_init`), and a C function per schema function (`METH_FASTCALL`, keyword-only).
   They call the same Scala exports as the ctypes module, so the Scala side doesn't change. The
   shared code is in `cext/pybridge_cext.h`.
-- `<schema>_bridge.py`: Python subclasses of those types, mixed with `linkml_bridge.ModelMixin`
+- `<prefix>_bridge.py`: Python subclasses of those types, mixed with `linkml_bridge.ModelMixin`
   for `model_dump`, `model_copy` and the rest. It also holds the enums, the exception classes, type
-  annotations for editors, and a `_setup` call that tells the extension which Python classes to
-  create objects of.
+  annotations for editors, and a `_setup` call that registers the Python classes whose objects the
+  extension creates.
 
 Abstract classes and `is_a` work as before: `BookLoan` subclasses both `_library_cext.BookLoan` and
 the Python `Loan`, and a polymorphic value asks Scala for its class. The same tests pass on both
@@ -191,17 +195,18 @@ to `libpybridge_examples.so` with an `$ORIGIN` rpath, and lays out a package lik
 
 **The managed scope.** Every `@exported` function enters and leaves Scala Native's managed state
 (`externalThreads.c` in Scala Native 0.5.14). In a single-threaded build, the outermost entry
-takes an ownership lock and registers the thread with the GC, and leaving undoes both. That costs
-about 200 ns per call, whoever the caller is. Nested calls skip it. `pybridge_scope.c` exports
-`pybridge_enter_managed` / `pybridge_leave_managed`, so the host can hold one outer scope, and then
-each call costs only a few atomic operations. The GC keeps working while the scope is held. The
-catch: no other thread can call the library until the scope is released. Such a call would wait
-forever, holding the GIL, so the whole process would hang. Every entry point of the extension
-therefore checks the thread first, and a call from another thread raises `RuntimeError`. Objects
-that another thread lets go of in the meantime are released at `leave_scope()`. Who holds the
-scope is kept in the library, not in each extension, since every extension of one library shares
-its runtime. A thread that ends while holding the scope would make Scala Native abort the process,
-so the scope is also left when the thread ends.
+takes an ownership lock and registers the thread with the GC, and leaving undoes both. This costs
+about 200 ns per call; nested entries skip it. `pybridge_scope.c` exports `pybridge_enter_managed`
+and `pybridge_leave_managed`, so the host can hold one outer scope, and each call then costs a few
+atomic operations. The GC keeps working while the scope is held.
+
+While one thread holds the scope, a call from another thread would wait forever for the ownership
+lock while holding the GIL, and the process would hang. So the extension checks the thread before
+each call into Scala and raises `RuntimeError` for a call from another thread. Objects that other
+threads release in the meantime are released at `leave_scope()`. The library stores which thread
+holds the scope, because all extensions of one library share its runtime. Scala Native aborts the
+process when a thread ends while holding the scope, so the scope is also left when the thread
+ends.
 
 Measured with `bench/bench_backends.py`, on the generated code of both backends:
 
@@ -233,39 +238,39 @@ from one run to the next.
 calls it. It can't run inside a Python process, and it can't build extension modules. Its last
 commit was in September 2024, and the Scala Native 0.5 builds are snapshots only. Two small pieces
 are worth borrowing if the extension were written in Scala Native instead of C: its ~75 hand-written
-`@extern` CPython declarations, and its trick of handing `CFuncPtr`s to CPython as `PyMethodDef`s.
+`@extern` CPython declarations, and its trick of passing `CFuncPtr`s to CPython as `PyMethodDef`s.
 Its handle table for Scala objects held by Python is the same idea as ours.
 
 ## Trying to break it
 
 The bridge is native code, so a mistake is a segfault, not an exception. `tests/test_safety.py`
-holds the attempts to crash it, each in its own process, run on both backends. Every case there
-crashed or hung at least one backend before these fixes:
+tries to crash the bridge in the ways below, each in its own process, on both backends:
 
-| attempt | was | now |
-|---|---|---|
-| `Book.__new__(Book)` (no `__init__`), then read, hash, compare or pass it | abort (C ext) | `BridgeError` |
-| a list of `Book` where a list of `Author` is expected; a list of strings as ints | abort | `BridgeError` |
-| `object.__setattr__(book, "__class__", Author)` | abort (ctypes) | `BridgeError` |
-| `__index__`, `isoformat()` or a dict's `keys()` that clears the list being converted | segfault, or values read from freed memory (C ext) | the C ext converts a copy of the list |
-| a mapping whose `keys()` and `values()` disagree in length | abort | keys and values come from `items()` |
-| `_copy_into` with address 0 or a buffer that is too small | segfault (C ext) | it takes a writable buffer and checks its size |
-| hashing, comparing or `scala_string()` of a tree 5,000 levels deep | segfault (Scala stack) | `BridgeError` past 1,000 levels |
-| a call from another thread while `enter_scope()` is held | hang (C ext) | `RuntimeError` |
-| `2**64` as an integer | stored as 0 (ctypes) | `OverflowError` |
-| `book.__init__(...)` again | changed the "frozen" object | `TypeError` |
-| `copy.copy`, `copy.deepcopy`, `pickle` of a model | `TypeError` | the object itself; pickling sends `model_dump()` |
-| `copy.copy` of a list or a map | two owners of one handle: after both were released, an `Author` read another object's name (ctypes) | the object itself; pickling sends a `list` or `dict` |
-| a thread that calls `enter_scope()` and ends without `leave_scope()` | abort (C ext) | the scope is left when the thread ends |
-| `enter_scope()` in one extension, a call through another extension of the same library from another thread | hang (C ext) | `RuntimeError` |
-| a `str` subclass that overrides `encode()` | its `encode()` was sent (ctypes) | its text is sent |
+| attempt | result |
+|---|---|
+| `Book.__new__(Book)` (no `__init__`), then read, hash, compare or pass it | `BridgeError` |
+| a list of `Book` where a list of `Author` is expected; a list of strings as ints | `BridgeError` |
+| `object.__setattr__(book, "__class__", Author)` | `BridgeError` |
+| `__index__`, `isoformat()` or a dict's `keys()` that clears the list being converted | the C ext converts a copy of the list |
+| a mapping whose `keys()` and `values()` disagree in length | keys and values come from `items()` |
+| `_copy_into` with address 0 or a buffer that is too small | it takes a writable buffer and checks its size |
+| hashing, comparing or `scala_string()` of a tree 5,000 levels deep | `BridgeError` past 1,000 levels |
+| a call from another thread while `enter_scope()` is held | `RuntimeError` |
+| `2**64` as an integer | `OverflowError` |
+| `book.__init__(...)` again | `TypeError` |
+| `copy.copy`, `copy.deepcopy`, `pickle` of a model | the object itself; pickling sends `model_dump()` |
+| `copy.copy` of a list or a map | the object itself; pickling sends a `list` or `dict` |
+| a thread that calls `enter_scope()` and ends without `leave_scope()` | the scope is left when the thread ends |
+| `enter_scope()` in one extension, a call through another extension of the same library from another thread | `RuntimeError` |
+| a `str` subclass that overrides `encode()` | its text is sent |
+| calls that fail on some threads while calls on other threads succeed | each thread gets its own error |
 
-What made most of them possible: a generated getter has no error parameters, and a Scala exception
-that leaves an `@exported` function aborts the process. Now every export that can fail catches its
-exception, keeps it, sets a flag and returns a zero value (`Bridge.guard`). The C extension reads the
-flag after every call into Scala and raises the exception as a `BridgeError`. The ctypes backend
-does the same in an `errcheck` hook, which costs about 150 ns a call (ctypes calls take 1–9 µs). On
-the C extension, the checks cost about 10–30 ns a call.
+A generated getter has no error parameters, and a Scala exception that leaves an `@exported`
+function aborts the process. So every export that can fail catches the exception, stores it, sets a
+flag and returns a zero value (`Bridge.guard`). The flag and the exception are per thread. The C
+extension reads the flag after every call into Scala and raises the stored exception as a
+`BridgeError`. The ctypes backend does the same in an `errcheck` hook. The check costs about 150 ns
+a call on ctypes (where a call takes 1–9 µs) and 10–30 ns on the C extension.
 
 **ABI versions.** A library and a Python module built apart must match exactly: if the exports
 take other arguments or return other values, a call reads garbage, with no error. Two checks
@@ -276,15 +281,15 @@ refuse such a pair with an `ImportError` when the module is imported:
   `pybridge_cext.h` (`PB_RUNTIME_ABI_VERSION`) check it when they load the library, and the C
   extension also checks that it matches `linkml_bridge`.
 - The exports of each schema have a fingerprint: a 64-bit FNV-1a hash of their generated Scala code,
-  which has their names, signatures and what they mean (the order of enum values and of classes).
-  The library returns it from `<prefix>_abi_fingerprint`, and the generated module, or the C
-  extension, compares it with the one it was generated with. A schema change that leaves the
-  exports alone, such as a new description, keeps the fingerprint.
+  which covers their names, signatures and meaning (such as the order of enum values and of
+  classes). The library returns it from `<prefix>_abi_fingerprint`, and the generated module or C
+  extension compares it with the value it was generated with. A schema change that leaves the
+  exports unchanged, such as a new description, keeps the fingerprint.
 
 **Handles carry a generation.** A handle is an index into the table in its low 32 bits and the
 generation of that entry in the high bits, which goes up each time the entry is released. A handle
-kept after its release, by a bug like the list copies above, is refused (`BridgeError`), instead of
-reaching the value that took its entry. Releasing a handle twice frees nothing.
+kept after its release is refused (`BridgeError`), instead of reaching the value that took its
+entry. Releasing a handle twice frees nothing.
 
 The C extension also converts a Python list from a tuple copy (`PySequence_Tuple`), because
 converting a value can run Python code (`__index__`, `model_validate`, an encode function) that
@@ -292,15 +297,21 @@ changes the list and frees the values that the loop, or the strings already sent
 The JSON reader, `equals`, `hashCode` and `toString` refuse values nested deeper than 1,000 levels;
 building such a value and releasing it work at any depth.
 
-Tried and fine before any fix: strings with NUL characters or lone surrogates, 50 MB strings, NaN
-and infinities, integers too big for 32 bits, lists and maps that outlive their owner, 300,000 live
-objects, `fork()` (also with the scope held), eight threads, and the interpreter exiting with
-objects alive or the scope held. Two libraries, and so two Scala Native runtimes, in one process,
-also from six threads. Odd indexes and slices, odd numbers (`10**400`, `Decimal('sNaN')`, numpy
-scalars), numpy arrays that are empty, strided or big-endian. No handle leaks when a constructor or
-a function fails halfway, in Python or in Scala. Reloading a module, or calling a C extension's
-`_setup` again with wrong arguments. `model_validate` of a dict nested 50,000 deep raises
-`RecursionError`, even with the recursion limit raised.
+Also tested, with no change needed:
+
+- strings with NUL characters or lone surrogates, and 50 MB strings;
+- NaN and infinities, integers too big for 32 bits, and odd numbers (`10**400`, `Decimal('sNaN')`,
+  numpy scalars);
+- odd indexes and slices, and numpy arrays that are empty, strided or big-endian;
+- lists and maps that outlive their owner, and 300,000 live objects;
+- `fork()`, also with the scope held;
+- eight threads;
+- the interpreter exiting with objects alive or the scope held;
+- two libraries, so two Scala Native runtimes, in one process, also from six threads;
+- no handle leaks when a constructor or a function fails halfway, in Python or in Scala;
+- reloading a module, or calling a C extension's `_setup` again with wrong arguments;
+- `model_validate` of a dict nested 50,000 deep, which raises `RecursionError`, even with the
+  recursion limit raised.
 
 After `importlib.reload` of a module, its classes are new Python classes. An argument may still be
 an object of the class of the same name from before, if it comes from the same library; Scala
@@ -321,13 +332,13 @@ which aren't checked.
 - **Packaging the C extension.** It is built for one Python version, with `cc`, on Linux only. A
   wheel would need the Limited API (abi3) or one build per version, and Windows and macOS linking.
   `pybridge_cext.h` uses a few calls outside the Limited API (`PyTuple_GET_ITEM`, static types).
-- **Threads.** The library is single-threaded Scala Native. `PyDLL` keeps the GIL during a call,
-  and string results take a lock, so concurrent Python threads don't corrupt anything. But no Scala
-  code runs in parallel. Eight threads reading and building objects at once work
-  (`tests/test_safety.py`), and free-threaded Python isn't handled.
+- **Threads.** The library is single-threaded Scala Native, so no Scala code runs in parallel.
+  `PyDLL` keeps the GIL during a call, string results take a lock, and each thread has its own
+  error flag. Eight threads reading and building objects at once work (`tests/test_safety.py`),
+  also when the calls on some of them fail. Free-threaded Python is not supported.
 - **Scala calling Python.** Implementing the functions trait in Python, with Scala calling back
   through C function pointers, would also work. Not tried.
-- **Hooking into the CLI** (`linkml to python-bridge`) would need generator options in
+- **Hooking into the CLI** (`ohi linkml to python-bridge`) would need generator options in
   `model/converter/` and the usual regeneration. Not done, as this is still an experiment.
 - Field reads aren't cached. The objects are immutable, so caching would be safe.
 - The probe exports in `Bridge.scala` are only there for the benchmark.

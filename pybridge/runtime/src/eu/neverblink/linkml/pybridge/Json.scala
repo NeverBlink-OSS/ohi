@@ -91,7 +91,9 @@ private[pybridge] object Json {
     private def expect(word: String): Unit =
       if text.startsWith(word, i) then i += word.length else fail(s"expected $word")
 
-    /** How deep arrays and objects are nested here. The reader recurses, so this is limited. */
+    /** The current nesting depth of arrays and objects. The reader recurses, so the depth is
+      * limited to [[Bridge.MaxDepth]].
+      */
     private var depth = 0
 
     private def nested[T](read: => T): T = {
@@ -179,7 +181,10 @@ private[pybridge] object Json {
               case 't' => sb.append('\t')
               case 'u' =>
                 if i + 4 > text.length then fail("short \\u escape")
-                sb.append(Integer.parseInt(text.substring(i, i + 4), 16).toChar)
+                val hex = text.substring(i, i + 4)
+                if !hex.forall(c => "0123456789abcdefABCDEF".indexOf(c) >= 0) then
+                  fail(s"bad escape \\u$hex")
+                sb.append(Integer.parseInt(hex, 16).toChar)
                 i += 4
               case _ => fail(s"bad escape \\$e")
             }
@@ -195,10 +200,10 @@ private[pybridge] object Json {
       while i < text.length && "+-0123456789.eE".indexOf(text.charAt(i)) >= 0 do i += 1
       val s = text.substring(start, i)
       if s.isEmpty then fail("expected a value")
-      if s.forall(c => c.isDigit || c == '-') then s.toLongOption.getOrElse(BigDecimal(s))
-      else
-        try BigDecimal(s)
-        catch { case _: NumberFormatException => fail(s"bad number $s") }
+      try
+        if s.forall(c => c.isDigit || c == '-') then s.toLongOption.getOrElse(BigDecimal(s))
+        else BigDecimal(s)
+      catch { case _: NumberFormatException => fail(s"bad number $s") }
     }
   }
 }

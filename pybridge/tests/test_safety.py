@@ -198,11 +198,20 @@ CASES = {
     # A handle kept after its release no longer reaches the value that took its slot
     "stale_handle": (
         """
+        import linkml_bridge, os
         a = lb.Author(name="a"); h = a._h; del a; gc.collect()
         b = lb.Author(name="b")
-        print(b._h != h, b._h & 0xFFFFFFFF == h & 0xFFFFFFFF)
+        # The library through ctypes, also on the C extension backend, to pass it the stale handle
+        dll = linkml_bridge.load_library(
+            "LIBRARY_BRIDGE_LIB", os.path.join(os.path.dirname(lb.__file__), "libpybridge_examples.so")
+        ).dll
+        try:
+            dll.pybridge_hash(h); refused = False
+        except linkml_bridge.BridgeError:
+            refused = True
+        print(b._h != h, b._h & 0xFFFFFFFF == h & 0xFFFFFFFF, refused)
         """,
-        prints("True True"),
+        prints("True True True"),
     ),
     "index_with_dunder_index": (
         """
@@ -263,6 +272,37 @@ CASES = {
         for t in ts: t.start()
         for t in ts: t.join()
         print(errors)
+        """,
+        prints("[]"),
+    ),
+    # Calls that fail on some threads while calls on other threads succeed: each thread must get
+    # its own error, and only its own
+    "threads_with_failing_calls": (
+        """
+        import linkml_bridge
+        broken = lb.Book.__new__(lb.Book)
+        if not hasattr(broken, "_h"):
+            object.__setattr__(broken, "_h", 0)  # ctypes: a handle that Scala refuses
+        good = book(7)
+        wrong = []
+        def failing():
+            for _ in range(3000):
+                try:
+                    wrong.append(f"no error: {broken.pages!r}")
+                except linkml_bridge.BridgeError as e:
+                    if "handle 0" not in str(e):
+                        wrong.append(f"another error: {e}")
+        def working():
+            for _ in range(3000):
+                try:
+                    if good.isbn != "7" or len(good.authors) != 1 or good.pages is not None:
+                        wrong.append("a wrong value")
+                except Exception as e:
+                    wrong.append(f"an error: {e!r}")
+        ts = [threading.Thread(target=f) for f in (failing, working) * 4]
+        for t in ts: t.start()
+        for t in ts: t.join()
+        print(wrong[:3])
         """,
         prints("[]"),
     ),

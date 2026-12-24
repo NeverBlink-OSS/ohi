@@ -11,11 +11,24 @@ import scala.scalanative.unsigned.*
 
 import eu.neverblink.linkml.runtime.{
   Curie,
+  LinkmlAny,
   LocalizedText,
   MultilingualText,
   PlainText,
   Uri,
   UriOrCurie,
+}
+import eu.neverblink.linkml.yaml.{LinkmlYamlCodec, NodeJson}
+
+/** The calling thread's error state, in `pybridge_scope.c`. */
+@extern
+private object ThreadError {
+
+  /** Stores `h` as the error and sets the flag. Returns the handle it replaces, or 0. */
+  def pybridge_error_store(h: CLongLong): CLongLong = extern
+
+  /** Returns the error handle, or 0, and clears it and the flag. */
+  def pybridge_error_take(): CLongLong = extern
 }
 
 /** The part of the Python bridge that does not depend on the schema: the handle table, strings,
@@ -32,10 +45,9 @@ object Bridge {
 
   // The handle table
 
-  // A handle is an index into the table in its low 32 bits, and the generation of that entry in
-  // the high bits. An entry gets a new generation each time it is released, so a handle kept after
-  // its release (by a bug, or a Python object that was copied with its handle) no longer reaches
-  // the value that took its entry: it is refused instead.
+  // A handle has the table index in its low 32 bits and the entry's generation in its high 32
+  // bits. Releasing an entry increments its generation, so a stale handle is refused instead of
+  // reaching the value that reused the entry.
 
   private val table = ArrayBuffer[AnyRef](null) // Index 0 is never used: handle 0 is "no value"
   private var generations = new Array[Int](16)
@@ -45,14 +57,16 @@ object Bridge {
   private inline def indexOf(h: CLongLong): Int = (h & 0xffffffffL).toInt
   private inline def generationOf(h: CLongLong): Int = (h >>> 32).toInt
 
-  /** Whether `h` is a handle that has not been released. */
+  /** Returns true if `h` is a handle that has not been released. */
   private def live(h: CLongLong): Boolean = {
     val index = indexOf(h)
     h > 0 && index > 0 && index < table.length && generations(index) == generationOf(h) &&
     table(index) != null
   }
 
-  /** A new handle for [[value]], which keeps it alive until [[release]]. */
+  /** Stores `value` in the table and returns a new handle for it. The value stays alive until
+    * [[release]].
+    */
   def handle(value: Any): CLongLong = {
     val ref = value.asInstanceOf[AnyRef]
     val index =
@@ -70,8 +84,8 @@ object Bridge {
     (generations(index).toLong << 32) | index.toLong
   }
 
-  /** The value of a handle, cast to what the generated code expects. A handle of another class
-    * fails with a `ClassCastException`, which reaches Python as an error.
+  /** Returns the value of handle `h`, cast to `T`. A handle of another class fails with a
+    * `ClassCastException`, which reaches Python as a `BridgeError`.
     */
   inline def get[T](h: CLongLong): T = value(h).asInstanceOf[T]
 
@@ -83,7 +97,7 @@ object Bridge {
     table(indexOf(h))
   }
 
-  /** Give back a handle. One that is not live is ignored, so releasing twice frees nothing. */
+  /** Releases a handle. A handle that is not live is ignored, so releasing twice frees nothing. */
   @exported("pybridge_release")
   def release(h: CLongLong): Unit =
     if live(h) then {
@@ -96,38 +110,35 @@ object Bridge {
       freeCount += 1
     }
 
-  // Errors of exports that have no error parameters, such as getters. An exception must not leave
-  // an exported function: Scala Native would abort the process. So [[guard]] catches it, keeps it,
-  // and sets a flag in C memory that Python checks after the call, then takes it with
-  // [[takeError]] and raises it.
+  // Errors of exports without error parameters, such as getters. Scala Native aborts the process
+  // when an exception leaves an exported function, so [[guard]] catches the exception, stores it
+  // and sets a flag in C memory. Python checks the flag after the call and, if it is set, gets the
+  // exception with [[takeError]] and raises it. The flag and the exception are per thread
+  // (`pybridge_error_flag` in `pybridge_scope.c` returns the flag's address).
 
-  private val errorFlag: Ptr[CInt] = {
-    val p = stdlib.malloc(4.toUSize).asInstanceOf[Ptr[CInt]]
-    !p = 0
-    p
+  /** Stores `t` as the calling thread's error and sets its error flag. */
+  private def storeError(t: Throwable): Unit = {
+    val old = ThreadError.pybridge_error_store(handle(t))
+    if old != 0 then release(old)
   }
-  private var pendingError: Throwable = null
 
-  /** Where the flag is: 1 after an export failed, until [[takeError]]. */
-  @exported("pybridge_error_flag")
-  def errorFlagAddress(): Ptr[CInt] = errorFlag
-
-  /** A handle for the exception of the last failed export, for [[errorMessage]], and clear it. */
+  /** Returns a handle for the exception of the last failed export on the calling thread, to pass to
+    * [[errorMessage]], and clears the error flag.
+    */
   @exported("pybridge_take_error")
   def takeError(): CLongLong = {
-    val t = if pendingError == null then new IllegalStateException("no error") else pendingError
-    pendingError = null
-    !errorFlag = 0
-    handle(t)
+    val h = ThreadError.pybridge_error_take()
+    if h != 0 then h else handle(new IllegalStateException("no error"))
   }
 
-  /** Run the body of an export, and on an exception, keep it for Python and return [[zero]]. */
+  /** Runs the body of an export. On an exception, stores it for Python, sets the error flag and
+    * returns `zero`.
+    */
   inline def guard[T](zero: T)(inline body: T): T =
     try body
     catch {
       case t: Throwable =>
-        pendingError = t
-        !errorFlag = 1
+        storeError(t)
         zero
     }
 
@@ -165,7 +176,9 @@ object Bridge {
 
   // Strings
 
-  /** UTF-8 bytes from Python, with their length, so they may hold NUL. */
+  /** Decodes `len` UTF-8 bytes at `ptr`. The bytes may contain NUL. Returns null for a null
+    * pointer.
+    */
   def utf8(ptr: Ptr[Byte], len: CSize): String =
     if ptr == null then null
     else {
@@ -180,7 +193,9 @@ object Bridge {
   private var buffer: Ptr[Byte] = null
   private var capacity = 0
 
-  /** [[value]] as UTF-8 in the shared buffer, with its length in `*len`. NULL for a null string. */
+  /** Writes `value` as UTF-8 into the shared buffer, stores its length in `*len` and returns the
+    * buffer. Returns NULL for a null string.
+    */
   def returnString(value: String, len: Ptr[CSize]): Ptr[Byte] =
     if value == null then {
       !len = 0.toUSize
@@ -227,8 +242,9 @@ object Bridge {
     case other => throw new ClassCastException(s"Expected a number, got $other")
   }
 
-  /** A `Float`, which the generated classes use for LinkML's `float`, as the double of its shortest
-    * decimal text: 1.2f becomes 1.2, not 1.2000000476837158. It goes back as the same `Float`.
+  /** Converts a `Float`, which the generated classes use for LinkML's `float`, to the `Double` of
+    * its shortest decimal text: 1.2f becomes 1.2, not 1.2000000476837158. It goes back as the same
+    * `Float`.
     */
   def floatToDouble(f: Float): Double = java.lang.Float.toString(f).toDouble
 
@@ -239,14 +255,14 @@ object Bridge {
 
   // Values that cross as text
 
-  /** A URI or a CURIE from its text. Without the prefixes of the schema, a CURIE is text that looks
-    * like one and not like a full URI.
+  /** Parses a URI or a CURIE. Without the schema's prefixes, text that looks like a CURIE and not
+    * like a full URI is taken as a CURIE.
     */
   def uriOrCurie(text: String): UriOrCurie =
     if UriOrCurie.isCurie(text) && !UriOrCurie.isFullUri(text) then Curie(text) else Uri(text)
 
-  /** The value of a union of types from its JSON text. [[flags]] says which kinds of value the
-    * union takes: `s` strings, `i` integers, `f` floats, `d` doubles, `n` decimals, `b` booleans.
+  /** Parses the JSON text of a value of a union of types. `flags` lists the kinds of value the
+    * union accepts: `s` strings, `i` integers, `f` floats, `d` doubles, `n` decimals, `b` booleans.
     */
   def union(text: String, flags: String): Any = {
     def no(): Nothing = throw new IllegalArgumentException(s"$text is not a value of this union")
@@ -271,7 +287,9 @@ object Bridge {
   /** A string, number or boolean as JSON text. */
   def json(value: Any): String = Json.write(value)
 
-  /** A language string from its JSON text: a string, or an object of language tags to strings. */
+  /** Parses a language string from JSON text: a string, or an object that maps language tags to
+    * strings.
+    */
   def localizedText(text: String): LocalizedText = Json.parse(text) match {
     case s: String => PlainText(s)
     case m: Map[?, ?] =>
@@ -287,19 +305,27 @@ object Bridge {
     case MultilingualText(m) => Json.write(m)
   }
 
+  /** Returns the value of a `linkml:Any` as JSON text. The value holds YAML, which is converted as
+    * the YAML codec converts it for `ohi`.
+    */
+  def anyJson(value: LinkmlAny): String =
+    NodeJson.write(LinkmlYamlCodec.anythingCodec.encode(value))
+
   // Sequences: a list field, or a list built in Python, is an IndexedSeq behind a handle
 
   def seq(h: CLongLong): IndexedSeq[Any] = get[IndexedSeq[Any]](h)
 
-  /** A handle for the values of a `Seq` field. Indexing it from Python has to be cheap, so a `List`
-    * is copied into a `Vector` first, in Scala.
+  /** Returns a handle for the values of a `Seq` field. Python indexes it, so a `List` is first
+    * copied into a `Vector`.
     */
   def seqHandle(values: Seq[?]): CLongLong = handle(values match {
     case indexed: IndexedSeq[?] => indexed
     case other => other.toVector
   })
 
-  /** The values of the handle as `Seq[Double]`, without copying when they are already doubles. */
+  /** Returns the values behind `h` as `Seq[Double]`, without copying when they are already unboxed
+    * doubles.
+    */
   def doubles(h: CLongLong): Seq[Double] = seq(h) match {
     case d: ArraySeq.ofDouble => d
     case other => other.map(asDouble)
@@ -317,8 +343,8 @@ object Bridge {
   def booleans(h: CLongLong): Seq[Boolean] = seq(h).map(asBoolean)
   def strings(h: CLongLong): Seq[String] = seq(h).map(_.asInstanceOf[String])
 
-  /** The values of the handle as objects of [[T]]. Each is checked, as a list that came from Scala
-    * can be passed back for a field of another class.
+  /** Returns the values behind `h` as objects of `T`. Checks the class of each value, because a
+    * list from Scala can be passed back for a field of another class.
     */
   def objects[T](h: CLongLong)(using ct: ClassTag[T]): Seq[T] = seq(h).map { v =>
     if !ct.runtimeClass.isInstance(v) then
@@ -347,10 +373,15 @@ object Bridge {
     guard(null: Ptr[Byte])(returnString(seq(h)(i.toInt).asInstanceOf[String], len))
 
   private def checkRange(values: IndexedSeq[?], start: CLongLong, n: CLongLong): Unit =
-    if start < 0 || n < 0 || start + n > values.length then
+    if start < 0 || n < 0 || start > values.length || n > values.length - start then
       throw new IndexOutOfBoundsException(s"$n values from $start of ${values.length}")
 
-  /** Copy `n` values from index `start` into `out`, in one call instead of one per value. */
+  /** Returns `n`, the number of values that Python passes, as an array length. */
+  private def count(n: CLongLong): Int =
+    if n < 0 || n > Int.MaxValue then throw new IllegalArgumentException(s"Invalid list length $n")
+    else n.toInt
+
+  /** Copies `n` values from index `start` into `out`, in one call instead of one per value. */
   @exported("pybridge_seq_copy_f64")
   def seqCopyF64(h: CLongLong, start: CLongLong, n: CLongLong, out: Ptr[CDouble]): Unit =
     guard(()) {
@@ -387,29 +418,29 @@ object Bridge {
 
   @exported("pybridge_seq_from_f64")
   def seqFromF64(values: Ptr[CDouble], n: CLongLong): CLongLong = guard(0L) {
-    val array = new Array[Double](n.toInt)
+    val array = new Array[Double](count(n))
     if n > 0 then string.memcpy(array.at(0), values, (n * 8).toUSize)
     handle(ArraySeq.unsafeWrapArray(array))
   }
 
   @exported("pybridge_seq_from_i64")
   def seqFromI64(values: Ptr[CLongLong], n: CLongLong): CLongLong = guard(0L) {
-    val array = new Array[Long](n.toInt)
+    val array = new Array[Long](count(n))
     if n > 0 then string.memcpy(array.at(0), values, (n * 8).toUSize)
     handle(ArraySeq.unsafeWrapArray(array))
   }
 
   @exported("pybridge_seq_from_bool")
   def seqFromBool(values: Ptr[Byte], n: CLongLong): CLongLong =
-    guard(0L)(handle(ArraySeq.unsafeWrapArray(Array.tabulate(n.toInt)(i => values(i) != 0))))
+    guard(0L)(handle(ArraySeq.unsafeWrapArray(Array.tabulate(count(n))(i => values(i) != 0))))
 
   @exported("pybridge_seq_from_handles")
   def seqFromHandles(handles: Ptr[CLongLong], n: CLongLong): CLongLong =
-    guard(0L)(handle(Vector.tabulate(n.toInt)(i => value(handles(i)))))
+    guard(0L)(handle(Vector.tabulate(count(n))(i => value(handles(i)))))
 
   @exported("pybridge_seq_from_strs")
   def seqFromStrs(ptrs: Ptr[Ptr[Byte]], lens: Ptr[CSize], n: CLongLong): CLongLong =
-    guard(0L)(handle(Vector.tabulate(n.toInt)(i => utf8(ptrs(i), lens(i)))))
+    guard(0L)(handle(Vector.tabulate(count(n))(i => utf8(ptrs(i), lens(i)))))
 
   // Maps: the keys in a fixed order, so Python can go through them by index
 
@@ -422,7 +453,7 @@ object Bridge {
 
   def map(h: CLongLong): Map[String, Any] = get[MapView](h).map
 
-  /** A map from Python: the keys and the values as two sequences of the same length. */
+  /** Builds a map from Python: the keys and the values are two sequences of the same length. */
   @exported("pybridge_map_from")
   def mapFrom(keys: CLongLong, values: CLongLong): CLongLong = guard(0L) {
     val k = seq(keys)
@@ -441,16 +472,16 @@ object Bridge {
   def mapIndex(h: CLongLong, key: Ptr[Byte], len: CSize): CLongLong =
     guard(-1L)(get[MapView](h).keys.indexOf(utf8(key, len)).toLong)
 
-  // Any value. Equality, hashing and toString of case classes recurse, so a value nested deeper
-  // than the stack holds would crash the process. They check the depth first.
+  // Any value. Equality, hashing and toString of case classes recurse, so a deeply nested value
+  // would overflow the stack and crash the process. They check the depth first.
 
-  /** How deep a value may be nested for [[equals]], [[hash]] and [[toString]], as Python's own
-    * default recursion limit. About 100 bytes of stack a level for hashing.
+  /** The deepest nesting that [[equals]], [[hash]] and [[toString]] accept, the same as Python's
+    * default recursion limit.
     */
   final val MaxDepth = 1000
 
-  /** Throw if [[root]] holds values nested deeper than [[MaxDepth]]. Walks the value without
-    * recursion, and stops at the first level too deep.
+  /** Throws if `root` holds values nested deeper than [[MaxDepth]]. Walks the value without
+    * recursion and stops at the first level that is too deep.
     */
   def checkDepth(root: Any): Unit = {
     val stack = scala.collection.mutable.Stack[(Iterator[Any], Int)]()
@@ -481,7 +512,7 @@ object Bridge {
   @exported("pybridge_equals")
   def equals(a: CLongLong, b: CLongLong): CInt = guard(0) {
     val (x, y) = (value(a), value(b))
-    // Equality goes no deeper than the shallower value, and stops at once if they're the same
+    // Equality recurses no deeper than the shallower value, so checking `x` is enough
     if x eq y then 1
     else {
       checkDepth(x)
@@ -505,9 +536,9 @@ object Bridge {
 
   // Errors
 
-  /** Report a failure: `*code` is the position of the error class in the function's `errors`,
-    * counted from 1, or -1 for any other exception. `*error` is a handle for the error value or the
-    * exception.
+  /** Reports a failure: sets `*code` to the position of the error class in the function's `errors`,
+    * counted from 1, or to -1 for any other exception, and sets `*error` to a handle for the error
+    * value or the exception.
     */
   def fail(code: Ptr[CInt], error: Ptr[CLongLong], c: Int, value: Any): Unit = {
     !code = c

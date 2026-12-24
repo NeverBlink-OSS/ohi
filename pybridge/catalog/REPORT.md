@@ -1,6 +1,6 @@
 # The Python bridge on the test model catalogue
 
-The bridge, both backends, run on every model of the test model catalogue
+Both backends of the bridge were run on every model of the test model catalogue
 (`tests/resources/models/`): the 99 models that `ModelCatalogue.all` returns. The 8 opt-in models,
 `kitchenSink` among them, are not included.
 
@@ -26,49 +26,40 @@ backend:
 |---|---|
 | Generate (Scala, ctypes Python, C extension) | 99 of 99 |
 | Compile the C extensions (`-Wall`) | 99 of 99, no warnings |
-| Compile the generated Scala with Scala Native | 99 of 99, after one fix (below) |
+| Compile the generated Scala with Scala Native | 99 of 99 |
 | Link one library with all 99 | 39 s, 1.2 GB peak, 4 MB `.so` |
 | Import the module | 99 of 99 |
-| Valid instances that round trip | 113 of 139 (52 before the changes below) |
+| Valid instances that round trip | 113 of 139 |
 | Invalid instances rejected | 69 of 128 (59 accepted) |
 
 **ctypes and the C extension give the same result for every one of the 366 tests.**
 
-## Fixed along the way
+## Field types
 
-- **Imports in the generated Scala hid schema classes.** `<Schema>Bridge.scala` had
-  `import scala.scalanative.unsafe.*`. A wildcard import takes precedence over classes of the same
-  package in other files, so the enum `Size` of `booleanExpressions/anyOfEnums` resolved to
-  `scala.scalanative.unsafe.Size` and the model didn't compile. The explicit import of `Bridge` had
-  the same problem for a schema class named `Bridge`. Both are now aliased: `sn.CInt`,
-  `@sn.exported`, `pb.handle`. The runtime classes the bridge uses (`Uri`, `LinkmlDate`, ...) are
-  written with their full name, for the same reason.
-- `PyBridgeOptions.prefix`, so that schemas with the same name can share a library.
-- **Types the bridge could only read** (56 instances). Fields of types other than strings, numbers,
-  booleans, enums and classes now cross the bridge as text, with a conversion on each side:
+Strings, integers, floats, doubles, booleans, enums and inlined classes cross the bridge as
+themselves. The other types cross as text, with a conversion on each side:
 
-  | LinkML | Scala | Python reads | Python sends |
-  |---|---|---|---|
-  | `uri`, `curie`, `uriorcurie` | `Uri`, `Curie`, `UriOrCurie` | `str` | `str` |
-  | a reference to an object | `Reference[X]` | its id, `str` or `int` | the id |
-  | `date`, `time`, `datetime` | `LinkmlDate`, ... | `str` (ISO 8601) | `str`, or a `datetime` value |
-  | `decimal` | `BigDecimal` | `Decimal` | `Decimal`, `int`, `float` or `str` |
-  | `langstring` | `LocalizedText` | `str`, or a dict by language | the same |
-  | a `union_of` of types | `String \| Int`, ... | the value | the value, which Scala checks against the union |
-  | `linkml:Any` | `LinkmlAny` | any JSON value | any JSON value |
+| LinkML | Scala | Python reads | Python sends |
+|---|---|---|---|
+| `uri`, `curie`, `uriorcurie` | `Uri`, `Curie`, `UriOrCurie` | `str` | `str` |
+| a reference to an object | `Reference[X]` | its id, `str` or `int` | the id |
+| `date`, `time`, `datetime` | `LinkmlDate`, ... | `str` (ISO 8601) | `str`, or a `datetime` value |
+| `decimal` | `BigDecimal` | `Decimal` | `Decimal`, `int`, `float` or `str` |
+| `langstring` | `LocalizedText` | `str`, or a dict by language | the same |
+| a `union_of` of types | `String \| Int`, ... | the value | the value, which Scala checks against the union |
+| `linkml:Any` | `LinkmlAny` | any JSON value | any JSON value |
 
-  A type derived with `typeof` is a Scala alias of its base, so it is now bridged as its base.
-  Before, it was read-only. `float` fields now read back as the shortest decimal of the Scala
-  `Float`, so `1.2` stays `1.2` instead of `1.2000000476837158`.
-- **`model_copy()` and `None`.** A field the bridge still can't send (now only a type with no known base,
-  or a union with a member that isn't a string, number or boolean)
-  takes `None`, `[]` and `{}` as "left out", which is what `model_dump()` gives for it. Before,
-  `model_copy()` failed on any class with such a field.
-- **Type designators** (4 instances). `model_validate` reads the designator and builds the class it
-  names, by name, URI or CURIE, as the designator's range says. So `Thing.model_validate({"type":
-  "IntThing", "value": 123})` builds an `IntThing`, and a list of `Shape` dicts builds `Circle`s
-  and `Rectangle`s. An unknown value, or a value naming a class that isn't the class or one of its
-  subclasses, is a `ValueError`. A required designator that is missing is a `ValueError` too.
+A type derived with `typeof` is a Scala alias of its base, so it is bridged as its base. `float`
+fields read back as the shortest decimal of the Scala `Float`, so `1.2` stays `1.2` instead of
+`1.2000000476837158`. A field the bridge can't send (a type with no known base, or a union with a
+member that isn't a string, number or boolean) takes `None`, `[]` and `{}` as "left out", which is
+what `model_dump()` gives for it.
+
+`model_validate` reads the type designator and builds the class that the value refers to, by name,
+URI or CURIE, depending on the range of the designator. So `Thing.model_validate({"type": "IntThing",
+"value": 123})` builds an `IntThing`, and a list of `Shape` dicts builds `Circle`s and `Rectangle`s.
+An unknown value, or a value that refers to a class that is neither the class nor one of its
+subclasses, raises `ValueError`. A missing required designator raises `ValueError` too.
 
 ## What doesn't work
 
@@ -83,8 +74,8 @@ The 26 failed valid instances, by cause:
 
 For `any_of` ranges (integer or boolean, a type or a class, several enums, ...), the Scala
 generator types the field as `String`. The bridge follows the Scala type, so `{"value": 5}` fails
-with "expected a string, got int", and `{"target": {"command": "stop"}}` with "expected a string,
-got dict". This comes from the Scala generator, not the bridge. Converting `5` to `"5"` on the way
+with "value: expected a string, got int", and `{"target": {"command": "stop"}}` with "target:
+expected a string, got dict". This comes from the Scala generator, not the bridge. Converting `5` to `"5"` on the way
 in would build the object, but `model_dump()` would then give `"5"` back.
 
 ### 2. Dicts in compact or simple form (12)
@@ -127,9 +118,7 @@ aren't enforced, so these instances build without an error:
 | `typed` | 1 | the date format (`"lastyear"` for a date) |
 | `unionRange` | 1 | `any_of` on a slot of range `Any`, which Scala types as `LinkmlAny` |
 
-43 were accepted before these changes. The number went up because instances that used to fail with
-"cannot send" now reach Scala, which doesn't check their constraints either. pydantic would reject
-most of these. The bridge would need to run the ohi validator, in Scala, on the object after
+pydantic would reject most of these. The bridge would need to run the ohi validator, in Scala, on the object after
 building it.
 
 ## Found in the Scala generator, outside the catalogue

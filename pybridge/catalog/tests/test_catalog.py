@@ -25,7 +25,7 @@ import pytest
 MANIFEST = json.load(open(os.environ["CATALOG_MANIFEST"]))
 BACKEND = os.environ.get("CATALOG_BACKEND", "?")
 
-MODELS = [m for m in MANIFEST if not m["excluded"] and not m["error"]]
+MODELS = [m for m in MANIFEST if not m["error"]]
 
 
 def module(model: dict[str, Any]) -> Any:

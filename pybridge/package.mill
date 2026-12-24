@@ -63,7 +63,9 @@ object `package` extends Module, NativeOptional {
   /** The C header that every generated C extension includes. */
   def cextRuntime = Task.Source("cext")
 
-  /** The Python of `PYBRIDGE_PYTHON`, which needs pytest and numpy for the tests, or else `python3`. */
+  /** The Python interpreter for the tests: `PYBRIDGE_PYTHON` if set, otherwise `python3`. It needs
+    * pytest and numpy.
+    */
   private def python = Task.Input(Task.env.getOrElse("PYBRIDGE_PYTHON", "python3"))
 
   /** A shared library with the bridge of some schemas, and the Python packages of both backends
@@ -72,7 +74,7 @@ object `package` extends Module, NativeOptional {
   trait BridgeLibrary extends ScalaNativeModule, ScalafmtModule {
     def scalaVersion = Version.scala
     def scalaNativeVersion = Version.scalaNative
-    def moduleDeps = Seq(build.runtime.native)
+    def moduleDeps = Seq(build.runtime.native, build.yaml.native)
     def scalacOptions = Seq("-Wunused:imports")
 
     /** The file name of the library, which the generated Python and C ask for. */
@@ -125,7 +127,7 @@ object `package` extends Module, NativeOptional {
     }
 
     /** The Python package on the C extension backend: the runtime, the generated modules, their
-      * extensions compiled against the Python of [[python]], and the library.
+      * extensions compiled against the Python of `python`, and the library.
       */
     def cextPackage = Task {
       val out = Task.dest
@@ -168,7 +170,7 @@ object `package` extends Module, NativeOptional {
       PathRef(out)
     }
 
-    /** Run pytest in [[testsDir]] on the package [[pkg]], and return whether every test passed. */
+    /** Runs pytest in [[testsDir]] on the package `pkg`. Returns true if every test passed. */
     protected def pytest(pkg: os.Path, py: String, args: Seq[String], env: Map[String, String]): Boolean =
       os.call(
         Seq(py, "-m", "pytest", "-q", "-p", "no:cacheprovider") ++ args,
@@ -217,15 +219,10 @@ object `package` extends Module, NativeOptional {
       def moduleDeps = Seq(build.generator.jvm, build.tests.jvm)
     }
 
-    /** Catalogue models whose generated Scala is left out of the library, as it doesn't compile.
-      * `catalog/REPORT.md` says why.
-      */
-    private val excluded = Seq[String]()
-
     /** The generated Scala, Python and C of every catalogue model, and a manifest for the tests. */
     def generated = Task {
       gen.runner().run(
-        Seq(Task.dest.toString, "libpybridge_catalog.so", excluded.mkString(",")),
+        Seq(Task.dest.toString, "libpybridge_catalog.so"),
       )
       PathRef(Task.dest)
     }

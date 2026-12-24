@@ -7,6 +7,9 @@ import eu.neverblink.linkml.schemaview.{FileSystemImporter, SchemaIssues, Schema
 
 /** Generates the Scala classes of a schema, with [[ScalaGenerator]], and its Python bridge.
   *
+  * Every parameter must be given: a Scala 3 `@main` doesn't fill in defaults, and on a missing
+  * argument it prints the usage and exits with status 0, so callers check that output exists.
+  *
   * @param schema
   *   the LinkML schema
   * @param scalaOut
@@ -21,13 +24,9 @@ import eu.neverblink.linkml.schemaview.{FileSystemImporter, SchemaIssues, Schema
   *   the file name of the shared library, or `-` for `lib<schema>_bridge.so`
   * @param cextOut
   *   where the C extension and the Python module that uses it go, or `-` for none
-  *
-  * Every parameter must be given: a Scala 3 `@main` doesn't fill in defaults, and on a missing
-  * argument it prints the usage and exits with status 0, so the callers check the output exists.
   * @param existing
-  *   a directory of Scala classes that another module already has, in the same package, such as
-  *   those of the metamodel for a schema that imports `linkml:meta`: the classes of the same file
-  *   name are not written, or `-` to write them all
+  *   a directory of Scala classes that another module already has, in the same package (such as the
+  *   metamodel's), or `-` for none. Classes whose file name is in this directory are not written.
   */
 @main def generateBridge(
     schema: String,

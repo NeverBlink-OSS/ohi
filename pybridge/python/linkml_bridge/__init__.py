@@ -6,7 +6,8 @@ maps are lazy views. Passing an object or a list that came from Scala back into 
 handle.
 
 Calls go through ``ctypes.PyDLL``, which keeps the GIL, so two Python threads never run Scala code at
-once. Scala Native is built single-threaded, so call the library from one thread.
+once. Scala Native is built single-threaded, so no Scala code runs in parallel. Free-threaded Python
+is not supported.
 """
 
 from __future__ import annotations
@@ -54,10 +55,11 @@ class _Unset:
 
 UNSET: Any = _Unset()
 
-# States of an optional argument, as the generated Scala expects them
-# The version of the runtime exports (pybridge_*) that this package speaks: AbiVersion in Bridge.scala
+# The version of the runtime exports (pybridge_*) that this package expects: AbiVersion in
+# Bridge.scala
 RUNTIME_ABI_VERSION = 1
 
+# States of an optional argument, as the generated Scala expects them
 STATE_UNSET = 0
 STATE_NONE = 1
 STATE_VALUE = 2
@@ -95,7 +97,7 @@ _RUNTIME_SIGNATURES: dict[str, tuple[list[Any], Any]] = {
     "pybridge_take_error": ([], c_int64),
 }
 
-# Functions that never fail, so need no check of the error flag after a call
+# Functions that never fail, so their calls need no check of the error flag
 _NEVER_FAIL = {
     "pybridge_release",
     "pybridge_live_handles",
@@ -118,10 +120,10 @@ class Library:
         # A string comes back in one buffer that the next call overwrites, so reading one takes
         # the call and the copy together.
         self.lock = threading.RLock()
-        # An export without error parameters, such as a getter, sets this flag when it fails
-        self._failed = None
+        # An export without error parameters, such as a getter, sets an error flag when it fails.
+        # Each thread has its own flag, so each thread keeps the address of its own here.
+        self._flags = threading.local()
         self.declare(_RUNTIME_SIGNATURES)
-        self._failed = self.dll.pybridge_error_flag()
         self.release = self.dll.pybridge_release
 
     def declare(self, signatures: Mapping[str, tuple[list[Any], Any]]) -> None:
@@ -134,7 +136,10 @@ class Library:
 
     def _errcheck(self, result: Any, fn: Any, args: Any) -> Any:
         """Raise the exception of a call that failed in Scala, which returned a zero value."""
-        if self._failed is not None and self._failed[0]:
+        flag = getattr(self._flags, "flag", None)
+        if flag is None:
+            flag = self._flags.flag = self.dll.pybridge_error_flag()
+        if flag[0]:
             raise BridgeError(self.error_message(self.dll.pybridge_take_error()))
         return result
 
@@ -151,7 +156,7 @@ class Library:
             return ctypes.string_at(ptr, n.value).decode("utf-8")
 
     def live_handles(self) -> int:
-        """How many Scala values Python holds, for checking that nothing leaks."""
+        """Returns the number of live handles, to check that nothing leaks."""
         return self.dll.pybridge_live_handles()
 
     # Errors
@@ -188,9 +193,9 @@ def check_runtime_abi(path: str, dll: Any) -> None:
         fn.restype = c_int
         version = fn()
     if version != RUNTIME_ABI_VERSION:
-        speaks = "is an older build, without a version" if version is None else f"speaks version {version}"
+        has = "is an older build, without a version" if version is None else f"has version {version}"
         raise ImportError(
-            f"{path} {speaks} of the bridge runtime ABI, but this linkml_bridge expects version "
+            f"{path} {has} of the bridge runtime ABI, but this linkml_bridge expects version "
             f"{RUNTIME_ABI_VERSION}. Build the library and the Python package together."
         )
 
@@ -219,7 +224,7 @@ _libraries: dict[str, Library] = {}
 
 
 def load_library(env_var: str, default: str) -> Library:
-    """Load the library from the path in ``env_var``, or else ``default``. Modules that name the
+    """Load the library from the path in ``env_var``, or else ``default``. Modules that load the
     same file share one ``Library``."""
     path = os.path.realpath(os.environ.get(env_var) or default)
     lib = _libraries.get(path)
@@ -241,7 +246,7 @@ class Kind:
         raise NotImplementedError
 
     def build(self, lib: Library, values: Any) -> int:
-        """A new handle for a Scala list of ``values``."""
+        """Returns a new handle for a Scala list of ``values``."""
         raise NotImplementedError
 
     def dump(self, value: Any) -> Any:
@@ -265,12 +270,9 @@ class _Str(Kind):
 
 
 def _numeric_buffer(values: Any, fmt: str) -> tuple[Any, int]:
-    """The values as a C buffer: ``values`` itself when it is a writable, contiguous buffer of
-    this format, such as a numpy array or an ``array.array``. Anything else is converted to an
-    ``array.array`` first, which converts in C. Scala copies the buffer during the call, so it is
-    only borrowed.
-
-    Returns the buffer, to keep alive during the call, and its length.
+    """Returns ``values`` as a C buffer, and its length. A writable, contiguous buffer of format
+    ``fmt``, such as a numpy array or an ``array.array``, is used as is. Anything else is first
+    converted to an ``array.array``, in C. Scala copies the buffer during the call.
     """
     try:
         view = memoryview(values)
@@ -335,7 +337,8 @@ BOOL: Kind = _Bool()
 
 
 def iso_text(value: Any) -> str:
-    """A date, a time or a date and time: ISO 8601 text, or a ``datetime`` value."""
+    """Returns the ISO 8601 text of a date, a time or a date and time, given as text or as a
+    ``datetime`` value."""
     if isinstance(value, str):
         return value
     if isinstance(value, (datetime.date, datetime.time)):
@@ -344,7 +347,7 @@ def iso_text(value: Any) -> str:
 
 
 def decimal_text(value: Any) -> str:
-    """A decimal: a ``Decimal``, an int, a float or the text of a number."""
+    """Returns the text of a decimal, given as a ``Decimal``, an int, a float or text."""
     if isinstance(value, bool):
         raise TypeError("expected a number, got bool")
     if isinstance(value, (int, decimal.Decimal)):
@@ -375,14 +378,6 @@ def json_text(value: Any) -> str:
     return json.dumps(_dump(value), ensure_ascii=False, default=_json_default)
 
 
-def json_value(text: str) -> Any:
-    """The value of JSON text. Text that is not JSON, such as YAML that Scala made, stays text."""
-    try:
-        return json.loads(text)
-    except ValueError:
-        return text
-
-
 class TextKind(_Str):
     """Values that cross as strings, with ``encode`` and ``decode`` on the Python side."""
 
@@ -393,8 +388,8 @@ class TextKind(_Str):
         self.encode = encode  # type: ignore[assignment]
         self.decode = decode  # type: ignore[assignment]
 
-    def arg(self, value: Any) -> bytes:
-        return str_arg(self.encode(value))  # type: ignore[misc]
+    def arg(self, value: Any, name: str = "value") -> bytes:
+        return str_arg(self.encode(value), name)  # type: ignore[misc]
 
     def out(self, text: str | None) -> Any:
         if text is None or self.decode is None:
@@ -411,7 +406,7 @@ class TextKind(_Str):
 TEXT_ISO = TextKind("iso", iso_text, None)
 TEXT_DECIMAL = TextKind("decimal", decimal_text, decimal.Decimal)
 TEXT_INT_ID = TextKind("int_id", int_id_text, int)
-TEXT_JSON = TextKind("json", json_text, json_value)
+TEXT_JSON = TextKind("json", json_text, json.loads)
 
 #: By position, as ``PyText`` in the generator and the C extension number them.
 TEXT_KINDS: tuple[_Str, ...] = (STR, TEXT_ISO, TEXT_DECIMAL, TEXT_INT_ID, TEXT_JSON)
@@ -463,7 +458,8 @@ class EnumKind(Kind):
 
 
 class _Other(Kind):
-    """Values the bridge cannot build yet, such as dates. Read as their Scala ``toString``."""
+    """Values the bridge cannot send yet, such as a type with no known base. Read as their Scala
+    ``toString``."""
 
     name = "other"
 
@@ -533,8 +529,9 @@ class LazySeq(_Handle, Sequence[Any]):
 
     @classmethod
     def build(cls, lib: Library, values: Any, kind: Kind) -> LazySeq:
-        """A Scala list of ``values``, or ``values`` itself if it already is one."""
-        if isinstance(values, LazySeq):
+        """Returns a Scala list of ``values``, or ``values`` itself if it already is one."""
+        # A list of another library is copied: its handle means nothing to this one
+        if isinstance(values, LazySeq) and getattr(values, "_lib", None) is lib:
             return values
         if isinstance(values, (str, bytes)):
             raise TypeError("expected a list, got a string")
@@ -573,13 +570,13 @@ class LazySeq(_Handle, Sequence[Any]):
         return out
 
     def to_array(self) -> array.array:
-        """The whole numeric list as an ``array.array``, in one call."""
+        """Copies the whole numeric list into an ``array.array``, in one call."""
         if not self._kind.bulk:
             raise TypeError("only lists of numbers can be copied in bulk")
         return self._copy(0, self._len)
 
     def to_numpy(self) -> Any:
-        """The whole numeric list as a numpy array, in one call."""
+        """Copies the whole numeric list into a numpy array, in one call."""
         import numpy as np
 
         if not self._kind.bulk:
@@ -601,7 +598,7 @@ class LazySeq(_Handle, Sequence[Any]):
         return list(self)
 
     def __eq__(self, other: object) -> bool:
-        if isinstance(other, LazySeq):
+        if isinstance(other, LazySeq) and getattr(other, "_lib", None) is self._lib:
             return self._lib.dll.pybridge_equals(self._h, other._h) == 1
         if isinstance(other, Sequence) and not isinstance(other, (str, bytes)):
             return len(self) == len(other) and all(a == b for a, b in zip(self, other))
@@ -631,7 +628,7 @@ class LazyMap(_Handle, Mapping[str, Any]):
 
     @classmethod
     def build(cls, lib: Library, values: Any, kind: Kind) -> LazyMap:
-        if isinstance(values, LazyMap):
+        if isinstance(values, LazyMap) and getattr(values, "_lib", None) is lib:
             return values
         # Keys and values from one list of items, so that they are as many
         items = list(values.items())
@@ -651,7 +648,7 @@ class LazyMap(_Handle, Mapping[str, Any]):
         return iter(self._keys)
 
     def __getitem__(self, key: str) -> Any:
-        encoded = str_arg(key)
+        encoded = str_arg(key, "key")
         i = self._lib.dll.pybridge_map_index(self._h, encoded, len(encoded))
         if i < 0:
             raise KeyError(key)
@@ -667,9 +664,9 @@ class LazyMap(_Handle, Mapping[str, Any]):
 # Arguments
 
 
-def str_arg(value: Any) -> bytes:
+def str_arg(value: Any, name: str = "value") -> bytes:
     if not isinstance(value, str):
-        raise TypeError(f"expected a string, got {type(value).__name__}")
+        raise TypeError(f"{name}: expected a string, got {type(value).__name__}")
     # str.encode, not value.encode: a subclass may override encode()
     return str.encode(value, "utf-8")
 
@@ -677,30 +674,30 @@ def str_arg(value: Any) -> bytes:
 _I64_MIN, _I64_MAX = -(2**63), 2**63 - 1
 
 
-def int_arg(value: Any) -> int:
+def int_arg(value: Any, name: str = "value") -> int:
     if isinstance(value, bool) or not isinstance(value, int):
         try:
             value = operator.index(value)
         except TypeError:
-            raise TypeError(f"expected an integer, got {type(value).__name__}") from None
+            raise TypeError(f"{name}: expected an integer, got {type(value).__name__}") from None
     # ctypes would silently keep the low 64 bits
     if not _I64_MIN <= value <= _I64_MAX:
-        raise OverflowError(f"{value} does not fit in 64 bits")
+        raise OverflowError(f"{name}: {value} does not fit in 64 bits")
     return value
 
 
-def float_arg(value: Any) -> float:
+def float_arg(value: Any, name: str = "value") -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         try:
             return float(value)
         except (TypeError, ValueError):
-            raise TypeError(f"expected a number, got {type(value).__name__}") from None
+            raise TypeError(f"{name}: expected a number, got {type(value).__name__}") from None
     return float(value)
 
 
-def bool_arg(value: Any) -> bool:
+def bool_arg(value: Any, name: str = "value") -> bool:
     if not isinstance(value, bool):
-        raise TypeError(f"expected a boolean, got {type(value).__name__}")
+        raise TypeError(f"{name}: expected a boolean, got {type(value).__name__}")
     return value
 
 
@@ -708,29 +705,28 @@ E = TypeVar("E", bound=enum.Enum)
 
 
 def enum_arg(value: Any, cls: type[enum.Enum]) -> int:
-    """The position of the value among the permissible values of the enum."""
+    """Returns the position of ``value`` among the permissible values of the enum."""
     member = value if isinstance(value, cls) else cls(value)
     return cls._ordinals[member]  # type: ignore[attr-defined]
 
 
 def packed_args(name: str, types: Sequence[Any]) -> type:
-    """A struct for the arguments of a constructor that takes them packed, one 8-byte word each:
-    for a class with too many fields for a C parameter list. ``types`` are the ctypes types the
-    arguments would have as parameters; a ``c_int`` takes a whole word too. Making an instance
-    packs the arguments, and the instance keeps the strings in it alive."""
+    """Returns a ctypes Structure for the arguments of a packed constructor, one 8-byte word each.
+    ``types`` are the ctypes types the arguments would have as parameters; a ``c_int`` takes a whole
+    word too. An instance holds the packed arguments and keeps their strings alive."""
     fields = [(f"a{i}", c_int64 if t is c_int else t) for i, t in enumerate(types)]
     return type(name, (ctypes.Structure,), {"_fields_": fields or [("a0", c_int64)]})
 
 
 def same_class(value: Any, cls: type) -> bool:
-    """Whether ``value`` is of a class with the module and name of ``cls``, such as one made before
+    """Returns True if ``value`` is of a class with the module and name of ``cls``, such as one made before
     ``importlib.reload()`` of its module. The caller checks that it comes from the same library."""
     key = (cls.__module__, cls.__qualname__)
     return any((c.__module__, c.__qualname__) == key for c in type(value).__mro__)
 
 
 def obj_arg(value: Any, cls: type[BridgeModel]) -> BridgeModel:
-    """A Scala object of ``cls``: the value itself, or one built from a mapping of its fields."""
+    """Returns ``value`` if it is a ``cls``, or else a ``cls`` built from a mapping of its fields."""
     if isinstance(value, cls):
         return value
     # An object of the same library, of the class before a reload: Scala checks its class
@@ -787,7 +783,7 @@ class FieldInfo:
 
 
 def _dump(value: Any, exclude_none: bool = False) -> Any:
-    """A value read from a model as plain Python: objects as dicts, enums as their values."""
+    """Converts a value read from a model to plain Python: objects to dicts, enums to their values."""
     if isinstance(value, ModelMixin):
         return value.model_dump(exclude_none=exclude_none)
     if isinstance(value, enum.Enum):
@@ -802,7 +798,7 @@ def _dump(value: Any, exclude_none: bool = False) -> Any:
 
 
 def _json_default(value: Any) -> Any:
-    """Decimals in JSON, which has only one kind of number."""
+    """Converts a Decimal to an int or a float, for JSON."""
     if isinstance(value, decimal.Decimal):
         return int(value) if value == value.to_integral_value() else float(value)
     raise TypeError(f"{type(value).__name__} is not JSON serializable")
@@ -812,7 +808,7 @@ Model = TypeVar("Model", bound="ModelMixin")
 
 
 class ModelMixin:
-    """What makes a bridged class look like a frozen pydantic model: ``model_fields``,
+    """Adds the methods of a frozen pydantic model to a bridged class: ``model_fields``,
     ``model_dump()``, ``model_dump_json()``, ``model_validate()``, ``model_validate_json()`` and
     ``model_copy(update=...)``. Both backends use it: ``BridgeModel`` for ctypes, and the classes
     of a generated C extension. It holds nothing itself.
@@ -822,8 +818,8 @@ class ModelMixin:
 
     model_fields: ClassVar[dict[str, FieldInfo]] = {}
 
-    #: The type designator: the field, the class that each of its values names, and whether the
-    #: field is required. ``model_validate`` builds the class that the value names.
+    #: The type designator: the field, the class that each of its values refers to, and whether the
+    #: field is required. ``model_validate`` builds the class that the value refers to.
     _designator: ClassVar[tuple[str, dict[str, type], bool] | None] = None
 
     def __setattr__(self, name: str, value: Any) -> None:
@@ -859,7 +855,7 @@ class ModelMixin:
         return cls.model_validate(json.loads(text))
 
     def model_dump(self, exclude_none: bool = False) -> dict[str, Any]:
-        """The whole object as plain Python values. This reads every field from Scala."""
+        """Returns the whole object as plain Python values, reading every field from Scala."""
         out: dict[str, Any] = {}
         for name in self.model_fields:
             value = _dump(getattr(self, name), exclude_none)
@@ -874,8 +870,8 @@ class ModelMixin:
         )
 
     def model_copy(self: Model, update: Mapping[str, Any] | None = None) -> Model:
-        """A new Scala object with some fields changed. The other fields are passed as handles,
-        so nothing is read from Scala but the handles."""
+        """Returns a new Scala object with the fields in ``update`` changed. The other fields are
+        passed as handles, so only the handles are read from Scala."""
         fields = {name: getattr(self, name) for name in self.model_fields}
         fields.update(update or {})
         return type(self)(**fields)
@@ -922,7 +918,8 @@ class BridgeModel(_Handle, ModelMixin):
         object.__setattr__(self, "_h", h)
 
     def __eq__(self, other: object) -> bool:
-        if not isinstance(other, BridgeModel):
+        # An object of another library: its handle means nothing to this one
+        if not isinstance(other, BridgeModel) or other._lib is not self._lib:
             return NotImplemented
         return self._lib.dll.pybridge_equals(self._h, other._h) == 1
 
@@ -934,7 +931,7 @@ class BridgeModel(_Handle, ModelMixin):
         return f"{type(self).__name__}({fields})"
 
     def scala_string(self) -> str | None:
-        """The ``toString`` of the Scala object."""
+        """Returns the ``toString`` of the Scala object."""
         return self._lib.string(self._lib.dll.pybridge_to_string, self._h)
 
 
@@ -956,7 +953,7 @@ class SeqMixin(Sequence[Any]):
         raise NotImplementedError
 
     def to_array(self) -> array.array:
-        """The whole numeric list as an ``array.array``, in one call."""
+        """Copies the whole numeric list into an ``array.array``, in one call."""
         if self._bulk is None:
             raise TypeError("only lists of numbers can be copied in bulk")
         n = len(self)
@@ -966,7 +963,7 @@ class SeqMixin(Sequence[Any]):
         return out
 
     def to_numpy(self) -> Any:
-        """The whole numeric list as a numpy array, in one call."""
+        """Copies the whole numeric list into a numpy array, in one call."""
         import numpy as np
 
         if self._bulk is None:
@@ -1018,13 +1015,14 @@ class MapMixin(Mapping[str, Any]):
 
 
 def register_cext(seq_class: type, map_class: type) -> None:
-    """Count the list and map types of a C extension as ``LazySeq`` and ``LazyMap``."""
+    """Registers the list and map types of a C extension as virtual subclasses of ``LazySeq`` and
+    ``LazyMap``."""
     LazySeq.register(seq_class)
     LazyMap.register(map_class)
 
 
 class CextLibrary:
-    """What tests and tools ask of the library, for a module built on a C extension."""
+    """The parts of ``Library`` that tests and tools use, for a module built on a C extension."""
 
     def __init__(self, module: Any) -> None:
         self._module = module

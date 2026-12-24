@@ -11,7 +11,7 @@ import eu.neverblink.linkml.tests.ModelCatalogue
   * `pybridge/catalog/tests`.
   *
   *   - `scala/<prefix>/`: the Scala classes and the Scala side of the bridge, in package
-  *     `catalog.<prefix>`. Models in [[excluded]] are left out, so that the rest can be linked.
+  *     `catalog.<prefix>`.
   *   - `python/` and `cext/`: the modules of both backends.
   *   - `manifest.json`: each model, whether it generated, the Python name of its tree root, and its
   *     instances, for the tests.
@@ -20,12 +20,9 @@ import eu.neverblink.linkml.tests.ModelCatalogue
   *   the output directory
   * @param library
   *   the file name of the shared library
-  * @param excluded
-  *   comma-separated catalogue paths, like `inlines/selfCompact1`, whose Scala is not written
   */
-@main def generateCatalog(out: String, library: String, excluded: String): Unit = {
+@main def generateCatalog(out: String, library: String): Unit = {
   val dir = os.Path(out, os.pwd)
-  val skip = excluded.split(',').map(_.trim).filter(_.nonEmpty).toSet
   val entries = ModelCatalogue.all.map { entry =>
     val path = entry.path.stripPrefix("/models/").stripSuffix("/")
     val prefix = "cat_" + PyBridgeGenerator.cName(path)
@@ -38,9 +35,8 @@ import eu.neverblink.linkml.tests.ModelCatalogue
         val generator = PyBridgeGenerator()
         val ctypes = generator.generate(options)
         val cext = generator.generateCext(options)
-        if !skip(path) then
-          for (name, content) <- scala ++ ctypes.filter(_._1.endsWith(".scala")) do
-            os.write.over(dir / "scala" / prefix / name, content, createFolders = true)
+        for (name, content) <- scala ++ ctypes.filter(_._1.endsWith(".scala")) do
+          os.write.over(dir / "scala" / prefix / name, content, createFolders = true)
         for (name, content) <- ctypes.filter(_._1.endsWith(".py")) do
           os.write.over(dir / "python" / name, content, createFolders = true)
         for (name, content) <- cext do
@@ -56,9 +52,7 @@ import eu.neverblink.linkml.tests.ModelCatalogue
         ", ",
         "]",
       )
-    s"""{"path": ${json(path)}, "prefix": ${json(prefix)}, "excluded": ${skip(
-        path,
-      )}, "error": ${generated
+    s"""{"path": ${json(path)}, "prefix": ${json(prefix)}, "error": ${generated
         .fold("null")(json)}, "root": ${root.fold("null")(
         json,
       )}, "functions": ${entry.model.root.functions.size}, "valid": ${instances(
@@ -70,11 +64,6 @@ import eu.neverblink.linkml.tests.ModelCatalogue
     entries.mkString("[\n", ",\n", "\n]\n"),
     createFolders = true,
   )
-  // The cext package compiles every generated extension, so the excluded ones are dropped there
-  for path <- skip do {
-    val prefix = "cat_" + PyBridgeGenerator.cName(path)
-    os.remove(dir / "cext" / s"_${prefix}_cext.c")
-  }
 }
 
 private def json(s: String): String =
