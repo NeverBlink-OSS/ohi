@@ -6,7 +6,7 @@ import { isPageLink, markdownPage, resolvePageLink } from "../src/lib/doc-links.
 test("a link to another page is a relative path", () => {
   assert.ok(isPageLink("classes/person.html"));
   assert.ok(isPageLink("../slots/name.html"));
-  // A relative link in a description, which the page view says is no page
+  // A relative link in a description. The page view says there is no such page.
   assert.ok(isPageLink("spec.md"));
   assert.ok(!isPageLink("https://example.org/spec.html"));
   assert.ok(!isPageLink("mailto:someone@example.org"));

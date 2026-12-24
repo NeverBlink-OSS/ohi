@@ -16,11 +16,11 @@ import eu.neverblink.linkml.schemaview.SchemaView
   * content, and [[nav]] the links of a sidebar.
   *
   * The pages are always files of their own. [[DocsGeneratorOptions.singleFile]] and front matter
-  * don't count. [[serialize]] fails with `IllegalArgumentException`.
+  * are ignored. [[serialize]] fails with `IllegalArgumentException`.
   */
 class HtmlDocsGenerator(using sv: SchemaView) extends DocsGenerator {
 
-  /** [[options]] for HTML, whatever their format. */
+  /** [[options]] with the format set to HTML. */
   override protected def pageOptions(options: DocsGeneratorOptions): DocsGeneratorOptions =
     super.pageOptions(options.copy(format = DocsFormat.Html))
 
@@ -34,7 +34,7 @@ class HtmlDocsGenerator(using sv: SchemaView) extends DocsGenerator {
     * writes one page at a time.
     *
     * @param options
-    *   What to document. `format`, `only_file`, `single_file` and `page_title` don't count.
+    *   What to document. `format`, `only_file`, `single_file` and `page_title` are ignored.
     */
   def page(
       file: String,

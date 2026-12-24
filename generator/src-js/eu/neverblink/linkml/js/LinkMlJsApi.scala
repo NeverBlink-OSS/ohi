@@ -110,8 +110,9 @@ final class SchemaViewJs private[js] (private[js] val underlying: SchemaView) {
     generator.generateFiles(options).map(_.toTuple).toMap.toJSDictionary
   }
 
-  // Kept, so that writing one page at a time with `only_file` prepares the pages only once. One for
-  // each format, as each prepares its own pages, and a page in the other format would undo that.
+  // Kept, so that writing one page at a time with `only_file` prepares the pages only once. A
+  // generator keeps what it prepared for the last options only. One generator per format, so that
+  // a Markdown page for Copy doesn't make the next HTML page prepare everything again.
   private lazy val markdownDocs = DocsGenerator()
   private lazy val htmlDocs = DocsGenerator()
 

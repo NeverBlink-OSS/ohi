@@ -8,8 +8,8 @@ export function isPageLink(href: string): boolean {
   return !/^[#/\\]/.test(href) && !/^[a-z][a-z0-9+.-]*:/i.test(href);
 }
 
-/** The path of the page that `href`, a link on the page `from`, leads to. Both paths are relative to
- * the folder of `index.html`, as the Docs generator names its files. */
+/** The path of the page that the link `href` on the page `from` leads to. Both paths are relative
+ * to the folder of `index.html`, as the Docs generator names its files. */
 export function resolvePageLink(from: string, href: string): string {
   return decodeURIComponent(new URL(href, `https://docs.invalid/${from}`).pathname.slice(1));
 }

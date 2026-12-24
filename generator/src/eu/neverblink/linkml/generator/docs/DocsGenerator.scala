@@ -120,8 +120,8 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
     }
 
   // The hooks as they were before DocWriter. They are kept so that subclasses that override them
-  // still compile. The hooks above call them on Markdown pages only, so HTML pages leave out what
-  // they write.
+  // still compile. The hooks above call them on Markdown pages only, so what they write is left out
+  // of HTML pages.
 
   @deprecated("Override indexSections(md: DocWriter, site: DocsSite)", "0.19.4")
   protected def indexSections(md: Markdown, site: DocsSite): Unit = ()
@@ -138,11 +138,11 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
   )
   protected def elementTopSections(md: Markdown, el: ElementView[?, ?], site: DocsSite): Unit = ()
 
-  /** The writer of one page in [[format]], which writes it into [[sink]]. */
+  /** A writer that writes one page in [[format]] into [[sink]]. */
   private def pageWriter(sink: CharSink, format: DocsFormat): DocWriter =
     if (format == DocsFormat.Html) new Html(sink) else new Markdown(sink, 0)
 
-  /** The extension of the page files in [[format]], which links between them use. */
+  /** The extension of the page files in [[format]]. Links between pages use it too. */
   private def extension(format: DocsFormat): String =
     if (format == DocsFormat.Html) ".html" else ".md"
 
@@ -150,9 +150,8 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
   private def file(path: String, format: DocsFormat): String =
     if (format == DocsFormat.Html) path.stripSuffix(".md") + ".html" else path
 
-  /** [[options]] as the pages are written with them. HTML pages are always files of their own, with
-    * the title as a heading. All page methods apply it, so they share [[prepared]] for the same
-    * options.
+  /** [[options]] as the pages are written. HTML pages are always files of their own, with the title
+    * as a heading. Every page method calls this, so calls with the same options share [[prepared]].
     */
   protected def pageOptions(options: DocsGeneratorOptions): DocsGeneratorOptions =
     if (options.format == DocsFormat.Html)

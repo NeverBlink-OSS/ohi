@@ -400,8 +400,8 @@ object DocsSite {
     /** The page's file, relative to the folder that holds `index.md`. */
     def path: String = kind.dir + "/" + stem + ".md"
 
-    /** Write the page's file with [[extension]], relative to the folder that holds the index, or
-      * with [[folder]] its folder, ending in `/`.
+    /** Write the path of the page's file with [[extension]], relative to the folder of the index.
+      * With [[folder]], write the path of the page's folder instead, ending in `/`.
       */
     private[docs] def appendPath(out: CharSink, folder: Boolean, extension: String): Unit = {
       out.append(kind.dir)
@@ -409,8 +409,8 @@ object DocsSite {
       appendFileName(out, folder, extension)
     }
 
-    /** Write the page's file name with [[extension]], or with [[folder]] its folder name ending in
-      * `/`.
+    /** Write the page's file name with [[extension]]. With [[folder]], write its folder name
+      * instead, ending in `/`.
       */
     private[docs] def appendFileName(out: CharSink, folder: Boolean, extension: String): Unit = {
       out.append(stem)

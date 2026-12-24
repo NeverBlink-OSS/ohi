@@ -114,7 +114,7 @@ object CommonMarkSpecSpec {
     // Images, which are links
     517, 520,
     // Named character references other than the few that are decoded. In text they go to the
-    // browser as they are, also the ones HTML doesn't know, which it shows as text.
+    // browser as they are, even names that HTML doesn't know, which the browser shows as text.
     25, 28, 30, 32, 34, 503,
     // Autolinks with schemes other than http, https and mailto, which stay text
     596, 598, 599, 601,
@@ -136,9 +136,9 @@ object CommonMarkSpecSpec {
 
   private val fence = "`" * 32
 
-  /** The examples of a spec in the format of `spec.txt`: between a line of 32 backticks and
-    * `example`, and one of 32 backticks, the Markdown, a line with `.`, then the HTML. `→` is a
-    * tab.
+  /** The examples of a spec in the format of `spec.txt`. Each one is the Markdown, a line with `.`,
+    * then the HTML. It starts after a line of 32 backticks and ` example`, and ends at a line of 32
+    * backticks. `→` is a tab.
     */
   def parse(spec: String): Seq[Example] = {
     val examples = Seq.newBuilder[Example]
@@ -177,7 +177,8 @@ object CommonMarkSpecSpec {
   }
 
   /** Input that makes some Markdown parsers take quadratic time or worse, after
-    * `test/pathological_tests.py` of cmark.
+    * `test/pathological_tests.py` of cmark. The last two are for what MarkdownHtml adds: each link
+    * marks the `[` below it inactive, and each closing tag looks for its opening tag.
     */
   val pathological: Seq[(String, String)] = Seq(
     "nested strong and emphasis" -> ("*a **a " * 30000 + "b" + " a** a*" * 30000),
@@ -201,5 +202,7 @@ object CommonMarkSpecSpec {
     "bare URLs without spaces" -> "www.a.b" * 50000,
     "bare URLs with parentheses" -> ("http://a.b/" + ")" * 50000),
     "table with many rows" -> ("| a | b |\n| - | - |\n" + "| c | d |\n" * 50000),
+    "links under unclosed brackets" -> ("[" * 100000 + "[a](b)" * 50000),
+    "open tags and closing tags of none of them" -> ("<b>" * 50000 + "</i>" * 50000),
   )
 }

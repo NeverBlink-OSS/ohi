@@ -16,15 +16,15 @@ import scala.collection.mutable
   * | Most named entities        | Only [[entities]] are decoded. The browser decodes others |
   * | Strikethrough              | Rare in descriptions                                      |
   *
-  * Links keep only relative URLs and `http`, `https` and `mailto` ones, as [[Markdown]] does. Other
-  * links stay text.
+  * Only links with relative URLs or `http`, `https` and `mailto` URLs are kept, as in [[Markdown]].
+  * Other links are written as text.
   *
   * Schema text is untrusted, so the work grows linearly with its length. Containers and
   * [[inlineTags]] nest at most [[MaxDepth]] deep, and a link's destination and title are at most
-  * [[MaxLinkLength]] long. `MarkdownHtmlSpec` checks the time of inputs that could take quadratic
-  * time.
+  * [[MaxLinkLength]] long.
   *
   * `CommonMarkSpecSpec` runs the examples of both specs against it, and lists the ones that fail.
+  * It also checks the time of input that makes Markdown parsers slow.
   */
 private[docs] object MarkdownHtml {
 
@@ -33,7 +33,9 @@ private[docs] object MarkdownHtml {
     */
   val MaxDepth: Int = 32
 
-  /** How far a link's destination and title can reach after the `(`. A longer one is no link. */
+  /** The longest that a link's destination and title can be together, counted from the `(`. A
+    * longer link is written as text.
+    */
   val MaxLinkLength: Int = 4096
 
   /** The HTML of [[markdown]] as blocks, such as paragraphs, lists and tables.
@@ -297,9 +299,9 @@ private[docs] object MarkdownHtml {
     else Marker(ordered, char, start, column, line.substring(i))
   }
 
-  /** Whether [[line]] starts a block that ends a paragraph before it. Containers are text deeper
-    * than [[MaxDepth]]. A list can end a paragraph only with a first item that isn't empty, and an
-    * ordered one only if it starts at 1.
+  /** Whether [[line]] starts a block that ends a paragraph before it. Deeper than [[MaxDepth]],
+    * container markers are text. A list can end a paragraph only with a first item that isn't
+    * empty, and an ordered one only if it starts at 1.
     */
   private def interruptsParagraph(line: String, depth: Int): Boolean =
     indentOf(line) <= 3 && (
@@ -686,10 +688,10 @@ private[docs] object MarkdownHtml {
     (content, last + 1)
   }
 
-  /** Whether [[line]], which is not in the container at [[depth]], ends the container rather than
-    * continue the paragraph the container ends with. It does if it starts a block that ends a
-    * paragraph. Any list item does too, even an ordered one that doesn't start at 1, because it
-    * starts outside the paragraph's container.
+  /** Whether [[line]], which is outside the container at [[depth]], ends the container. Otherwise
+    * it continues the paragraph at the end of the container. A line ends the container if it starts
+    * a block that ends a paragraph, or a list item. An ordered item that doesn't start at 1 counts
+    * too, because it starts outside the paragraph's container.
     */
   private def endsContainer(line: String, depth: Int): Boolean =
     interruptsParagraph(line, depth + 1) || (depth < MaxDepth && (listMarker(line) ne null))
@@ -980,7 +982,7 @@ private[docs] object MarkdownHtml {
     * [[out]].
     *
     * @return
-    *   The index after the reference, or -1 if there is none, which writes nothing
+    *   The index after the reference, or -1 if there is none. Then nothing is written.
     */
   private def entity(text: String, from: Int, out: java.lang.StringBuilder): Int = {
     var i = from + 1
@@ -1107,7 +1109,7 @@ private[docs] object MarkdownHtml {
   }
 
   /** [[url]] as the value of an `href`: percent-encoded as UTF-8 where URLs need it, with `&` as
-    * `&amp;`. An existing `%XX` stays.
+    * `&amp;`. An existing `%XX` is kept.
     */
   private def href(url: String, out: java.lang.StringBuilder): Unit = {
     var i = 0
@@ -1201,14 +1203,15 @@ private[docs] object MarkdownHtml {
     */
   private final class Bracket(val node: Node, val bottom: Node, val prev: Bracket, val tags: Int) {
 
-    /** False once a link before it is made, as links can't be in links */
+    /** False once a link closes after this `[`, because a link can't contain another link */
     var active = true
   }
 
   private final class Link(val destination: String, val title: String, val end: Int)
 
-  /** Turns inline Markdown into HTML, as CommonMark's appendix describes: text first, with a stack
-    * of `*` and `_` runs and one of `[`, then emphasis, each time a link closes and at the end.
+  /** Turns inline Markdown into HTML with the algorithm of CommonMark's appendix. It reads the text
+    * first, with a stack of `*` and `_` runs and a stack of `[`. It matches emphasis each time a
+    * link closes, and at the end.
     */
   private final class InlineParser(text: String, external: String) {
     private val n = text.length
@@ -1451,7 +1454,7 @@ private[docs] object MarkdownHtml {
       */
     private def processEmphasis(bottom: Node): Unit = {
       // The lowest opener that can still match each kind of closer, by its character, whether it
-      // can open, and its length modulo 3. Keeps the search linear.
+      // can open, and its length modulo 3. This keeps the search linear.
       val openersBottom = Array.fill[Node](12)(bottom)
       // The first delimiter above the bottom
       var closer: Node = null
@@ -1772,8 +1775,8 @@ private[docs] object MarkdownHtml {
       })
 
     /** A bare URL at [[i]], starting with `http://`, `https://` or `www.`, written as a link. It
-      * ends at whitespace or `<`, without trailing punctuation, unbalanced `)` and a character
-      * reference at the end, as GFM says. Without a valid domain, the first character is text.
+      * ends at whitespace or `<`. Trailing punctuation, an unbalanced `)` and a character reference
+      * at the end are left out, as GFM says. Without a valid domain, the first character is text.
       */
     private def bareUrl(i: Int): Int = {
       val www = text.startsWith("www.", i)
@@ -1827,10 +1830,15 @@ private[docs] object MarkdownHtml {
       end
     }
 
-    /** A bare email address around the `@` at [[i]], written as a `mailto` link, as GFM says. Its
-      * local part is the letters, digits, `.`, `_`, `+` and `-` right before the `@`, which are
-      * still in [[pending]]. Its domain has letters, digits, `-`, `_` and at least one dot, without
-      * a dot at the end, and doesn't end with `-` or `_`. Without either, the `@` is text.
+    /** A bare email address around the `@` at [[i]], written as a `mailto` link, as GFM says.
+      *
+      * | Part       | What it is                                                                  |
+      * |:-----------|:----------------------------------------------------------------------------|
+      * | Local part | Letters, digits, `.`, `_`, `+` and `-` right before the `@`, in [[pending]] |
+      * | Domain     | Letters, digits, `-`, `_` and at least one dot. Can't end with `-` or `_`   |
+      *
+      * A dot at the end of the domain is left out. Without a local part or a domain, the `@` is
+      * text.
       */
     private def bareEmail(i: Int): Int = {
       var local = pending.length
