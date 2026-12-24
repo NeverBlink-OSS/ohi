@@ -152,9 +152,9 @@ object DocsHtmlSpec {
     *   - a closing tag that doesn't close the innermost open one,
     *   - tags left open at the end,
     *   - a heading in a paragraph, a table cell, inline text or another heading,
-    *   - an `<h1>` or `<h2>` inside another element. Only the generator writes them, and only at
-    *     the top level, as headings from descriptions are 2 levels lower. Those can be in a list
-    *     item or a block quote of the description.
+    *   - an `<h1>` or `<h2>` inside another element. Only the generator writes these levels, always
+    *     at the top level. Headings from descriptions start at `<h3>`, and can be in a list item or
+    *     a block quote.
     */
   def tagProblems(html: String): Seq[String] = {
     val problems = Seq.newBuilder[String]

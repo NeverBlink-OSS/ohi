@@ -16,7 +16,7 @@ import eu.neverblink.linkml.schemaview.SchemaView
   * content, and [[nav]] the links of a sidebar.
   *
   * The pages are always files of their own. [[DocsGeneratorOptions.singleFile]] and front matter
-  * don't count, and [[serialize]] fails with `IllegalArgumentException`, as in [[DocsGenerator]].
+  * don't count. [[serialize]] fails with `IllegalArgumentException`.
   */
 class HtmlDocsGenerator(using sv: SchemaView) extends DocsGenerator {
 

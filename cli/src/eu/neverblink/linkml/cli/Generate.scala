@@ -163,8 +163,8 @@ abstract class SplitGenerate[T <: HasGenerateOptions: {Parser, Help}] extends Ge
     */
   protected[cli] def writtenOnce(@unused options: T): Set[String] = Set.empty
 
-  /** Whether [[generateFiles]] is written into the `--to` directory, rather than [[generateSingle]]
-    * into a file or stdout. By default, when `--to` doesn't end in [[singleFileExtension]].
+  /** Whether to write [[generateFiles]] into the `--to` directory, instead of [[generateSingle]]
+    * into a file or stdout. The default is true when `--to` doesn't end in [[singleFileExtension]].
     */
   protected[cli] def writesFiles(options: T): Boolean = writesDirectory(options.common.to)
 

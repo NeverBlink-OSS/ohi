@@ -295,8 +295,8 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
   }
 
   /** The documentation as one Markdown document: the index, then a section for each documented
-    * element. Fails with `IllegalArgumentException` for HTML, which has a file for each page, and
-    * so always in [[HtmlDocsGenerator]].
+    * element. Fails with `IllegalArgumentException` for HTML, which has a file for each page.
+    * [[HtmlDocsGenerator]] always fails here.
     *
     * @param options
     *   What to document. See [[DocsGeneratorOptions]].

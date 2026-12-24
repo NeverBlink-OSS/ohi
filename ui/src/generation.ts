@@ -39,8 +39,9 @@ let pendingId: number | null = null;
 let pendingLang: OutputLang = "text";
 /** Whether the pending request is for the Intermediate LinkML tab. */
 let pendingIntermediate = false;
-/** The pending request, and the one whose page of the Docs target is on screen. Copy asks for the
- * Markdown of the page with the schema and options of the shown one, not of what was typed since. */
+/** The pending request, and the request of the Docs page on screen. Copy sends the second one again
+ * for the page's Markdown, so it gets the schema and options of the shown page, not what was typed
+ * since. */
 let pendingRequest: ConvertRequest | null = null;
 let shownPageRequest: ConvertRequest | null = null;
 

@@ -9,8 +9,8 @@ import scala.collection.mutable
   * `<body>`, to go into a site's template. Markdown from the schema goes through [[MarkdownHtml]].
   *
   * The HTML is what a CommonMark renderer makes of the [[Markdown]] pages, plus:
-  *   - Headings have an `id`, as GitHub makes them, so links can lead to them. The headings in
-  *     Markdown from the schema count with those of the page, so no two get the same `id`.
+  *   - Headings have an `id`, as GitHub makes them, so links can lead to them. Headings in Markdown
+  *     from the schema share one counter with the page's headings, so every `id` is unique.
   *   - Headings in Markdown from the schema are 2 levels lower, under the headings of the page.
   *   - The first cell of each table row, usually a name, is in `<span class="md-name">`, with
   *     `<wbr>` between its words, so a long name can wrap. The playground's styles use the class.
