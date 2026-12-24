@@ -11,6 +11,20 @@ private[scaladerive] enum Ty {
   case Many(v: ValueType)
   case Dict(v: ValueType)
 
+  def value: ValueType = this match {
+    case One(v) => v
+    case Opt(v) => v
+    case Many(v) => v
+    case Dict(v) => v
+  }
+
+  def shape: Shape = this match {
+    case One(_) => Shape.One
+    case Opt(_) => Shape.Opt
+    case Many(_) => Shape.Many
+    case Dict(_) => Shape.Dict
+  }
+
   def key: String = this match {
     case One(v) => v.key
     case Opt(v) => "O".concat(v.key)
@@ -18,39 +32,22 @@ private[scaladerive] enum Ty {
     case Dict(v) => "M".concat(v.key)
   }
 
-  def scalaType: String = this match {
-    case One(v) => v.scalaType
-    case Opt(v) => s"Option[${v.scalaType}]"
-    case Many(v) => s"Seq[${v.scalaType}]"
-    case Dict(v) => s"Map[String, ${v.scalaType}]"
-  }
+  def scalaType: String = shape.scalaType(value.scalaType)
 }
 
 private[scaladerive] object Ty {
   def of(field: Field): Ty = of(field.valueType, field.wrapper)
 
-  /** Returns `v` without type aliases, with `NcName` as `String` and nested unions flattened, as
-    * the macros resolve it. Aliases of the same type then share one method.
+  /** Returns the `Ty` of values of type `v`, [[ValueType.dealiased]], held as `wrapper` says.
+    * Aliases of the same type then share one method.
     */
-  def dealias(v: ValueType): ValueType = v match {
-    case ValueType.Scalar(Builtin.NcName, _) => ValueType.Scalar(Builtin.Str)
-    case ValueType.Scalar(s, _) => ValueType.Scalar(s)
-    case ValueType.Union(ms, _) =>
-      def flat(t: ValueType): Seq[ValueType] = t match {
-        case ValueType.Union(ms, _) => ms.flatMap(flat)
-        case other => Seq(dealias(other))
-      }
-      ValueType.Union(ms.flatMap(flat).distinct, None)
-    case other => other
-  }
-
-  def of(v0: ValueType, wrapper: Wrapper): Ty = {
-    val v = dealias(v0)
-    wrapper match {
-      case Wrapper.Plain | Wrapper.FalseByDefault => One(v)
-      case Wrapper.Optional => Opt(v)
-      case Wrapper.Many => Many(v)
-      case Wrapper.Dict(_) => Dict(v)
+  def of(v: ValueType, wrapper: Wrapper): Ty = {
+    val d = v.dealiased
+    wrapper.shape match {
+      case Shape.One => One(d)
+      case Shape.Opt => Opt(d)
+      case Shape.Many => Many(d)
+      case Shape.Dict => Dict(d)
     }
   }
 }

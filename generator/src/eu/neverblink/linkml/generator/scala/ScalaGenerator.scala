@@ -154,24 +154,13 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
       val fields = classView.sortedNarrowedAttributeViews.map { attribute =>
         val printed = makeScalaField(attribute, collectionForm, classView, options)
         val annotations = printed.annotations
-        val wrapper = InlineType(shapeOf(attribute)) match {
-          case InlineType.plain => M.Wrapper.Plain
-          case InlineType.optional
-              if isPlainBoolean(attribute.slotView, baseRange(attribute, options).scalaType) =>
-            M.Wrapper.FalseByDefault
-          case InlineType.optional => M.Wrapper.Optional
-          case InlineType.list => M.Wrapper.Many
-          case InlineType.dict(form) => dictWrapper(form)
-        }
+        val valueType = valueTypeOf(attribute, options)
         val field = M.Field(
           scalaName = printed.name,
           key = attribute.slotView.aliasedName,
-          valueType = valueTypeOf(attribute, options),
-          wrapper = wrapper,
-          role =
-            if annotations.contains("@id") then M.Role.Id
-            else if annotations.contains("@value") then M.Role.Value
-            else M.Role.Regular,
+          valueType = valueType,
+          wrapper = wrapperOf(attribute, valueType),
+          role = roleOf(attribute.slotView, collectionForm),
           default = printed.default,
           serializeDefault = annotations.contains("@serializeDefault"),
           required = annotations.contains("@required"),
@@ -266,8 +255,15 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
   ): ScalaModel.ValueType = {
     import ScalaModel.ValueType as V
     attribute match {
+      // Redirect classes with uri == linkml:Any to the runtime class, as by spec it's not a builtin class:
+      // From https://linkml.io/linkml/schemas/advanced.html#linkml-any-type
+      // "but any class in the schema can take on this roll be being declared as linkml:Any using class_uri"
       case AnyView(_, _) => V.Scalar(ScalaModel.Builtin.Any)
       case ClassInlineAttributeView(_, _, classView, _) =>
+        // Abstract classes and mixins have no case class, so the slot uses the interface type.
+        // A type designator union also uses the interface type, so that the slot can hold any
+        // implementation. A concrete class uses its case class. The `def` of the field uses the
+        // interface type (see `interfaceRange`).
         if (classView.isConcrete && !classView.isTypeDesignatorUnion)
           V.Impl(implName(classView, options))
         else V.Interface(className(classView))
@@ -275,10 +271,34 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
       case TypeAttributeView(_, _, typeView) =>
         runtimeValueType(typeView, Option.unless(typeView.isPrimitive)(typeName(typeView)))
       case EnumAttributeView(_, _, enumView) =>
+        // A dynamic enum, without permissible values, is a String
         if (!ScalaGenerator.definesEnum(enumView)) V.Scalar(ScalaModel.Builtin.Str)
         else V.Enum(enumName(enumView))
     }
   }
+
+  /** Returns the [[ScalaModel.Wrapper]] of an attribute whose values are of type `valueType`. */
+  private def wrapperOf(
+      attribute: AttributeView,
+      valueType: ScalaModel.ValueType,
+  ): ScalaModel.Wrapper =
+    InlineType(shapeOf(attribute)) match {
+      case InlineType.plain => ScalaModel.Wrapper.Plain
+      case InlineType.optional if isPlainBoolean(attribute.slotView, valueType.scalaType) =>
+        ScalaModel.Wrapper.FalseByDefault
+      case InlineType.optional => ScalaModel.Wrapper.Optional
+      case InlineType.list => ScalaModel.Wrapper.Many
+      case InlineType.dict(form) => dictWrapper(form)
+    }
+
+  /** Returns what the field of `slot` is for in a class whose dict form is `collectionForm`. */
+  private def roleOf(slot: SlotView, collectionForm: CollectionForm): ScalaModel.Role =
+    collectionForm match {
+      case CollectionForm.SimpleDict(key, _) if slot.name == key => ScalaModel.Role.Id
+      case CollectionForm.SimpleDict(_, value) if slot.name == value => ScalaModel.Role.Value
+      case CollectionForm.CompactDict(key) if slot.name == key => ScalaModel.Role.Id
+      case _ => ScalaModel.Role.Regular
+    }
 
   /** Returns the [[ScalaModel.ValueType]] of a type, matching the type that [[typeToRuntime]]
     * prints.
@@ -595,33 +615,10 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
        |"""
   }
 
-  def typeToRuntime(tv: TypeView): String =
-    if tv.isUnion then
-      // Duplicates collapse, as the same Scala type can stand for more than one member.
-      tv.unionAlternatives.map(m => if m.isPrimitive then typeToRuntime(m) else typeName(m))
-        .distinct.mkString(" | ")
-    else nonUnionTypeToRuntime(tv)
-
-  private def nonUnionTypeToRuntime(tv: TypeView): String = tv.runtimeType match {
-    case StringType => "String"
-    case IntegerType => "Int"
-    case FloatType => "Float"
-    case DoubleType => "Double"
-    case BooleanType => "Boolean"
-    case DecimalType => "BigDecimal"
-    case AnyType => "LinkmlAny"
-
-    case DateType => "LinkmlDate"
-    case DateTimeType => "LinkmlDateTime"
-    case TimeType => "LinkmlTime"
-
-    case UriOrCurieType => "UriOrCurie"
-    case UriType => "Uri"
-    case CurieType => "Curie"
-    case NcNameType => "NcName"
-    case LocalizedTextType => "LocalizedText"
-    case UnknownType => tv.derivedType.base.getOrElseFast("Unknown")
-  }
+  /** Returns the Scala type of the values of `tv`. A union whose members map to the same Scala type
+    * lists it once.
+    */
+  def typeToRuntime(tv: TypeView): String = runtimeValueType(tv, None).scalaType
 
   /** Translates an attribute's resolved range to the appropriate Scala type.
     *
@@ -634,41 +631,19 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
       attribute: AttributeView,
       options: ScalaGeneratorOptions,
   ): (scalaType: String, baseDefault: Option[String]) = {
-    attribute match {
-      // Redirect classes with uri == linkml:Any to the runtime class, as by spec it's not a builtin class:
-      // From https://linkml.io/linkml/schemas/advanced.html#linkml-any-type
-      // "but any class in the schema can take on this roll be being declared as linkml:Any using class_uri"
-      case AnyView(_, _) =>
-        ("LinkmlAny", None)
-      case ClassInlineAttributeView(_, _, classView, _) =>
-        // Abstract classes and mixins have no case class, so the slot uses the interface type.
-        // A type designator union also uses the interface type, so that the slot can hold any
-        // implementation. A concrete class uses its case class. The `def` of the field uses the
-        // interface type (see `interfaceRange`).
-        (
-          if (classView.isConcrete && !classView.isTypeDesignatorUnion) implName(classView, options)
-          else className(classView),
-          None,
-        )
-      case ClassReferenceAttributeView(_, _, classView, _) =>
-        val name = className(classView)
-        (s"Reference[$name]", None)
+    val default = attribute match {
       case TypeAttributeView(slotView, _, typeView) =>
-        val scalaType = if typeView.isPrimitive then typeToRuntime(typeView) else typeName(typeView)
-        val default = slotView.ifAbsent(typeView).mapFast {
+        slotView.ifAbsent(typeView).mapFast {
           case s: String => scalaStringLiteral(s)
           case v => v.toString
         }
-        (scalaType, default)
-      case EnumAttributeView(slotView, _, enumView) =>
-        if (!ScalaGenerator.definesEnum(enumView))
-          ("String", None) // fallback to String for dynamic enums
-        else {
-          val name = enumName(enumView)
-          val default: Option[PermissibleValue] = slotView.ifAbsent(enumView)
-          (name, default.mapFast(p => s"$name.${permissibleValueName(enumView, p)}"))
-        }
+      case EnumAttributeView(slotView, _, enumView) if ScalaGenerator.definesEnum(enumView) =>
+        val name = enumName(enumView)
+        val default: Option[PermissibleValue] = slotView.ifAbsent(enumView)
+        default.mapFast(p => s"$name.${permissibleValueName(enumView, p)}")
+      case _ => None
     }
+    (valueTypeOf(attribute, options).scalaType, default)
   }
 
   /** Create a [[TypedDefault]] containing all the type-level information for a slot's range / Scala
@@ -685,6 +660,7 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
   ): TypedDefault = {
     val slot = attribute.slotView
     val shape = shapeOf(attribute)
+    val valueType = valueTypeOf(attribute, options)
     val (scalaType, defaultValue) = baseRange(attribute, options)
     val defType = interfaceRange(attribute, scalaType)
     // Defaults coming from 'ifabsent' are meaningful and must survive serialization, unlike the
@@ -694,10 +670,10 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
     // A slot that a `slot_usage` makes required keeps the parent's `Option`, `Seq` or `Map`
     val requiredAnnotation =
       if slot.slot.required && !shape.slot.required then Seq("@required") else Seq()
-    InlineType(shape) match {
-      case InlineType.plain =>
+    wrapperOf(attribute, valueType) match {
+      case ScalaModel.Wrapper.Plain =>
         TypedDefault(scalaType, defType, defaultValue, annotations = ifAbsentAnnotation)
-      case InlineType.optional if isPlainBoolean(slot, scalaType) =>
+      case ScalaModel.Wrapper.FalseByDefault =>
         TypedDefault(
           scalaType,
           defType,
@@ -705,7 +681,7 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
           annotations = ifAbsentAnnotation.concat(requiredAnnotation),
           combineFunc = combineBoolean,
         )
-      case InlineType.optional =>
+      case ScalaModel.Wrapper.Optional =>
         TypedDefault(
           s"Option[$scalaType]",
           s"Option[$defType]",
@@ -713,7 +689,7 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
           annotations = ifAbsentAnnotation.concat(requiredAnnotation),
           combineFunc = combineOption(combineFallback),
         )
-      case InlineType.list =>
+      case ScalaModel.Wrapper.Many =>
         TypedDefault(
           s"Seq[$scalaType]",
           s"Seq[$defType]",
@@ -721,10 +697,10 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
           annotations = requiredAnnotation,
           combineFunc = combineSeq,
         )
-      case InlineType.dict(style) =>
-        val annotation = style match {
-          case _: CollectionForm.SimpleDict => "@simpleDict"
-          case _: CollectionForm.CompactDict => "@compactDict"
+      case ScalaModel.Wrapper.Dict(form) =>
+        val annotation = form match {
+          case ScalaModel.DictForm.Simple => "@simpleDict"
+          case ScalaModel.DictForm.Compact => "@compactDict"
         }
         TypedDefault(
           s"Map[String, $scalaType]",
@@ -858,8 +834,7 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
     * defaulting to `false`. Mirrors [[makeTypedDefault]].
     */
   private def isOptionField(attribute: AttributeView, options: ScalaGeneratorOptions): Boolean = {
-    InlineType(shapeOf(attribute)) == InlineType.optional &&
-    !isPlainBoolean(attribute.slotView, baseRange(attribute, options).scalaType)
+    wrapperOf(attribute, valueTypeOf(attribute, options)) == ScalaModel.Wrapper.Optional
   }
 
   /** Whether an optional slot of the given Scala type is emitted as a plain `Boolean` defaulting to
@@ -974,11 +949,10 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
     val view = attribute.slotView
     val slot = view.slot
     val name = slotName(view)
-    val thisAnnotation = collectionForm match {
-      case CollectionForm.SimpleDict(key, value) if slot.name == key => Some("@id")
-      case CollectionForm.SimpleDict(key, value) if slot.name == value => Some("@value")
-      case CollectionForm.CompactDict(key) if slot.name == key => Some("@id")
-      case _ => None
+    val thisAnnotation = roleOf(view, collectionForm) match {
+      case ScalaModel.Role.Id => Some("@id")
+      case ScalaModel.Role.Value => Some("@value")
+      case ScalaModel.Role.Regular => None
     }
     val aliasAnnotation =
       if view.aliasedName != name then Some(s"@named(${scalaStringLiteral(view.aliasedName)})")
@@ -1006,16 +980,11 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
 
 object ScalaGenerator {
 
-  /** Quote and escape a string so it can be emitted as a Scala string literal. */
-  private[scala] def scalaStringLiteral(value: String): String = {
-    val escaped = value
-      .replace("\\", "\\\\")
-      .replace("\"", "\\\"")
-      .replace("\n", "\\n")
-      .replace("\r", "\\r")
-      .replace("\t", "\\t")
-    s""""$escaped""""
-  }
+  /** A Scala string literal of `value`. Control characters and lone surrogates are written as
+    * `\uXXXX`.
+    */
+  def scalaStringLiteral(value: String): String =
+    Literals.string(value, cp => cp < ' ' || Character.getType(cp) == Character.SURROGATE)
 
   /** `text` for a Scaladoc comment. Scala comments nest, so `/*` would open another one and `*/`
     * would end this one early.

@@ -38,6 +38,11 @@ final case class ScalaModel(
   lazy val classByImpl: Map[String, ScalaModel.ClassDef] =
     classes.flatMap(c => c.implName.map(_ -> c)).toMap
   lazy val enumByName: Map[String, ScalaModel.EnumDef] = enums.map(e => e.name -> e).toMap
+
+  /** The names of every generated type: interfaces, case classes, enums and the document type. */
+  lazy val typeNames: Set[String] =
+    (classes.flatMap(c => c.name +: c.implName.toSeq) ++ enums.map(_.name) ++
+      document.map(_.name)).toSet
 }
 
 object ScalaModel {
@@ -99,6 +104,24 @@ object ScalaModel {
       case Interface(n) => n
     }
 
+    /** This type without type aliases, with `NcName` as `String` and nested unions flattened, as
+      * the macros resolve it. Aliases of the same type are then equal.
+      */
+    def dealiased: ValueType = this match {
+      case Scalar(Builtin.NcName, _) => Scalar(Builtin.Str)
+      case Scalar(s, _) => Scalar(s)
+      case Union(_, _) => Union(flatMembers, None)
+      case other => other
+    }
+
+    /** The alternatives of this type, [[dealiased]]: the flattened members of a union, without
+      * duplicates, or this type alone.
+      */
+    def flatMembers: Seq[ValueType] = this match {
+      case Union(ms, _) => ms.flatMap(_.flatMembers).distinct
+      case other => Seq(other.dealiased)
+    }
+
     /** A name for this type that can be part of a Scala identifier. */
     def key: String = this match {
       case Scalar(s, _) => s"S${s.scalaName.filter(_.isLetterOrDigit)}"
@@ -129,6 +152,27 @@ object ScalaModel {
 
     /** `Map[String, ...]`, keyed by the identifiers of the values. */
     case Dict(form: DictForm)
+
+    /** How many values the field holds, without the details of how they are stored. */
+    def shape: Shape = this match {
+      case Plain | FalseByDefault => Shape.One
+      case Optional => Shape.Opt
+      case Many => Shape.Many
+      case Dict(_) => Shape.Dict
+    }
+  }
+
+  /** How many values a field holds: one, an `Option`, a `Seq` or a `Map`. */
+  enum Shape {
+    case One, Opt, Many, Dict
+
+    /** Returns the Scala type of a field of this shape whose values are of type `valueType`. */
+    def scalaType(valueType: String): String = this match {
+      case One => valueType
+      case Opt => s"Option[$valueType]"
+      case Many => s"Seq[$valueType]"
+      case Dict => s"Map[String, $valueType]"
+    }
   }
 
   /** The dict form of a `Map` field: `@simpleDict` or `@compactDict`. */
@@ -175,12 +219,15 @@ object ScalaModel {
       required: Boolean,
       rank: Option[Int] = None,
   ) {
-    def scalaType: String = wrapper match {
-      case Wrapper.Plain | Wrapper.FalseByDefault => valueType.scalaType
-      case Wrapper.Optional => s"Option[${valueType.scalaType}]"
-      case Wrapper.Many => s"Seq[${valueType.scalaType}]"
-      case Wrapper.Dict(_) => s"Map[String, ${valueType.scalaType}]"
-    }
+    def scalaType: String = wrapper.shape.scalaType(valueType.scalaType)
+
+    /** Whether a value read from data must have this field: it has no default, or is required. */
+    def mustBePresent: Boolean = default.isEmpty || required
+
+    /** The default that encoding leaves out: the field's default, unless it is
+      * [[serializeDefault]].
+      */
+    def skippedDefault: Option[String] = default.filterNot(_ => serializeDefault)
   }
 
   /** The Scala classes of a LinkML class.
@@ -212,7 +259,14 @@ object ScalaModel {
       inferred: Seq[Inferred],
       ancestors: Seq[String],
       designator: Option[Designator],
-  )
+  ) {
+
+    /** The `@id` field: the key of a value in a dict. */
+    def idField: Option[Field] = fields.find(_.role == Role.Id)
+
+    /** The `@value` field: the value of an entry in a simple dict. */
+    def valueField: Option[Field] = fields.find(_.role == Role.Value)
+  }
 
   /** A field that an `equals_expression` computes.
     *

@@ -40,3 +40,24 @@ trait Derivation {
     */
   def files(model: ScalaModel): Seq[(String, String)]
 }
+
+object Derivation {
+
+  /** Returns the name of a derivation's object: the schema's type name with `suffix`, such as
+    * `MetaCodecs`, with `_` appended until it differs from every generated type name.
+    */
+  def objectName(model: ScalaModel, suffix: String): String = {
+    var name = model.schemaTypeName.concat(suffix)
+    while (model.typeNames.contains(name)) name = name.concat("_")
+    name
+  }
+
+  /** Returns the name of a value for the type `typeName`: the type name in lower camel case with
+    * `suffix`, such as `schemaDefinitionCodec`, or `suffix` in lower case if the name has no
+    * letters or digits.
+    */
+  def valueName(typeName: String, suffix: String): String = {
+    val id = ScalaModel.ident(typeName)
+    if (id.isEmpty) suffix.head.toLower +: suffix.tail else s"${id.head.toLower}${id.tail}$suffix"
+  }
+}
