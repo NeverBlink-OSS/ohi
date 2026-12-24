@@ -569,12 +569,61 @@ class GenerateSpec extends AnyWordSpec, Matchers {
         } finally os.remove.all(dir)
       }
 
+      "remove the Markdown pages of an earlier run when writing HTML" in {
+        val dir = os.temp.dir(prefix = "linkml-generate-docs")
+        try {
+          val site = dir / "site"
+          docs(site)._3 shouldBe 0
+          os.write(site / "notes.md", "kept")
+          val (_, err, code) = withSchemas(1, prunableSchema) { paths =>
+            Docs.runTestCommandWithExitCode(
+              List("generate", "docs", "--pruning-mode", "schema", "--format", "html", "--to") ++
+                (site.toString +: paths),
+            )
+          }
+          withClue(s"stderr was: $err\n")(code shouldBe 0)
+          snapshot(site).keys.map(_.toString) should contain theSameElementsAs Seq(
+            "index.html",
+            "classes/root.html",
+            "classes/other.html",
+            "types/string.html",
+            "notes.md",
+          )
+        } finally os.remove.all(dir)
+      }
+
+      "write the page that --only-file names to the file that --to names" in {
+        val dir = os.temp.dir(prefix = "linkml-generate-docs")
+        try {
+          val file = dir / "root.html"
+          val (_, err, code) = withSchemas(1, prunableSchema) { paths =>
+            Docs.runTestCommandWithExitCode(
+              List("generate", "docs", "--format", "html", "--only-file", "classes/root.html") ++
+                List("--to", file.toString) ++ paths,
+            )
+          }
+          withClue(s"stderr was: $err\n")(code shouldBe 0)
+          os.isFile(file) shouldBe true
+          os.read(file) should include("Class: Root")
+        } finally os.remove.all(dir)
+      }
+
       "fail for HTML without a folder to write to or a page" in {
-        val (_, err, code) = withSchemas(1, prunableSchema) { paths =>
-          Docs.runTestCommandWithExitCode(List("generate", "docs", "--format", "html") ++ paths)
-        }
-        code shouldBe 1
-        err should include("HTML documentation is a file for each page.")
+        val dir = os.temp.dir(prefix = "linkml-generate-docs")
+        try {
+          for to <- Seq(Nil, List("--to", (dir / "docs.html").toString)) do {
+            val (_, err, code) = withSchemas(1, prunableSchema) { paths =>
+              Docs.runTestCommandWithExitCode(
+                List("generate", "docs", "--format", "html") ++ to ++ paths,
+              )
+            }
+            withClue(s"--to ${to.lastOption.getOrElse("none")}: ") {
+              code shouldBe 1
+              err should include("HTML documentation is a file for each page.")
+            }
+          }
+          os.list(dir) shouldBe empty
+        } finally os.remove.all(dir)
       }
 
       "write a single document when --to names a .md file" in {

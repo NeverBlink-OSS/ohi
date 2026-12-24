@@ -39,6 +39,10 @@ let pendingId: number | null = null;
 let pendingLang: OutputLang = "text";
 /** Whether the pending request is for the Intermediate LinkML tab. */
 let pendingIntermediate = false;
+/** The pending request, and the one whose page of the Docs target is on screen. Copy asks for the
+ * Markdown of the page with the schema and options of the shown one, not of what was typed since. */
+let pendingRequest: ConvertRequest | null = null;
+let shownPageRequest: ConvertRequest | null = null;
 
 /** Where the text to convert comes from: the input editor (see pane.ts). */
 let readInput: () => string = () => "";
@@ -123,23 +127,17 @@ function runGenerate(): void {
     target: target && { id: target.id, options: targetOptions(target) },
     page: state.pagePath,
   };
+  pendingRequest = request;
   startWorker().postMessage(request);
 }
 
 /** The Markdown of the page `path` of the Docs target, such as `classes/person.md`, for the schema
- * and the options on screen. Null if the documentation has no such page, or generating it failed. */
+ * and the options of the page on screen. Null if the documentation has no such page, or generating
+ * it failed. */
 export function pageMarkdown(path: string): Promise<string | null> {
-  const target = activeTarget();
-  if (!target) return Promise.resolve(null);
-  const importer = activeImporter();
+  if (!shownPageRequest) return Promise.resolve(null);
   const id = ++requestId;
-  const request: ConvertRequest = {
-    id,
-    input: readInput(),
-    importer: importer && { id: importer.id, options: importerOptions(importer) },
-    target: { id: target.id, options: targetOptions(target) },
-    page: path,
-  };
+  const request: ConvertRequest = { ...shownPageRequest, id, page: path };
   return new Promise((answer) => {
     copyRequests.set(id, answer);
     startWorker().postMessage(request);
@@ -175,6 +173,7 @@ function onResult(res: ConvertResponse): void {
   } else if (res.kind === "diagram") {
     showDiagram(res.result as string);
   } else if (res.kind === "page") {
+    shownPageRequest = pendingRequest;
     showPage(res.page!.path, res.page!.found ? (res.result as string) : null);
   } else if (res.kind === "stats") {
     showStats(res.result as SchemaStats);

@@ -33,6 +33,7 @@ import eu.neverblink.linkml.schemaview.SchemaView
 
 import java.io.OutputStream
 import java.nio.charset.StandardCharsets
+import java.util.Locale
 
 // Scala
 
@@ -539,7 +540,7 @@ object Translation extends StreamGenerate[TranslationOptions] {
     "slot, enum, type and function, in the classes/, slots/, enums/, types/ and functions/ " +
     "folders. If --to is a .md file, or with no --to at all, it is written as a single document. " +
     "With --format html, the pages are .html files, and --to must be a directory unless " +
-    "--only-file names one page.",
+    "--only-file names one page, which --to can name an .html file for.",
 )
 @ArgsName("<input-file>")
 final case class DocsOptions(
@@ -554,29 +555,36 @@ object Docs extends SplitGenerate[DocsOptions] {
 
   override protected def singleFileExtension: String = ".md"
 
-  /** The pages in the folders of each kind of element that start with the generated header, so that
-    * the pages of elements no longer in the schema do not linger. Other files are kept. None when
-    * only one page is written, as the others are still up to date.
+  /** With `--format html`, a `--to` that ends in `.html` is a single file too, such as the page
+    * that `--only-file` names. Without `--only-file`, that fails in [[generateSingle]].
+    */
+  override protected[cli] def writesFiles(options: DocsOptions): Boolean =
+    super.writesFiles(options) && !(options.generator.format == DocsFormat.Html &&
+      options.common.to.exists(_.toLowerCase(Locale.ROOT).endsWith(".html")))
+
+  /** The pages of an earlier run that start with the generated header: the index and the pages in
+    * the folders of each kind of element. So the pages of elements no longer in the schema do not
+    * linger. Pages in the other format go too, so that a folder switched to HTML keeps no Markdown
+    * pages. Other files are kept. None when only one page is written, as the others are still up to
+    * date.
     */
   override protected[cli] def staleFiles(options: DocsOptions, dir: os.Path): Iterable[os.Path] =
     if (options.generator.onlyFile.isDefined) Nil
     else {
-      val ext = if (options.generator.format == DocsFormat.Html) "html" else "md"
-      DocsSite.PageKind.values.toSeq.flatMap { kind =>
+      val pages = DocsSite.PageKind.values.toSeq.flatMap { kind =>
         val folder = dir / kind.dir
-        if (os.isDir(folder))
-          os.list(folder).filter { file =>
-            os.isFile(file) && file.ext == ext && {
-              // With `page_title: front_matter`, the header comes after the front matter
-              val lines = os.read.lines.stream(file).take(10).toSeq
-              val body =
-                if (lines.headOption.contains("---"))
-                  lines.drop(1).dropWhile(_ != "---").drop(1).dropWhile(_.isEmpty)
-                else lines
-              body.headOption.exists(GeneratedHeader.startsHeader(_, "<!--"))
-            }
-          }
-        else Nil
+        if (os.isDir(folder)) os.list(folder) else Nil
+      }
+      (Seq(dir / "index.md", dir / "index.html") ++ pages).filter { file =>
+        os.isFile(file) && (file.ext == "md" || file.ext == "html") && {
+          // With `page_title: front_matter`, the header comes after the front matter
+          val lines = os.read.lines.stream(file).take(10).toSeq
+          val body =
+            if (lines.headOption.contains("---"))
+              lines.drop(1).dropWhile(_ != "---").drop(1).dropWhile(_.isEmpty)
+            else lines
+          body.headOption.exists(GeneratedHeader.startsHeader(_, "<!--"))
+        }
       }
     }
 

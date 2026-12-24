@@ -1,7 +1,6 @@
 package eu.neverblink.linkml.generator.docs
 
 import eu.neverblink.linkml.generator.options.{DocsFormat, DocsGeneratorOptions}
-import eu.neverblink.linkml.rdf.io.CharSink
 import eu.neverblink.linkml.schemaview.SchemaView
 
 /** Generator for the documentation of a LinkML schema as HTML: [[DocsGenerator]] with
@@ -17,18 +16,13 @@ import eu.neverblink.linkml.schemaview.SchemaView
   * content, and [[nav]] the links of a sidebar.
   *
   * The pages are always files of their own. [[DocsGeneratorOptions.singleFile]] and front matter
-  * don't count, and [[serialize]] fails.
+  * don't count, and [[serialize]] fails with `IllegalArgumentException`, as in [[DocsGenerator]].
   */
 class HtmlDocsGenerator(using sv: SchemaView) extends DocsGenerator {
 
   /** [[options]] for HTML, whatever their format. */
   override protected def pageOptions(options: DocsGeneratorOptions): DocsGeneratorOptions =
     super.pageOptions(options.copy(format = DocsFormat.Html))
-
-  override protected def writeChars(sink: CharSink, options: DocsGeneratorOptions): Unit =
-    throw new UnsupportedOperationException(
-      "HTML documentation is written as files, with generateFiles. One document is Markdown only.",
-    )
 
   /** The page at [[file]], such as `index.html` or `classes/person.html`, for a site that shows the
     * title itself: the content has no title heading and no generated header. None if the schema has
