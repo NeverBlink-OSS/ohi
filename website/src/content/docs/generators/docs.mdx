@@ -35,9 +35,10 @@ docs/schema/
   subsets/<name>.md
 ```
 
-Before writing, it deletes the pages that an earlier run wrote in these folders and the index, so
-that the pages of removed elements don't linger. Pages in the other format go too, Markdown or
-HTML. It knows them by the comment they start with. Other files are kept.
+Before writing, it deletes the index and the pages that an earlier run wrote in these folders, so
+that the pages of removed elements don't linger. This includes pages in the other format, so a
+folder switched from Markdown to HTML keeps no Markdown pages. It knows the pages by the comment
+they start with. Other files are kept.
 
 To get one document instead, with the pages as sections that link to each other with anchors, name a
 `.md` file in `--to`, or leave `--to` out to write to stdout. The other SDKs return the pages as a
@@ -173,9 +174,9 @@ of those still work, but are deprecated, and they add nothing to the HTML pages.
 
 With `--format html`, or `format: html` in the SDKs, the generator writes the same pages as HTML:
 `index.html`, `classes/<name>.html` and so on, each without `<html>` or `<body>`, to go into a
-site's template. HTML pages are always files of their own, so `--to` must be a folder, unless
-`--only-file` names one page, which `--to` can name an `.html` file for, such as
-`--to person.html`. `single_file` and `page_title` have no effect.
+site's template. HTML pages are always files of their own, so `--to` must be a folder. With
+`--only-file`, `--to` can also be the `.html` file of that one page, such as `--to person.html`.
+`single_file` and `page_title` have no effect.
 
 ```sh
 ohi linkml to docs --format html --to site/schema schema.yaml

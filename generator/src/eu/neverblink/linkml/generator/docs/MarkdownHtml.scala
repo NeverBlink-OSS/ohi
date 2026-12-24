@@ -21,15 +21,15 @@ import scala.collection.mutable
   *
   * Schema text is untrusted, so the work grows linearly with its length. Containers and
   * [[inlineTags]] nest at most [[MaxDepth]] deep, and a link's destination and title are at most
-  * [[MaxLinkLength]] long. `MarkdownHtmlSpec` checks the inputs that would otherwise take quadratic
+  * [[MaxLinkLength]] long. `MarkdownHtmlSpec` checks the time of inputs that could take quadratic
   * time.
   *
   * `CommonMarkSpecSpec` runs the examples of both specs against it, and lists the ones that fail.
   */
 private[docs] object MarkdownHtml {
 
-  /** The deepest block quotes, list items and [[inlineTags]] nest. Deeper markers and tags are
-    * text.
+  /** How deep block quotes, list items and [[inlineTags]] can nest. Deeper markers and tags are
+    * written as text.
     */
   val MaxDepth: Int = 32
 
@@ -45,8 +45,8 @@ private[docs] object MarkdownHtml {
     *   How many levels lower headings go, down to `<h6>`, so that the headings of a description
     *   come under the headings of the page
     * @param headingId
-    *   The `id` of a heading with the given text, or null for headings without one. The text is
-    *   what the heading shows, without tags and with character references decoded.
+    *   Makes the `id` of a heading from its text: what the heading shows, without tags and with
+    *   character references decoded. Null for headings without an `id`.
     */
   def blocks(
       markdown: String,
@@ -865,9 +865,9 @@ private[docs] object MarkdownHtml {
     text.substring(0, i)
   }
 
-  /** The text that [[html]], written by [[InlineParser]], shows: without tags, and with `&amp;`,
-    * `&lt;`, `&gt;` and `&quot;` decoded. Other named references, which the browser decodes, are
-    * left out.
+  /** The text that [[html]] from [[InlineParser]] shows. Tags are left out, and `&amp;`, `&lt;`,
+    * `&gt;` and `&quot;` are decoded. Other named references are left out, because [[InlineParser]]
+    * keeps them for the browser to decode.
     */
   private def textOf(html: java.lang.CharSequence): String = {
     val text = java.lang.StringBuilder(html.length)
@@ -1550,7 +1550,7 @@ private[docs] object MarkdownHtml {
       opener.node.next = null
       tail = opener.node
       opener.node.html = html.toString
-      // The inactive brackets are always the lowest ones, so the loop stops at the first of them
+      // Inactive brackets are always at the bottom of the stack, so the loop stops at the first one
       var b = brackets
       while ((b ne null) && b.active) {
         b.active = false
@@ -1714,7 +1714,7 @@ private[docs] object MarkdownHtml {
 
     /** One of [[inlineTags]] at [[i]], like `<sub>` or `</sub>`, or `<br>`. A closing tag must
       * close one that is open: tags opened after it are closed first. At most [[MaxDepth]] tags are
-      * open at once, so finding the one to close stays short. Others are text.
+      * open at once, so the search for the one to close is short. Others are text.
       *
       * @return
       *   The index after it, or -1 if there is none

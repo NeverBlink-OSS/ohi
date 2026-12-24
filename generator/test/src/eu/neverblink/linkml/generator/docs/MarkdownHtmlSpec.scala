@@ -93,8 +93,8 @@ class MarkdownHtmlSpec extends AnyWordSpec, Matchers {
       html.split("&lt;b&gt;", -1).length - 1 shouldBe 8
     }
 
-    // Each input would take minutes with work that grows quadratically, and takes milliseconds
-    // when it grows linearly. The limit is generous, so that a slow machine doesn't fail the test.
+    // With quadratic work, each input takes minutes. With linear work, it takes milliseconds. The
+    // limit is generous, so a slow machine doesn't fail the test.
     "take linear time on inputs that could take quadratic time" in {
       val inputs = Seq(
         // Each link marks the `[` below it inactive
