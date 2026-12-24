@@ -170,3 +170,19 @@ def test_float_is_32_bit():
     assert tb.Optional(float_value=1.23456789).float_value == 1.2345679
     assert list(tb.Multivalued(float_value=[1.2, 0.1]).float_value) == [1.2, 0.1]
     assert tb.Optional(double_value=1.23456789).double_value == 1.23456789
+
+
+def test_class_with_a_mixin_and_its_parent():
+    # Tagged lists Named and then Labeled, which inherits Named. Python can't order the bases
+    # (Named, Labeled), so the module gets only Labeled.
+    t = tb.Tagged(name="n", label="l", code="c")
+    assert isinstance(t, tb.Labeled) and isinstance(t, tb.Named)
+    assert (t.name, t.label, t.code) == ("n", "l", "c")
+
+
+def test_descriptions_keep_their_text():
+    assert tb.Tagged.__doc__.endswith('quotes (""") and a table:\n| a | b |\n| 1 | 2 |')
+    assert "NUL (\0)" in tb.Tagged.__doc__
+    assert "backslash (\\)" in tb.Tagged.__doc__
+    description = tb.Tagged.model_fields["code"].description
+    assert description == "A NUL (\0) and a line that starts with a bar:\n| x |"

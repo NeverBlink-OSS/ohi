@@ -10,12 +10,11 @@ import scala.scalanative.unsafe.*
 import scala.scalanative.unsigned.*
 
 import eu.neverblink.linkml.runtime.{
-  Curie,
   LinkmlAny,
   LocalizedText,
   MultilingualText,
   PlainText,
-  Uri,
+  PrefixMap,
   UriOrCurie,
 }
 import eu.neverblink.linkml.yaml.{LinkmlYamlCodec, NodeJson}
@@ -255,11 +254,11 @@ object Bridge {
 
   // Values that cross as text
 
-  /** Parses a URI or a CURIE. Without the schema's prefixes, text that looks like a CURIE and not
-    * like a full URI is taken as a CURIE.
+  /** Parses a URI or a CURIE without the schema's prefixes, as the generated YAML and protobuf
+    * codecs do: text with `://`, `urn:` or that is a valid URI is a `Uri`, and other text a
+    * `Curie`.
     */
-  def uriOrCurie(text: String): UriOrCurie =
-    if UriOrCurie.isCurie(text) && !UriOrCurie.isFullUri(text) then Curie(text) else Uri(text)
+  def uriOrCurie(text: String): UriOrCurie = UriOrCurie.expanded(text, PrefixMap.empty)
 
   /** Parses the JSON text of a value of a union of types. `flags` lists the kinds of value the
     * union accepts: `s` strings, `i` integers, `f` floats, `d` doubles, `n` decimals, `b` booleans.

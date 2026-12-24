@@ -241,3 +241,25 @@ classes:
         range: Tree
         multivalued: true
         inlined: true
+
+  Named:
+    mixin: true
+    description: A mixin, for the test of a class that lists a mixin and its parent.
+    attributes:
+      name:
+
+  Labeled:
+    mixin: true
+    is_a: Named
+    attributes:
+      label:
+
+  Tagged:
+    description: "Lists Named and then Labeled, which already inherits Named. A NUL (\u0000), a backslash
+      (\\), quotes (\"\"\") and a table:\n| a | b |\n| 1 | 2 |"
+    mixins:
+      - Named
+      - Labeled
+    attributes:
+      code:
+        description: "A NUL (\u0000) and a line that starts with a bar:\n| x |"

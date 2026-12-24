@@ -298,44 +298,6 @@ final class PydanticGenerator(using sv: SchemaView)
     writeDoc(sink, doc, "    ")
   }
 
-  /** The Python base classes: `is_a`, then the mixins, leaving out any that another one already
-    * inherits.
-    */
-  private def bases(cls: ClassView, generated: Set[String]): Seq[ClassView] = {
-    val direct = (cls.cls.isA.toSeq ++ cls.cls.mixins).map(r => sv.classes(r.value))
-      .filter(c => generated(c.name)).distinctBy(_.name)
-    direct.filterNot(b =>
-      direct.exists(o => o.name != b.name && o.ancestorsWithSelf.exists(_.name == b.name)),
-    )
-  }
-
-  /** Python's C3 method resolution order of a class, or an error if Python can't make one. */
-  private def mro(
-      cls: ClassView,
-      generated: Set[String],
-      memo: mutable.HashMap[String, List[String]],
-  ): List[String] =
-    memo.getOrElseUpdate(
-      cls.name, {
-        val parents = bases(cls, generated)
-        var lists = (parents.map(p => mro(p, generated, memo)) :+ parents.map(_.name).toList)
-          .filter(_.nonEmpty).toList
-        val result = mutable.ListBuffer(cls.name)
-        while lists.nonEmpty do {
-          val head = lists.map(_.head).find(h => !lists.exists(_.tail.contains(h))).getOrElse {
-            throw new IllegalArgumentException(
-              s"Python can't order the parents of class '${cls.name}' " +
-                s"(${parents.map(_.name).mkString(", ")}), because their own parents come in " +
-                "conflicting orders. Change the order of its mixins to generate Python.",
-            )
-          }
-          result.addOne(head)
-          lists = lists.map(l => if l.head == head then l.tail else l).filter(_.nonEmpty)
-        }
-        result.toList
-      },
-    )
-
   private def writeClass(
       sink: CharSink,
       cls: ClassView,
@@ -775,6 +737,44 @@ final class PydanticGenerator(using sv: SchemaView)
 }
 
 object PydanticGenerator {
+
+  /** The Python base classes: `is_a`, then the mixins, leaving out any that another one already
+    * inherits.
+    */
+  def bases(cls: ClassView, generated: Set[String])(using sv: SchemaView): Seq[ClassView] = {
+    val direct = (cls.cls.isA.toSeq ++ cls.cls.mixins).map(r => sv.classes(r.value))
+      .filter(c => generated(c.name)).distinctBy(_.name)
+    direct.filterNot(b =>
+      direct.exists(o => o.name != b.name && o.ancestorsWithSelf.exists(_.name == b.name)),
+    )
+  }
+
+  /** Python's C3 method resolution order of a class, or an error if Python can't make one. */
+  def mro(
+      cls: ClassView,
+      generated: Set[String],
+      memo: mutable.HashMap[String, List[String]],
+  )(using SchemaView): List[String] =
+    memo.getOrElseUpdate(
+      cls.name, {
+        val parents = bases(cls, generated)
+        var lists = (parents.map(p => mro(p, generated, memo)) :+ parents.map(_.name).toList)
+          .filter(_.nonEmpty).toList
+        val result = mutable.ListBuffer(cls.name)
+        while lists.nonEmpty do {
+          val head = lists.map(_.head).find(h => !lists.exists(_.tail.contains(h))).getOrElse {
+            throw new IllegalArgumentException(
+              s"Python can't order the parents of class '${cls.name}' " +
+                s"(${parents.map(_.name).mkString(", ")}), because their own parents come in " +
+                "conflicting orders. Change the order of its mixins to generate Python.",
+            )
+          }
+          result.addOne(head)
+          lists = lists.map(l => if l.head == head then l.tail else l).filter(_.nonEmpty)
+        }
+        result.toList
+      },
+    )
 
   /** Whether the module defines a class for [[ev]]. An enum without permissible values is a `str`
     * instead.
