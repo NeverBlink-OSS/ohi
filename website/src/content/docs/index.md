@@ -7,7 +7,7 @@ description: A fast, cross-platform LinkML implementation - validate schemas and
 JSON Schema, OWL, Pydantic, TypeScript and more from them. It runs everywhere - as a CLI, on the
 JVM, in Node.js and the browser, and from Python, Rust, C and C++.
 
-[Install the CLI](https://ohi.dev/docs/getting-started/install/) or open the [playground](https://linkml.ohi.dev/playground/) to try it without installing anything.
+[Install ohi LinkML](/docs/getting-started/install/) or open the [playground](https://linkml.ohi.dev/playground/) to try it without installing anything.
 
 ## Basic concepts
 
