@@ -62,3 +62,35 @@ def inferenceInput[T](slotName: String, value: Option[T]): T =
       s"Slot '$slotName' is referenced by an expression, but has no value",
     ),
   )
+
+/** Fills in the slots that have an `equals_expression`, at any depth, and checks the values already
+  * set, like the generated `infer()` methods do for a single class.
+  *
+  * `InferDerivation` generates one instance per model, for the union of its classes without
+  * parents, such as `Infer[A | B]`. Inference keeps the class of a value, so `infer` returns the
+  * same type it is given, even when the instance is for a supertype.
+  */
+trait Infer[-T]:
+  /** Returns `value` with its inferred slots filled in, or `value` itself if nothing changes.
+    *
+    * @throws InferenceException
+    *   if a slot's value contradicts the value inferred for it, or if an expression references a
+    *   slot that has no value
+    */
+  def infer[A <: T](value: A): A
+
+object Infer:
+  /** Creates an instance from `f`, which must return a value of the same class as its argument.
+    * Otherwise the caller of `infer` gets a `ClassCastException`.
+    */
+  def apply[T](f: T => T): Infer[T] = new Infer[T]:
+    def infer[A <: T](value: A): A = f(value).asInstanceOf[A]
+
+  /** An instance that returns every value unchanged, for models with nothing to infer. */
+  val identity: Infer[Any] = new Infer[Any]:
+    def infer[A](value: A): A = value
+
+/** Infers the slots of `value` with the `Infer` instance for its type. Classes that have an
+  * `infer()` method use that method instead.
+  */
+extension [T](value: T)(using i: Infer[T]) def infer(): T = i.infer(value)
