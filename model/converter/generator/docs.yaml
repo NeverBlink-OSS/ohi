@@ -29,13 +29,24 @@ enums:
       front_matter:
         description: >-
           A `title` in YAML front matter, with no heading. For Starlight, Hugo and Jekyll.
+  DocsFormat:
+    description: The format of the pages.
+    permissible_values:
+      markdown:
+        description: >-
+          Markdown, for any place that shows Markdown files, and for static site generators.
+      html:
+        description: >-
+          HTML, one file for each page, such as `classes/person.html`. A page has no `<html>` or
+          `<body>`, so that it can go into a site's template. The Markdown in descriptions becomes
+          HTML too.
   DocsLinkStyle:
     description: How the pages link to each other.
     permissible_values:
       file:
         description: >-
-          Links to the Markdown files, like `../slots/name.md`. For GitHub, GitLab, Docusaurus,
-          MkDocs and VitePress.
+          Links to the files, like `../slots/name.md`. For GitHub, GitLab, Docusaurus, MkDocs and
+          VitePress.
       folder:
         description: >-
           Links to folders, like `../../slots/name/`. For Astro, which serves each page as a
@@ -43,12 +54,21 @@ enums:
 
 classes:
   DocsGeneratorOptions:
-    description: Options of the Markdown documentation generator.
+    description: Options of the documentation generator.
     mixins: [PruningOptions, MetadataLanguageOptions]
     slot_usage:
       pruning_mode:
         ifabsent: PruningMode(schema)
     attributes:
+      format:
+        # No example. The docs page shows one example with the example value of every option,
+        # and `html` ignores the examples of `single_file` and `page_title`.
+        range: DocsFormat
+        required: true
+        ifabsent: DocsFormat(markdown)
+        description: >-
+          The format of the pages. HTML pages are always files of their own, so `single_file` and
+          `page_title` have no effect with `html`.
       single_file:
         examples:
           - value: true
@@ -61,9 +81,10 @@ classes:
       only_file:
         range: string
         description: >-
-          Write only the file with this path, such as `index.md` or `classes/person.md`, instead of
-          all of them. Writing one page of a large schema is much faster than writing all of them.
-          A path that is not one of the files gives no files.
+          Write only the file with this path, such as `index.md` or `classes/person.md`, or
+          `classes/person.html` with `html`, instead of all of them. Writing one page of a large
+          schema is much faster than writing all of them. A path that is not one of the files gives
+          no files.
       slot_layout:
         examples:
           - value: table
@@ -89,8 +110,8 @@ classes:
 functions:
   docs:
     description: >-
-      Generate Markdown documentation. The files are `index.md` plus a page for each class, slot,
-      enum, type and function, such as `classes/<name>.md`, or only `docs.md` with `single_file`.
-      With `only_file`, only that one file.
+      Generate documentation in Markdown or HTML. The files are `index.md` plus a page for each
+      class, slot, enum, type and function, such as `classes/<name>.md`, or only `docs.md` with
+      `single_file`. With `html`, they end in `.html`. With `only_file`, only that one file.
     parameters: DocsGeneratorOptions
     returns: Files

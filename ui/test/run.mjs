@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 
 const TESTS = [
   "test/analytics.test.ts",
-  "test/markdown.test.ts",
+  "test/doc-links.test.ts",
   "test/markdown-mode.test.ts",
   "test/ohi-versions.test.ts",
   "test/paths.test.ts",

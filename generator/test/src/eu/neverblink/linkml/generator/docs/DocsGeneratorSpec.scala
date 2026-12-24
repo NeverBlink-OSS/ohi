@@ -18,6 +18,7 @@ import eu.neverblink.linkml.tests.ModelCatalogue
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
 
+import scala.annotation.nowarn
 import scala.collection.immutable.VectorMap
 
 class DocsGeneratorSpec extends AnyWordSpec, Matchers {
@@ -331,7 +332,7 @@ class DocsGeneratorSpec extends AnyWordSpec, Matchers {
       val sv = ModelCatalogue.inheritance.model
       val generator = new DocsGenerator(using sv) {
         override protected def elementTopSections(
-            md: Markdown,
+            md: DocWriter,
             el: ElementView[?, ?],
             site: DocsSite,
         ): Unit = {
@@ -352,7 +353,7 @@ class DocsGeneratorSpec extends AnyWordSpec, Matchers {
     "add the sections of a subclass at the end of the pages" in {
       val sv = ModelCatalogue.inheritance.model
       val generator = new DocsGenerator(using sv) {
-        override protected def indexSections(md: Markdown, site: DocsSite): Unit = {
+        override protected def indexSections(md: DocWriter, site: DocsSite): Unit = {
           md.heading(2, "Diagram")
           md.codeBlock(
             "mermaid",
@@ -361,13 +362,13 @@ class DocsGeneratorSpec extends AnyWordSpec, Matchers {
         }
 
         override protected def elementSections(
-            md: Markdown,
+            md: DocWriter,
             el: ElementView[?, ?],
             site: DocsSite,
         ): Unit = {
           md.startHeading(2)
           md.text("Notes on " + el.name)
-          md.endBlock()
+          md.endHeading()
         }
       }
       val pages = generator.generateFiles().map(_.toTuple).toMap
@@ -378,6 +379,42 @@ class DocsGeneratorSpec extends AnyWordSpec, Matchers {
       val document = generator.serialize()
       document should include("## Diagram\n\n```mermaid\n")
       document should include("### Notes on ChildClass\n\n")
+    }
+
+    "still call the deprecated hooks that take Markdown, on Markdown pages only" in {
+      val sv = ModelCatalogue.inheritance.model
+      // Overrides and calls the deprecated API on purpose
+      @nowarn("cat=deprecation")
+      trait OldHooks extends DocsGenerator {
+        override protected def indexSections(md: Markdown, site: DocsSite): Unit = {
+          md.startHeading(2)
+          md.text("Old index section")
+          md.endBlock()
+        }
+
+        override protected def elementSections(
+            md: Markdown,
+            el: ElementView[?, ?],
+            site: DocsSite,
+        ): Unit = md.heading(2, "Old element section")
+
+        override protected def elementTopSections(
+            md: Markdown,
+            el: ElementView[?, ?],
+            site: DocsSite,
+        ): Unit = md.heading(2, "Old top section")
+      }
+      val markdown = (new DocsGenerator(using sv) with OldHooks).generateFiles()
+        .map(_.toTuple).toMap
+      markdown("index.md") should include("## Old index section\n\n")
+      markdown("classes/child_class.md") should include("## Old top section\n\n")
+      markdown("classes/child_class.md") should endWith("## Old element section\n\n")
+      val html = (new HtmlDocsGenerator(using sv) with OldHooks).generateFiles()
+      html.map(_.content).foreach { page =>
+        page should not include "Old index section"
+        page should not include "Old element section"
+        page should not include "Old top section"
+      }
     }
 
     "list the classes that have a slot on the slot's page" in {

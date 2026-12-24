@@ -19,8 +19,9 @@ const $reverseOutput = $<HTMLButtonElement>("reverseOutput");
 export interface OutputView {
   /** Take the view off screen, and forget what it showed. */
   hide(): void;
-  /** What Copy hands out while the view is on screen, or null for what the output editor holds. */
-  copyText(): string | null;
+  /** What Copy copies while the view is on screen, or null to copy the text of the output editor.
+   * A promise when the text is made only once Copy is clicked. */
+  copyText(): string | null | Promise<string | null>;
 }
 
 let current: OutputView | null = null;
@@ -44,12 +45,30 @@ $copyOutput.addEventListener("click", async () => {
   const text = current?.copyText() ?? outputView.state.doc.toString();
   if (!text) return;
   try {
-    await navigator.clipboard.writeText(text);
+    if (typeof text === "string") await navigator.clipboard.writeText(text);
+    else await copyLater(text);
     flashDone($copyOutput, "Copied!");
   } catch {
-    /* clipboard permission denied – nothing sensible to do */
+    /* clipboard permission denied, or nothing to copy – nothing sensible to do */
   }
 });
+
+/** Copy the text that `text` resolves to. Fails if it resolves to nothing.
+ *
+ * A `ClipboardItem` takes the promise, so the browser still counts the copy as part of the click.
+ * Safari refuses `writeText` once the click is over. */
+async function copyLater(text: Promise<string | null>): Promise<void> {
+  const made = text.then((t) => {
+    if (!t) throw new Error("Nothing to copy");
+    return t;
+  });
+  if (typeof ClipboardItem === "undefined") {
+    await navigator.clipboard.writeText(await made);
+    return;
+  }
+  const blob = made.then((t) => new Blob([t], { type: "text/plain" }));
+  await navigator.clipboard.write([new ClipboardItem({ "text/plain": blob })]);
+}
 
 /** Point `link` at the docs page of `step`, or hide it when there is no step. */
 function helpLink(link: HTMLAnchorElement, step: Step | null): void {

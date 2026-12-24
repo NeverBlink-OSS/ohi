@@ -187,7 +187,7 @@ test("the Home, Back and Forward buttons of the docs pages are in the Output bar
   await expectInOneRow(page, "#outputPanel .panel-head", "#outputPanel .panel-head > :visible, #outputPanel .panel-actions > :visible");
 
   const index = await page.locator("#pageView").innerText();
-  await page.locator('#pageView a[href$=".md"]').first().click();
+  await page.locator('#pageView a[href$=".html"]').first().click();
   await expect(home).toBeEnabled();
   await expect(back).toBeEnabled();
   await expect(forward).toBeDisabled();

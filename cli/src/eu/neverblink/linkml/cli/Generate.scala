@@ -76,7 +76,7 @@ sealed abstract class Generate[T <: HasGenerateOptions: {Parser, Help}] extends 
         case g: StreamGenerate[T @unchecked] =>
           writeToFileOrStdout(to, out => g.generate(options, out)(using sv))
         case g: SplitGenerate[T @unchecked] =>
-          if (g.writesDirectory(to))
+          if (g.writesFiles(options))
             writeManyFiles(
               to,
               g.generateFiles(options)(using sv),
@@ -162,6 +162,11 @@ abstract class SplitGenerate[T <: HasGenerateOptions: {Parser, Help}] extends Ge
     * when the destination directory doesn't have them yet. None by default.
     */
   protected[cli] def writtenOnce(@unused options: T): Set[String] = Set.empty
+
+  /** Whether to write [[generateFiles]] into the `--to` directory, instead of [[generateSingle]]
+    * into a file or stdout. The default is true when `--to` doesn't end in [[singleFileExtension]].
+    */
+  protected[cli] def writesFiles(options: T): Boolean = writesDirectory(options.common.to)
 
   /** Whether `--to` corresponds to a directory.
     */

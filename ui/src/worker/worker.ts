@@ -3,7 +3,6 @@
 import { forLoading, importerById, schemaText } from "../catalog/importers.js";
 import { targetById } from "../catalog/targets.js";
 import type { GeneratedDocument, LinkMLApi, LoadResult } from "../linkml";
-import { renderMarkdown } from "../lib/markdown.js";
 import type { ConvertRequest, ConvertResponse, ResultKind, WorkerMessage } from "./protocol.js";
 
 const LINKML_BUNDLE_URL = "./linkml.js";
@@ -36,9 +35,10 @@ apiPromise
 // change. `key` holds all three.
 let cachedSchema: { key: string; loaded: LoadResult } | null = null;
 
-// The last pages of the Docs target, with their HTML, so that going back to one shows it straight
-// away. Keyed by the page and the options, and emptied when the schema changes. Oldest first.
-const pageCache = new Map<string, { markdown: string; html: string | null }>();
+// The last pages of the Docs target, so that going back to one shows it straight away. Null for a
+// page that the documentation doesn't have. Keyed by the page and the options, and emptied when the
+// schema changes. Oldest first.
+const pageCache = new Map<string, string | null>();
 const PAGE_CACHE_SIZE = 16;
 
 self.onmessage = async (e: MessageEvent<ConvertRequest>) => {
@@ -88,24 +88,21 @@ self.onmessage = async (e: MessageEvent<ConvertRequest>) => {
     if (target.view === "page") {
       const pageKey = JSON.stringify([targetId, options, page]);
       const cached = pageCache.get(pageKey);
-      if (cached) {
+      if (cached !== undefined) {
         // Moved to the end, as the newest
         pageCache.delete(pageKey);
         pageCache.set(pageKey, cached);
-        const result = cached.markdown;
-        reply({ id, ok: true, targetId, kind: "page", result, loadMs, genMs: 0, page: { path: page, html: cached.html, cached: true } });
+        const found = cached !== null;
+        reply({ id, ok: true, targetId, kind: "page", result: cached ?? "", loadMs, genMs: 0, page: { path: page, found, cached: true } });
         return;
       }
       const t1 = performance.now();
-      const markdown = (target.call(api, view, options, page) as Record<string, string>)[page];
+      const content = (target.call(api, view, options, page) as Record<string, string>)[page] ?? null;
       const genMs = Math.round(performance.now() - t1);
-      const t2 = performance.now();
-      const html = markdown === undefined ? null : renderMarkdown(markdown);
-      const htmlMs = Math.round(performance.now() - t2);
-      pageCache.set(pageKey, { markdown: markdown ?? "", html });
+      pageCache.set(pageKey, content);
       if (pageCache.size > PAGE_CACHE_SIZE) pageCache.delete(pageCache.keys().next().value!);
-      const result = markdown ?? "";
-      reply({ id, ok: true, targetId, kind: "page", result, loadMs, genMs, page: { path: page, html, cached: false }, htmlMs });
+      const found = content !== null;
+      reply({ id, ok: true, targetId, kind: "page", result: content ?? "", loadMs, genMs, page: { path: page, found, cached: false } });
       return;
     }
 

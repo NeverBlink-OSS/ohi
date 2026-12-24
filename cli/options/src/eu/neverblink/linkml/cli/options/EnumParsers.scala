@@ -13,6 +13,14 @@ import eu.neverblink.linkml.generator.options.*
   */
 object EnumParsers {
 
+  given ArgParser[DocsFormat] = parser(
+    "docs format",
+    Seq(
+      DocsFormat.Markdown -> Seq("markdown"),
+      DocsFormat.Html -> Seq("html"),
+    ),
+  )
+
   given ArgParser[DocsLinkStyle] = parser(
     "docs link style",
     Seq(

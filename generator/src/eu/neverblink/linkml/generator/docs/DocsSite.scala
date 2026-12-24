@@ -21,12 +21,16 @@ import scala.collection.mutable
   *   How pages that are files of their own link to each other
   * @param pageKinds
   *   The kinds of element that get pages. The others are named without a link.
+  * @param extension
+  *   The extension of the files that links lead to, `.md` or `.html`. Pages are still known by
+  *   their `.md` path, see [[Page.path]].
   */
 final class DocsSite private[docs] (
     pruning: Pruning,
     singleFile: Boolean,
     linkStyle: DocsLinkStyle,
     pageKinds: Set[DocsSite.PageKind] = DocsSite.PageKind.values.toSet,
+    extension: String = ".md",
 )(using
     sv: SchemaView,
 ) {
@@ -120,6 +124,16 @@ final class DocsSite private[docs] (
       ),
     )
   }
+
+  /** The documented elements of each kind, in the order of the index and the page files. */
+  val elementsByKind: Seq[(kind: PageKind, elements: Seq[ElementView[?, ?]])] = Seq(
+    (kind = PageKind.classes, elements = classes),
+    (kind = PageKind.slots, elements = slots),
+    (kind = PageKind.enums, elements = enums),
+    (kind = PageKind.types, elements = types),
+    (kind = PageKind.functions, elements = functions),
+    (kind = PageKind.subsets, elements = subsets),
+  )
 
   /** The documented elements in each subset, keyed by the subset's name, in the order of the index.
     */
@@ -231,8 +245,7 @@ final class DocsSite private[docs] (
     cv.ancestorsWithSelf.forall(c => shown(c.name) || !c.cls.slotUsage.contains(name))
   }
 
-  /** Write the link from the page [[from]] to [[to]], the target of a Markdown link. `None` stands
-    * for the index page.
+  /** Write the target of a link from the page [[from]] to [[to]]. `None` stands for the index page.
     */
   def appendHref(out: CharSink, from: Option[Page], to: Page): Unit =
     if (singleFile) {
@@ -244,12 +257,12 @@ final class DocsSite private[docs] (
         case Some(page) =>
           // With folders, every page is a folder below the one of its kind
           if (folders) out.append("../")
-          if (page.kind == to.kind) to.appendFileName(out, folders)
+          if (page.kind == to.kind) to.appendFileName(out, folders, extension)
           else {
             out.append("../")
-            to.appendPath(out, folders)
+            to.appendPath(out, folders, extension)
           }
-        case _ => to.appendPath(out, folders)
+        case _ => to.appendPath(out, folders, extension)
       }
     }
 
@@ -353,16 +366,27 @@ final class DocsSite private[docs] (
 
 object DocsSite {
 
-  /** The kinds of element that get a page, with the folder their pages go in, the label of their
-    * headings, and the start of their anchors.
+  /** The kinds of element that get a page.
+    *
+    * | Field          | What it is                                                       |
+    * |:---------------|:-----------------------------------------------------------------|
+    * | `dir`          | The folder their pages go in                                     |
+    * | `label`        | The label of their headings, such as `Class`                     |
+    * | `groupLabel`   | Their heading on the index and in the sidebar, such as `Classes` |
+    * | `anchorPrefix` | The start of their anchors in one document                       |
     */
-  enum PageKind(val dir: String, val label: String, val anchorPrefix: String):
-    case classes extends PageKind("classes", "Class", "class-")
-    case slots extends PageKind("slots", "Slot", "slot-")
-    case enums extends PageKind("enums", "Enum", "enum-")
-    case types extends PageKind("types", "Type", "type-")
-    case functions extends PageKind("functions", "Function", "function-")
-    case subsets extends PageKind("subsets", "Subset", "subset-")
+  enum PageKind(
+      val dir: String,
+      val label: String,
+      val groupLabel: String,
+      val anchorPrefix: String,
+  ):
+    case classes extends PageKind("classes", "Class", "Classes", "class-")
+    case slots extends PageKind("slots", "Slot", "Slots", "slot-")
+    case enums extends PageKind("enums", "Enum", "Enums", "enum-")
+    case types extends PageKind("types", "Type", "Types", "type-")
+    case functions extends PageKind("functions", "Function", "Functions", "function-")
+    case subsets extends PageKind("subsets", "Subset", "Subsets", "subset-")
 
   /** The page about one element.
     *
@@ -376,19 +400,21 @@ object DocsSite {
     /** The page's file, relative to the folder that holds `index.md`. */
     def path: String = kind.dir + "/" + stem + ".md"
 
-    /** Write the page's file, relative to the folder that holds `index.md`, or with [[folder]] its
-      * folder, ending in `/`.
+    /** Write the path of the page's file with [[extension]], relative to the folder of the index.
+      * With [[folder]], write the path of the page's folder instead, ending in `/`.
       */
-    private[docs] def appendPath(out: CharSink, folder: Boolean): Unit = {
+    private[docs] def appendPath(out: CharSink, folder: Boolean, extension: String): Unit = {
       out.append(kind.dir)
       out.append('/')
-      appendFileName(out, folder)
+      appendFileName(out, folder, extension)
     }
 
-    /** Write the page's file name, or with [[folder]] its folder name ending in `/`. */
-    private[docs] def appendFileName(out: CharSink, folder: Boolean): Unit = {
+    /** Write the page's file name with [[extension]]. With [[folder]], write its folder name
+      * instead, ending in `/`.
+      */
+    private[docs] def appendFileName(out: CharSink, folder: Boolean, extension: String): Unit = {
       out.append(stem)
-      out.append(if folder then "/" else ".md")
+      out.append(if folder then "/" else extension)
     }
 
     /** Write the page's HTML anchor, for when all pages are sections of one document. */

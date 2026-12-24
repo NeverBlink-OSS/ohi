@@ -318,7 +318,7 @@ pub mod slots {
     pub type enums_from_individuals = bool;
     pub type error_handling = ScalaErrorHandling;
     pub type expand_subproperty_of = bool;
-    pub type format = JsonOutputFormat;
+    pub type format = DocsFormat;
     pub type frame = bool;
     pub type generate_emit_prefixes = bool;
     pub type handwritten_lib = bool;
@@ -371,11 +371,32 @@ pub mod slots {
 
 // Enums
 
+/// The format of the pages.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize)]
+pub enum DocsFormat {
+    /// Markdown, for any place that shows Markdown files, and for static site generators.
+    #[serde(rename = "markdown")]
+    Markdown,
+    /// HTML, one file for each page, such as `classes/person.html`. A page has no `<html>` or `<body>`, so that it can go into a site's template. The Markdown in descriptions becomes HTML too.
+    #[serde(rename = "html")]
+    Html,
+}
+
+impl core::fmt::Display for DocsFormat {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            DocsFormat::Markdown => f.write_str("markdown"),
+            DocsFormat::Html => f.write_str("html"),
+        }
+    }
+}
+
 /// How the pages link to each other.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[derive(Serialize, Deserialize)]
 pub enum DocsLinkStyle {
-    /// Links to the Markdown files, like `../slots/name.md`. For GitHub, GitLab, Docusaurus, MkDocs and VitePress.
+    /// Links to the files, like `../slots/name.md`. For GitHub, GitLab, Docusaurus, MkDocs and VitePress.
     #[serde(rename = "file")]
     File,
     /// Links to folders, like `../../slots/name/`. For Astro, which serves each page as a folder.
@@ -875,17 +896,20 @@ impl serde_utils::InlinedPair for DatatypeMapping {
     }
 }
 
-/// Options of the Markdown documentation generator.
+/// Options of the documentation generator.
 #[derive(Debug, Clone, PartialEq)]
 #[derive(Serialize, Deserialize)]
 pub struct DocsGeneratorOptions {
+    /// The format of the pages. HTML pages are always files of their own, so `single_file` and `page_title` have no effect with `html`.
+    #[serde(default = "DocsGeneratorOptions::default_format")]
+    pub format: DocsFormat,
     /// How the pages link to each other. Has no effect with `single_file`.
     #[serde(default = "DocsGeneratorOptions::default_link_style")]
     pub link_style: DocsLinkStyle,
     /// The language of the titles and descriptions in the output, for schemas with text in more than one language.
     #[serde(default = "DocsGeneratorOptions::default_metadata_language")]
     pub metadata_language: String,
-    /// Write only the file with this path, such as `index.md` or `classes/person.md`, instead of all of them. Writing one page of a large schema is much faster than writing all of them. A path that is not one of the files gives no files.
+    /// Write only the file with this path, such as `index.md` or `classes/person.md`, or `classes/person.html` with `html`, instead of all of them. Writing one page of a large schema is much faster than writing all of them. A path that is not one of the files gives no files.
     #[serde(default)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub only_file: Option<String>,
@@ -909,12 +933,16 @@ pub struct DocsGeneratorOptions {
 
 impl DocsGeneratorOptions {
     /// A `DocsGeneratorOptions` with the given required fields, and the optional ones set to `None`.
-    pub fn new(link_style: DocsLinkStyle, metadata_language: String, page_title: DocsPageTitle, pruning_mode: PruningMode, single_file: bool, slot_layout: DocsSlotLayout) -> Self {
-        DocsGeneratorOptions { link_style, metadata_language, only_file: None, page_title, pruning_mode, single_file, slot_layout, tree_root: None }
+    pub fn new(format: DocsFormat, link_style: DocsLinkStyle, metadata_language: String, page_title: DocsPageTitle, pruning_mode: PruningMode, single_file: bool, slot_layout: DocsSlotLayout) -> Self {
+        DocsGeneratorOptions { format, link_style, metadata_language, only_file: None, page_title, pruning_mode, single_file, slot_layout, tree_root: None }
     }
 }
 
 impl DocsGeneratorOptions {
+    fn default_format() -> DocsFormat {
+        DocsFormat::Markdown
+    }
+
     fn default_link_style() -> DocsLinkStyle {
         DocsLinkStyle::File
     }
@@ -943,6 +971,7 @@ impl DocsGeneratorOptions {
 impl Default for DocsGeneratorOptions {
     fn default() -> Self {
         DocsGeneratorOptions {
+            format: DocsFormat::Markdown,
             link_style: DocsLinkStyle::File,
             metadata_language: "en".to_owned(),
             only_file: None,

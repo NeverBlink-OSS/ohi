@@ -70,6 +70,7 @@ class Generators:
     def docs(
         self,
         *,
+        format: Literal["markdown", "html"] = "markdown",
         link_style: Literal["file", "folder"] = "file",
         metadata_language: str = "en",
         only_file: str | None = None,
@@ -79,17 +80,20 @@ class Generators:
         slot_layout: Literal["list", "grouped", "table"] = "grouped",
         tree_root: str | None = None,
     ) -> dict[str, str]:
-        """Generate Markdown documentation. The files are `index.md` plus a page for each class,
-        slot, enum, type and function, such as `classes/<name>.md`, or only `docs.md` with
-        `single_file`. With `only_file`, only that one file.
+        """Generate documentation in Markdown or HTML. The files are `index.md` plus a page for
+        each class, slot, enum, type and function, such as `classes/<name>.md`, or only
+        `docs.md` with `single_file`. With `html`, they end in `.html`. With `only_file`, only
+        that one file.
 
+        :param format: The format of the pages. HTML pages are always files of their own, so
+            `single_file` and `page_title` have no effect with `html`.
         :param link_style: How the pages link to each other. Has no effect with `single_file`.
         :param metadata_language: The language of the titles and descriptions in the output, for
             schemas with text in more than one language.
         :param only_file: Write only the file with this path, such as `index.md` or
-            `classes/person.md`, instead of all of them. Writing one page of a large schema is
-            much faster than writing all of them. A path that is not one of the files gives no
-            files.
+            `classes/person.md`, or `classes/person.html` with `html`, instead of all of them.
+            Writing one page of a large schema is much faster than writing all of them. A path
+            that is not one of the files gives no files.
         :param page_title: Where each page has its title. Has no effect with `single_file`.
         :param pruning_mode: The elements of the schema to include in the output.
         :param single_file: Whether to write all pages as sections of one document, `docs.md`,
@@ -100,6 +104,7 @@ class Generators:
         """
         return self._json(
             "linkml_docs",
+            format=format,
             link_style=link_style,
             metadata_language=metadata_language,
             only_file=only_file,

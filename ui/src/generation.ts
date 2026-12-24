@@ -39,6 +39,11 @@ let pendingId: number | null = null;
 let pendingLang: OutputLang = "text";
 /** Whether the pending request is for the Intermediate LinkML tab. */
 let pendingIntermediate = false;
+/** The pending request, and the request of the Docs page on screen. Copy sends the second one again
+ * for the page's Markdown, so it gets the schema and options of the shown page, not what was typed
+ * since. */
+let pendingRequest: ConvertRequest | null = null;
+let shownPageRequest: ConvertRequest | null = null;
 
 /** Where the text to convert comes from: the input editor (see pane.ts). */
 let readInput: () => string = () => "";
@@ -49,6 +54,10 @@ export function setInputSource(read: () => string): void {
 
 let worker: Worker | null = null;
 
+/** The Copy requests for the Markdown of a page, by id, with the callback for each answer. Their
+ * answers are not shown, so they don't replace the pending request. */
+const copyRequests = new Map<number, (markdown: string | null) => void>();
+
 /** The worker, started if it is not running. Starting it begins loading the LinkML bundle. */
 export function startWorker(): Worker {
   if (worker) return worker;
@@ -56,6 +65,7 @@ export function startWorker(): Worker {
   w.onmessage = (e: MessageEvent<WorkerMessage>) => {
     // Everything except the one-off build announcement is an answer to a request.
     if ("build" in e.data) showBuildInfo(e.data.build);
+    else if (copyRequests.has(e.data.id)) onCopyResult(e.data);
     else onResult(e.data);
   };
   w.onerror = (e) => {
@@ -65,6 +75,8 @@ export function startWorker(): Worker {
     w.terminate();
     if (worker === w) worker = null;
     pendingId = null;
+    for (const answer of copyRequests.values()) answer(null);
+    copyRequests.clear();
     setBusy(false);
     showError(`Generation worker failed: ${e.message || "unknown error"}`);
     setStatus(false, "error");
@@ -116,7 +128,27 @@ function runGenerate(): void {
     target: target && { id: target.id, options: targetOptions(target) },
     page: state.pagePath,
   };
+  pendingRequest = request;
   startWorker().postMessage(request);
+}
+
+/** The Markdown of the page `path` of the Docs target, such as `classes/person.md`, for the schema
+ * and the options of the page on screen. Null if the documentation has no such page, or generating
+ * it failed. */
+export function pageMarkdown(path: string): Promise<string | null> {
+  if (!shownPageRequest) return Promise.resolve(null);
+  const id = ++requestId;
+  const request: ConvertRequest = { ...shownPageRequest, id, page: path };
+  return new Promise((answer) => {
+    copyRequests.set(id, answer);
+    startWorker().postMessage(request);
+  });
+}
+
+function onCopyResult(res: ConvertResponse): void {
+  const answer = copyRequests.get(res.id)!;
+  copyRequests.delete(res.id);
+  answer(res.ok && res.page?.found ? (res.result as string) : null);
 }
 
 function onResult(res: ConvertResponse): void {
@@ -142,7 +174,8 @@ function onResult(res: ConvertResponse): void {
   } else if (res.kind === "diagram") {
     showDiagram(res.result as string);
   } else if (res.kind === "page") {
-    showPage(res.page!.path, res.result as string, res.page!.html);
+    shownPageRequest = pendingRequest;
+    showPage(res.page!.path, res.page!.found ? (res.result as string) : null);
   } else if (res.kind === "stats") {
     showStats(res.result as SchemaStats);
   } else {
@@ -168,7 +201,6 @@ function breakdown(res: Extract<ConvertResponse, { ok: true }>, displayMs: numbe
   if (res.targetId === null) parts.push(`write ${res.genMs}ms`);
   else if (res.page?.cached) parts.push("page cached");
   else if (!res.fatal) parts.push(`generate ${res.genMs}ms`);
-  if (res.htmlMs !== undefined) parts.push(`HTML ${res.htmlMs}ms`);
   parts.push(`display ${displayMs}ms`);
   return parts.join(" · ");
 }
