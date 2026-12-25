@@ -1,0 +1,32 @@
+package build.csv
+
+import mill.*
+import mill.javalib.Dep
+import millbuild.*
+
+/** The runtime that the CSV codecs from `CsvCodecDerivation` call: the CSV reader and writer, and
+  * helpers for the generated code. Experimental, and not used yet.
+  */
+object `package` extends Module, NativeOptional {
+  object jvm extends CommonModule {
+    def moduleDeps = Seq(build.runtime.jvm)
+
+    object test extends ScalaTests, CommonTestModule
+  }
+
+  object js extends CommonModule, NoBspModule, CommonScalaJsModule {
+    def moduleDeps = Seq(build.runtime.js)
+
+    object test extends ScalaJSTests, CommonTestModule
+  }
+
+  object native extends CommonModule, NoBspModule, CommonScalaNativeModule {
+    def moduleDeps = Seq(build.runtime.native)
+
+    object test extends ScalaNativeTests, SingleThreadedNative, CommonTestModule {
+      override def mvnDeps: T[Seq[Dep]] = Task {
+        super[ScalaNativeTests].mvnDeps() ++ super[CommonTestModule].mvnDeps()
+      }
+    }
+  }
+}
