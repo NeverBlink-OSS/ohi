@@ -1,0 +1,80 @@
+package build.rdf.codec
+
+import mill.*
+import mill.javalib.Dep
+import millbuild.*
+
+/** The runtime that the RDF codecs from `RdfCodecDerivation` call: turns values into RDF terms and
+  * back, and finds the objects of a graph. Pure Scala, on top of the `rdf` module, for the JVM,
+  * Scala.js and Scala Native. Experimental, and not used yet.
+  *
+  * `catalogue` runs the codecs of the model catalogue on each platform. The generator tests
+  * generate its sources and check the same instances with RDF4J on the JVM.
+  */
+object `package` extends Module, NativeOptional {
+
+  /** The catalogue's classes, codecs and test cases, from `WriteRdfCatalogueSources`. Runs it
+    * directly, as the runner of the generator tests first installs the tools that other tests need.
+    */
+  def catalogueSources = Task {
+    val classpath = build.generator.jvm.test.runClasspath().map(_.path).filter(os.exists)
+    os.call(
+      (
+        build.jdk25.javaHome().get.path / "bin" / "java",
+        "-cp",
+        classpath.mkString(java.io.File.pathSeparator),
+        "eu.neverblink.linkml.generator.scaladerive.WriteRdfCatalogueSources",
+        Task.dest,
+      ),
+      stdout = os.Inherit,
+      stderr = os.Inherit,
+    )
+    PathRef(Task.dest)
+  }
+
+  def catalogueSpec = Task.Sources(moduleDir / "catalogue" / "src")
+
+  object jvm extends CommonModule {
+    def moduleDeps = Seq(build.rdf.jvm, build.yaml.jvm)
+
+    object test extends ScalaTests, CommonTestModule
+
+    object catalogue extends ScalaTests, CommonTestModule {
+      override def sources = catalogueSpec()
+      override def generatedSources = Task { super.generatedSources() :+ catalogueSources() }
+      // Scalafix needs the warnings. It only checks `sources`, not the generated code
+      override def scalacOptions = Task { Seq("-release", "17", "-Wunused:all") }
+    }
+  }
+
+  object js extends CommonModule, NoBspModule, CommonScalaJsModule {
+    def moduleDeps = Seq(build.rdf.js, build.yaml.js)
+
+    object test extends ScalaJSTests, CommonTestModule
+
+    object catalogue extends ScalaJSTests, CommonTestModule {
+      override def sources = catalogueSpec()
+      override def generatedSources = Task { super.generatedSources() :+ catalogueSources() }
+      override def scalacOptions = Task { Seq("-release", "17") }
+    }
+  }
+
+  object native extends CommonModule, NoBspModule, CommonScalaNativeModule {
+    def moduleDeps = Seq(build.rdf.native, build.yaml.native)
+
+    object test extends ScalaNativeTests, SingleThreadedNative, CommonTestModule {
+      override def mvnDeps: T[Seq[Dep]] = Task {
+        super[ScalaNativeTests].mvnDeps() ++ super[CommonTestModule].mvnDeps()
+      }
+    }
+
+    object catalogue extends ScalaNativeTests, SingleThreadedNative, CommonTestModule {
+      override def mvnDeps: T[Seq[Dep]] = Task {
+        super[ScalaNativeTests].mvnDeps() ++ super[CommonTestModule].mvnDeps()
+      }
+      override def sources = catalogueSpec()
+      override def generatedSources = Task { super.generatedSources() :+ catalogueSources() }
+      override def scalacOptions = Task { Seq("-release", "17") }
+    }
+  }
+}
