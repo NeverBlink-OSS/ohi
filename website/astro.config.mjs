@@ -17,7 +17,7 @@ const repoUrl = 'https://github.com/NeverBlink-OSS/ohi';
 const sidebar = [
   { label: 'Welcome', link: '/' },
   { label: 'Getting started', items: ['getting-started/install', 'getting-started/first-steps', 'getting-started/cli-reference', 'getting-started/verifying-downloads', 'faq'] },
-  { label: 'Guides', items: ['guides/validation', 'guides/import-maps', 'guides/chaining', 'guides/property-graphs'] },
+  { label: 'Guides', items: ['guides/validation', 'guides/validating-data', 'guides/import-maps', 'guides/chaining', 'guides/property-graphs'] },
   { label: 'Schemas', items: ['curies', 'slot-usage-inheritance'] },
   {
     label: 'Generators',
