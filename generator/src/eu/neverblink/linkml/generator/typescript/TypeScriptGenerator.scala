@@ -142,24 +142,7 @@ final class TypeScriptGenerator(using sv: SchemaView)
   }
 
   private def writeDoc(sink: CharSink, lines: Seq[String], indent: String): Unit =
-    if lines.nonEmpty then {
-      val escaped = lines.map(_.replace("*/", "*\\/"))
-      sink.append(indent)
-      if escaped.sizeIs == 1 then {
-        sink.append("/** ")
-        sink.append(escaped.head)
-        sink.append(" */\n")
-      } else {
-        sink.append("/**\n")
-        escaped.foreach { line =>
-          sink.append(indent)
-          sink.append(if line.isEmpty then " *" else " * ".concat(line))
-          sink.append('\n')
-        }
-        sink.append(indent)
-        sink.append(" */\n")
-      }
-    }
+    sink.append(docComment(lines, indent))
 
   private def writeInterface(sink: CharSink, cls: ClassView, ctx: Context)(using
       TypeScriptGeneratorOptions,
@@ -398,6 +381,16 @@ final class TypeScriptGenerator(using sv: SchemaView)
 }
 
 object TypeScriptGenerator {
+
+  /** Returns a doc comment with these lines, or an empty string if there are none. */
+  private[generator] def docComment(lines: Seq[String], indent: String): String = {
+    val escaped = lines.map(_.replace("*/", "*\\/"))
+    if escaped.isEmpty then ""
+    else if escaped.sizeIs == 1 then s"$indent/** ${escaped.head} */\n"
+    else
+      escaped.map(line => if line.isEmpty then s"$indent *\n" else s"$indent * $line\n")
+        .mkString(s"$indent/**\n", "", s"$indent */\n")
+  }
 
   /** Mutable state of one generator run. */
   private final case class Context(options: TypeScriptGeneratorOptions) {

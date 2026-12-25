@@ -1,0 +1,200 @@
+package build.jsbridge
+
+import mill.*
+import mill.scalajslib.*
+import mill.scalajslib.api.*
+import mill.scalalib.*
+import mill.scalalib.scalafmt.ScalafmtModule
+import millbuild.*
+
+/** An experiment: the Scala classes of a LinkML schema in JS, through Scala.js. See
+  * `jsbridge/README.md`.
+  *
+  *   - `gen` runs [[eu.neverblink.linkml.generator.jsbridge.JsBridgeGenerator]] on a schema.
+  *   - `runtime` is the part that is the same for every schema.
+  *   - `metamodel` bridges the LinkML metamodel.
+  *   - `example` bridges the example schemas.
+  *   - `catalog` bridges every model of the test model catalogue.
+  *
+  * `./mill jsbridge.test` runs the tests in `tests`, and `./mill jsbridge.catalog.test` those in
+  * `catalog/tests`. Both need Node.js 24 and npm.
+  */
+object `package` extends Module {
+
+  object gen extends ScalaModule, ScalafmtModule {
+    def scalaVersion = Version.scala
+    def moduleDeps = Seq(build.generator.jvm)
+  }
+
+  object runtime extends ScalaModule, NoBspModule, CommonScalaJsModule, ScalafmtModule {
+    def moduleDeps = Seq(build.yaml.js)
+    override def sources = Task.Sources(jsbridgeDir / "runtime" / "src")
+  }
+
+  /** The modules for Scala.js have the directory of their parent as `moduleDir`, so they use this. */
+  private def jsbridgeDir: os.Path = moduleDir
+
+  /** The TypeScript declarations that every package uses. */
+  private def commonTypes = Task.Source("js/bridge.d.ts")
+
+  private def nothingWritten =
+    "The bridge generator wrote no files. Check the arguments passed to generateJsBridge"
+
+  /** A JS package with the bridge of some schemas. */
+  trait BridgeModule extends ScalaModule, NoBspModule, CommonScalaJsModule, ScalafmtModule {
+
+    /** The output of [[gen]]: `scala/` and `js/`. */
+    def bridgeGenerated: T[PathRef]
+
+    /** The name of the npm package. */
+    def packageName: String
+
+    override def generatedSources = Task { Seq(PathRef(bridgeGenerated().path / "scala")) }
+
+    /** The package: the linked modules and their TypeScript declarations. */
+    def jsPackage = Task {
+      val out = Task.dest
+      for file <- os.list(fullLinkJS().dest.path) if file.ext == "js" do os.copy.into(file, out)
+      for file <- os.list(bridgeGenerated().path / "js") do os.copy.into(file, out)
+      os.copy.into(commonTypes().path, out)
+      os.write(
+        out / "package.json",
+        s"""{
+           |  "name": "$packageName",
+           |  "version": "0.0.0",
+           |  "private": true,
+           |  "type": "module",
+           |  "exports": {
+           |    "./*": { "types": "./*.d.ts", "default": "./*.js" }
+           |  }
+           |}
+           |""".stripMargin,
+      )
+      PathRef(out)
+    }
+  }
+
+  /** The LinkML metamodel, as the module `metamodel.js`. Its Scala classes are the existing ones. */
+  object metamodel extends BridgeModule {
+    def moduleDeps = Seq(runtime, build.metamodel.js)
+    def packageName = "linkml-bridge"
+    override def sources = Task.Sources()
+
+    def bridgeGenerated = Task {
+      val out = Task.dest.toString
+      gen.runner().run(
+        Seq("linkml:meta", out, "eu.neverblink.linkml.metamodel", "metamodel", "-", "existing"),
+      )
+      // A Scala 3 @main exits with status 0 on bad arguments, so check that it wrote something
+      if !os.exists(Task.dest / "js") then Task.fail(nothingWritten)
+      PathRef(Task.dest)
+    }
+  }
+
+  /** The example schemas, as the modules `library.js`, `types.js` and `edge.js`. */
+  object example extends BridgeModule {
+    def moduleDeps = Seq(runtime)
+    def packageName = "example-bridge"
+    override def sources = Task.Sources(jsbridgeDir / "example" / "scala")
+
+    private val schemas = Seq(
+      ("library", "example.library.LibraryImpl"),
+      ("types", "-"),
+      ("edge", "example.edge.EdgeImpl"),
+    )
+
+    def exampleSchemas = Task.Sources(schemas.map((name, _) => jsbridgeDir / "example" / s"$name.yaml")*)
+
+    def bridgeGenerated = Task {
+      for ((name, implementation), schema) <- schemas.zip(exampleSchemas()) do
+        gen.runner().run(
+          Seq(
+            schema.path.toString,
+            Task.dest.toString,
+            s"example.$name",
+            name,
+            implementation,
+            "generate",
+          ),
+        )
+      if !os.exists(Task.dest / "js") then Task.fail(nothingWritten)
+      PathRef(Task.dest)
+    }
+  }
+
+  private def testFiles = Task.Source("tests")
+
+  /** A directory with the tests and the packages that they import. */
+  def testProject = Task {
+    val out = Task.dest
+    for file <- os.list(testFiles().path) do os.copy.into(file, out)
+    os.makeDir(out / "node_modules")
+    os.copy(metamodel.jsPackage().path, out / "node_modules" / "linkml-bridge")
+    os.copy(example.jsPackage().path, out / "node_modules" / "example-bridge")
+    os.write(out / "package.json", "{ \"type\": \"module\" }\n")
+    PathRef(out)
+  }
+
+  /** Runs a command, and returns whether it succeeded. */
+  private def succeeds(command: os.Shellable, cwd: os.Path, env: Map[String, String] = Map.empty) =
+    os.call(command, cwd = cwd, env = env, stdout = os.Inherit, stderr = os.Inherit, check = false)
+      .exitCode == 0
+
+  /** Type-checks a directory with the compiler that the tests of the TypeScript generator use. */
+  def typeCheck = Task {
+    val compiler = build.generator.jvm.test.typescriptCompiler().path
+    val passed = succeeds(
+      ("node", compiler / "node_modules" / "typescript" / "bin" / "tsc", "--project", "."),
+      testProject().path,
+    )
+    if !passed then Task.fail("The type check failed")
+  }
+
+  /** Runs the tests with Node. */
+  def nodeTest = Task {
+    val tests = os.list(testProject().path).filter(_.last.endsWith(".test.js")).map(_.last)
+    if !succeeds(("node", "--test", tests), testProject().path) then Task.fail("The tests failed")
+  }
+
+  def test() = Task.Command {
+    nodeTest()
+    typeCheck()
+    ()
+  }
+
+  object catalog extends Module {
+
+    /** Runs the generators on every catalogue model. */
+    object gen extends ScalaModule, ScalafmtModule {
+      def scalaVersion = Version.scala
+      def moduleDeps = Seq(build.generator.jvm, build.tests.jvm)
+    }
+
+    object bridge extends BridgeModule {
+      def moduleDeps = Seq(runtime)
+      def packageName = "catalog-bridge"
+      override def sources = Task.Sources()
+
+      def bridgeGenerated = Task {
+        gen.runner().run(Seq(Task.dest.toString))
+        PathRef(Task.dest)
+      }
+    }
+
+    private def testFiles = Task.Source("tests")
+
+    def test() = Task.Command {
+      val out = Task.dest
+      os.copy(testFiles().path, out, mergeFolders = true)
+      os.copy(bridge.jsPackage().path, out / "node_modules" / "catalog-bridge", createFolders = true)
+      val compiler = build.generator.jvm.test.typescriptCompiler().path
+      val manifest = Map("CATALOG_MANIFEST" -> (bridge.bridgeGenerated().path / "manifest.json").toString)
+      val types = succeeds(
+        ("node", compiler / "node_modules" / "typescript" / "bin" / "tsc", "--project", "."),
+        out,
+      )
+      val tests = succeeds(("node", "--test", "--test-reporter=dot", "catalog.test.js"), out, manifest)
+      if !types || !tests then Task.fail("The catalogue tests failed")
+    }
+  }
+}

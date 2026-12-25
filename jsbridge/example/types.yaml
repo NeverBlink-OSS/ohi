@@ -1,0 +1,264 @@
+id: https://example.org/types
+name: types
+description: >-
+  Every type of linkml:types, a type derived from one, and a union, as required, optional and
+  multivalued fields. It tests that the JS bridge can read and write each of them. It leaves out
+  objectidentifier and nodeidentifier, because the Scala generated for them doesn't compile.
+prefixes:
+  linkml: https://w3id.org/linkml/
+  ex: https://example.org/
+default_prefix: ex
+imports:
+  - linkml:types
+default_range: string
+
+types:
+  short_code:
+    typeof: string
+    pattern: "^[A-Z]{3}$"
+    description: A type derived from string.
+  percent:
+    typeof: integer
+    description: A type derived from integer.
+  string_or_integer:
+    union_of:
+      - string
+      - integer
+    description: A union of two types.
+
+classes:
+  Required:
+    description: Every type, required.
+    attributes:
+      string_value:
+        range: string
+        required: true
+      integer_value:
+        range: integer
+        required: true
+      boolean_value:
+        range: boolean
+        required: true
+      float_value:
+        range: float
+        required: true
+      double_value:
+        range: double
+        required: true
+      decimal_value:
+        range: decimal
+        required: true
+      time_value:
+        range: time
+        required: true
+      date_value:
+        range: date
+        required: true
+      datetime_value:
+        range: datetime
+        required: true
+      date_or_datetime_value:
+        range: date_or_datetime
+        required: true
+      uriorcurie_value:
+        range: uriorcurie
+        required: true
+      curie_value:
+        range: curie
+        required: true
+      uri_value:
+        range: uri
+        required: true
+      ncname_value:
+        range: ncname
+        required: true
+      jsonpointer_value:
+        range: jsonpointer
+        required: true
+      jsonpath_value:
+        range: jsonpath
+        required: true
+      sparqlpath_value:
+        range: sparqlpath
+        required: true
+      langstring_value:
+        range: langstring
+        required: true
+      short_code_value:
+        range: short_code
+        required: true
+      percent_value:
+        range: percent
+        required: true
+      string_or_integer_value:
+        range: string_or_integer
+        required: true
+  Optional:
+    description: Every type, optional.
+    attributes:
+      string_value:
+        range: string
+        required: false
+      integer_value:
+        range: integer
+        required: false
+      boolean_value:
+        range: boolean
+        required: false
+      float_value:
+        range: float
+        required: false
+      double_value:
+        range: double
+        required: false
+      decimal_value:
+        range: decimal
+        required: false
+      time_value:
+        range: time
+        required: false
+      date_value:
+        range: date
+        required: false
+      datetime_value:
+        range: datetime
+        required: false
+      date_or_datetime_value:
+        range: date_or_datetime
+        required: false
+      uriorcurie_value:
+        range: uriorcurie
+        required: false
+      curie_value:
+        range: curie
+        required: false
+      uri_value:
+        range: uri
+        required: false
+      ncname_value:
+        range: ncname
+        required: false
+      jsonpointer_value:
+        range: jsonpointer
+        required: false
+      jsonpath_value:
+        range: jsonpath
+        required: false
+      sparqlpath_value:
+        range: sparqlpath
+        required: false
+      langstring_value:
+        range: langstring
+        required: false
+      short_code_value:
+        range: short_code
+        required: false
+      percent_value:
+        range: percent
+        required: false
+      string_or_integer_value:
+        range: string_or_integer
+        required: false
+  Multivalued:
+    description: Every type, multivalued.
+    attributes:
+      string_value:
+        range: string
+        multivalued: true
+      integer_value:
+        range: integer
+        multivalued: true
+      boolean_value:
+        range: boolean
+        multivalued: true
+      float_value:
+        range: float
+        multivalued: true
+      double_value:
+        range: double
+        multivalued: true
+      decimal_value:
+        range: decimal
+        multivalued: true
+      time_value:
+        range: time
+        multivalued: true
+      date_value:
+        range: date
+        multivalued: true
+      datetime_value:
+        range: datetime
+        multivalued: true
+      date_or_datetime_value:
+        range: date_or_datetime
+        multivalued: true
+      uriorcurie_value:
+        range: uriorcurie
+        multivalued: true
+      curie_value:
+        range: curie
+        multivalued: true
+      uri_value:
+        range: uri
+        multivalued: true
+      ncname_value:
+        range: ncname
+        multivalued: true
+      jsonpointer_value:
+        range: jsonpointer
+        multivalued: true
+      jsonpath_value:
+        range: jsonpath
+        multivalued: true
+      sparqlpath_value:
+        range: sparqlpath
+        multivalued: true
+      langstring_value:
+        range: langstring
+        multivalued: true
+      short_code_value:
+        range: short_code
+        multivalued: true
+      percent_value:
+        range: percent
+        multivalued: true
+      string_or_integer_value:
+        range: string_or_integer
+        multivalued: true
+
+  Tree:
+    description: A recursive class, to test lists and dicts of the class itself.
+    attributes:
+      id:
+        identifier: true
+      children:
+        range: Tree
+        multivalued: true
+        inlined_as_list: true
+      named:
+        description: The same, as a dict by id.
+        range: Tree
+        multivalued: true
+        inlined: true
+
+  Named:
+    mixin: true
+    description: A mixin, for the test of a class that lists a mixin and its parent.
+    attributes:
+      name:
+
+  Labeled:
+    mixin: true
+    is_a: Named
+    attributes:
+      label:
+
+  Tagged:
+    description: "Lists Named and then Labeled, which already inherits Named. A NUL (\u0000), a backslash
+      (\\), quotes (\"\"\") and a table:\n| a | b |\n| 1 | 2 |"
+    mixins:
+      - Named
+      - Labeled
+    attributes:
+      code:
+        description: "A NUL (\u0000) and a line that starts with a bar:\n| x |"

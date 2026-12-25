@@ -1,0 +1,165 @@
+id: https://example.org/edge
+name: edge
+description: Less common parts of LinkML, to test the JS bridge with.
+prefixes:
+  linkml: https://w3id.org/linkml/
+  ex: https://example.org/edge/
+default_prefix: ex
+default_range: string
+imports:
+  - linkml:types
+
+types:
+  FloatOrString:
+    union_of: [float, string]
+
+classes:
+  ShortNames:
+    description: Names that the linker could also give to Scala members.
+    attributes:
+      "a": {}
+      "b": {}
+      "c": {}
+      "d": {}
+      "e": {}
+      "f": {}
+      "g": {}
+      "h": {}
+      "i": {}
+      "j": {}
+      "k": {}
+      "l": {}
+      "m": {}
+      "n": {}
+      "o": {}
+      "p": {}
+      "q": {}
+      "r": {}
+      "s": {}
+      "t": {}
+      "u": {}
+      "v": {}
+      "w": {}
+      "x": {}
+      "y": {}
+      "z": {}
+      "aa": {}
+      "ab": {}
+      "ac": {}
+      "id": {}
+      "is": {}
+      "of": {}
+      "to": {}
+      "no": {}
+      "at": {}
+      "on": {}
+      "in": {}
+      "by": {}
+      "as": {}
+      "it": {}
+      "up": {}
+      "key": {}
+      "url": {}
+      "lat": {}
+      "lon": {}
+      "min": {}
+      "max": {}
+
+  Named:
+    attributes:
+      name:
+      tags:
+        multivalued: true
+  Person:
+    description: "A comment can't end with */ here."
+    is_a: Named
+    slot_usage:
+      name:
+        required: true
+      tags:
+        required: true
+
+  Bag:
+    attributes:
+      items:
+        multivalued: true
+        required: true
+      union:
+        range: FloatOrString
+
+  Shape:
+    description: Abstract, without a type designator.
+    abstract: true
+    attributes:
+      label:
+  Circle:
+    is_a: Shape
+    attributes:
+      radius:
+        range: integer
+
+  Animal:
+    description: Concrete, with subclasses and a type designator.
+    attributes:
+      kind:
+        designates_type: true
+      name:
+  Dog:
+    is_a: Animal
+    attributes:
+      tricks:
+        multivalued: true
+
+  Part:
+    description: Concrete, with a subclass and no type designator.
+    attributes:
+      size:
+        range: integer
+  RoundPart:
+    is_a: Part
+
+  Numbered:
+    attributes:
+      number:
+        identifier: true
+        range: integer
+      next:
+        range: Numbered
+
+  Open:
+    extra_slots:
+      allowed: true
+    attributes:
+      known:
+
+  Holder:
+    attributes:
+      shape:
+        range: Shape
+        inlined: true
+      animal:
+        range: Animal
+        inlined: true
+      part:
+        range: Part
+        inlined: true
+      numbered:
+        range: Numbered
+        multivalued: true
+        inlined: true
+  SmallHolder:
+    is_a: Holder
+
+functions:
+  ping:
+    description: Has no parameters and no result.
+  last_ping:
+    description: Has no parameters.
+    returns: integer
+  reset:
+    description: Has no result.
+    parameters: Bag
+  part_size:
+    description: The class of the parameters has a subclass, and so has the class of a field.
+    parameters: Holder
+    returns: integer

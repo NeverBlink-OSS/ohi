@@ -119,14 +119,25 @@ object TypeScriptRenamer extends TypeScriptRenamer {
   /** Turn a base name into a `camelCase` TypeScript identifier. */
   def member(baseName: String): String = usable(Case.baseToCamel(baseName))
 
-  /** Make a cased name a usable identifier: anything that is not a letter, a digit, `_` or `$`
-    * becomes `_`, and a leading digit or a reserved name gets an underscore in front.
+  /** Turn a base name into the `camelCase` name of a property. Unlike a [[member]], it may be a
+    * reserved word.
+    */
+  def property(baseName: String): String = valid(Case.baseToCamel(baseName))
+
+  /** Make a cased name an identifier that is not reserved: [[valid]], and then an underscore in
+    * front of a reserved name.
     */
   private def usable(cased: String): String = {
-    val name = Renamer.validStart(
+    val name = valid(cased)
+    if reserved.contains(name) then "_".concat(name) else name
+  }
+
+  /** Make a cased name a valid identifier: anything that is not a letter, a digit, `_` or `$`
+    * becomes `_`, and a leading digit gets an underscore in front.
+    */
+  private def valid(cased: String): String =
+    Renamer.validStart(
       cased.map(c => if Character.isLetterOrDigit(c) || c == '_' || c == '$' then c else '_'),
       "__",
     )
-    if reserved.contains(name) then "_".concat(name) else name
-  }
 }

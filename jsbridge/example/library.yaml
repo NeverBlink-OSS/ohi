@@ -1,0 +1,144 @@
+id: https://example.org/library
+name: library
+description: A small library catalogue, to try out calling Scala functions from JS.
+prefixes:
+  linkml: https://w3id.org/linkml/
+  ex: https://example.org/library/
+default_prefix: ex
+default_range: string
+imports:
+  - linkml:types
+
+classes:
+  Author:
+    attributes:
+      name:
+        required: true
+      born:
+        range: integer
+
+  Book:
+    attributes:
+      isbn:
+        identifier: true
+      title:
+        required: true
+      pages:
+        range: integer
+      authors:
+        range: Author
+        multivalued: true
+        inlined_as_list: true
+      genre:
+        range: Genre
+      tags:
+        multivalued: true
+
+  Library:
+    tree_root: true
+    attributes:
+      name:
+        required: true
+      books:
+        range: Book
+        multivalued: true
+        inlined_as_list: true
+      loans:
+        description: What is lent out, of any kind.
+        range: Loan
+        multivalued: true
+        inlined_as_list: true
+
+  Loan:
+    abstract: true
+    attributes:
+      kind:
+        description: The class of the loan.
+        designates_type: true
+      borrower:
+        required: true
+
+  BookLoan:
+    is_a: Loan
+    attributes:
+      book:
+        range: Book
+        required: true
+        inlined: true
+
+  RoomLoan:
+    is_a: Loan
+    attributes:
+      room:
+        required: true
+      hours:
+        range: double
+
+  SearchRequest:
+    description: The parameters of `search`.
+    attributes:
+      library:
+        range: Library
+        required: true
+        inlined: true
+      query:
+        required: true
+      limit:
+        range: integer
+        ifabsent: int(10)
+
+  SearchResult:
+    attributes:
+      matches:
+        range: Book
+        multivalued: true
+        inlined_as_list: true
+      total:
+        range: integer
+        required: true
+
+  CountPagesRequest:
+    attributes:
+      library:
+        range: Library
+        required: true
+        inlined: true
+      genre:
+        range: Genre
+
+  NotFound:
+    attributes:
+      isbn:
+        required: true
+
+  FindBookRequest:
+    attributes:
+      library:
+        range: Library
+        required: true
+        inlined: true
+      isbn:
+        required: true
+
+enums:
+  Genre:
+    permissible_values:
+      fiction:
+      science:
+      history:
+
+functions:
+  search:
+    description: Find the books whose title contains the query.
+    parameters: SearchRequest
+    returns: SearchResult
+  count_pages:
+    description: Add up the pages of the books, of one genre if given.
+    parameters: CountPagesRequest
+    returns: integer
+  find_book:
+    description: The book with this ISBN.
+    parameters: FindBookRequest
+    returns: Book
+    errors:
+      - NotFound

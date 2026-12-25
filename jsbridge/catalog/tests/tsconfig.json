@@ -1,0 +1,5 @@
+{
+  "compilerOptions": { "strict": true, "noEmit": true, "module": "nodenext", "target": "esnext", "types": [] },
+  "include": ["node_modules/catalog-bridge/*.d.ts"],
+  "exclude": []
+}

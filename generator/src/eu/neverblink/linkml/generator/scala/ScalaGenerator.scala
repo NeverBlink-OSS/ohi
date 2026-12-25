@@ -618,7 +618,12 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
   /** Returns the Scala type of the values of `tv`. A union whose members map to the same Scala type
     * lists it once.
     */
-  def typeToRuntime(tv: TypeView): String = runtimeValueType(tv, None).scalaType
+  def typeToRuntime(tv: TypeView): String = typeValue(tv).scalaType
+
+  /** Returns the type of the values of `tv`. It has no alias itself, but the members of a union can
+    * have one.
+    */
+  def typeValue(tv: TypeView): ScalaModel.ValueType = runtimeValueType(tv, None)
 
   /** Translates an attribute's resolved range to the appropriate Scala type.
     *
