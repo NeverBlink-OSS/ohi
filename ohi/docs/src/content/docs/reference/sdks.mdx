@@ -1,12 +1,12 @@
 ---
 title: SDKs
-description: Search ohi.dev, inspect publications and download their files from Java, Scala, Python, TypeScript and Rust.
+description: Search ohi.dev, inspect publications and download their files from Java, Scala, Python, TypeScript, Rust and .NET.
 ---
 
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 import { PackageManagers } from 'starlight-package-managers';
 
-The ohi SDKs let Java, Scala, Python, TypeScript and Rust applications search publications on
+The ohi SDKs let Java, Scala, Python, TypeScript, Rust and .NET applications search publications on
 [ohi.dev](https://ohi.dev), inspect their metadata, download selected files and save file selections.
 
 ## Installation
@@ -52,6 +52,13 @@ The ohi SDKs let Java, Scala, Python, TypeScript and Rust applications search pu
     For another HTTP library, turn off both features, implement `ohi::HttpClient` or
     `ohi::AsyncHttpClient`, and pass it to `with_http`.
   </TabItem>
+  <TabItem label="C#">
+    .NET 10 or later:
+
+    ```sh
+    dotnet add package NeverBlink.Ohi
+    ```
+  </TabItem>
   <TabItem label="Scala">
     The Scala modules are built from source and included in the
     [ohi CLI](https://github.com/NeverBlink-OSS/ohi/blob/main/cli/ohi/README.md). They are not published
@@ -59,7 +66,7 @@ The ohi SDKs let Java, Scala, Python, TypeScript and Rust applications search pu
   </TabItem>
 </Tabs>
 
-The CLI and the Java, Python, TypeScript and Rust packages all use the ohi LinkML release version.
+The CLI and the Java, Python, TypeScript, Rust and .NET packages all use the ohi LinkML release version.
 
 ## Quick start
 
@@ -130,6 +137,20 @@ The CLI and the Java, Python, TypeScript and Rust packages all use the ohi LinkM
 
     `AsyncCatalogClient` has the same methods, but async: `client.search(&request).await?`.
   </TabItem>
+  <TabItem label="C#">
+    ```csharp
+    using NeverBlink.Ohi;
+
+    using var client = new CatalogClient();
+    var page = await client.SearchAsync(new() { Q = "sensors", Page = 1, PerPage = 10 });
+    if (page.Hits.Count > 0)
+    {
+        var publication = await client.InspectAsync(page.Hits[0].BaseUrl);
+        var artifact = publication.Artifacts[0];
+        var content = await client.GetAsync(artifact.Url);
+    }
+    ```
+  </TabItem>
 </Tabs>
 
 ## Language bindings
@@ -156,6 +177,12 @@ The CLI and the Java, Python, TypeScript and Rust packages all use the ohi LinkM
     `SearchResult`, `Publication`, `Option<SearchHit>`, `Vec<u8>` and `DomainList`. Data types are structs with a public field
     per JSON key, and `Option` for optional fields. `published_at` is a string, such as
     `2026-10-13T10:30:00Z`.
+  </TabItem>
+  <TabItem label="C#">
+    `NeverBlink.Ohi.CatalogClient` is async, and one client can be shared between threads.
+    `SearchAsync`, `InspectAsync`, `LatestAsync`, `GetAsync` and `DomainsAsync` return tasks of
+    `SearchResult`, `Publication`, `SearchHit?`, `byte[]` and `DomainList`, and take an optional
+    `CancellationToken`. Data types are records with a property for each JSON key, such as `BaseUrl`.
   </TabItem>
   <TabItem label="Scala">
     Use `eu.neverblink.ohi.catalog.CatalogClient` in `ohi.catalog.jvm`.
@@ -236,6 +263,13 @@ To link a search hit or a publication to its release page on ohi.dev, such as
 
     It also takes a `Publication` or a `(namespace, name, version)` tuple.
   </TabItem>
+  <TabItem label="C#">
+    ```csharp
+    var pageUrl = Pages.OhiReleasePage(page.Hits[0]);
+    ```
+
+    It also takes a `Publication`, or a namespace, name and version.
+  </TabItem>
   <TabItem label="Scala">
     Use `OhiPages.releasePage` in `eu.neverblink.ohi.catalog`. It takes a `SearchHit`, a
     `Publication`, or a namespace, name and version.
@@ -277,6 +311,11 @@ the body, so raise it to download large files over slow connections.
         timeout_ms: Some(60000),
         ..CatalogConfig::default()
     })?;
+    ```
+  </TabItem>
+  <TabItem label="C#">
+    ```csharp
+    using var client = new CatalogClient(new() { TimeoutMs = 60000 });
     ```
   </TabItem>
 </Tabs>
@@ -382,6 +421,27 @@ The URLs and hash below are illustrative.
 
     For JSON text, use `decode_lock` and `encode_lock`. Paths are `AsRef<Path>`.
   </TabItem>
+  <TabItem label="C#">
+    ```csharp
+    var selected = new LockedFile
+    {
+        BaseUrl = "https://hub.example/releases/energy/2/",
+        Url = "https://files.example/energy.ttl",
+        Format = "owl-turtle",
+        Sha256 = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    };
+    Locks.Write("ohi.lock.json", new()
+    {
+        FormatVersion = 2,
+        Selections = [new() { BaseUrl = selected.BaseUrl, Url = selected.Url }],
+        Files = [selected],
+    });
+    var saved = Locks.Read("ohi.lock.json");
+    ```
+
+    Use `Locks.Decode` and `Locks.Encode` for JSON text.
+    .NET has a class named `Lock` too. To use the name, add `using Lock = NeverBlink.Ohi.Lock;`.
+  </TabItem>
   <TabItem label="Scala">
     Use `LockJson.decode` and `LockJson.encode` for JSON text.
     `LockFiles.read` and `LockFiles.write` take a `java.nio.file.Path`.
@@ -414,7 +474,8 @@ notices. They replace `licenses` and `license_files`, which are deprecated. A pu
 Catalog failures raise `CatalogException`. Lock validation and file failures raise `LockException`.
 Both expose an `.error` record with a `code` and explanatory `message`. In Java, they are unchecked
 exceptions, and the record is `getError()`. In Rust, they are the `Err` types,
-and the record is the `error` field. `decode_publication` fails with `InvalidMetadata`. See the
+and the record is the `error` field. `decode_publication` fails with `InvalidMetadata`. In .NET, the
+record is the `Error` property, and `Publications.Decode` throws a `FormatException`. See the
 [error schemas](https://github.com/NeverBlink-OSS/ohi/tree/main/model/ohi) for
 additional fields.
 

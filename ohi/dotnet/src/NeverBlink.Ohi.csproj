@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+
+    <PackageId>NeverBlink.Ohi</PackageId>
+    <!-- Set by `./mill ohi.dotnet.pack` -->
+    <Version>0.0.0</Version>
+    <Title>ohi SDK</Title>
+    <Description>Search ontologies on ohi.dev, inspect their metadata and download their files.</Description>
+    <Authors>NeverBlink</Authors>
+    <PackageTags>ontology;ohi;linkml;owl;rdf;semantic-web</PackageTags>
+    <PackageProjectUrl>https://ohi.dev</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/NeverBlink-OSS/ohi</RepositoryUrl>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <IncludeSymbols>true</IncludeSymbols>
+    <!-- The package is built from a copy, whose paths are not in the repository -->
+    <EmbedAllSources>true</EmbedAllSources>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="../README.md" Pack="true" PackagePath="/" />
+    <InternalsVisibleTo Include="NeverBlink.Ohi.Tests" />
+  </ItemGroup>
+</Project>

@@ -33,10 +33,10 @@ object OhiSdk {
     case snapshot: GitVersion.Snapshot => npmSnapshotVersion(snapshot).get
   }
 
-  /** The Rust crate version for this commit: the release, or
-    * [[PackageFiles.developmentVersion]]. There are no Rust snapshots.
+  /** The version of the Rust crate and the NuGet package for this commit: the release, or
+    * [[PackageFiles.developmentVersion]]. They have no snapshots.
     */
-  def crateVersion(version: GitVersion): String = version match {
+  def releaseVersion(version: GitVersion): String = version match {
     case GitVersion.Release(tag) => tag
     case _ => PackageFiles.developmentVersion
   }

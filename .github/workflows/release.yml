@@ -326,6 +326,39 @@ jobs:
           crate=$(./mill --no-server showPath ohi.rust.crate)
           cargo publish --manifest-path "$crate/Cargo.toml"
 
+  nuget-publish-ohi:
+    name: Publish ohi .NET SDK
+    # Off until the NUGET_USER repo variable is set to the nuget.org user of the trusted publisher
+    if: vars.NUGET_USER != ''
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # NuGet trusted publishing
+    steps:
+      - uses: actions/checkout@v7
+      - name: Download dependencies
+        uses: ./.github/actions/mill-deps
+        with:
+          key: test
+          save: 'false'
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Build and test package
+        run: ./mill --no-server ohi.dotnet.check
+      - uses: NuGet/login@v1
+        id: login
+        with:
+          user: ${{ vars.NUGET_USER }}
+      - name: Publish package
+        env:
+          API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: |
+          packages=$(./mill --no-server showPath ohi.dotnet.pack)
+          dotnet nuget push "$packages/*.nupkg" --api-key "$API_KEY" \
+            --source https://api.nuget.org/v3/index.json --skip-duplicate
+
   crates-publish-linkml:
     name: Publish LinkML Rust bindings
     # The crate downloads the libraries that `publish` uploads to the release

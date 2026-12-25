@@ -42,6 +42,7 @@ generator/npm/snippets.test.mjs linguist-generated
 # ohi SDKs: the data classes are generated, the clients are hand-written
 ohi/python/src/ohi/generated.py linguist-generated
 ohi/rust/src/model.rs linguist-generated
+ohi/dotnet/src/Model.cs linguist-generated
 ohi/typescript/src/generated.ts linguist-generated
 ohi/java/src/eu/neverblink/ohi/sdk/*.java linguist-generated
 ohi/java/src/eu/neverblink/ohi/sdk/CatalogClient.java linguist-generated=false

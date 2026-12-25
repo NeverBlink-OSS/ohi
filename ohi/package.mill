@@ -120,7 +120,7 @@ object `package` extends Module {
     def crateFiles = Task.Sources("Cargo.toml", "Cargo.lock", "README.md", "src")
 
     /** The version of the crate: the release, or 0.0.0. */
-    def crateVersion = Task { OhiSdk.crateVersion(build.ohi.java.gitVersion()) }
+    def crateVersion = Task { OhiSdk.releaseVersion(build.ohi.java.gitVersion()) }
 
     /** The crate at `crateVersion`, ready for `cargo publish --manifest-path <crate>/Cargo.toml`.
       * `cargo package` builds it first, so this fails if a file is missing.
@@ -148,6 +148,33 @@ object `package` extends Module {
         cargo(Seq("clippy", "--locked", "--all-targets") ++ features ++ Seq("--", "-D", "warnings")*)
         cargo(Seq("test", "--locked") ++ features*)
       }
+    }
+  }
+
+  /** The .NET SDK, the NeverBlink.Ohi package. Requires dotnet on the PATH. */
+  object dotnet extends Module {
+    def packageFiles = Task.Sources("README.md", "src")
+
+    def tests = Task.Source("test")
+
+    /** The version of the package: the release, or 0.0.0. */
+    def packageVersion = Task { OhiSdk.releaseVersion(build.ohi.java.gitVersion()) }
+
+    /** The folder with the NuGet package at `packageVersion` and its symbols. */
+    def pack = Task {
+      PathRef(DotNet.pack(packageFiles().map(_.path), packageVersion(), Task.dest, Task.env))
+    }
+
+    /** Run the tests against the package, installed as a user would. */
+    def check() = Task.Command {
+      DotNet.testPackage(
+        tests().path,
+        pack().path,
+        packageVersion(),
+        Task.dest,
+        // They run on a copy of the project
+        Task.env + ("OHI_EXAMPLES" -> (build.ohi.moduleDir / "examples").toString),
+      )
     }
   }
 }

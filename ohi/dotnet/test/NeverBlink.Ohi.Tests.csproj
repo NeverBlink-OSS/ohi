@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <IsPackable>false</IsPackable>
+    <!-- The environment variable is for tests that run from a copy of this folder -->
+    <Examples>../../examples</Examples>
+    <Examples Condition="'$(OHI_EXAMPLES)' != ''">$(OHI_EXAMPLES)</Examples>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+    <!-- The sources, or with TestedVersion the package that Mill packed -->
+    <ProjectReference Condition="'$(TestedVersion)' == ''" Include="../src/NeverBlink.Ohi.csproj" />
+    <PackageReference Condition="'$(TestedVersion)' != ''" Include="NeverBlink.Ohi" Version="$(TestedVersion)" />
+    <Content Include="$(Examples)/*.json" LinkBase="examples" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

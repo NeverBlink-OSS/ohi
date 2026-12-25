@@ -126,9 +126,9 @@ jobs:
           rustup toolchain install 1.85 --profile minimal --component rustfmt,clippy
           rustup default 1.85
 
-      - name: Check installed ohi SDK packages on Python 3.10, Node 20 and Rust 1.85
+      - name: Check installed ohi SDK packages on Python 3.10, Node 20, Rust 1.85 and .NET 10
         if: matrix.java == 17
-        run: ./mill --no-server ohi.python.check + ohi.typescript.check + ohi.rust.check + ohi.rust.crate
+        run: ./mill --no-server ohi.python.check + ohi.typescript.check + ohi.rust.check + ohi.rust.crate + ohi.dotnet.check
 
       - name: Check installer against controlled releases
         if: matrix.java == 17

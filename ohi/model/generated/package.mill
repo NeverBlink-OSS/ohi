@@ -31,6 +31,11 @@ object `package` extends Module, LinkMlModelModule {
       Some(build.moduleDir / "model" / "ohi" / "sdk.yaml"),
     ),
     ModelOutput(
+      "csharp --namespace NeverBlink.Ohi --date-type dotnet",
+      build.ohi.moduleDir / "dotnet" / "src" / "Model.cs",
+      Some(build.moduleDir / "model" / "ohi" / "sdk.yaml"),
+    ),
+    ModelOutput(
       "java --clean --package eu.neverblink.ohi.sdk",
       build.ohi.moduleDir / "java" / "src" / "eu" / "neverblink" / "ohi" / "sdk",
       Some(build.moduleDir / "model" / "ohi" / "sdk.yaml"),

@@ -104,7 +104,7 @@ or another generator. See the [OWL importer](https://linkml.ohi.dev/docs/importe
 ### Can I use ohi without the command line?
 
 Yes. You can search, browse and download files on [ohi.dev](https://ohi.dev) in a browser. To use
-ohi from code, the [SDKs](/docs/reference/sdks/) let Python, TypeScript, Java and Rust
+ohi from code, the [SDKs](/docs/reference/sdks/) let Python, TypeScript, Java, Rust and .NET
 applications search ohi.dev, inspect an ontology's metadata and download its files. The Scala
 modules are built into the ohi CLI.
 

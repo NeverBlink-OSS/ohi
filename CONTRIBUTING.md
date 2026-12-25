@@ -32,7 +32,7 @@ The build tool is [mill](https://mill-build.org/). The repository includes the `
 | Node 24 and npm | The docs sites, playground and npm package.                |
 | Python 3        | Tests of the Python bindings                               |
 | Rust and cargo  | Tests of the Rust bindings                                 |
-| .NET SDK 10     | Tests of the generated C# and the .NET bindings            |
+| .NET SDK 10     | Tests of the generated C#, the .NET bindings, the ohi SDK  |
 
 In IntelliJ, [import the project as BSP](https://mill-build.org/mill/cli/installation-ide.html#_intellij).
 
@@ -128,7 +128,7 @@ Some source files are generated and committed. CI regenerates them and fails if 
 | `generator.options`, `cli.options`                     | `model/converter/all_converters.yaml` |
 | `generator/npm/generator-options.d.ts`, `generator/npm/importer-options.d.ts` | `model/converter/all_generators.yaml`, `model/converter/all_importers.yaml` |
 | `tests.conformance`                                    | the conformance suite's model.yaml |
-| `ohi.model.*`, `cli.ohi.*`, `ohi/python/src/ohi/generated*.py`, `ohi/typescript/src/generated*.ts`, the generated classes in `ohi/java/src/` | `model/ohi/`, `model/ohi/v2/`, `model/ohi/cli/` |
+| `ohi.model.*`, `cli.ohi.*`, `ohi/python/src/ohi/generated*.py`, `ohi/typescript/src/generated*.ts`, `ohi/dotnet/src/Model.cs`, the generated classes in `ohi/java/src/` | `model/ohi/`, `model/ohi/v2/`, `model/ohi/cli/` |
 | Agent skill references in `.agents/skills/linkml/`     | the metamodel, four LinkML docs pages and `tests/resources/models/`, see [.agents/README.md](.agents/README.md#maintenance) |
 | `rust/tests/snippets.rs`, `dotnet/test/SnippetTests.cs`, `nativelib/snippets.c`, the tests of the examples on the generator pages | `model/converter/all_converters.yaml` |
 | `ui/src/linkml.d.ts`                                   | `LinkMlJsApi.scala`, with `./mill ui.types` |
@@ -201,7 +201,7 @@ The CLI executables are GraalVM native images. Mill downloads GraalVM.
 
 ### ohi SDKs
 
-The Java, Scala, Python, TypeScript and Rust SDKs live in [`ohi/`](ohi/). To test them, run from the repository root:
+The Java, Scala, Python, TypeScript, Rust and .NET SDKs live in [`ohi/`](ohi/). To test them, run from the repository root:
 
 ```shell
 ./mill --no-server regenerate
@@ -212,9 +212,10 @@ npm --prefix ohi/typescript ci
 ./mill --no-server ohi.typescript.check    # Node and browser tests (needs Chrome), then the packed package
 ./mill --no-server ohi.rust.check          # cargo fmt, clippy and test, with each set of HTTP features
 ./mill --no-server ohi.rust.crate          # cargo package
+./mill --no-server ohi.dotnet.check        # tests the built package
 ```
 
-`ohi.python.dist`, `ohi.typescript.pack` and `ohi.rust.crate` build the packages that the release and snapshot workflows publish, at the version of the commit: the release, a snapshot version, or 0.0.0 without tags. Print their paths with `./mill show`.
+`ohi.python.dist`, `ohi.typescript.pack`, `ohi.rust.crate` and `ohi.dotnet.pack` build the packages that the release and snapshot workflows publish, at the version of the commit: the release, a snapshot version, or 0.0.0 without tags. Print their paths with `./mill show`.
 
 ### ohi contract
 
