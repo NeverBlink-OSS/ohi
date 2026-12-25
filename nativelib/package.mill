@@ -233,7 +233,7 @@ object `package` extends Module, NativeOptional {
       )
     }
 
-    // The release archive of the library, for C, C++ and Rust
+    // The release archive of the library, for C, C++, Rust and Go
 
     /** The release archive of the library built here, for this platform. */
     def libraryArchive = Task {
@@ -282,6 +282,28 @@ object `package` extends Module, NativeOptional {
         Seq("cargo", "test", "--locked") ++ args,
         cwd = build.rust.moduleDir,
         env = Task.env + ("LINKML_SCALA_LIB" -> sharedLibrary().path.toString),
+        stdout = os.Inherit,
+        stderr = os.Inherit,
+      )
+      ()
+    }
+
+    // Go bindings
+
+    /** Run the Go binding's tests in `go/` against the release archive built here, which cgo finds
+      * with pkg-config. Needs Go, a C compiler and pkg-config.
+      */
+    def goTest(args: String*) = Task.Command(exclusive = true) {
+      val prefix = NativeLibArchive.unpack(libraryArchive().path, Task.dest / "unpacked")
+      os.call(
+        // The directory is not part of the key of Go's test cache, so don't use that cache
+        Seq("go", "test", "-count=1") ++ args :+ "./...",
+        cwd = build.moduleDir / "go",
+        env = Task.env ++ Map(
+          "CGO_ENABLED" -> "1",
+          "CGO_LDFLAGS" -> s"-Wl,-rpath,${prefix / "lib"}",
+          "PKG_CONFIG_PATH" -> prefix.toString,
+        ),
         stdout = os.Inherit,
         stderr = os.Inherit,
       )

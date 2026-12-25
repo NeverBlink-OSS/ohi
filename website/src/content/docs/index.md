@@ -22,6 +22,7 @@ To install the CLI, see the [install guide](https://ohi.dev/docs/getting-started
 
 - [Python bindings](/docs/python-bindings/): the Python package, and the C ABI for C and C++.
 - [Rust bindings](/docs/rust-bindings/): the Rust crate.
+- [Go bindings](/docs/go-bindings/): the Go package.
 - [Chaining converters](/docs/chaining/): importing a document and generating another format from it in one step.
 - [Verifying downloads](/docs/verifying-downloads/): checking checksums and build provenance of releases.
 

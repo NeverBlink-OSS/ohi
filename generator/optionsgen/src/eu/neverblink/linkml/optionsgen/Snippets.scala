@@ -1,6 +1,7 @@
 package eu.neverblink.linkml.optionsgen
 
 import eu.neverblink.linkml.generator.SchemaImporter
+import eu.neverblink.linkml.generator.go.GoRenamer
 import eu.neverblink.linkml.generator.rust.RustRenamer
 import eu.neverblink.linkml.schemaview.EnumAttributeView
 
@@ -12,6 +13,7 @@ enum Sdk(val label: String, val lang: String) {
   case Python extends Sdk("Python", "python")
   case JavaScript extends Sdk("JavaScript", "js")
   case Rust extends Sdk("Rust", "rust")
+  case Go extends Sdk("Go", "go")
   case C extends Sdk("C", "c")
   case Scala extends Sdk("Scala", "scala")
 }
@@ -84,6 +86,7 @@ object Snippets {
         python(function, examples),
         javaScript(function, examples),
         rust(function, examples),
+        go(function, examples),
         c(function, examples),
         scala(function, examples, schema),
       )
@@ -134,6 +137,7 @@ object Snippets {
     pythonGenerate(function, examples, source),
     javaScriptGenerate(function, examples, source),
     rustGenerate(function, examples, source),
+    goGenerate(function, examples, source),
     cGenerate(function, examples, source),
     scalaGenerate(function, examples, source, schema),
   )
@@ -516,6 +520,82 @@ object Snippets {
         }
     }
     if f.required then v else s"Some($v)"
+  }
+
+  // Go
+
+  /** `nil`, or a pointer to a struct literal with the examples. */
+  private def goOptions(function: ConverterFunction, examples: Examples): String =
+    goOptions(GoBindingsGen.optionsName(function), examples)
+
+  private def goOptions(struct: String, examples: Examples): String =
+    if examples.isEmpty then "nil"
+    else {
+      val names = examples.map((f, _) =>
+        s"${GoRenamer(using f.attribute.slotView.sv).slotName(f.attribute.slotView)}:",
+      )
+      val width = names.map(_.length).max
+      names.zip(examples).map { case (name, (f, value)) =>
+        s"\t${name.padTo(width, ' ')} ${goValue(f, value)},\n"
+      }.mkString(s"&linkml.$struct{\n", "", "}")
+    }
+
+  /** The value of an option in Go, which is a pointer if it can be left out. */
+  private def goValue(f: OptionField, value: String): String = f.attribute match {
+    case EnumAttributeView(_, _, ev) =>
+      val pv = ev.derivedValues.map(_.pv).find(_.text == value).get
+      s"linkml.${GoRenamer(using ev.sv).permissibleValueName(ev, pv)}"
+    case _ =>
+      val v = f.valueType match {
+        case "Boolean" | "Int" => value
+        case _ => Code.quoted(value)
+      }
+      if f.required && f.default.isEmpty then v else s"linkml.Ptr($v)"
+  }
+
+  /** An assignment, and the check of its error. */
+  private def goAssign(result: String, call: String): String =
+    s"""$result, err := $call
+       |if err != nil {
+       |	return err
+       |}""".stripMargin
+
+  /** The imports, and the code that loads the schema as `schema`. */
+  private def goLoad(source: Source): (Seq[String], String) = source match {
+    case None =>
+      val load = goAssign("schema", s"""linkml.LoadFile("$generatorInput", nil)""")
+      (Seq(goImport), s"$load\ndefer schema.Close()")
+    case Some(importer, examples) =>
+      val read = goAssign("document", s"""os.ReadFile("${input(importer)}")""")
+      val options = goOptions(importer, byStep(examples)._1)
+      val loader = GoBindingsGen.functionName(importer.loader.get.name)
+      val load = goAssign("schema", s"linkml.$loader(string(document), $options)")
+      (Seq("import \"os\"", goImport), s"$read\n$load\ndefer schema.Close()")
+  }
+
+  private val goImport = "import \"github.com/NeverBlink-OSS/ohi-go/linkml\""
+
+  private def go(function: ConverterFunction, examples: Examples): Snippet = {
+    val (imports, load) = goLoad(Some((function, examples)))
+    val options = goOptions("SerializeOptions", byStep(examples)._2)
+    Snippet(
+      Sdk.Go,
+      imports,
+      s"$load\n${goAssign("output", s"schema.Serialize($options)")}",
+      "output",
+    )
+  }
+
+  private def goGenerate(
+      function: ConverterFunction,
+      examples: Examples,
+      source: Source,
+  ): Snippet = {
+    val (imports, load) = goLoad(source)
+    val result = resultName(function)
+    val name = GoBindingsGen.functionName(function.name)
+    val call = goAssign(result, s"schema.$name(${goOptions(function, examples)})")
+    Snippet(Sdk.Go, imports, s"$load\n$call", result)
   }
 
   // C

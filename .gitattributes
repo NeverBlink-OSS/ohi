@@ -33,6 +33,10 @@ python/test_snippets.py linguist-generated
 rust/src/generated.rs linguist-generated
 rust/src/options.rs linguist-generated
 rust/tests/snippets.rs linguist-generated
+go/generated.go linguist-generated
+go/options.go linguist-generated
+go/snippets_test.go linguist-generated
+go/symbols.go linguist-generated
 generator/npm/*.d.ts linguist-generated
 generator/npm/snippets.test.mjs linguist-generated
 

@@ -17,7 +17,7 @@ const repoUrl = 'https://github.com/NeverBlink-OSS/ohi';
 const sidebar = [
   { label: 'Overview', link: '/' },
   { label: 'Schemas', items: ['validation', 'curies', 'import-maps', 'slot-usage-inheritance', 'property-graphs'] },
-  { label: 'Using ohi LinkML', items: ['python-bindings', 'rust-bindings', 'chaining', 'verifying-downloads'] },
+  { label: 'Using ohi LinkML', items: ['python-bindings', 'rust-bindings', 'go-bindings', 'chaining', 'verifying-downloads'] },
   {
     label: 'Generators',
     items: [

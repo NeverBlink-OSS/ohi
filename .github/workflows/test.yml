@@ -224,7 +224,7 @@ jobs:
         run: ./mill-native -j 0 __.native.__.testForked
 
   nativelib:
-    name: Shared library, Python and Rust bindings
+    name: Shared library, Python, Rust and Go bindings
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -263,6 +263,7 @@ jobs:
         run: |
           ./mill-native nativelib.bindings
           git diff --exit-code -- python/ohi_linkml/_generated.py rust/src/generated.rs rust/src/options.rs \
+            go/options.go go/generated.go go/symbols.go \
             nativelib/src/eu/neverblink/linkml/nativelib/LinkMlCGenerators.scala \
             || (echo "generated bindings are stale – run ./mill-native nativelib.bindings and commit the result"; exit 1)
 
@@ -300,6 +301,17 @@ jobs:
           cargo fmt --manifest-path rust/Cargo.toml --check
           library=$(./mill-native showPath nativelib.native.sharedLibrary)
           LINKML_SCALA_LIB="$library" cargo clippy --manifest-path rust/Cargo.toml --locked --all-targets -- -D warnings
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go/go.mod
+          cache: false
+
+      - name: Test the Go bindings
+        run: |
+          ./mill-native nativelib.native.goTest
+          test -z "$(gofmt -l go | tee /dev/stderr)"
 
       # Builds the release archive, then compiles and runs C programs against the unpacked copy.
       - name: Check that the release archive works from C

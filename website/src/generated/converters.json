@@ -32,6 +32,12 @@
           "code": "use ohi_linkml::{\n    load_file, DocsGeneratorOptions, DocsLinkStyle, DocsPageTitle, DocsSlotLayout,\n};\n\nlet schema = load_file(\"prov-o.linkml.yaml\", &Default::default())?;\nlet files = schema.docs(&DocsGeneratorOptions {\n    link_style: DocsLinkStyle::Folder,\n    page_title: DocsPageTitle::FrontMatter,\n    single_file: true,\n    slot_layout: DocsSlotLayout::Table,\n    ..Default::default()\n})?;"
         },
         {
+          "sdk": "Go",
+          "label": "Go",
+          "lang": "go",
+          "code": "import \"github.com/NeverBlink-OSS/ohi-go/linkml\"\n\nschema, err := linkml.LoadFile(\"prov-o.linkml.yaml\", nil)\nif err != nil {\n\treturn err\n}\ndefer schema.Close()\nfiles, err := schema.Docs(&linkml.DocsGeneratorOptions{\n\tLinkStyle:  linkml.DocsLinkStyleFolder,\n\tPageTitle:  linkml.DocsPageTitleFrontMatter,\n\tSingleFile: linkml.Ptr(true),\n\tSlotLayout: linkml.DocsSlotLayoutTable,\n})\nif err != nil {\n\treturn err\n}"
+        },
+        {
           "sdk": "C",
           "label": "C",
           "lang": "c",
@@ -184,6 +190,12 @@
           "code": "use ohi_linkml::{load_file, ErDiagramGeneratorOptions, PruningMode};\n\nlet schema = load_file(\"prov-o.linkml.yaml\", &Default::default())?;\nlet output = schema.er_diagram(&ErDiagramGeneratorOptions {\n    pruning_mode: PruningMode::Schema,\n    ..Default::default()\n})?;"
         },
         {
+          "sdk": "Go",
+          "label": "Go",
+          "lang": "go",
+          "code": "import \"github.com/NeverBlink-OSS/ohi-go/linkml\"\n\nschema, err := linkml.LoadFile(\"prov-o.linkml.yaml\", nil)\nif err != nil {\n\treturn err\n}\ndefer schema.Close()\noutput, err := schema.ErDiagram(&linkml.ErDiagramGeneratorOptions{\n\tPruningMode: linkml.PruningModeSchema,\n})\nif err != nil {\n\treturn err\n}"
+        },
+        {
           "sdk": "C",
           "label": "C",
           "lang": "c",
@@ -269,6 +281,12 @@
           "label": "Rust",
           "lang": "rust",
           "code": "use ohi_linkml::{load_file, FrictionlessGeneratorOptions, PruningMode};\n\nlet schema = load_file(\"prov-o.linkml.yaml\", &Default::default())?;\nlet files = schema.frictionless(&FrictionlessGeneratorOptions {\n    pruning_mode: PruningMode::Schema,\n    ..Default::default()\n})?;"
+        },
+        {
+          "sdk": "Go",
+          "label": "Go",
+          "lang": "go",
+          "code": "import \"github.com/NeverBlink-OSS/ohi-go/linkml\"\n\nschema, err := linkml.LoadFile(\"prov-o.linkml.yaml\", nil)\nif err != nil {\n\treturn err\n}\ndefer schema.Close()\nfiles, err := schema.Frictionless(&linkml.FrictionlessGeneratorOptions{\n\tPruningMode: linkml.PruningModeSchema,\n})\nif err != nil {\n\treturn err\n}"
         },
         {
           "sdk": "C",
@@ -371,6 +389,12 @@
           "code": "use ohi_linkml::{load_neo4j_ontology, Neo4jOntologyImporterOptions};\n\nlet document = std::fs::read_to_string(\"prov-o.neo4j.yaml\")?;\nlet schema = load_neo4j_ontology(&document, &Neo4jOntologyImporterOptions {\n    schema_id: Some(\"https://example.org/prov\".to_owned()),\n    ..Default::default()\n})?;\nlet output = schema.serialize(&Default::default())?;"
         },
         {
+          "sdk": "Go",
+          "label": "Go",
+          "lang": "go",
+          "code": "import \"os\"\nimport \"github.com/NeverBlink-OSS/ohi-go/linkml\"\n\ndocument, err := os.ReadFile(\"prov-o.neo4j.yaml\")\nif err != nil {\n\treturn err\n}\nschema, err := linkml.LoadNeo4jOntology(string(document), &linkml.Neo4jOntologyImporterOptions{\n\tSchemaId: linkml.Ptr(\"https://example.org/prov\"),\n})\nif err != nil {\n\treturn err\n}\ndefer schema.Close()\noutput, err := schema.Serialize(nil)\nif err != nil {\n\treturn err\n}"
+        },
+        {
           "sdk": "C",
           "label": "C",
           "lang": "c",
@@ -458,6 +482,12 @@
           "code": "use ohi_linkml::{load_ossie, OssieImporterOptions};\n\nlet document = std::fs::read_to_string(\"prov-o.ossie.yaml\")?;\nlet schema = load_ossie(&document, &OssieImporterOptions {\n    schema_id: Some(\"https://example.org/prov\".to_owned()),\n    ..Default::default()\n})?;\nlet output = schema.serialize(&Default::default())?;"
         },
         {
+          "sdk": "Go",
+          "label": "Go",
+          "lang": "go",
+          "code": "import \"os\"\nimport \"github.com/NeverBlink-OSS/ohi-go/linkml\"\n\ndocument, err := os.ReadFile(\"prov-o.ossie.yaml\")\nif err != nil {\n\treturn err\n}\nschema, err := linkml.LoadOssie(string(document), &linkml.OssieImporterOptions{\n\tSchemaId: linkml.Ptr(\"https://example.org/prov\"),\n})\nif err != nil {\n\treturn err\n}\ndefer schema.Close()\noutput, err := schema.Serialize(nil)\nif err != nil {\n\treturn err\n}"
+        },
+        {
           "sdk": "C",
           "label": "C",
           "lang": "c",
@@ -543,6 +573,12 @@
           "label": "Rust",
           "lang": "rust",
           "code": "use ohi_linkml::{load_owl, OwlImporterOptions};\n\nlet document = std::fs::read_to_string(\"prov-o.ttl\")?;\nlet schema = load_owl(&document, &OwlImporterOptions {\n    schema_id: Some(\"https://example.org/prov\".to_owned()),\n    ..Default::default()\n})?;\nlet output = schema.serialize(&Default::default())?;"
+        },
+        {
+          "sdk": "Go",
+          "label": "Go",
+          "lang": "go",
+          "code": "import \"os\"\nimport \"github.com/NeverBlink-OSS/ohi-go/linkml\"\n\ndocument, err := os.ReadFile(\"prov-o.ttl\")\nif err != nil {\n\treturn err\n}\nschema, err := linkml.LoadOwl(string(document), &linkml.OwlImporterOptions{\n\tSchemaId: linkml.Ptr(\"https://example.org/prov\"),\n})\nif err != nil {\n\treturn err\n}\ndefer schema.Close()\noutput, err := schema.Serialize(nil)\nif err != nil {\n\treturn err\n}"
         },
         {
           "sdk": "C",
@@ -680,6 +716,12 @@
           "code": "use ohi_linkml::{load_shacl, ShaclImporterOptions};\n\nlet document = std::fs::read_to_string(\"prov-o.shacl.ttl\")?;\nlet schema = load_shacl(&document, &ShaclImporterOptions {\n    schema_id: Some(\"https://example.org/prov\".to_owned()),\n    ..Default::default()\n})?;\nlet output = schema.serialize(&Default::default())?;"
         },
         {
+          "sdk": "Go",
+          "label": "Go",
+          "lang": "go",
+          "code": "import \"os\"\nimport \"github.com/NeverBlink-OSS/ohi-go/linkml\"\n\ndocument, err := os.ReadFile(\"prov-o.shacl.ttl\")\nif err != nil {\n\treturn err\n}\nschema, err := linkml.LoadShacl(string(document), &linkml.ShaclImporterOptions{\n\tSchemaId: linkml.Ptr(\"https://example.org/prov\"),\n})\nif err != nil {\n\treturn err\n}\ndefer schema.Close()\noutput, err := schema.Serialize(nil)\nif err != nil {\n\treturn err\n}"
+        },
+        {
           "sdk": "C",
           "label": "C",
           "lang": "c",
@@ -778,6 +820,12 @@
           "label": "Rust",
           "lang": "rust",
           "code": "use ohi_linkml::{load_file, GoGeneratorOptions};\n\nlet schema = load_file(\"prov-o.linkml.yaml\", &Default::default())?;\nlet output = schema.go(&GoGeneratorOptions {\n    package: Some(\"prov\".to_owned()),\n    ..Default::default()\n})?;"
+        },
+        {
+          "sdk": "Go",
+          "label": "Go",
+          "lang": "go",
+          "code": "import \"github.com/NeverBlink-OSS/ohi-go/linkml\"\n\nschema, err := linkml.LoadFile(\"prov-o.linkml.yaml\", nil)\nif err != nil {\n\treturn err\n}\ndefer schema.Close()\noutput, err := schema.Go(&linkml.GoGeneratorOptions{\n\tPackage: linkml.Ptr(\"prov\"),\n})\nif err != nil {\n\treturn err\n}"
         },
         {
           "sdk": "C",
@@ -893,6 +941,12 @@
           "code": "use ohi_linkml::{load_file, GraphQlGeneratorOptions, PruningMode};\n\nlet schema = load_file(\"prov-o.linkml.yaml\", &Default::default())?;\nlet output = schema.graphql(&GraphQlGeneratorOptions {\n    pruning_mode: PruningMode::Schema,\n    ..Default::default()\n})?;"
         },
         {
+          "sdk": "Go",
+          "label": "Go",
+          "lang": "go",
+          "code": "import \"github.com/NeverBlink-OSS/ohi-go/linkml\"\n\nschema, err := linkml.LoadFile(\"prov-o.linkml.yaml\", nil)\nif err != nil {\n\treturn err\n}\ndefer schema.Close()\noutput, err := schema.Graphql(&linkml.GraphQlGeneratorOptions{\n\tPruningMode: linkml.PruningModeSchema,\n})\nif err != nil {\n\treturn err\n}"
+        },
+        {
           "sdk": "C",
           "label": "C",
           "lang": "c",
@@ -978,6 +1032,12 @@
           "label": "Rust",
           "lang": "rust",
           "code": "use ohi_linkml::{load_file, JavaGeneratorOptions};\n\nlet schema = load_file(\"prov-o.linkml.yaml\", &Default::default())?;\nlet files = schema.java(&JavaGeneratorOptions {\n    package: Some(\"org.example.prov\".to_owned()),\n    ..Default::default()\n})?;"
+        },
+        {
+          "sdk": "Go",
+          "label": "Go",
+          "lang": "go",
+          "code": "import \"github.com/NeverBlink-OSS/ohi-go/linkml\"\n\nschema, err := linkml.LoadFile(\"prov-o.linkml.yaml\", nil)\nif err != nil {\n\treturn err\n}\ndefer schema.Close()\nfiles, err := schema.Java(&linkml.JavaGeneratorOptions{\n\tPackage: linkml.Ptr(\"org.example.prov\"),\n})\nif err != nil {\n\treturn err\n}"
         },
         {
           "sdk": "C",
@@ -1119,6 +1179,12 @@
           "code": "use ohi_linkml::{load_file, JsonSchemaGeneratorOptions};\n\nlet schema = load_file(\"prov-o.linkml.yaml\", &Default::default())?;\nlet output = schema.json_schema(&JsonSchemaGeneratorOptions {\n    tree_root: Some(\"Entity\".to_owned()),\n    ..Default::default()\n})?;"
         },
         {
+          "sdk": "Go",
+          "label": "Go",
+          "lang": "go",
+          "code": "import \"github.com/NeverBlink-OSS/ohi-go/linkml\"\n\nschema, err := linkml.LoadFile(\"prov-o.linkml.yaml\", nil)\nif err != nil {\n\treturn err\n}\ndefer schema.Close()\noutput, err := schema.JsonSchema(&linkml.JsonSchemaGeneratorOptions{\n\tTreeRoot: linkml.Ptr(\"Entity\"),\n})\nif err != nil {\n\treturn err\n}"
+        },
+        {
           "sdk": "C",
           "label": "C",
           "lang": "c",
@@ -1245,6 +1311,12 @@
           "code": "use ohi_linkml::{load_file, JsonLdContextGeneratorOptions};\n\nlet schema = load_file(\"prov-o.linkml.yaml\", &Default::default())?;\nlet output = schema.jsonld_context(&JsonLdContextGeneratorOptions {\n    full_uris: true,\n    ..Default::default()\n})?;"
         },
         {
+          "sdk": "Go",
+          "label": "Go",
+          "lang": "go",
+          "code": "import \"github.com/NeverBlink-OSS/ohi-go/linkml\"\n\nschema, err := linkml.LoadFile(\"prov-o.linkml.yaml\", nil)\nif err != nil {\n\treturn err\n}\ndefer schema.Close()\noutput, err := schema.JsonldContext(&linkml.JsonLdContextGeneratorOptions{\n\tFullUris: linkml.Ptr(true),\n})\nif err != nil {\n\treturn err\n}"
+        },
+        {
           "sdk": "C",
           "label": "C",
           "lang": "c",
@@ -1356,6 +1428,12 @@
           "label": "Rust",
           "lang": "rust",
           "code": "use ohi_linkml::{load_file, KotlinGeneratorOptions};\n\nlet schema = load_file(\"prov-o.linkml.yaml\", &Default::default())?;\nlet output = schema.kotlin(&KotlinGeneratorOptions {\n    package: Some(\"org.example.prov\".to_owned()),\n    ..Default::default()\n})?;"
+        },
+        {
+          "sdk": "Go",
+          "label": "Go",
+          "lang": "go",
+          "code": "import \"github.com/NeverBlink-OSS/ohi-go/linkml\"\n\nschema, err := linkml.LoadFile(\"prov-o.linkml.yaml\", nil)\nif err != nil {\n\treturn err\n}\ndefer schema.Close()\noutput, err := schema.Kotlin(&linkml.KotlinGeneratorOptions{\n\tPackage: linkml.Ptr(\"org.example.prov\"),\n})\nif err != nil {\n\treturn err\n}"
         },
         {
           "sdk": "C",
@@ -1484,6 +1562,12 @@
           "code": "use ohi_linkml::{load_file, LinkMlGeneratorOptions};\n\nlet schema = load_file(\"prov-o.linkml.yaml\", &Default::default())?;\nlet output = schema.linkml(&LinkMlGeneratorOptions {\n    full_uris: true,\n    ..Default::default()\n})?;"
         },
         {
+          "sdk": "Go",
+          "label": "Go",
+          "lang": "go",
+          "code": "import \"github.com/NeverBlink-OSS/ohi-go/linkml\"\n\nschema, err := linkml.LoadFile(\"prov-o.linkml.yaml\", nil)\nif err != nil {\n\treturn err\n}\ndefer schema.Close()\noutput, err := schema.Linkml(&linkml.LinkMlGeneratorOptions{\n\tFullUris: linkml.Ptr(true),\n})\nif err != nil {\n\treturn err\n}"
+        },
+        {
           "sdk": "C",
           "label": "C",
           "lang": "c",
@@ -1597,6 +1681,12 @@
           "code": "use ohi_linkml::{\n    load_file, JsonOutputFormat, Neo4jOntologyGeneratorOptions, Neo4jSpecVersion,\n};\n\nlet schema = load_file(\"prov-o.linkml.yaml\", &Default::default())?;\nlet output = schema.neo4j_ontology(&Neo4jOntologyGeneratorOptions {\n    format: JsonOutputFormat::Json,\n    spec_version: Neo4jSpecVersion::V1_1_0,\n})?;"
         },
         {
+          "sdk": "Go",
+          "label": "Go",
+          "lang": "go",
+          "code": "import \"github.com/NeverBlink-OSS/ohi-go/linkml\"\n\nschema, err := linkml.LoadFile(\"prov-o.linkml.yaml\", nil)\nif err != nil {\n\treturn err\n}\ndefer schema.Close()\noutput, err := schema.Neo4jOntology(&linkml.Neo4jOntologyGeneratorOptions{\n\tFormat:      linkml.JsonOutputFormatJson,\n\tSpecVersion: linkml.Neo4jSpecVersionV1_1_0,\n})\nif err != nil {\n\treturn err\n}"
+        },
+        {
           "sdk": "C",
           "label": "C",
           "lang": "c",
@@ -1669,6 +1759,12 @@
           "label": "Rust",
           "lang": "rust",
           "code": "use ohi_linkml::{load_file, OkfGeneratorOptions, OkfInheritedSlots};\n\nlet schema = load_file(\"prov-o.linkml.yaml\", &Default::default())?;\nlet files = schema.okf(&OkfGeneratorOptions {\n    bundle_root: false,\n    inherited_slots: OkfInheritedSlots::Full,\n    ..Default::default()\n})?;"
+        },
+        {
+          "sdk": "Go",
+          "label": "Go",
+          "lang": "go",
+          "code": "import \"github.com/NeverBlink-OSS/ohi-go/linkml\"\n\nschema, err := linkml.LoadFile(\"prov-o.linkml.yaml\", nil)\nif err != nil {\n\treturn err\n}\ndefer schema.Close()\nfiles, err := schema.Okf(&linkml.OkfGeneratorOptions{\n\tBundleRoot:     linkml.Ptr(false),\n\tInheritedSlots: linkml.OkfInheritedSlotsFull,\n})\nif err != nil {\n\treturn err\n}"
         },
         {
           "sdk": "C",
@@ -1784,6 +1880,12 @@
           "code": "use ohi_linkml::{\n    load_file, JsonOutputFormat, OssieGeneratorOptions, OssieVersion,\n};\n\nlet schema = load_file(\"prov-o.linkml.yaml\", &Default::default())?;\nlet output = schema.ossie(&OssieGeneratorOptions {\n    format: JsonOutputFormat::Json,\n    ossie_version: OssieVersion::V0_3_0Dev0_2,\n    ..Default::default()\n})?;"
         },
         {
+          "sdk": "Go",
+          "label": "Go",
+          "lang": "go",
+          "code": "import \"github.com/NeverBlink-OSS/ohi-go/linkml\"\n\nschema, err := linkml.LoadFile(\"prov-o.linkml.yaml\", nil)\nif err != nil {\n\treturn err\n}\ndefer schema.Close()\noutput, err := schema.Ossie(&linkml.OssieGeneratorOptions{\n\tFormat:       linkml.JsonOutputFormatJson,\n\tOssieVersion: linkml.OssieVersionV0_3_0Dev0_2,\n})\nif err != nil {\n\treturn err\n}"
+        },
+        {
           "sdk": "C",
           "label": "C",
           "lang": "c",
@@ -1897,6 +1999,12 @@
           "code": "use ohi_linkml::{load_file, OwlGeneratorOptions};\n\nlet schema = load_file(\"prov-o.linkml.yaml\", &Default::default())?;\nlet output = schema.owl(&OwlGeneratorOptions {\n    only_root_schema: true,\n    ..Default::default()\n})?;"
         },
         {
+          "sdk": "Go",
+          "label": "Go",
+          "lang": "go",
+          "code": "import \"github.com/NeverBlink-OSS/ohi-go/linkml\"\n\nschema, err := linkml.LoadFile(\"prov-o.linkml.yaml\", nil)\nif err != nil {\n\treturn err\n}\ndefer schema.Close()\noutput, err := schema.Owl(&linkml.OwlGeneratorOptions{\n\tOnlyRootSchema: linkml.Ptr(true),\n})\nif err != nil {\n\treturn err\n}"
+        },
+        {
           "sdk": "C",
           "label": "C",
           "lang": "c",
@@ -1995,6 +2103,12 @@
           "label": "Rust",
           "lang": "rust",
           "code": "use ohi_linkml::{load_file, PruningMode, PydanticGeneratorOptions};\n\nlet schema = load_file(\"prov-o.linkml.yaml\", &Default::default())?;\nlet output = schema.pydantic(&PydanticGeneratorOptions {\n    pruning_mode: PruningMode::Schema,\n    ..Default::default()\n})?;"
+        },
+        {
+          "sdk": "Go",
+          "label": "Go",
+          "lang": "go",
+          "code": "import \"github.com/NeverBlink-OSS/ohi-go/linkml\"\n\nschema, err := linkml.LoadFile(\"prov-o.linkml.yaml\", nil)\nif err != nil {\n\treturn err\n}\ndefer schema.Close()\noutput, err := schema.Pydantic(&linkml.PydanticGeneratorOptions{\n\tPruningMode: linkml.PruningModeSchema,\n})\nif err != nil {\n\treturn err\n}"
         },
         {
           "sdk": "C",
@@ -2110,6 +2224,12 @@
           "code": "use ohi_linkml::{load_file, RdfsGeneratorOptions};\n\nlet schema = load_file(\"prov-o.linkml.yaml\", &Default::default())?;\nlet output = schema.rdfs(&RdfsGeneratorOptions {\n    only_classes_from_root_schema: true,\n    ..Default::default()\n})?;"
         },
         {
+          "sdk": "Go",
+          "label": "Go",
+          "lang": "go",
+          "code": "import \"github.com/NeverBlink-OSS/ohi-go/linkml\"\n\nschema, err := linkml.LoadFile(\"prov-o.linkml.yaml\", nil)\nif err != nil {\n\treturn err\n}\ndefer schema.Close()\noutput, err := schema.Rdfs(&linkml.RdfsGeneratorOptions{\n\tOnlyClassesFromRootSchema: linkml.Ptr(true),\n})\nif err != nil {\n\treturn err\n}"
+        },
+        {
           "sdk": "C",
           "label": "C",
           "lang": "c",
@@ -2182,6 +2302,12 @@
           "label": "Rust",
           "lang": "rust",
           "code": "use ohi_linkml::{load_file, RustGeneratorOptions};\n\nlet schema = load_file(\"prov-o.linkml.yaml\", &Default::default())?;\nlet files = schema.rust(&RustGeneratorOptions {\n    crate_name: Some(\"prov\".to_owned()),\n    ..Default::default()\n})?;"
+        },
+        {
+          "sdk": "Go",
+          "label": "Go",
+          "lang": "go",
+          "code": "import \"github.com/NeverBlink-OSS/ohi-go/linkml\"\n\nschema, err := linkml.LoadFile(\"prov-o.linkml.yaml\", nil)\nif err != nil {\n\treturn err\n}\ndefer schema.Close()\nfiles, err := schema.Rust(&linkml.RustGeneratorOptions{\n\tCrateName: linkml.Ptr(\"prov\"),\n})\nif err != nil {\n\treturn err\n}"
         },
         {
           "sdk": "C",
@@ -2323,6 +2449,12 @@
           "code": "use ohi_linkml::{load_file, ScalaGeneratorOptions};\n\nlet schema = load_file(\"prov-o.linkml.yaml\", &Default::default())?;\nlet files = schema.scala(&ScalaGeneratorOptions {\n    package: \"org.example.prov\".to_owned(),\n    ..Default::default()\n})?;"
         },
         {
+          "sdk": "Go",
+          "label": "Go",
+          "lang": "go",
+          "code": "import \"github.com/NeverBlink-OSS/ohi-go/linkml\"\n\nschema, err := linkml.LoadFile(\"prov-o.linkml.yaml\", nil)\nif err != nil {\n\treturn err\n}\ndefer schema.Close()\nfiles, err := schema.Scala(&linkml.ScalaGeneratorOptions{\n\tPackage: linkml.Ptr(\"org.example.prov\"),\n})\nif err != nil {\n\treturn err\n}"
+        },
+        {
           "sdk": "C",
           "label": "C",
           "lang": "c",
@@ -2436,6 +2568,12 @@
           "code": "use ohi_linkml::{load_file, ShaclGeneratorOptions};\n\nlet schema = load_file(\"prov-o.linkml.yaml\", &Default::default())?;\nlet output = schema.shacl(&ShaclGeneratorOptions {\n    declare_classes: false,\n    open: true,\n    ..Default::default()\n})?;"
         },
         {
+          "sdk": "Go",
+          "label": "Go",
+          "lang": "go",
+          "code": "import \"github.com/NeverBlink-OSS/ohi-go/linkml\"\n\nschema, err := linkml.LoadFile(\"prov-o.linkml.yaml\", nil)\nif err != nil {\n\treturn err\n}\ndefer schema.Close()\noutput, err := schema.Shacl(&linkml.ShaclGeneratorOptions{\n\tDeclareClasses: linkml.Ptr(false),\n\tOpen:           linkml.Ptr(true),\n})\nif err != nil {\n\treturn err\n}"
+        },
+        {
           "sdk": "C",
           "label": "C",
           "lang": "c",
@@ -2536,6 +2674,12 @@
           "code": "use ohi_linkml::{load_file, StatsGeneratorOptions};\n\nlet schema = load_file(\"prov-o.linkml.yaml\", &Default::default())?;\nlet result = schema.stats(&StatsGeneratorOptions {\n    only_classes_from_root_schema: false,\n    ..Default::default()\n})?;"
         },
         {
+          "sdk": "Go",
+          "label": "Go",
+          "lang": "go",
+          "code": "import \"github.com/NeverBlink-OSS/ohi-go/linkml\"\n\nschema, err := linkml.LoadFile(\"prov-o.linkml.yaml\", nil)\nif err != nil {\n\treturn err\n}\ndefer schema.Close()\nresult, err := schema.Stats(&linkml.StatsGeneratorOptions{\n\tOnlyClassesFromRootSchema: linkml.Ptr(false),\n})\nif err != nil {\n\treturn err\n}"
+        },
+        {
           "sdk": "C",
           "label": "C",
           "lang": "c",
@@ -2623,6 +2767,12 @@
           "code": "use ohi_linkml::{load_file, TranslationGeneratorOptions};\n\nlet schema = load_file(\"prov-o.linkml.yaml\", &Default::default())?;\nlet output = schema.translation(&TranslationGeneratorOptions {\n    target: \"pydantic\".to_owned(),\n    ..Default::default()\n})?;"
         },
         {
+          "sdk": "Go",
+          "label": "Go",
+          "lang": "go",
+          "code": "import \"github.com/NeverBlink-OSS/ohi-go/linkml\"\n\nschema, err := linkml.LoadFile(\"prov-o.linkml.yaml\", nil)\nif err != nil {\n\treturn err\n}\ndefer schema.Close()\noutput, err := schema.Translation(&linkml.TranslationGeneratorOptions{\n\tTarget: linkml.Ptr(\"pydantic\"),\n})\nif err != nil {\n\treturn err\n}"
+        },
+        {
           "sdk": "C",
           "label": "C",
           "lang": "c",
@@ -2708,6 +2858,12 @@
           "label": "Rust",
           "lang": "rust",
           "code": "use ohi_linkml::{load_file, TypeScriptGeneratorOptions};\n\nlet schema = load_file(\"prov-o.linkml.yaml\", &Default::default())?;\nlet output = schema.typescript(&TypeScriptGeneratorOptions {\n    include_null: true,\n    ..Default::default()\n})?;"
+        },
+        {
+          "sdk": "Go",
+          "label": "Go",
+          "lang": "go",
+          "code": "import \"github.com/NeverBlink-OSS/ohi-go/linkml\"\n\nschema, err := linkml.LoadFile(\"prov-o.linkml.yaml\", nil)\nif err != nil {\n\treturn err\n}\ndefer schema.Close()\noutput, err := schema.Typescript(&linkml.TypeScriptGeneratorOptions{\n\tIncludeNull: linkml.Ptr(true),\n})\nif err != nil {\n\treturn err\n}"
         },
         {
           "sdk": "C",
@@ -2845,6 +3001,12 @@
         "label": "Rust",
         "lang": "rust",
         "code": "use ohi_linkml::{load_owl, OwlImporterOptions, ShaclGeneratorOptions};\n\nlet document = std::fs::read_to_string(\"prov-o.ttl\")?;\nlet schema = load_owl(&document, &OwlImporterOptions {\n    schema_id: Some(\"https://example.org/prov\".to_owned()),\n    ..Default::default()\n})?;\nlet output = schema.shacl(&ShaclGeneratorOptions {\n    declare_classes: false,\n    open: true,\n    ..Default::default()\n})?;"
+      },
+      {
+        "sdk": "Go",
+        "label": "Go",
+        "lang": "go",
+        "code": "import \"os\"\nimport \"github.com/NeverBlink-OSS/ohi-go/linkml\"\n\ndocument, err := os.ReadFile(\"prov-o.ttl\")\nif err != nil {\n\treturn err\n}\nschema, err := linkml.LoadOwl(string(document), &linkml.OwlImporterOptions{\n\tSchemaId: linkml.Ptr(\"https://example.org/prov\"),\n})\nif err != nil {\n\treturn err\n}\ndefer schema.Close()\noutput, err := schema.Shacl(&linkml.ShaclGeneratorOptions{\n\tDeclareClasses: linkml.Ptr(false),\n\tOpen:           linkml.Ptr(true),\n})\nif err != nil {\n\treturn err\n}"
       },
       {
         "sdk": "C",

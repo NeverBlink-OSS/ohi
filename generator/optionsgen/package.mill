@@ -7,7 +7,7 @@ import mill.scalalib.scalafmt.ScalafmtModule
 import millbuild.*
 
 /** Generates the code for processing `model/converter/all_converters.yaml` into APIs for CLI, C,
-  * Python and Rust. Internal: not published, and only good enough for these options.
+  * Python, Rust and Go. Internal: not published, and only good enough for these options.
   */
 object `package` extends ScalaModule, ScalafmtModule, ScalafixModule {
   def scalaVersion = Version.scala
@@ -19,8 +19,8 @@ object `package` extends ScalaModule, ScalafmtModule, ScalafixModule {
   override def mvnDeps = Seq(mvn"com.lihaoyi::ujson:4.4.3")
 
   /** Write the generated sources of the part named in `args`: `cli` for the command line options,
-    * which `./mill regenerate` writes and formats, `bindings` for the C, Python and Rust bindings,
-    * which `./mill-native nativelib.bindings` writes and formats, or `docs` for the
+    * which `./mill regenerate` writes and formats, `bindings` for the C, Python, Rust and Go
+    * bindings, which `./mill-native nativelib.bindings` writes and formats, or `docs` for the
     * converter pages of the docs site and the tests of their examples, which `./mill regenerate`
     * writes.
     */

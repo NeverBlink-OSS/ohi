@@ -1,0 +1,94 @@
+---
+title: Go bindings
+description: The linkml Go package, which calls the ohi LinkML shared library from Go.
+---
+
+The Go package `linkml` calls the same native library as the [Python bindings](/docs/python-bindings/), so there's no JVM and no process per schema. It needs Go 1.24 or later.
+
+To generate Go code from a schema, see the [Go generator](/docs/generators/go/) instead.
+
+## Linking to the library
+
+The package uses cgo, so building your program needs a C compiler, pkg-config and the ohi LinkML library. Download `ohi-linkml-lib-<platform>` from the [releases](https://github.com/NeverBlink-OSS/ohi/releases) and unpack it. Then set `PKG_CONFIG_PATH` to the unpacked folder, which has `ohi-linkml.pc`:
+
+```shell
+export PKG_CONFIG_PATH=$PWD/libohi-linkml-<version>-<platform>
+go build
+```
+
+Your program loads the library when it starts, so the system must be able to find it. One way is to give the linker its folder:
+
+```shell
+CGO_LDFLAGS="-Wl,-rpath,$PKG_CONFIG_PATH/lib" go build
+```
+
+Use the library of the same release as the package. The first call fails if their versions of the C API differ.
+
+## Usage
+
+```go
+package main
+
+import (
+	"fmt"
+	"log"
+
+	"github.com/NeverBlink-OSS/ohi-go/linkml"
+)
+
+func main() {
+	schema, err := linkml.LoadFile("model.yaml", nil)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer schema.Close()
+
+	shacl, err := schema.Shacl(&linkml.ShaclGeneratorOptions{Open: linkml.Ptr(true)})
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(shacl)
+
+	for _, issue := range schema.Report().Issues(linkml.SeverityWarning) {
+		fmt.Println(issue.Message())
+	}
+}
+```
+
+The API follows the [Python bindings](/docs/python-bindings/#the-api):
+
+- `LoadFile`, `LoadString` and `LoadPath` load a schema.
+- `LoadOwl`, `LoadOssie` and `LoadNeo4jOntology` import an ontology, and `LoadShacl` SHACL shapes. `NotImported` returns what could not be imported.
+- Each generator is a method of `Schema` with its own options struct, such as `JsonSchemaGeneratorOptions`. Pass `nil` for the defaults.
+- The options structs are made by the [Go generator](/docs/generators/go/) from [`model/converter`](https://github.com/NeverBlink-OSS/ohi/tree/main/model/converter). Optional fields are pointers, which `linkml.Ptr` makes from a value. A field without a value has the default of the option.
+- Generators that write several files return a map of file name to content.
+- `Close` releases a schema. A schema that is never closed is released after the garbage collector finds it.
+
+Reports and build info are maps, and `Stats` returns `any`, in the shape of the LinkML models in [`model/`](https://github.com/NeverBlink-OSS/ohi/tree/main/model).
+
+### Errors
+
+A schema with fatal problems gives a `*LoadError`, which has the validation report. A schema or document that can't be converted gives a `*ConversionError`, which has the issue. Get them with `errors.As`:
+
+```go
+var failure *linkml.LoadError
+if errors.As(err, &failure) {
+	for _, issue := range failure.Report.Issues() {
+		fmt.Println(issue.Severity(), issue.Message())
+	}
+}
+```
+
+### Goroutines
+
+All functions and methods can be called from several goroutines at once. The calls into the library run one at a time.
+
+## Building it yourself
+
+You need JDK 17+, clang, Go and pkg-config. Then:
+
+```shell
+./mill-native nativelib.native.goTest
+```
+
+That builds the library and runs the tests in `go/` against it.
