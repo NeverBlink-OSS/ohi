@@ -13,6 +13,7 @@ head:
 True means that the slot is the identifier slot of its class. Such a slot uniquely identifies instances of the class throughout an entire document, meaning there cannot be two (or more) instances of the class (or instances of any of its descendants) with the same value for the identifier slot anywhere in the document.
 
 - **Other names:** primary key, ID, UID, code
+- **Names in code:** `identifier` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL), `Identifier` (C#)
 - **URI:** `linkml:identifier` (`https://w3id.org/linkml/identifier`)
 - **Range:** [boolean](../../types/boolean/)
 - **Cardinality:** 0..1

@@ -60,6 +60,8 @@ private object Options {
 
   def kotlin(json: String): KotlinGeneratorOptions = model(json, KotlinGeneratorOptions())
 
+  def csharp(json: String): CSharpGeneratorOptions = model(json, CSharpGeneratorOptions())
+
   def erDiagram(json: String): ErDiagramGeneratorOptions = model(json, ErDiagramGeneratorOptions())
 
   def docs(json: String): DocsGeneratorOptions = model(json, DocsGeneratorOptions())

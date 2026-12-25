@@ -791,6 +791,10 @@ class GeneratorTest(unittest.TestCase):
         self.assertIn("data class Person(", self.schema.kotlin())
         self.assertIn("package org.example", self.schema.kotlin(package="org.example"))
 
+    def test_csharp(self):
+        self.assertIn("record Person", self.schema.csharp())
+        self.assertIn("namespace Example;", self.schema.csharp(namespace="Example"))
+
     def test_owl(self):
         generated = self.schema.owl()
         # Turtle by default, with classes as OWL classes.

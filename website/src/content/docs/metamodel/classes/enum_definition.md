@@ -14,7 +14,7 @@ an element whose instances must be drawn from a specified set of permissible val
 
 - **Canonical name:** `EnumDefinition`
 - **Other names:** enum, enumeration, semantic enumeration, value set, term set, concept set, code set, Terminology Value Set, answer list, value domain
-- **Names in code:** `EnumDefinition` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL)
+- **Names in code:** `EnumDefinition` (Scala, TypeScript, Python, Java, Kotlin, C#, Rust, GraphQL)
 - **URI:** `linkml:EnumDefinition` (`https://w3id.org/linkml/EnumDefinition`)
 - **Parent:** [definition](../definition/)
 - **Mixins:** [enum_expression](../enum_expression/)

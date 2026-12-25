@@ -14,7 +14,7 @@ A named element in the model
 
 - **Canonical name:** `Element`
 - **Other names:** data element, object
-- **Names in code:** `Element` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL)
+- **Names in code:** `Element` (Scala, TypeScript, Python, Java, Kotlin, C#, Rust, GraphQL)
 - **URI:** `linkml:Element` (`https://w3id.org/linkml/Element`)
 - **Abstract:** yes, so data can only have instances of its subclasses
 - **Mixins:** [extensible](../extensible/), [annotatable](../annotatable/), [common_metadata](../common_metadata/)

@@ -13,6 +13,7 @@ head:
 the value meaning of a permissible value
 
 - **Other names:** PV meaning
+- **Names in code:** `meaning` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL), `Meaning` (C#)
 - **URI:** `linkml:meaning` (`https://w3id.org/linkml/meaning`)
 - **Range:** [uriorcurie](../../types/uriorcurie/)
 - **Cardinality:** 0..1

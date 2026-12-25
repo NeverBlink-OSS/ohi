@@ -13,7 +13,7 @@ head:
 For ordinal ranges, the value must be equal to or higher than this
 
 - **Other names:** low value
-- **Names in code:** `minimumValue` (Scala, Java, Kotlin), `minimum_value` (TypeScript, Python, Rust, GraphQL)
+- **Names in code:** `minimumValue` (Scala, Java, Kotlin), `minimum_value` (TypeScript, Python, Rust, GraphQL), `MinimumValue` (C#)
 - **URI:** `linkml:minimum_value` (`https://w3id.org/linkml/minimum_value`)
 - **Range:** Any
 - **Cardinality:** 0..1

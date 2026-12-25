@@ -13,7 +13,7 @@ head:
 permissible values for the relationship between an element and an alias
 
 - **Canonical name:** `AliasPredicateEnum`
-- **Names in code:** `AliasPredicateEnum` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL)
+- **Names in code:** `AliasPredicateEnum` (Scala, TypeScript, Python, Java, Kotlin, C#, Rust, GraphQL)
 - **URI:** `linkml:AliasPredicateEnum` (`https://w3id.org/linkml/AliasPredicateEnum`)
 
 ## Permissible values

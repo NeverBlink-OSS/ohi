@@ -310,7 +310,7 @@ pub mod slots {
     pub type crate_name = String;
     pub type datatype = String;
     pub type datatypes = Vec<DatatypeMapping>;
-    pub type date_type = KotlinDateType;
+    pub type date_type = CSharpDateType;
     pub type declare_classes = bool;
     pub type default_prefix = String;
     pub type derived_attributes = bool;
@@ -370,6 +370,27 @@ pub mod slots {
 }
 
 // Enums
+
+/// The C# types for `date` and `datetime` values.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize)]
+pub enum CSharpDateType {
+    /// `string`, with the text from the data. The format is checked only with `strict`.
+    #[serde(rename = "string")]
+    String,
+    /// `DateOnly` for `date` and `DateTimeOffset` for `datetime`, which keeps seven digits of the seconds. `time` stays a `string`: .NET has no time with an offset.
+    #[serde(rename = "dotnet")]
+    Dotnet,
+}
+
+impl core::fmt::Display for CSharpDateType {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            CSharpDateType::String => f.write_str("string"),
+            CSharpDateType::Dotnet => f.write_str("dotnet"),
+        }
+    }
+}
 
 /// How the pages link to each other.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -810,6 +831,78 @@ impl<'de> Deserialize<'de> for Any {
 impl std::fmt::Debug for Any {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "Any({:?})", self.0)
+    }
+}
+
+/// Options of the C# generator.
+#[derive(Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize)]
+pub struct CSharpGeneratorOptions {
+    /// The C# types for `date` and `datetime` values.
+    #[serde(default = "CSharpGeneratorOptions::default_date_type")]
+    pub date_type: CSharpDateType,
+    /// The language of the titles and descriptions in the output, for schemas with text in more than one language.
+    #[serde(default = "CSharpGeneratorOptions::default_metadata_language")]
+    pub metadata_language: String,
+    /// The namespace of the generated types. If unset, the schema's name in PascalCase is used, with `Model` at the end if a type has that name.
+    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub namespace: Option<String>,
+    /// Whether the classes accept and keep properties beyond the ones in the schema. Classes whose `extra_slots` allows them accept them anyway.
+    #[serde(default = "CSharpGeneratorOptions::default_open")]
+    pub open: bool,
+    /// The classes and enums in the output. Each class always comes with its ancestors, and a class with a type designator with its subclasses.
+    #[serde(default = "CSharpGeneratorOptions::default_pruning_mode")]
+    pub pruning_mode: PruningMode,
+    /// Whether loading also checks the constraints of the schema: patterns, minimum and maximum values, lengths, cardinality, date formats and the members of unions. Without it, loading checks only JSON types, required slots, enums, type designators, dict keys and unknown keys.
+    #[serde(default = "CSharpGeneratorOptions::default_strict")]
+    pub strict: bool,
+    /// The class to use as the tree root, instead of the class with `tree_root: true` in the schema. Only for the `tree_root` pruning mode.
+    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tree_root: Option<String>
+}
+
+impl CSharpGeneratorOptions {
+    /// A `CSharpGeneratorOptions` with the given required fields, and the optional ones set to `None`.
+    pub fn new(date_type: CSharpDateType, metadata_language: String, open: bool, pruning_mode: PruningMode, strict: bool) -> Self {
+        CSharpGeneratorOptions { date_type, metadata_language, namespace: None, open, pruning_mode, strict, tree_root: None }
+    }
+}
+
+impl CSharpGeneratorOptions {
+    fn default_date_type() -> CSharpDateType {
+        CSharpDateType::String
+    }
+
+    fn default_metadata_language() -> String {
+        "en".to_owned()
+    }
+
+    fn default_open() -> bool {
+        false
+    }
+
+    fn default_pruning_mode() -> PruningMode {
+        PruningMode::Skip
+    }
+
+    fn default_strict() -> bool {
+        false
+    }
+}
+
+impl Default for CSharpGeneratorOptions {
+    fn default() -> Self {
+        CSharpGeneratorOptions {
+            date_type: CSharpDateType::String,
+            metadata_language: "en".to_owned(),
+            namespace: None,
+            open: false,
+            pruning_mode: PruningMode::Skip,
+            strict: false,
+            tree_root: None,
+        }
     }
 }
 
@@ -1637,6 +1730,7 @@ impl Default for MetadataLanguageOptions {
 #[derive(Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum MetadataLanguageOptionsOrSubtype {
+    CSharpGeneratorOptions(CSharpGeneratorOptions),
     DocsGeneratorOptions(DocsGeneratorOptions),
     FrictionlessGeneratorOptions(FrictionlessGeneratorOptions),
     GraphQlGeneratorOptions(GraphQlGeneratorOptions),
@@ -1651,6 +1745,11 @@ pub enum MetadataLanguageOptionsOrSubtype {
     TypeScriptGeneratorOptions(TypeScriptGeneratorOptions),
 }
 
+impl From<CSharpGeneratorOptions> for MetadataLanguageOptionsOrSubtype {
+    fn from(x: CSharpGeneratorOptions) -> Self {
+        Self::CSharpGeneratorOptions(x)
+    }
+}
 impl From<DocsGeneratorOptions> for MetadataLanguageOptionsOrSubtype {
     fn from(x: DocsGeneratorOptions) -> Self {
         Self::DocsGeneratorOptions(x)
@@ -2410,6 +2509,7 @@ impl PruningOptions {
 #[derive(Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum PruningOptionsOrSubtype {
+    CSharpGeneratorOptions(CSharpGeneratorOptions),
     DocsGeneratorOptions(DocsGeneratorOptions),
     ErDiagramGeneratorOptions(ErDiagramGeneratorOptions),
     FrictionlessGeneratorOptions(FrictionlessGeneratorOptions),
@@ -2424,6 +2524,11 @@ pub enum PruningOptionsOrSubtype {
     TypeScriptGeneratorOptions(TypeScriptGeneratorOptions),
 }
 
+impl From<CSharpGeneratorOptions> for PruningOptionsOrSubtype {
+    fn from(x: CSharpGeneratorOptions) -> Self {
+        Self::CSharpGeneratorOptions(x)
+    }
+}
 impl From<DocsGeneratorOptions> for PruningOptionsOrSubtype {
     fn from(x: DocsGeneratorOptions) -> Self {
         Self::DocsGeneratorOptions(x)
@@ -3108,7 +3213,7 @@ pub struct TranslationGeneratorOptions {
     /// The number of spaces for each level of indentation in the output.
     #[serde(default = "TranslationGeneratorOptions::default_indentation_step")]
     pub indentation_step: i64,
-    /// The framework of the names in the dictionaries. One of `base`, `uri`, `scala`, `graphql`, `frictionless`, `neo4j`, `ossie`, `erdiagram`, `json`, `typescript`, `pydantic`, `java`, `kotlin`, `rust` or `docs`. For a programming language, these are the names in the code, such as the Java constant `IN_ACTIVE` for the value `in-active`. The names in the data are those of `json`.
+    /// The framework of the names in the dictionaries. One of `base`, `uri`, `scala`, `graphql`, `frictionless`, `neo4j`, `ossie`, `erdiagram`, `json`, `typescript`, `pydantic`, `java`, `kotlin`, `csharp`, `rust` or `docs`. For a programming language, these are the names in the code, such as the Java constant `IN_ACTIVE` for the value `in-active`. The names in the data are those of `json`.
     #[serde(default = "TranslationGeneratorOptions::default_target")]
     pub target: String
 }

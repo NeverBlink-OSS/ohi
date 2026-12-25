@@ -39,14 +39,28 @@ object LinkmlPattern {
     /** The pattern for `java.util.regex`, with Python's named groups and their back references in
       * Java's syntax. Use it with `Matcher.find()`, as a LinkML pattern matches anywhere.
       */
-    def java: String = {
+    def java: String = translated((escape, _) => escape)
+
+    /** The pattern for .NET's `Regex`, like [[java]]. `\d` becomes `0-9`, because in .NET it also
+      * matches the digits of other scripts. Use it with `IsMatch`, as a LinkML pattern matches
+      * anywhere.
+      */
+    def dotnet: String = translated {
+      case ("\\d", inClass) => if inClass then "0-9" else "[0-9]"
+      case (escape, _) => escape
+    }
+
+    /** The pattern with the named groups of Java and .NET. `escape` translates a backslash and the
+      * character after it, given whether they are in a character class.
+      */
+    private def translated(escape: (String, Boolean) => String): String = {
       val sb = new StringBuilder(p.length)
       var inClass = false
       var i = 0
       while i < p.length do {
         p(i) match {
           case '\\' if i + 1 < p.length =>
-            sb.append(p.substring(i, i + 2))
+            sb.append(escape(p.substring(i, i + 2), inClass))
             i += 1
           case '[' if !inClass =>
             inClass = true

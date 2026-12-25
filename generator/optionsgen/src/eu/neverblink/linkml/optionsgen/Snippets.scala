@@ -54,6 +54,7 @@ object Snippets {
     "typescript" -> "prov-o.ts",
     "pydantic" -> "prov_o.py",
     "kotlin" -> "ProvO.kt",
+    "csharp" -> "ProvO.cs",
     "er_diagram" -> "prov-o.mmd",
     "docs" -> "prov-o.md",
     "okf" -> "ontology/",

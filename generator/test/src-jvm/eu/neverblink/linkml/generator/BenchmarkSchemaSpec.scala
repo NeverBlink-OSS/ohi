@@ -17,6 +17,7 @@ import eu.neverblink.linkml.generator.jsonschema.JsonSchemaGenerator
 import eu.neverblink.linkml.generator.linkml.LinkMlGenerator
 import eu.neverblink.linkml.generator.ossie.{OssieGenerator, OssieSchema}
 import eu.neverblink.linkml.generator.rdfs.RdfsGenerator
+import eu.neverblink.linkml.generator.csharp.{CSharpGenerator, CSharpRenamer}
 import eu.neverblink.linkml.generator.kotlin.{KotlinGenerator, KotlinRenamer}
 import eu.neverblink.linkml.generator.rust.{RustGenerator, RustRenamer}
 import eu.neverblink.linkml.generator.scala.ScalaGenerator
@@ -259,6 +260,15 @@ class BenchmarkSchemaSpec extends AnyWordSpec, Matchers {
             classes.toSet[String].diff(declared) shouldBe empty
           }
 
+          "C# output has a record or interface for each class" in {
+            skip.get((name, "csharp")).foreach(cancel(_))
+            val code = CSharpGenerator(using sv).generate()
+            val declared = csharpTypePattern.findAllMatchIn(code).map(_.group(1)).toSet
+            val classes =
+              sv.classes.values.filterNot(_.isAny).map(CSharpRenamer(using sv).className).toSet
+            classes.toSet[String].diff(declared) shouldBe empty
+          }
+
           "validate" in {
             skip.get((name, "validation")).foreach(cancel(_))
             sv.validationProblems.map(_.infer().message) shouldBe empty
@@ -277,6 +287,8 @@ class BenchmarkSchemaSpec extends AnyWordSpec, Matchers {
 object BenchmarkSchemaSpec {
 
   private val structPattern = """pub struct (\w+) \{""".r
+
+  private val csharpTypePattern = """public (?:sealed record|interface) (\w+)""".r
 
   private val kotlinClassPattern = """(?:class|interface) (\w+)""".r
 
@@ -316,6 +328,11 @@ object BenchmarkSchemaSpec {
         "same JSON key"),
     "tc57cim" -> "kotlin" ->
       "The slots `DER Function` and `DERFunction` of EndDeviceGroup are both `derFunction`",
+    "iso27001" -> "csharp" ->
+      ("The slots `review_date` and `ManagementReview_review_date` of ManagementReview have the " +
+        "same JSON key"),
+    "tc57cim" -> "csharp" ->
+      "The slots `DER Function` and `DERFunction` of EndDeviceGroup are both `DERFunction`",
     "d3fend" -> "validation" -> "LNK-209: Time -> time renaming clash",
     "iso27001" -> "validation" -> "LNK-209: Vendored linkml:types?",
     "nmdc_microbiome" -> "validation" -> "LNK-208, LNK-209: '%'-named PV",

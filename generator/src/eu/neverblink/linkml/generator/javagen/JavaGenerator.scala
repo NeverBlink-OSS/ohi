@@ -6,10 +6,12 @@ import eu.neverblink.linkml.generator.options.{JavaGeneratorOptions, JavaStyle}
 import eu.neverblink.linkml.generator.util.{
   DocLines,
   GeneratedHeader,
+  GeneratedTypes,
   Literals,
   PackageName,
   TreeRootDocument,
 }
+import eu.neverblink.linkml.generator.util.GeneratedTypes.{isDesignatedUnion, isString}
 import eu.neverblink.linkml.generator.util.Pruning.pruning
 import eu.neverblink.linkml.generator.util.metadataLanguage
 import eu.neverblink.linkml.runtime.FastUtils.*
@@ -72,27 +74,15 @@ final class JavaGenerator(using sv: SchemaView) {
     }
 
   private def definitions(options: JavaGeneratorOptions): Definitions = {
-    val query =
-      sv.withTypeDesignatorMembers(options.pruning.derivedQuery(true, true), true, true)
-    val classes = sv.sortedClasses.filter(c => !c.isAny && query.reachable(c))
-    val enums = sv.enums.values.filter(ev => query.reachable(ev) && definesEnum(ev))
-      .toVector.sortBy(ev => sv.elementOrder(ev._enum))
-    val root = options.pruning.treeRootClass
-      .filter(r => classes.exists(_.name == r.name))
-      .filter { r =>
-        r.treeRootInlineType(None) match {
-          case InlineType.list | InlineType.dict(_) => true
-          case _ => false
-        }
-      }
-    val functions = sv.functions.values.filter(query.reachable).toVector
+    val types = GeneratedTypes(options.pruning, documentTypeName)
+    val functions = sv.functions.values.filter(types.query.reachable).toVector
       .sortBy(fv => sv.elementOrder(fv.function))
     val errors = functions.flatMap(_.errors).distinctBy(_.name)
       .sortBy(cls => sv.elementOrder(cls.cls))
     Definitions(
-      classes,
-      enums,
-      root.map(r => (r, documentTypeName)),
+      types.classes,
+      types.enums,
+      types.document,
       functions,
       errors,
     )
@@ -143,19 +133,6 @@ final class JavaGenerator(using sv: SchemaView) {
     */
   private def parentOf(cls: ClassView, ctx: Context): Option[ClassView] =
     cls.cls.isA.flatMap(r => sv.classes.get(ClassName.of(r))).filter(p => ctx.generated(p.name))
-
-  /** Whether the JSON library can pick the class of a value by its type designator. */
-  private def isDesignatedUnion(cls: ClassView): Boolean =
-    cls.isTypeDesignatorUnion && cls.typeDesignatorMembers.nonEmpty &&
-      cls.typeDesignatorMembers.forall(_.typeDesignatorValues.nonEmpty) &&
-      cls.typeDesignatorView.exists(isString)
-
-  private def isString(attribute: AttributeView): Boolean = attribute match {
-    case tav: TypeAttributeView =>
-      !tav.slotView.slot.multivalued && !tav.typeView.isUnion && scalarOf(tav.typeView) ==
-        Right(Scalar.Str)
-    case _ => false
-  }
 
   private def isOpen(cls: ClassView, ctx: Context): Boolean =
     ctx.options.open || cls.allowsExtraSlots

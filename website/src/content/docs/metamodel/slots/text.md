@@ -13,6 +13,7 @@ head:
 The actual permissible value itself
 
 - **Other names:** value
+- **Names in code:** `text` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL), `Text` (C#)
 - **URI:** `linkml:text` (`https://w3id.org/linkml/text`)
 - **Range:** [string](../../types/string/)
 - **Cardinality:** 0..1

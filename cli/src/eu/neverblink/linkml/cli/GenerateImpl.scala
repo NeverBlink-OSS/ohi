@@ -21,6 +21,7 @@ import eu.neverblink.linkml.generator.util.GeneratedHeader
 import eu.neverblink.linkml.generator.WarningGenerator
 import eu.neverblink.linkml.generator.rdfs.RdfsGenerator
 import eu.neverblink.linkml.generator.scala.ScalaGenerator
+import eu.neverblink.linkml.generator.csharp.CSharpGenerator
 import eu.neverblink.linkml.generator.kotlin.KotlinGenerator
 import eu.neverblink.linkml.generator.pydantic.PydanticGenerator
 import eu.neverblink.linkml.generator.shacl.ShaclGenerator
@@ -388,6 +389,34 @@ object Kotlin extends StreamGenerate[KotlinOptions] {
       SchemaView,
   ): Unit =
     KotlinGenerator().writeTo(
+      out,
+      options.generator.toOptions,
+    )
+}
+
+// C#
+
+@HelpMessage(
+  "Generate C# records, in one file\n" +
+    "The records load and dump the same JSON as the generated JSON Schema describes, with " +
+    "System.Text.Json: load data with JsonSerializer.Deserialize<X>(text), dump it with " +
+    "JsonSerializer.Serialize(x). They need .NET 10 and no NuGet packages.",
+)
+@ArgsName("<input-file>")
+final case class CSharpOptions(
+    @Recurse
+    common: GenerateOptions,
+    @Recurse
+    generator: CSharpCliOptions = CSharpCliOptions(),
+) extends HasGenerateOptions
+
+object CSharp extends StreamGenerate[CSharpOptions] {
+  override protected def generatorName: String = "csharp"
+
+  override protected[cli] def generate(options: CSharpOptions, out: OutputStream)(using
+      SchemaView,
+  ): Unit =
+    CSharpGenerator().writeTo(
       out,
       options.generator.toOptions,
     )

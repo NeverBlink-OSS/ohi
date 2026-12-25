@@ -20,6 +20,7 @@ the declaration
 
 implicitly asserts that X is an instance of C1
 
+- **Names in code:** `domain` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL), `Domain` (C#)
 - **URI:** `linkml:domain` (`https://w3id.org/linkml/domain`)
 - **Range:** [class_definition](../../classes/class_definition/)
 - **Cardinality:** 0..1

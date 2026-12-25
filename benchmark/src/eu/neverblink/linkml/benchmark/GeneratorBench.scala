@@ -16,6 +16,7 @@ import eu.neverblink.linkml.generator.ossie.OssieGenerator
 import eu.neverblink.linkml.generator.owl.OwlGenerator
 import eu.neverblink.linkml.generator.pydantic.PydanticGenerator
 import eu.neverblink.linkml.generator.javagen.JavaGenerator
+import eu.neverblink.linkml.generator.csharp.CSharpGenerator
 import eu.neverblink.linkml.generator.kotlin.KotlinGenerator
 import eu.neverblink.linkml.generator.rdfs.RdfsGenerator
 import eu.neverblink.linkml.generator.rust.RustGenerator
@@ -204,6 +205,21 @@ class GeneratorBench extends CommonParams {
   @Benchmark
   def kotlinFromSchemaView(bh: Blackhole): Unit =
     write(bh, KotlinGenerator(using schemaView))
+
+  @Benchmark
+  def csharpFromYaml(bh: Blackhole): Unit =
+    write(
+      bh,
+      CSharpGenerator(using SchemaIssues.orThrow(SchemaView.loadSchemaViewFromString(yaml))),
+    )
+
+  @Benchmark
+  def csharpFromSchemas(bh: Blackhole): Unit =
+    write(bh, CSharpGenerator(using SchemaView(schemaView.schemas)))
+
+  @Benchmark
+  def csharpFromSchemaView(bh: Blackhole): Unit =
+    write(bh, CSharpGenerator(using schemaView))
 
   @Benchmark
   def rustFromYaml(bh: Blackhole): Unit =

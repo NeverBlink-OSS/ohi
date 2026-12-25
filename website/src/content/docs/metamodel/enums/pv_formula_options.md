@@ -13,7 +13,7 @@ head:
 The formula used to generate the set of permissible values from the code_set values
 
 - **Canonical name:** `PvFormulaOptions`
-- **Names in code:** `PvFormulaOptions` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL)
+- **Names in code:** `PvFormulaOptions` (Scala, TypeScript, Python, Java, Kotlin, C#, Rust, GraphQL)
 - **URI:** `linkml:PvFormulaOptions` (`https://w3id.org/linkml/PvFormulaOptions`)
 - **Subsets:** [SpecificationSubset](../../subsets/specification_subset/), [BasicSubset](../../subsets/basic_subset/)
 

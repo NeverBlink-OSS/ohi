@@ -13,7 +13,7 @@ head:
 object that contains meta data about a synonym or alias including where it came from (source) and its scope (narrow, broad, etc.)
 
 - **Canonical name:** `StructuredAlias`
-- **Names in code:** `StructuredAlias` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL)
+- **Names in code:** `StructuredAlias` (Scala, TypeScript, Python, Java, Kotlin, C#, Rust, GraphQL)
 - **URI:** `skosxl:Label` (`http://www.w3.org/2008/05/skos-xl#Label`)
 - **Mixins:** [expression](../expression/), [extensible](../extensible/), [annotatable](../annotatable/), [common_metadata](../common_metadata/)
 

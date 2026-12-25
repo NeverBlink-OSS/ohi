@@ -13,7 +13,7 @@ head:
 True if the query is reflexive
 
 - **Other names:** reflexive
-- **Names in code:** `includeSelf` (Scala, Java, Kotlin), `include_self` (TypeScript, Python, Rust, GraphQL)
+- **Names in code:** `includeSelf` (Scala, Java, Kotlin), `include_self` (TypeScript, Python, Rust, GraphQL), `IncludeSelf` (C#)
 - **URI:** `linkml:include_self` (`https://w3id.org/linkml/include_self`)
 - **Range:** [boolean](../../types/boolean/)
 - **Cardinality:** 0..1

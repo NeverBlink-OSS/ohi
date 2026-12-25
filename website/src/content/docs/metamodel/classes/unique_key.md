@@ -13,7 +13,7 @@ head:
 a collection of slots whose values uniquely identify an instance of a class
 
 - **Canonical name:** `UniqueKey`
-- **Names in code:** `UniqueKey` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL)
+- **Names in code:** `UniqueKey` (Scala, TypeScript, Python, Java, Kotlin, C#, Rust, GraphQL)
 - **URI:** `linkml:UniqueKey` (`https://w3id.org/linkml/UniqueKey`)
 - **Mixins:** [extensible](../extensible/), [annotatable](../annotatable/), [common_metadata](../common_metadata/)
 - **Subsets:** [SpecificationSubset](../../subsets/specification_subset/), [BasicSubset](../../subsets/basic_subset/), [RelationalModelProfile](../../subsets/relational_model_profile/)

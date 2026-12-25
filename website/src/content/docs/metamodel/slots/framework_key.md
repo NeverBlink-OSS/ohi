@@ -13,7 +13,7 @@ head:
 The name of a format that can be used to serialize LinkML data. The string value should be a code from the LinkML frameworks vocabulary, but this is not strictly enforced
 
 - **Name in data:** `framework`
-- **Names in code:** `frameworkKey` (Scala), `framework` (TypeScript, Python, Java, Kotlin), `framework_key` (Rust, GraphQL)
+- **Names in code:** `frameworkKey` (Scala), `framework` (TypeScript, Python, Java, Kotlin), `Framework` (C#), `framework_key` (Rust, GraphQL)
 - **URI:** `linkml:framework_key` (`https://w3id.org/linkml/framework_key`)
 - **Range:** [string](../../types/string/)
 - **Cardinality:** 0..1

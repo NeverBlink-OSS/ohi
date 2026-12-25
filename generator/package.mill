@@ -204,6 +204,14 @@ object `package` extends Module, NativeOptional {
         else Option.when(os.isFile(home))(home.toString)
       }
 
+      /** Finds `dotnet` on the PATH, or in `~/.dotnet`, where its install script puts it. */
+      def dotnetPath = Task.Input {
+        val home = os.Path(System.getProperty("user.home")) / ".dotnet" / "dotnet"
+        if scala.util.Try(os.call(("dotnet", "--version"), env = Task.env)).isSuccess then
+          Some("dotnet")
+        else Option.when(os.isFile(home))(home.toString)
+      }
+
       /** The version of the `okf` crate that `okfCli` installs. */
       def okfVersion = "0.3.0"
 
@@ -283,6 +291,7 @@ object `package` extends Module, NativeOptional {
         "LINKML_NEO4J_CORPUS" -> (benchmarkSchemas().path / "neo4j").toString,
         "LINKML_SHACL_CORPUS" -> (benchmarkSchemas().path / "shacl").toString,
         "LINKML_TEST_PYTHON" -> python.pythonExe().path.toString,
+        "LINKML_DOTNET" -> dotnetPath().getOrElse(""),
         "LINKML_KOTLIN_COMPILER" -> paths(kotlinCompiler()),
         "LINKML_KOTLIN_PLUGIN" -> paths(kotlinSerializationPlugin()),
         "LINKML_KOTLIN_JVM_LIBRARIES" -> paths(kotlinJvmLibraries()),

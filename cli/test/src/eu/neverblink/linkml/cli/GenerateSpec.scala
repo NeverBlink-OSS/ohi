@@ -40,6 +40,7 @@ class GenerateSpec extends AnyWordSpec, Matchers {
     (TypeScript, "typescript", Seq("export interface Root {", "name?: string;")),
     (Pydantic, "pydantic", Seq("class Root(LinkMLModel):", "name: str | None = None")),
     (Kotlin, "kotlin", Seq("data class Root(", "val name: String? = null,")),
+    (CSharp, "csharp", Seq("record Root", "public string? Name { get; init; }")),
     (Java, "java", Seq("public class Root {", "private String name;")),
     (Rust, "rust", Seq("pub struct Root {", "pub name: Option<String>")),
     (ErDiagram, "er-diagram", Seq("erDiagram", "Root {", "string? name")),

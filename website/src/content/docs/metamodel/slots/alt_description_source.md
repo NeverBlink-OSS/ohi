@@ -13,7 +13,7 @@ head:
 the source of an attributed description
 
 - **Name in data:** `source`
-- **Names in code:** `altDescriptionSource` (Scala), `source` (TypeScript, Python, Java, Kotlin), `alt_description_source` (Rust, GraphQL)
+- **Names in code:** `altDescriptionSource` (Scala), `source` (TypeScript, Python, Java, Kotlin), `Source` (C#), `alt_description_source` (Rust, GraphQL)
 - **URI:** `linkml:alt_description_source` (`https://w3id.org/linkml/alt_description_source`)
 - **Range:** [string](../../types/string/)
 - **Cardinality:** 0..1

@@ -39,6 +39,22 @@ static void check(const char *name, const char *result, const char *error) {
     }
 }
 
+static void csharp(void) {
+    char *report = NULL, *error = NULL;
+    long long schema =
+        linkml_load_file("prov-o.linkml.yaml", NULL, &report, &error);
+    char *output = linkml_csharp(
+        schema,
+        "{\"namespace\": \"Example.Prov\"}",
+        &error
+    );
+    check("csharp", output, error);
+    linkml_free(output);
+    linkml_free(report);
+    linkml_free(error);
+    linkml_close(schema);
+}
+
 static void docs(void) {
     char *report = NULL, *error = NULL;
     long long schema =
@@ -477,6 +493,7 @@ static void chain(void) {
 }
 
 int main(void) {
+    csharp();
     docs();
     er_diagram();
     frictionless();

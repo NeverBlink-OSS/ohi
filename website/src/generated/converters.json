@@ -1,6 +1,145 @@
 {
   "functions": [
     {
+      "name": "csharp",
+      "kind": "generator",
+      "page": "generators/csharp",
+      "playground": "https://linkml.ohi.dev/playground/?ohi=w3c/prov-o@2013&target=csharp",
+      "description": "Generate C# records for the schema's JSON data, in one file. They use `System.Text.Json` and no NuGet packages. Load data with `JsonSerializer.Deserialize<X>(text)` and dump it with `JsonSerializer.Serialize(x)`.",
+      "snippets": [
+        {
+          "sdk": "Cli",
+          "label": "CLI",
+          "lang": "shell",
+          "code": "ohi get w3c/prov-o\nohi linkml to csharp --namespace Example.Prov \\\n  --to ProvO.cs prov-o.linkml.yaml"
+        },
+        {
+          "sdk": "Python",
+          "label": "Python",
+          "lang": "python",
+          "code": "import ohi_linkml\n\nwith ohi_linkml.load_file(\"prov-o.linkml.yaml\") as schema:\n    output = schema.csharp(namespace=\"Example.Prov\")"
+        },
+        {
+          "sdk": "JavaScript",
+          "label": "JavaScript",
+          "lang": "js",
+          "code": "import { readFileSync } from \"node:fs\";\nimport { LinkML } from \"@neverblink/linkml\";\n\nconst yaml = readFileSync(\"prov-o.linkml.yaml\", \"utf8\");\nconst { view, report } = LinkML.loadFromString(yaml, {});\nif (!view) throw new Error(JSON.stringify(report));\nconst output = view.csharp({ namespace: \"Example.Prov\" });"
+        },
+        {
+          "sdk": "Rust",
+          "label": "Rust",
+          "lang": "rust",
+          "code": "use ohi_linkml::{load_file, CSharpGeneratorOptions};\n\nlet schema = load_file(\"prov-o.linkml.yaml\", &Default::default())?;\nlet output = schema.csharp(&CSharpGeneratorOptions {\n    namespace: Some(\"Example.Prov\".to_owned()),\n    ..Default::default()\n})?;"
+        },
+        {
+          "sdk": "C",
+          "label": "C",
+          "lang": "c",
+          "code": "#include <stddef.h>\n#include \"ohi_linkml.h\"\n\nchar *report = NULL, *error = NULL;\nlong long schema =\n    linkml_load_file(\"prov-o.linkml.yaml\", NULL, &report, &error);\nchar *output = linkml_csharp(\n    schema,\n    \"{\\\"namespace\\\": \\\"Example.Prov\\\"}\",\n    &error\n);\nlinkml_free(output);\nlinkml_free(report);\nlinkml_free(error);\nlinkml_close(schema);"
+        },
+        {
+          "sdk": "Scala",
+          "label": "Scala",
+          "lang": "scala",
+          "code": "import eu.neverblink.linkml.generator.options.CSharpGeneratorOptions\nimport eu.neverblink.linkml.generator.csharp.CSharpGenerator\nimport eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}\n\nval loaded = SchemaView.loadSchemaViewFromUri(\"prov-o.linkml.yaml\")\ngiven SchemaView = SchemaIssues.orThrow(loaded)\nval output = CSharpGenerator().serialize(\n  CSharpGeneratorOptions(namespace = Some(\"Example.Prov\")),\n)"
+        }
+      ],
+      "options": [
+        {
+          "name": "date_type",
+          "type": {
+            "kind": "enum",
+            "name": "CSharpDateType",
+            "collection": null
+          },
+          "required": false,
+          "default": "string",
+          "description": "The C# types for `date` and `datetime` values.",
+          "cli": "--date-type",
+          "scala": "dateType"
+        },
+        {
+          "name": "metadata_language",
+          "type": {
+            "kind": "type",
+            "name": "string",
+            "collection": null
+          },
+          "required": false,
+          "default": "en",
+          "description": "The language of the titles and descriptions in the output, for schemas with text in more than one language.",
+          "cli": "--metadata-language",
+          "scala": "metadataLanguage"
+        },
+        {
+          "name": "namespace",
+          "type": {
+            "kind": "type",
+            "name": "string",
+            "collection": null
+          },
+          "required": false,
+          "default": null,
+          "description": "The namespace of the generated types. If unset, the schema's name in PascalCase is used, with `Model` at the end if a type has that name.",
+          "cli": "--namespace",
+          "scala": "namespace"
+        },
+        {
+          "name": "open",
+          "type": {
+            "kind": "type",
+            "name": "boolean",
+            "collection": null
+          },
+          "required": false,
+          "default": "false",
+          "description": "Whether the classes accept and keep properties beyond the ones in the schema. Classes whose `extra_slots` allows them accept them anyway.",
+          "cli": "--open",
+          "scala": "open"
+        },
+        {
+          "name": "pruning_mode",
+          "type": {
+            "kind": "enum",
+            "name": "PruningMode",
+            "collection": null
+          },
+          "required": false,
+          "default": "skip",
+          "description": "The classes and enums in the output. Each class always comes with its ancestors, and a class with a type designator with its subclasses.",
+          "cli": "--pruning-mode",
+          "scala": "pruningMode"
+        },
+        {
+          "name": "strict",
+          "type": {
+            "kind": "type",
+            "name": "boolean",
+            "collection": null
+          },
+          "required": false,
+          "default": "false",
+          "description": "Whether loading also checks the constraints of the schema: patterns, minimum and maximum values, lengths, cardinality, date formats and the members of unions. Without it, loading checks only JSON types, required slots, enums, type designators, dict keys and unknown keys.",
+          "cli": "--strict",
+          "scala": "strict"
+        },
+        {
+          "name": "tree_root",
+          "type": {
+            "kind": "type",
+            "name": "string",
+            "collection": null
+          },
+          "required": false,
+          "default": null,
+          "description": "The class to use as the tree root, instead of the class with `tree_root: true` in the schema. Only for the `tree_root` pruning mode.",
+          "cli": "--tree-root",
+          "scala": "treeRoot"
+        }
+      ],
+      "classes": []
+    },
+    {
       "name": "docs",
       "kind": "generator",
       "page": "generators/docs",
@@ -2558,7 +2697,7 @@
           },
           "required": false,
           "default": "base",
-          "description": "The framework of the names in the dictionaries. One of `base`, `uri`, `scala`, `graphql`, `frictionless`, `neo4j`, `ossie`, `erdiagram`, `json`, `typescript`, `pydantic`, `java`, `kotlin`, `rust` or `docs`. For a programming language, these are the names in the code, such as the Java constant `IN_ACTIVE` for the value `in-active`. The names in the data are those of `json`.",
+          "description": "The framework of the names in the dictionaries. One of `base`, `uri`, `scala`, `graphql`, `frictionless`, `neo4j`, `ossie`, `erdiagram`, `json`, `typescript`, `pydantic`, `java`, `kotlin`, `csharp`, `rust` or `docs`. For a programming language, these are the names in the code, such as the Java constant `IN_ACTIVE` for the value `in-active`. The names in the data are those of `json`.",
           "cli": "--target",
           "scala": "target"
         }
@@ -3098,6 +3237,19 @@
     }
   },
   "enums": {
+    "CSharpDateType": {
+      "description": "The C# types for `date` and `datetime` values.",
+      "values": [
+        {
+          "name": "string",
+          "description": "`string`, with the text from the data. The format is checked only with `strict`."
+        },
+        {
+          "name": "dotnet",
+          "description": "`DateOnly` for `date` and `DateTimeOffset` for `datetime`, which keeps seven digits of the seconds. `time` stays a `string`: .NET has no time with an offset."
+        }
+      ]
+    },
     "DocsLinkStyle": {
       "description": "How the pages link to each other.",
       "values": [

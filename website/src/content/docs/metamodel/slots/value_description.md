@@ -13,7 +13,7 @@ head:
 description of what the value is doing
 
 - **Name in data:** `description`
-- **Names in code:** `valueDescription` (Scala), `description` (TypeScript, Python, Java, Kotlin), `value_description` (Rust, GraphQL)
+- **Names in code:** `valueDescription` (Scala), `description` (TypeScript, Python, Java, Kotlin), `Description` (C#), `value_description` (Rust, GraphQL)
 - **URI:** `linkml:value_description` (`https://w3id.org/linkml/value_description`)
 - **Range:** [langstring](../../types/langstring/)
 - **Cardinality:** 0..1

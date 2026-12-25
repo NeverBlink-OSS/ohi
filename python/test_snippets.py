@@ -32,6 +32,13 @@ class DocSnippetsTest(unittest.TestCase):
         os.chdir(self._cwd)
         self._dir.cleanup()
 
+    def test_csharp(self) -> None:
+        import ohi_linkml
+
+        with ohi_linkml.load_file("prov-o.linkml.yaml") as schema:
+            output = schema.csharp(namespace="Example.Prov")
+        self.assertTrue(output)
+
     def test_docs(self) -> None:
         import ohi_linkml
 

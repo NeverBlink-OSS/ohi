@@ -166,12 +166,27 @@ export const TARGETS: Target[] = [
     call: (_, v, o) => v.kotlin(converterOptions(o)),
   },
   {
+    id: "csharp",
+    label: "C#",
+    docs: "generators/csharp/",
+    lang: "csharp",
+    options: [
+      { key: "namespace", type: "text", label: "Namespace", title: "Without it, the schema's name" },
+      { key: "pruning_mode", type: "select", label: "Pruning", choices: ["tree_root", "schema", "skip"], default: "skip" },
+      TREE_ROOT,
+      { key: "open", type: "checkbox", label: "Open", title: "Accept and keep properties beyond the ones in the schema" },
+      { key: "strict", type: "checkbox", label: "Strict", title: "Check the constraints of the schema while loading" },
+      { key: "date_type", type: "select", label: "Dates", choices: ["string", "dotnet"], default: "string" },
+    ],
+    call: (_, v, o) => v.csharp(converterOptions(o)),
+  },
+  {
     id: "translation",
     label: "Key translations",
     docs: "generators/translation/",
     lang: "json",
     options: [
-      { key: "target", "type": "select", label: "Target name form", choices: ["base", "uri", "scala", "graphql", "frictionless", "ossie", "erdiagram", "json", "typescript", "pydantic", "java", "kotlin", "rust", "docs"], default: "base" },
+      { key: "target", "type": "select", label: "Target name form", choices: ["base", "uri", "scala", "graphql", "frictionless", "ossie", "erdiagram", "json", "typescript", "pydantic", "java", "kotlin", "csharp", "rust", "docs"], default: "base" },
       {
         key: "derived_attributes",
         type: "checkbox",

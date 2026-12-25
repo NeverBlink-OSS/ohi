@@ -15,7 +15,7 @@ We call the slot with the serialization the s-slot, the slots used in the {}s ar
 Implementations of frameworks may choose to use this property to either (a) PARSE: implement automated normalizations by parsing denormalized strings into complex objects (b) GENERATE: implement automated to_string labeling of complex objects
 For example, a Measurement class may have 3 fields: unit, value, and string_value. The string_value slot may have a string_serialization of {value}{unit} such that if unit=cm and value=2, the value of string_value shouldd be 2cm
 
-- **Names in code:** `stringSerialization` (Scala, Java, Kotlin), `string_serialization` (TypeScript, Python, Rust, GraphQL)
+- **Names in code:** `stringSerialization` (Scala, Java, Kotlin), `string_serialization` (TypeScript, Python, Rust, GraphQL), `StringSerialization` (C#)
 - **URI:** `linkml:string_serialization` (`https://w3id.org/linkml/string_serialization`)
 - **Range:** [string](../../types/string/)
 - **Cardinality:** 0..1

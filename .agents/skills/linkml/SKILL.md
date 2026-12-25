@@ -124,7 +124,7 @@ ohi linkml to json-schema --to out/schema.json schema.yaml
 ```
 
 Generators: `json-schema`, `shacl`, `rdfs`, `jsonld-context`, `owl`, `frictionless`, `scala`, `linkml`, `graphql`,
-`typescript`, `pydantic`, `java`, `kotlin`, `rust`, `er-diagram`, `docs`, `okf`, `translation`, `ossie`, `neo4j-ontology`, `stats`. Omit `--to` for stdout; `--format ttl` gives prefixed Turtle from the RDF ones
+`typescript`, `pydantic`, `java`, `kotlin`, `csharp`, `rust`, `er-diagram`, `docs`, `okf`, `translation`, `ossie`, `neo4j-ontology`, `stats`. Omit `--to` for stdout; `--format ttl` gives prefixed Turtle from the RDF ones
 instead of N-Triples; `--open` on `json-schema`/`shacl` allows undeclared properties. `scala`, `java` and
 `frictionless` write several files, so point their `--to` at a directory. `rust` writes a Cargo crate
 when `--to` is a directory, or one file when it is a `.rs` file or stdout. `docs` writes Markdown

@@ -9,6 +9,7 @@ import com.github.plokhotnyuk.jsoniter_scala.core.{
 }
 import com.github.plokhotnyuk.jsoniter_scala.macros.{CodecMakerConfig, JsonCodecMaker}
 import eu.neverblink.linkml.generator.JsonDocumentGenerator
+import eu.neverblink.linkml.generator.csharp.CSharpRenamer
 import eu.neverblink.linkml.generator.docs.DocsRenamer
 import eu.neverblink.linkml.generator.erdiagram.ErDiagramRenamer
 import eu.neverblink.linkml.generator.frictionless.FrictionlessRenamer
@@ -86,6 +87,7 @@ object TranslationGenerator {
     "pydantic" -> (sv => PydanticRenamer(using sv)),
     "java" -> (sv => JavaRenamer(using sv)),
     "kotlin" -> (sv => KotlinRenamer(using sv)),
+    "csharp" -> (sv => CSharpRenamer(using sv)),
     "rust" -> (sv => RustRenamer(using sv)),
     "docs" -> (sv => DocsRenamer(using sv)),
   )

@@ -59,6 +59,7 @@ const linkmlFull: string = view.linkml({ pruning_mode: "skip", skip_class_deriva
 const scala: Record<string, string> = view.scala({ package: "com.example" });
 const java: Record<string, string> = view.java({ package: "com.example", open: true, strict: true, style: "jackson" });
 const kotlin: string = view.kotlin({ package: "com.example", strict: true, date_type: "kotlinx_datetime" });
+const csharp: string = view.csharp({ namespace: "Example", strict: true, date_type: "dotnet" });
 const rust: Record<string, string> = view.rust({ crate_name: "example", serde: true, python: "pyo3" });
 const frictionless: Record<string, string> = view.frictionless();
 const frictionlessRoot: Record<string, string> = view.frictionless({
@@ -154,6 +155,7 @@ void [
   scala,
   java,
   kotlin,
+  csharp,
   rust,
   frictionless,
   frictionlessRoot,

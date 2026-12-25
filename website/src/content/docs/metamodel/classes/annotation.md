@@ -13,7 +13,7 @@ head:
 a tag/value pair with the semantics of OWL Annotation
 
 - **Canonical name:** `Annotation`
-- **Names in code:** `Annotation` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL)
+- **Names in code:** `Annotation` (Scala, TypeScript, Python, Java, Kotlin, C#, Rust, GraphQL)
 - **URI:** `linkml:Annotation` (`https://w3id.org/linkml/Annotation`)
 - **Parent:** [extension](../extension/)
 - **Mixins:** [annotatable](../annotatable/)

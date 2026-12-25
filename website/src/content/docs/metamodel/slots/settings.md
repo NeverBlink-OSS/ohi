@@ -13,6 +13,7 @@ head:
 A collection of global variable settings
 
 - **Other names:** constants
+- **Names in code:** `settings` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL), `Settings` (C#)
 - **URI:** `linkml:settings` (`https://w3id.org/linkml/settings`)
 - **Range:** [setting](../../classes/setting/)
 - **Cardinality:** 0..*

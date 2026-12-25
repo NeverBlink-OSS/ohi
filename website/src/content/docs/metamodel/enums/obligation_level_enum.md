@@ -13,7 +13,7 @@ head:
 The level of obligation or recommendation strength for a metadata element
 
 - **Canonical name:** `ObligationLevelEnum`
-- **Names in code:** `ObligationLevelEnum` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL)
+- **Names in code:** `ObligationLevelEnum` (Scala, TypeScript, Python, Java, Kotlin, C#, Rust, GraphQL)
 - **URI:** `linkml:ObligationLevelEnum` (`https://w3id.org/linkml/ObligationLevelEnum`)
 - **Subsets:** [SpecificationSubset](../../subsets/specification_subset/)
 

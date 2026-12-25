@@ -13,7 +13,7 @@ head:
 mixin for classes that support extension
 
 - **Canonical name:** `Extensible`
-- **Names in code:** `Extensible` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL)
+- **Names in code:** `Extensible` (Scala, TypeScript, Python, Java, Kotlin, C#, Rust, GraphQL)
 - **URI:** `linkml:Extensible` (`https://w3id.org/linkml/Extensible`)
 - **Mixin:** yes, so other classes can add its slots with `mixins`
 - **Mixed into:** [permissible_value](../permissible_value/), [unique_key](../unique_key/), [type_mapping](../type_mapping/), [anonymous_expression](../anonymous_expression/), [array_expression](../array_expression/), [class_rule](../class_rule/), [dimension_expression](../dimension_expression/), [element](../element/), [enum_binding](../enum_binding/), [import_expression](../import_expression/), [path_expression](../path_expression/), [pattern_expression](../pattern_expression/), [structured_alias](../structured_alias/)

@@ -47,6 +47,13 @@ class LinkmlPatternSpec extends AnyWordSpec, Matchers {
       LinkmlPattern("[(?P<]").java shouldBe "[(?P<]"
     }
 
+    "match only ASCII digits with `\\d` in .NET" in {
+      LinkmlPattern("^\\d+[a\\d]$").dotnet shouldBe "^[0-9]+[a0-9]$"
+      // An escaped backslash, then a d
+      LinkmlPattern("\\\\d").dotnet shouldBe "\\\\d"
+      LinkmlPattern("^(?P<word>\\w+)$").dotnet shouldBe "^(?<word>\\w+)$"
+    }
+
     "tell whether it is anchored" in {
       LinkmlPattern("^a$").anchoredAtStart shouldBe true
       LinkmlPattern("^a$").anchoredAtEnd shouldBe true

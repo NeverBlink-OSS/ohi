@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.translation
 
+import eu.neverblink.linkml.generator.csharp.CSharpGenerator
 import eu.neverblink.linkml.generator.docs.DocsGenerator
 import eu.neverblink.linkml.generator.erdiagram.ErDiagramGenerator
 import eu.neverblink.linkml.generator.frictionless.FrictionlessGenerator
@@ -123,6 +124,17 @@ object GeneratedNamesSpec {
         ),
       hasEnum = KotlinGenerator.definesEnum,
       hasValues = KotlinGenerator.definesEnum,
+    ),
+    "csharp" -> Output(
+      sv =>
+        names(
+          CSharpGenerator(using sv).generate(CSharpGeneratorOptions(pruningMode = Skip)),
+          """^public (?:sealed record|interface|enum) (\w+)""",
+          """^    public (?:required )?\S.* (\w+) \{ get; init; \}""",
+          """^    (\w+),$""",
+        ),
+      hasEnum = CSharpGenerator.definesEnum,
+      hasValues = CSharpGenerator.definesEnum,
     ),
     "pydantic" -> Output(
       sv =>

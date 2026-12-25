@@ -13,7 +13,7 @@ head:
 enumeration of roles a slot on a relationship class can play
 
 - **Canonical name:** `RelationalRoleEnum`
-- **Names in code:** `RelationalRoleEnum` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL)
+- **Names in code:** `RelationalRoleEnum` (Scala, TypeScript, Python, Java, Kotlin, C#, Rust, GraphQL)
 - **URI:** `linkml:RelationalRoleEnum` (`https://w3id.org/linkml/RelationalRoleEnum`)
 
 ## Permissible values

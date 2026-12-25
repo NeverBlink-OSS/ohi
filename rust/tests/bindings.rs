@@ -517,6 +517,10 @@ fn every_other_generator() {
         .unwrap()
         .contains("data class Person("));
     assert!(loaded
+        .csharp(&Default::default())
+        .unwrap()
+        .contains("record Person"));
+    assert!(loaded
         .owl(&Default::default())
         .unwrap()
         .contains("a owl:Class"));

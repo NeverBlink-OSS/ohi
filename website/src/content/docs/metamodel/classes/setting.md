@@ -13,7 +13,7 @@ head:
 assignment of a key to a value
 
 - **Canonical name:** `Setting`
-- **Names in code:** `Setting` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL)
+- **Names in code:** `Setting` (Scala, TypeScript, Python, Java, Kotlin, C#, Rust, GraphQL)
 - **URI:** `linkml:Setting` (`https://w3id.org/linkml/Setting`)
 - **Subsets:** [SpecificationSubset](../../subsets/specification_subset/)
 

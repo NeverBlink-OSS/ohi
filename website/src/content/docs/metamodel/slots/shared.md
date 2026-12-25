@@ -13,6 +13,7 @@ head:
 If True, then the relationship between the slot domain and range is many to one or many to many
 
 - **Other names:** inverse functional, many to one or many
+- **Names in code:** `shared` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL), `Shared` (C#)
 - **URI:** `linkml:shared` (`https://w3id.org/linkml/shared`)
 - **Range:** [boolean](../../types/boolean/)
 - **Cardinality:** 0..1

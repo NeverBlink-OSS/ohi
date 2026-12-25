@@ -13,7 +13,7 @@ head:
 IRI (URI) of the enum that provides a semantic interpretation of the element in a linked data context. The IRI may come from any namespace and may be shared between schemas
 
 - **Other names:** public ID
-- **Names in code:** `enumUri` (Scala, Java, Kotlin), `enum_uri` (TypeScript, Python, Rust, GraphQL)
+- **Names in code:** `enumUri` (Scala, Java, Kotlin), `enum_uri` (TypeScript, Python, Rust, GraphQL), `EnumUri` (C#)
 - **URI:** `linkml:enum_uri` (`https://w3id.org/linkml/enum_uri`)
 - **Range:** [uriorcurie](../../types/uriorcurie/)
 - **Cardinality:** 0..1

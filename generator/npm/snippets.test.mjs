@@ -5,6 +5,15 @@
 import { readFileSync } from "node:fs";
 import { LinkML } from "@neverblink/linkml";
 
+// csharp
+{
+  const yaml = readFileSync("prov-o.linkml.yaml", "utf8");
+  const { view, report } = LinkML.loadFromString(yaml, {});
+  if (!view) throw new Error(JSON.stringify(report));
+  const output = view.csharp({ namespace: "Example.Prov" });
+  if (!output) throw new Error("csharp gave nothing");
+}
+
 // docs
 {
   const yaml = readFileSync("prov-o.linkml.yaml", "utf8");

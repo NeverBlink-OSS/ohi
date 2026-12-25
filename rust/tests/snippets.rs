@@ -24,6 +24,20 @@ mod examples {
     use super::in_examples;
 
     #[test]
+    fn csharp() -> Result<(), Box<dyn std::error::Error>> {
+        in_examples();
+        use ohi_linkml::{load_file, CSharpGeneratorOptions};
+
+        let schema = load_file("prov-o.linkml.yaml", &Default::default())?;
+        let output = schema.csharp(&CSharpGeneratorOptions {
+            namespace: Some("Example.Prov".to_owned()),
+            ..Default::default()
+        })?;
+        assert!(!output.is_empty());
+        Ok(())
+    }
+
+    #[test]
     fn docs() -> Result<(), Box<dyn std::error::Error>> {
         in_examples();
         use ohi_linkml::{

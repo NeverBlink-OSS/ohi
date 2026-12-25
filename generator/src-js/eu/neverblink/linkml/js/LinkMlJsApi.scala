@@ -5,6 +5,7 @@ import eu.neverblink.linkml.generator.okf.OkfGenerator
 import eu.neverblink.linkml.generator.erdiagram.ErDiagramGenerator
 import eu.neverblink.linkml.generator.graphql.GraphQlGenerator
 import eu.neverblink.linkml.generator.jsonschema.JsonSchemaGenerator
+import eu.neverblink.linkml.generator.csharp.CSharpGenerator
 import eu.neverblink.linkml.generator.kotlin.KotlinGenerator
 import eu.neverblink.linkml.generator.pydantic.PydanticGenerator
 import eu.neverblink.linkml.generator.typescript.TypeScriptGenerator
@@ -100,6 +101,9 @@ final class SchemaViewJs private[js] (private[js] val underlying: SchemaView) {
 
   def kotlin(params: Params = js.undefined): String =
     KotlinGenerator().serialize(decode[KotlinGeneratorOptions](params))
+
+  def csharp(params: Params = js.undefined): String =
+    CSharpGenerator().serialize(decode[CSharpGeneratorOptions](params))
 
   def erDiagram(params: Params = js.undefined): String =
     ErDiagramGenerator().serialize(decode[ErDiagramGeneratorOptions](params))

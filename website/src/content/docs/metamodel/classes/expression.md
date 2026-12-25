@@ -13,7 +13,7 @@ head:
 general mixin for any class that can represent some form of expression
 
 - **Canonical name:** `Expression`
-- **Names in code:** `Expression` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL)
+- **Names in code:** `Expression` (Scala, TypeScript, Python, Java, Kotlin, C#, Rust, GraphQL)
 - **URI:** `linkml:Expression` (`https://w3id.org/linkml/Expression`)
 - **Abstract:** yes, so data can only have instances of its subclasses
 - **Mixin:** yes, so other classes can add its slots with `mixins`

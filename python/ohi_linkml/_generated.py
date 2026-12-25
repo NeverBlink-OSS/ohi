@@ -19,6 +19,7 @@ if TYPE_CHECKING:
 
 # Every exported function taking (handle, options) and returning a document or NULL.
 DOCUMENT_FUNCTIONS = (
+    "linkml_csharp",
     "linkml_docs",
     "linkml_er_diagram",
     "linkml_frictionless",
@@ -66,6 +67,48 @@ LOAD_FUNCTIONS = (
 
 class Generators:
     """Mixin holding one method per generator. Mixed into :class:`ohi_linkml.Schema`."""
+
+    def csharp(
+        self,
+        *,
+        date_type: Literal["string", "dotnet"] = "string",
+        metadata_language: str = "en",
+        namespace: str | None = None,
+        open: bool = False,
+        pruning_mode: Literal["tree_root", "schema", "skip"] = "skip",
+        strict: bool = False,
+        tree_root: str | None = None,
+    ) -> str:
+        """Generate C# records for the schema's JSON data, in one file. They use
+        `System.Text.Json` and no NuGet packages. Load data with
+        `JsonSerializer.Deserialize<X>(text)` and dump it with `JsonSerializer.Serialize(x)`.
+
+        :param date_type: The C# types for `date` and `datetime` values.
+        :param metadata_language: The language of the titles and descriptions in the output, for
+            schemas with text in more than one language.
+        :param namespace: The namespace of the generated types. If unset, the schema's name in
+            PascalCase is used, with `Model` at the end if a type has that name.
+        :param open: Whether the classes accept and keep properties beyond the ones in the
+            schema. Classes whose `extra_slots` allows them accept them anyway.
+        :param pruning_mode: The classes and enums in the output. Each class always comes with
+            its ancestors, and a class with a type designator with its subclasses.
+        :param strict: Whether loading also checks the constraints of the schema: patterns,
+            minimum and maximum values, lengths, cardinality, date formats and the members of
+            unions. Without it, loading checks only JSON types, required slots, enums, type
+            designators, dict keys and unknown keys.
+        :param tree_root: The class to use as the tree root, instead of the class with
+            `tree_root: true` in the schema. Only for the `tree_root` pruning mode.
+        """
+        return self._document(
+            "linkml_csharp",
+            date_type=date_type,
+            metadata_language=metadata_language,
+            namespace=namespace,
+            open=open,
+            pruning_mode=pruning_mode,
+            strict=strict,
+            tree_root=tree_root,
+        )
 
     def docs(
         self,
@@ -670,9 +713,9 @@ class Generators:
             output.
         :param target: The framework of the names in the dictionaries. One of `base`, `uri`,
             `scala`, `graphql`, `frictionless`, `neo4j`, `ossie`, `erdiagram`, `json`,
-            `typescript`, `pydantic`, `java`, `kotlin`, `rust` or `docs`. For a programming
-            language, these are the names in the code, such as the Java constant `IN_ACTIVE` for
-            the value `in-active`. The names in the data are those of `json`.
+            `typescript`, `pydantic`, `java`, `kotlin`, `csharp`, `rust` or `docs`. For a
+            programming language, these are the names in the code, such as the Java constant
+            `IN_ACTIVE` for the value `in-active`. The names in the data are those of `json`.
         """
         return self._document(
             "linkml_translation",

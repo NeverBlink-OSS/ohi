@@ -13,7 +13,7 @@ head:
 direct object representation of the example
 
 - **Name in data:** `object`
-- **Names in code:** `valueObject` (Scala), `object` (TypeScript, Python, Java), `object_` (Kotlin), `value_object` (Rust, GraphQL)
+- **Names in code:** `valueObject` (Scala), `object` (TypeScript, Python, Java), `object_` (Kotlin), `Object` (C#), `value_object` (Rust, GraphQL)
 - **URI:** `linkml:value_object` (`https://w3id.org/linkml/value_object`)
 - **Range:** Any
 - **Cardinality:** 0..1

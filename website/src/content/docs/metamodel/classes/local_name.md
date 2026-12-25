@@ -13,7 +13,7 @@ head:
 an attributed label
 
 - **Canonical name:** `LocalName`
-- **Names in code:** `LocalName` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL)
+- **Names in code:** `LocalName` (Scala, TypeScript, Python, Java, Kotlin, C#, Rust, GraphQL)
 - **URI:** `linkml:LocalName` (`https://w3id.org/linkml/LocalName`)
 
 ## Slots

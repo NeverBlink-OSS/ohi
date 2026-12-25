@@ -13,7 +13,7 @@ head:
 An abstract parent class for any nested expression
 
 - **Canonical name:** `AnonymousExpression`
-- **Names in code:** `AnonymousExpression` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL)
+- **Names in code:** `AnonymousExpression` (Scala, TypeScript, Python, Java, Kotlin, C#, Rust, GraphQL)
 - **URI:** `linkml:AnonymousExpression` (`https://w3id.org/linkml/AnonymousExpression`)
 - **Abstract:** yes, so data can only have instances of its subclasses
 - **Mixins:** [expression](../expression/), [extensible](../extensible/), [annotatable](../annotatable/), [common_metadata](../common_metadata/)

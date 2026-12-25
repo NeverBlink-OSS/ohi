@@ -13,6 +13,7 @@ head:
 an expression that must hold in order for the rule to be applicable to an instance
 
 - **Other names:** if, body, antecedents
+- **Names in code:** `preconditions` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL), `Preconditions` (C#)
 - **URI:** `sh:condition` (`http://www.w3.org/ns/shacl#condition`)
 - **Range:** [anonymous_class_expression](../../classes/anonymous_class_expression/)
 - **Cardinality:** 0..1

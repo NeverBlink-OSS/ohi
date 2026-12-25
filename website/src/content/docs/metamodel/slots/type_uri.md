@@ -13,7 +13,7 @@ head:
 The IRI (URI) that defines the possible values for the type definition
 
 - **Name in data:** `uri`
-- **Names in code:** `typeUri` (Scala), `uri` (TypeScript, Python, Java, Kotlin), `type_uri` (Rust, GraphQL)
+- **Names in code:** `typeUri` (Scala), `uri` (TypeScript, Python, Java, Kotlin), `Uri` (C#), `type_uri` (Rust, GraphQL)
 - **URI:** `linkml:type_uri` (`https://w3id.org/linkml/type_uri`)
 - **Range:** [uriorcurie](../../types/uriorcurie/)
 - **Cardinality:** 0..1

@@ -13,7 +13,7 @@ head:
 A list of possible values for a slot range
 
 - **Other names:** coded values
-- **Names in code:** `permissibleValues` (Scala, Java, Kotlin), `permissible_values` (TypeScript, Python, Rust, GraphQL)
+- **Names in code:** `permissibleValues` (Scala, Java, Kotlin), `permissible_values` (TypeScript, Python, Rust, GraphQL), `PermissibleValues` (C#)
 - **URI:** `linkml:permissible_values` (`https://w3id.org/linkml/permissible_values`)
 - **Range:** [permissible_value](../../classes/permissible_value/)
 - **Cardinality:** 0..*

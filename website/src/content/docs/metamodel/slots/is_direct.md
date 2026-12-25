@@ -13,7 +13,7 @@ head:
 True if the reachability query should only include directly related nodes, if False then include also transitively connected
 
 - **Other names:** non-transitive
-- **Names in code:** `isDirect` (Scala, Java, Kotlin), `is_direct` (TypeScript, Python, Rust, GraphQL)
+- **Names in code:** `isDirect` (Scala, Java, Kotlin), `is_direct` (TypeScript, Python, Rust, GraphQL), `IsDirect` (C#)
 - **URI:** `linkml:is_direct` (`https://w3id.org/linkml/is_direct`)
 - **Range:** [boolean](../../types/boolean/)
 - **Cardinality:** 0..1

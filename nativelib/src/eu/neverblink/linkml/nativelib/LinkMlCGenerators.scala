@@ -16,6 +16,15 @@ import scala.scalanative.unsafe.*
   */
 object LinkMlCGenerators {
 
+  /** Generate C# records for the schema's JSON data, in one file. They use `System.Text.Json` and
+    * no NuGet packages. Load data with `JsonSerializer.Deserialize<X>(text)` and dump it with
+    * `JsonSerializer.Serialize(x)`. Options: `date_type`, `metadata_language`, `namespace`, `open`,
+    * `pruning_mode`, `strict`, `tree_root`.
+    */
+  @exported("linkml_csharp")
+  def csharp(handle: CLongLong, options: CString, error: Ptr[CString]): CString =
+    LinkMlCApi.document(handle, options, error, LinkMlNativeApi.csharp)
+
   /** Generate Markdown documentation. The files are `index.md` plus a page for each class, slot,
     * enum, type and function, such as `classes/<name>.md`, or only `docs.md` with `single_file`.
     * With `only_file`, only that one file. Returns JSON. Options: `link_style`,

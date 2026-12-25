@@ -13,6 +13,14 @@ import eu.neverblink.linkml.generator.options.*
   */
 object EnumParsers {
 
+  given ArgParser[CSharpDateType] = parser(
+    "csharp date type",
+    Seq(
+      CSharpDateType._String -> Seq("string"),
+      CSharpDateType.Dotnet -> Seq("dotnet"),
+    ),
+  )
+
   given ArgParser[DocsLinkStyle] = parser(
     "docs link style",
     Seq(

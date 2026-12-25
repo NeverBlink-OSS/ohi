@@ -13,6 +13,7 @@ head:
 an expression that must hold for an instance of the class, if the preconditions no not hold
 
 - **Other names:** else
+- **Names in code:** `elseconditions` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL), `Elseconditions` (C#)
 - **URI:** `linkml:elseconditions` (`https://w3id.org/linkml/elseconditions`)
 - **Range:** [anonymous_class_expression](../../classes/anonymous_class_expression/)
 - **Cardinality:** 0..1

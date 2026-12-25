@@ -13,6 +13,7 @@ head:
 A collection of secondary parent classes or slots from which inheritable metaslots are propagated from.
 
 - **Other names:** traits
+- **Names in code:** `mixins` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL), `Mixins` (C#)
 - **URI:** `linkml:mixins` (`https://w3id.org/linkml/mixins`)
 - **Range:** [definition](../../classes/definition/)
 - **Cardinality:** 0..*

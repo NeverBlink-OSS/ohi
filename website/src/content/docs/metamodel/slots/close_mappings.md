@@ -13,7 +13,7 @@ head:
 A list of terms from different schemas or terminology systems that have close meaning.
 
 - **Title:** close mappings
-- **Names in code:** `closeMappings` (Scala, Java, Kotlin), `close_mappings` (TypeScript, Python, Rust, GraphQL)
+- **Names in code:** `closeMappings` (Scala, Java, Kotlin), `close_mappings` (TypeScript, Python, Rust, GraphQL), `CloseMappings` (C#)
 - **URI:** `skos:closeMatch` (`http://www.w3.org/2004/02/skos/core#closeMatch`)
 - **Range:** [uriorcurie](../../types/uriorcurie/)
 - **Cardinality:** 0..*

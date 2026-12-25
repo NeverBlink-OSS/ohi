@@ -13,7 +13,7 @@ head:
 the actual annotation
 
 - **Name in data:** `value`
-- **Names in code:** `extensionValue` (Scala), `value` (TypeScript, Python, Java, Kotlin), `extension_value` (Rust, GraphQL)
+- **Names in code:** `extensionValue` (Scala), `value` (TypeScript, Python, Java, Kotlin), `Value` (C#), `extension_value` (Rust, GraphQL)
 - **URI:** `linkml:extension_value` (`https://w3id.org/linkml/extension_value`)
 - **Range:** Any
 - **Cardinality:** 1

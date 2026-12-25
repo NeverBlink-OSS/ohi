@@ -13,7 +13,7 @@ head:
 An expression that constrains the range of a slot
 
 - **Canonical name:** `EnumExpression`
-- **Names in code:** `EnumExpression` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL)
+- **Names in code:** `EnumExpression` (Scala, TypeScript, Python, Java, Kotlin, C#, Rust, GraphQL)
 - **URI:** `linkml:EnumExpression` (`https://w3id.org/linkml/EnumExpression`)
 - **Parent:** [expression](../expression/)
 - **Mixed into:** [enum_definition](../enum_definition/), [anonymous_enum_expression](../anonymous_enum_expression/)

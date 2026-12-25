@@ -13,7 +13,7 @@ head:
 The context in which an alias should be applied
 
 - **Name in data:** `contexts`
-- **Names in code:** `aliasContexts` (Scala), `contexts` (TypeScript, Python, Java, Kotlin), `alias_contexts` (Rust, GraphQL)
+- **Names in code:** `aliasContexts` (Scala), `contexts` (TypeScript, Python, Java, Kotlin), `Contexts` (C#), `alias_contexts` (Rust, GraphQL)
 - **URI:** `linkml:alias_contexts` (`https://w3id.org/linkml/alias_contexts`)
 - **Range:** [uri](../../types/uri/)
 - **Cardinality:** 0..*

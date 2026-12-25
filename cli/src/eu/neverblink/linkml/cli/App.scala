@@ -62,6 +62,7 @@ class App protected[cli] (
     Pydantic,
     Java,
     Kotlin,
+    CSharp,
     Rust,
     ErDiagram,
     Docs,

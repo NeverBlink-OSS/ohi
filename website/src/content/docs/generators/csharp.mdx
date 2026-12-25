@@ -1,0 +1,273 @@
+---
+title: C# generator
+sidebar:
+  label: C#
+description: C# records for your data, from a LinkML schema.
+head:
+  - tag: title
+    content: 'Generate C# records from LinkML | ohi LinkML'
+---
+
+import { Options, Usage } from '../../../components/converter';
+
+The C# generator turns a LinkML schema into C# records that load and dump the JSON that the
+generated JSON Schema describes. The output is one `.cs` file:
+
+- It needs .NET 10 or later, and no NuGet packages. The records use `System.Text.Json`, which is
+  part of .NET.
+- It needs no LinkML runtime. The helpers it uses, such as the dict converter, are at the end of
+  the file.
+- Loading checks JSON types, required slots, enums, type designators and dict keys, and rejects
+  unknown keys. `--strict` adds checks of patterns, bounds, string lengths, cardinality, date
+  formats and union members. See [Strict loading](#strict-loading).
+- Dumping gives back the loaded JSON, except as listed under [Limitations](#limitations).
+
+## Usage
+
+<Usage name="csharp" />
+
+## Options
+
+<Options name="csharp" />
+
+## Loading and dumping data
+
+```csharp
+using System.Text.Json;
+
+var zoo = JsonSerializer.Deserialize<Zoo>(text)!; // load
+var text2 = JsonSerializer.Serialize(zoo);        // dump
+```
+
+Invalid data throws a `JsonException`. A `null` document loads as `null`.
+
+Use the default options. Others change what loads and what is dumped. ASP.NET Core and
+`JsonSerializerDefaults.Web` accept `"2"` for a number and ignore the case of keys. With
+`--strict`, `"2"` is rejected there too.
+
+Records made in code dump the same way:
+
+```csharp
+var keeper = new Keeper { Id = "k1", Shift = Shift.Day };
+var lion = new Lion { Name = "Leo" }; // Kind is "Lion" already
+var older = lion with { Name = "Simba" };
+```
+
+If the tree root is a list or a dict, the file has a record for the whole document, such as
+`ZooDocument`. See [Whole documents in generators](/docs/tree-root-as/).
+
+## Strict loading
+
+Without `--strict`, patterns, bounds, lengths, cardinality and union members are not checked. That
+is enough for data already validated with the [JSON Schema](/docs/generators/json-schema/), or
+from code you trust.
+
+With `--strict`, each record checks the schema's constraints after it is loaded. The checks run only
+when loading: `new Keeper { Id = "bad id" }` doesn't throw, even if `id` has a pattern that
+`bad id` doesn't match.
+
+## Example
+
+This schema (the same one as in the [TypeScript guide](/docs/generators/typescript/#example)):
+
+```yaml
+classes:
+  Zoo:
+    tree_root: true
+    attributes:
+      name:
+        required: true
+      animals:
+        range: Animal
+        multivalued: true
+        inlined_as_list: true
+      keepers:
+        range: Keeper
+        multivalued: true
+        inlined: true
+  Animal:
+    abstract: true
+    attributes:
+      kind:
+        designates_type: true
+        required: true
+      name:
+        required: true
+      keeper:
+        range: Keeper
+  Lion:
+    is_a: Animal
+    attributes:
+      mane_length:
+        range: float
+  Parrot:
+    is_a: Animal
+    attributes:
+      words:
+        multivalued: true
+  Keeper:
+    description: A person who looks after animals.
+    attributes:
+      id:
+        identifier: true
+      name:
+      since:
+        range: date
+      shift:
+        range: Shift
+enums:
+  Shift:
+    permissible_values:
+      day:
+      night:
+```
+
+generates the following. The `using` lines, the JSON attributes, the checks for `null` and the
+helpers are left out here:
+
+```csharp
+[JsonConverter(typeof(IAnimalConverter))]
+public interface IAnimal
+{
+    /// <summary>Reference to Keeper</summary>
+    string? Keeper { get; }
+
+    string Kind { get; }
+
+    string Name { get; }
+}
+
+/// <summary>A person who looks after animals.</summary>
+public sealed record Keeper
+{
+    public required string Id { get; init; }
+
+    public string? Name { get; init; }
+
+    public Shift? Shift { get; init; }
+
+    public string? Since { get; init; }
+}
+
+public sealed record Lion : IAnimal
+{
+    /// <summary>Reference to Keeper</summary>
+    public string? Keeper { get; init; }
+
+    public string Kind { get; init; } = "Lion";
+
+    public double? ManeLength { get; init; }
+
+    public required string Name { get; init; }
+}
+
+// Parrot is like Lion
+
+public sealed record Zoo
+{
+    public IReadOnlyList<IAnimal>? Animals { get; init; }
+
+    public IReadOnlyDictionary<string, Keeper>? Keepers { get; init; }
+
+    public required string Name { get; init; }
+}
+
+public enum Shift
+{
+    Day,
+    Night,
+}
+```
+
+Loading `{"name": "Z", "animals": [{"kind": "Lion", "name": "Leo"}]}` gives a `Zoo` whose first
+animal is a `Lion`. The `kind` can be anywhere in the object.
+
+## How the schema maps to C#
+
+### Classes
+
+A mixin, and a class with subclasses and a type designator, is an interface such as `IAnimal`,
+with the slots as properties. Its JSON converter picks the record by the type designator. If the
+class itself can be loaded, it also has a record, such as `Person` for `IPerson`.
+
+Other classes are records. A class with subclasses but no type designator is also a record. Its
+subclasses don't derive from it, because loading can't tell which subclass a value is.
+
+If a subclass narrows a slot, its record has the narrower type, and the property of the interface
+gives the same value. If C# can't convert the narrower type to the one of the interface, the
+interface doesn't have the property. This happens for a slot that is multivalued only in the
+subclass, for example.
+
+### Names
+
+Types, properties and enum members are in `PascalCase`. A property with the name of its class, or
+of a member that every record has, gets an underscore at the end, such as `Item_` or `ToString_`,
+because C# doesn't allow the plain name.
+
+A class gets an underscore too if the generated file uses a .NET type with its name, such as `List`
+or `Regex`. So does a class named `File`, `Directory` or `Path`, because new .NET projects already
+import those names from `System.IO`. Classes can have the names of other .NET types, such as `Version`.
+In a file that uses both namespaces, pick one of them with `using Version = Example.Version;`.
+
+### Slot types
+
+| LinkML range                                               | C#                             |
+|------------------------------------------------------------|--------------------------------|
+| `string`, `uri`, `curie`, `uriorcurie`, `ncname` and types based on them | `string`         |
+| `integer`                                                  | `long`                         |
+| `float`, `double`                                          | `double`                       |
+| `decimal`                                                  | `LinkMLDecimal`, a struct in the file that keeps the number's text. A C# `decimal` converts to it. |
+| `boolean`                                                  | `bool`                         |
+| `date`                                                     | `string`, or `DateOnly` with `--date-type dotnet` |
+| `datetime`                                                 | `string`, or `DateTimeOffset` with `--date-type dotnet` |
+| `time`                                                     | `string`                       |
+| `langstring`                                               | `JsonElement`: a string, or an object from language tag to text |
+| `linkml:Any`                                               | `JsonElement`                  |
+| a type with `union_of`, or `any_of` members with ranges    | the members' type if they all have the same one, otherwise `JsonElement` |
+| an enum                                                    | the enum, or `string` for an enum without values |
+| a class, not inlined                                       | the type of the class's identifier, with a "Reference to X" doc comment |
+| a class, inlined                                           | the record or interface        |
+| a class, inlined as a list                                 | `IReadOnlyList<X>`             |
+| a class, inlined as a dict                                 | `IReadOnlyDictionary<string, X>` by key; the objects also hold the key |
+
+A multivalued slot of any other range becomes an `IReadOnlyList`.
+
+### Null and missing values
+
+A required slot is `required` in C#, and can't be `null` in the data. An optional slot is `T?`.
+Loading treats `null` like a missing key, and dumps skip properties without a value.
+
+A required slot with `ifabsent` isn't `required` in C#: the value of `ifabsent` is its default for
+records made in code. It is still required in the data. This works for a single string, integer,
+boolean or enum value.
+
+### Other keys
+
+With `--open`, or for a class whose `extra_slots` allows them, keys that aren't in the schema are kept
+in `ExtraProperties`, and dumped again.
+
+## Limitations
+
+- Records with lists, dicts or `JsonElement` values are only equal if they share the same list, dict
+  or JSON object, as C# compares those by reference.
+- Of the boolean expressions, only the ranges of `any_of` and `exactly_one_of` members are
+  checked, and only with `--strict`.
+- These are not supported: `equals_string`, `equals_number`, `structured_pattern`, `rules`,
+  `unique_keys`, arrays, `equals_expression` and functions.
+- Patterns use the regular expressions of .NET, where `$` also matches before a line break at the
+  end. A pattern with syntax that .NET doesn't have, such as `\p{Alpha}` or `a++`, throws when the
+  first record with a pattern is loaded.
+- Trimmed and native AOT apps are not supported, as the records are read with reflection.
+- Some numbers that the JSON Schema allows don't load: integers written like `5.0` or `1e3`, and
+  integers beyond 64 bits. A float beyond the range of a `double` loads as infinity, which can't be
+  dumped.
+- In a simple dict of `langstring` values, an object from language tag to text doesn't load.
+- Dumping gives back the same JSON, except that:
+  - `5.0` in a float slot is saved as `5`
+  - characters outside ASCII are saved as escapes, such as `\u00E9`
+  - a dict entry that repeats its key is saved without it
+  - a simple dict entry written as an object is saved in the short form, where possible
+  - a `null` dict entry is saved as `{}`
+  - an object without its optional type designator is saved with it
+  - with `--date-type dotnet`, `Z` is saved as `+00:00`, and digits of the seconds after the seventh
+    are lost

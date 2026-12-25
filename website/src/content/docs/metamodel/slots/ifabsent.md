@@ -24,6 +24,7 @@ function that provides a default value for the slot.
   * string(value) -- string value
   * EnumName(PermissibleValue) -- enum value
 
+- **Names in code:** `ifabsent` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL), `Ifabsent` (C#)
 - **URI:** `linkml:ifabsent` (`https://w3id.org/linkml/ifabsent`)
 - **Range:** [string](../../types/string/)
 - **Cardinality:** 0..1

@@ -13,7 +13,7 @@ head:
 usage example and description
 
 - **Canonical name:** `Example`
-- **Names in code:** `Example` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL)
+- **Names in code:** `Example` (Scala, TypeScript, Python, Java, Kotlin, C#, Rust, GraphQL)
 - **URI:** `linkml:Example` (`https://w3id.org/linkml/Example`)
 - **Subsets:** [BasicSubset](../../subsets/basic_subset/)
 

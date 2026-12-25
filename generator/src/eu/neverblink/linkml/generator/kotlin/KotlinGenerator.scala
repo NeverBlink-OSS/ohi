@@ -8,10 +8,13 @@ import eu.neverblink.linkml.generator.util.{
   TargetName,
   DocLines,
   GeneratedHeader,
+  GeneratedTypes,
+  IndentedCode,
   Literals,
   PackageName,
   TreeRootDocument,
 }
+import eu.neverblink.linkml.generator.util.GeneratedTypes.{isDesignatedUnion, isString}
 import eu.neverblink.linkml.generator.util.Pruning.pruning
 import eu.neverblink.linkml.generator.util.metadataLanguage
 import eu.neverblink.linkml.rdf.io.CharSink
@@ -41,11 +44,11 @@ final class KotlinGenerator(using sv: SchemaView)
 
   def generate(options: KotlinGeneratorOptions = KotlinGeneratorOptions()): String = {
     options.`package`.foreachFast(PackageName.check(_, PackageName.Language.Kotlin))
-    val ctx = Context(definitions(options), className)(using options)
+    val ctx = Context(GeneratedTypes(options.pruning, documentTypeName), className)(using options)
     checkNames(ctx)
     val out = Code()
     ctx.defs.classes.foreach { cls =>
-      if isInterface(cls, ctx) then writeInterface(cls, out, ctx)
+      if ctx.defs.isInterface(cls) then writeInterface(cls, out, ctx)
       if hasDataClass(cls, ctx) then writeDataClass(cls, out, ctx)
     }
     ctx.defs.enums.foreach(writeEnum(_, out)(using options))
@@ -76,30 +79,13 @@ final class KotlinGenerator(using sv: SchemaView)
 
   /** The serializer of the whole document as Kotlin code, if there is a tree root. */
   def rootSerializer(options: KotlinGeneratorOptions = KotlinGeneratorOptions()): Option[String] = {
-    val defs = definitions(options)
+    val defs = GeneratedTypes(options.pruning, documentTypeName)
     defs.document.map(_._2).orElse {
-      options.pruning.treeRootClass.filter(r => defs.classes.exists(_.name == r.name)).map { r =>
+      options.pruning.treeRootClass.filter(r => defs.contains(r)).map { r =>
         val optional = r.treeRootInlineType(None) == InlineType.optional
         s"serializer<${className(r)}${if optional then "?" else ""}>()"
       }
     }
-  }
-
-  private def definitions(options: KotlinGeneratorOptions): Definitions = {
-    val query =
-      sv.withTypeDesignatorMembers(options.pruning.derivedQuery(true, true), true, true)
-    val classes = sv.sortedClasses.filter(c => !c.isAny && query.reachable(c))
-    val enums = sv.enums.values.filter(ev => query.reachable(ev) && definesEnum(ev))
-      .toVector.sortBy(ev => sv.elementOrder(ev._enum))
-    val root = options.pruning.treeRootClass
-      .filter(r => classes.exists(_.name == r.name))
-      .filter { r =>
-        r.treeRootInlineType(None) match {
-          case InlineType.list | InlineType.dict(_) => true
-          case _ => false
-        }
-      }
-    Definitions(classes, enums, root.map(r => (r, documentTypeName)))
   }
 
   /** Fails if two declarations have the same name. */
@@ -114,7 +100,7 @@ final class KotlinGenerator(using sv: SchemaView)
         )
       }
     ctx.defs.classes.foreach { cls =>
-      if isInterface(cls, ctx) then claim(className(cls), s"class '${cls.name}'")
+      if ctx.defs.isInterface(cls) then claim(className(cls), s"class '${cls.name}'")
       if hasDataClass(cls, ctx) then claim(dataClassName(cls, ctx), s"class '${cls.name}'")
     }
     ctx.defs.enums.foreach(ev => claim(enumName(ev), s"enum '${ev.name}'"))
@@ -123,60 +109,22 @@ final class KotlinGenerator(using sv: SchemaView)
     )
   }
 
-  /** The generated classes that have this class in `is_a` or `mixins`. */
-  private def subclasses(cls: ClassView, ctx: Context): collection.Seq[ClassView] =
-    cls.children.filter(c => ctx.generated(c.name))
-
-  /** Whether the class has subclasses, and is a mixin or picks them by its type designator. Without
-    * a designator, loading could only give the class itself.
-    */
-  private def isInterface(cls: ClassView, ctx: Context): Boolean =
-    ctx.interfaces.getOrElseUpdate(
-      cls.name, {
-        val children = subclasses(cls, ctx)
-        children.nonEmpty && (cls.cls.mixin || isDesignatedUnion(cls) ||
-          children.exists(_.cls.mixins.exists(_.value == cls.name)))
-      },
-    )
-
-  /** The generated parents that are interfaces. */
-  private def parentsOf(cls: ClassView, ctx: Context): Seq[ClassView] =
-    cls.parents.filter(p => ctx.generated(p.name) && isInterface(p, ctx))
-
   /** Only an abstract designated union has no data class. */
   private def hasDataClass(cls: ClassView, ctx: Context): Boolean =
-    !(isInterface(cls, ctx) && !cls.isConcrete && isDesignatedUnion(cls))
+    !(ctx.defs.isInterface(cls) && !cls.isConcrete && isDesignatedUnion(cls))
 
   private def dataClassName(cls: ClassView, ctx: Context): String =
-    if isInterface(cls, ctx) then implName(cls) else className(cls)
+    if ctx.defs.isInterface(cls) then implName(cls) else className(cls)
 
   private def serializerOf(cls: ClassView, ctx: Context): String =
-    if isInterface(cls, ctx) then s"${className(cls)}.Serializer"
+    if ctx.defs.isInterface(cls) then s"${className(cls)}.Serializer"
     else s"${className(cls)}.serializer()"
-
-  /** Whether the JSON library can pick the class of a value by its type designator. */
-  private def isDesignatedUnion(cls: ClassView): Boolean =
-    cls.isTypeDesignatorUnion && cls.typeDesignatorMembers.nonEmpty &&
-      cls.typeDesignatorMembers.forall(_.typeDesignatorValues.nonEmpty) &&
-      cls.typeDesignatorView.exists(isString)
-
-  private def isString(attribute: AttributeView): Boolean = attribute match {
-    case tav: TypeAttributeView =>
-      !tav.slotView.slot.multivalued && !tav.typeView.isUnion && typeOf(tav.typeView, false) ==
-        "String" && !isTemporal(tav.typeView)
-    case _ => false
-  }
-
-  private def isTemporal(tv: TypeView): Boolean = tv.runtimeType match {
-    case DateType | DateTimeType | TimeType => true
-    case _ => false
-  }
 
   private def properties(cls: ClassView, ctx: Context): Seq[Property] =
     ctx.properties.getOrElseUpdate(cls.name, makeProperties(cls, ctx))
 
   private def makeProperties(cls: ClassView, ctx: Context): Seq[Property] = {
-    val inherited = parentsOf(cls, ctx).flatMap(properties(_, ctx)).groupBy(_.slot)
+    val inherited = ctx.defs.interfacesOf(cls).flatMap(properties(_, ctx)).groupBy(_.slot)
     val all = cls.sortedNarrowedAttributeViews.map { a =>
       val own = property(a, cls, None, ctx)
       val fromParents = inherited.getOrElse(own.slot, Seq.empty[Property])
@@ -241,7 +189,7 @@ final class KotlinGenerator(using sv: SchemaView)
       )
     child == parent || ctx.classByName.get(child).exists(
       _.ancestorsWithSelf.exists(a =>
-        ctx.generated(a.name) && isInterface(a, ctx) && className(a) == parent,
+        ctx.defs.contains(a) && ctx.defs.isInterface(a) && className(a) == parent,
       ),
     ) || (generic(child, "List<"), generic(parent, "List<")).match {
       case (Some(c), Some(p)) => subtype(c, p, ctx)
@@ -312,7 +260,7 @@ final class KotlinGenerator(using sv: SchemaView)
       case _ => true
     }
     val value = form match {
-      case CollectionForm.SimpleDict(_, value) if !isInterface(cls, ctx) =>
+      case CollectionForm.SimpleDict(_, value) if !ctx.defs.isInterface(cls) =>
         cls.attributeViews.get(value).filterNot(_.isInstanceOf[ClassInlineAttributeView])
           .map(a => slotDataName(a.slotView))
       case _ => None
@@ -458,12 +406,12 @@ final class KotlinGenerator(using sv: SchemaView)
 
   private def writeInterface(cls: ClassView, out: Code, ctx: Context): Unit = {
     val name = className(cls)
-    val parents = parentsOf(cls, ctx).map(className)
+    val parents = ctx.defs.interfacesOf(cls).map(className)
     out.kdoc(DocLines(cls.cls)(using metadataLanguage(using ctx.options)), 0)
     out.line(0, s"@Serializable(with = $name.Serializer::class)")
     out.line(0, s"sealed interface $name${supertypes(parents)} {")
     val props = properties(cls, ctx)
-    val inherited = parentsOf(cls, ctx).flatMap(properties(_, ctx)).groupBy(_.slot)
+    val inherited = ctx.defs.interfacesOf(cls).flatMap(properties(_, ctx)).groupBy(_.slot)
     // Declared again where it changes, or where more than one parent declares it
     val declared = props.filter { p =>
       val same = inherited.getOrElse(p.slot, Seq.empty[Property])
@@ -511,9 +459,10 @@ final class KotlinGenerator(using sv: SchemaView)
 
   private def writeDataClass(cls: ClassView, out: Code, ctx: Context): Unit = {
     val name = dataClassName(cls, ctx)
-    val parents = (if isInterface(cls, ctx) then Seq(cls) else parentsOf(cls, ctx)).map(className)
+    val parents =
+      (if ctx.defs.isInterface(cls) then Seq(cls) else ctx.defs.interfacesOf(cls)).map(className)
     val props = properties(cls, ctx).map { p =>
-      if isInterface(cls, ctx) then p.copy(overrides = true) else p
+      if ctx.defs.isInterface(cls) then p.copy(overrides = true) else p
     }
     out.kdoc(DocLines(cls.cls)(using metadataLanguage(using ctx.options)), 0)
     out.line(0, "@Serializable")
@@ -625,12 +574,6 @@ object KotlinGenerator {
     */
   def definesEnum(ev: EnumView): Boolean = ev._enum.permissibleValues.nonEmpty
 
-  private final case class Definitions(
-      classes: Seq[ClassView],
-      enums: Seq[EnumView],
-      document: Option[(ClassView, String)],
-  )
-
   /** A dict of objects of a class, by the JSON key of their key slot.
     *
     * @param quotedKey
@@ -672,14 +615,12 @@ object KotlinGenerator {
   }
 
   /** Mutable state of one generator run. */
-  private final case class Context(defs: Definitions, nameOf: ClassView => TargetName)(using
+  private final case class Context(defs: GeneratedTypes, nameOf: ClassView => TargetName)(using
       val options: KotlinGeneratorOptions,
   ) {
-    val generated: Set[ClassName] = defs.classes.map(_.name).toSet
     val classByName: Map[String, ClassView] =
       defs.classes.map(c => (nameOf(c): String) -> c).toMap
     val properties: mutable.HashMap[ClassName, Seq[Property]] = mutable.HashMap.empty
-    val interfaces: mutable.HashMap[ClassName, Boolean] = mutable.HashMap.empty
 
     val dicts: mutable.LinkedHashMap[DictSpec, String] = mutable.LinkedHashMap.empty
 
@@ -1035,24 +976,12 @@ object KotlinGenerator {
     "kotlinx.serialization.json.jsonPrimitive",
   ).map(fqn => fqn.substring(fqn.lastIndexOf('.') + 1) -> fqn).toMap
 
-  private def indent(level: Int): String = "    " * level
-
   /** Statements, one level deeper. */
   private def indented(statements: Seq[String]): String =
     statements.flatMap(_.split('\n')).map(l => if l.isEmpty then l else "    " + l).mkString("\n")
 
-  /** Builds the body of a Kotlin file, four spaces per level of indentation. */
-  final class Code {
-    private val sb = java.lang.StringBuilder()
-
-    /** Writes [[text]] at [[level]]. The lines of a multi-line text keep their own indentation. */
-    def line(level: Int, text: String): Unit =
-      text.split('\n').foreach { l =>
-        if l.nonEmpty then sb.append(indent(level)).append(l)
-        sb.append('\n')
-      }
-
-    def blank(): Unit = sb.append('\n')
+  /** Builds the body of a Kotlin file. */
+  final class Code extends IndentedCode {
 
     /** Writes a doc comment, unless `lines` is empty. */
     def kdoc(lines: Seq[String], level: Int): Unit =
@@ -1067,8 +996,6 @@ object KotlinGenerator {
           line(level, " */")
         }
       }
-
-    def result: String = sb.toString
   }
 
   /** A Kotlin string literal. Everything outside printable ASCII is escaped, and so is `$`, which

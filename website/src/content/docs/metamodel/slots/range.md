@@ -21,6 +21,7 @@ the declaration
 implicitly asserts Y is an instance of C2
 
 - **Other names:** value domain
+- **Names in code:** `range` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL), `Range` (C#)
 - **URI:** `linkml:range` (`https://w3id.org/linkml/range`)
 - **Range:** [element](../../classes/element/)
 - **Cardinality:** 0..1

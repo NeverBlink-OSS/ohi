@@ -13,6 +13,7 @@ head:
 the relative order in which the element occurs, lower values are given precedence
 
 - **Other names:** order, precedence, display order
+- **Names in code:** `rank` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL), `Rank` (C#)
 - **URI:** `sh:order` (`http://www.w3.org/ns/shacl#order`)
 - **Range:** [integer](../../types/integer/)
 - **Cardinality:** 0..1

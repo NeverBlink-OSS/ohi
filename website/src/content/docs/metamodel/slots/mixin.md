@@ -13,6 +13,7 @@ head:
 Indicates the class or slot is intended to be inherited from without being an is_a parent. mixins should not be inherited from using is_a, except by other mixins.
 
 - **Other names:** trait
+- **Names in code:** `mixin` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL), `Mixin` (C#)
 - **URI:** `linkml:mixin` (`https://w3id.org/linkml/mixin`)
 - **Range:** [boolean](../../types/boolean/)
 - **Cardinality:** 0..1

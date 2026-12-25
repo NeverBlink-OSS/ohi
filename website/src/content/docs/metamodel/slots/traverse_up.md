@@ -13,7 +13,7 @@ head:
 True if the direction of the reachability query is reversed and ancestors are retrieved
 
 - **Other names:** ancestors
-- **Names in code:** `traverseUp` (Scala, Java, Kotlin), `traverse_up` (TypeScript, Python, Rust, GraphQL)
+- **Names in code:** `traverseUp` (Scala, Java, Kotlin), `traverse_up` (TypeScript, Python, Rust, GraphQL), `TraverseUp` (C#)
 - **URI:** `linkml:traverse_up` (`https://w3id.org/linkml/traverse_up`)
 - **Range:** [boolean](../../types/boolean/)
 - **Cardinality:** 0..1

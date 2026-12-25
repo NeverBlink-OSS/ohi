@@ -13,7 +13,7 @@ head:
 A class expression that is not a top-level named class definition. Used for nesting.
 
 - **Canonical name:** `AnonymousClassExpression`
-- **Names in code:** `AnonymousClassExpression` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL)
+- **Names in code:** `AnonymousClassExpression` (Scala, TypeScript, Python, Java, Kotlin, C#, Rust, GraphQL)
 - **URI:** `linkml:AnonymousClassExpression` (`https://w3id.org/linkml/AnonymousClassExpression`)
 - **Parent:** [anonymous_expression](../anonymous_expression/)
 - **Mixins:** [class_expression](../class_expression/)

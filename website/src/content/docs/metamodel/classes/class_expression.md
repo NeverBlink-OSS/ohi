@@ -13,7 +13,7 @@ head:
 A boolean expression that can be used to dynamically determine membership of a class
 
 - **Canonical name:** `ClassExpression`
-- **Names in code:** `ClassExpression` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL)
+- **Names in code:** `ClassExpression` (Scala, TypeScript, Python, Java, Kotlin, C#, Rust, GraphQL)
 - **URI:** `linkml:ClassExpression` (`https://w3id.org/linkml/ClassExpression`)
 - **Mixin:** yes, so other classes can add its slots with `mixins`
 - **Mixed into:** [class_definition](../class_definition/), [anonymous_class_expression](../anonymous_class_expression/)

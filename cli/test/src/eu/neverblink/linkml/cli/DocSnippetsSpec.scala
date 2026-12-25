@@ -51,6 +51,24 @@ class DocSnippetsSpec extends AnyWordSpec {
     assert(code == 0, err)
   }
 
+  "the csharp examples" should {
+    "run on the command line" in {
+      ohiLinkml("to csharp --namespace Example.Prov --to ProvO.cs prov-o.linkml.yaml")
+    }
+    "run in Scala" in {
+      import eu.neverblink.linkml.generator.options.CSharpGeneratorOptions
+      import eu.neverblink.linkml.generator.csharp.CSharpGenerator
+      import eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}
+
+      val loaded = SchemaView.loadSchemaViewFromUri("prov-o.linkml.yaml")
+      given SchemaView = SchemaIssues.orThrow(loaded)
+      val output = CSharpGenerator().serialize(
+        CSharpGeneratorOptions(namespace = Some("Example.Prov")),
+      )
+      assert(output.nonEmpty)
+    }
+  }
+
   "the docs examples" should {
     "run on the command line" in {
       ohiLinkml(

@@ -31,7 +31,7 @@ with libraries for Python, JavaScript/TypeScript, Rust, C/C++ and the JVM.
 - 📚 **1000+ ontologies** in one catalog at [ohi.dev](https://ohi.dev)
 - 🔄 **Many formats:** OWL, RDFS, SHACL, LinkML, Apache Ossie and Neo4j ontology models
 - 🧩 **Dependencies included:** ohi downloads the ontologies your ontology builds on
-- 🛠️ **LinkML converters** to JSON Schema, SHACL, OWL, RDFS, JSON-LD, Pydantic, TypeScript, Java, Scala, Rust, GraphQL, Frictionless, Markdown, Mermaid, Apache Ossie and Neo4j, and from OWL, Apache Ossie and Neo4j
+- 🛠️ **LinkML converters** to JSON Schema, SHACL, OWL, RDFS, JSON-LD, Pydantic, TypeScript, Java, C#, Scala, Rust, GraphQL, Frictionless, Markdown, Mermaid, Apache Ossie and Neo4j, and from OWL, Apache Ossie and Neo4j
 - 📦 **Libraries** for [Python, JavaScript/TypeScript, Java and other JVM languages, Rust, and C/C++](#libraries)
 - 🤖 **Ready for AI agents:** a [plugin](.agents/README.md) for Claude Code and Codex, plus [llms.txt](https://ohi.dev/llms.txt)
 - ⚡ **60–180x faster** than LinkML-Python ([benchmarks](https://linkml.ohi.dev/docs/benchmarks/))

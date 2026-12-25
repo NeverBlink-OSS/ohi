@@ -13,6 +13,7 @@ head:
 the unique name of the element within the context of the schema.  Name is combined with the default prefix to form the globally unique subject of the target class.
 
 - **Other names:** short name, unique name
+- **Names in code:** `name` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL), `Name` (C#)
 - **URI:** `rdfs:label` (`http://www.w3.org/2000/01/rdf-schema#label`)
 - **Range:** [string](../../types/string/)
 - **Cardinality:** 0..1

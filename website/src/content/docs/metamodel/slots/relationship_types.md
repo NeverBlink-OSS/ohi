@@ -13,7 +13,7 @@ head:
 A list of relationship types (properties) that are used in a reachability query
 
 - **Other names:** predicates, properties
-- **Names in code:** `relationshipTypes` (Scala, Java, Kotlin), `relationship_types` (TypeScript, Python, Rust, GraphQL)
+- **Names in code:** `relationshipTypes` (Scala, Java, Kotlin), `relationship_types` (TypeScript, Python, Rust, GraphQL), `RelationshipTypes` (C#)
 - **URI:** `linkml:relationship_types` (`https://w3id.org/linkml/relationship_types`)
 - **Range:** [uriorcurie](../../types/uriorcurie/)
 - **Cardinality:** 0..*

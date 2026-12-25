@@ -13,7 +13,7 @@ head:
 A sourced alternative description for an element
 
 - **Other names:** alternate definitions
-- **Names in code:** `altDescriptions` (Scala, Java, Kotlin), `alt_descriptions` (TypeScript, Python, Rust, GraphQL)
+- **Names in code:** `altDescriptions` (Scala, Java, Kotlin), `alt_descriptions` (TypeScript, Python, Rust, GraphQL), `AltDescriptions` (C#)
 - **URI:** `linkml:alt_descriptions` (`https://w3id.org/linkml/alt_descriptions`)
 - **Range:** [alt_description](../../classes/alt_description/)
 - **Cardinality:** 0..*

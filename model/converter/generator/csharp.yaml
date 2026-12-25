@@ -1,0 +1,67 @@
+id: https://linkml.ohi.dev/model/converter/generator/csharp
+name: csharp-generator
+prefixes:
+  converter: https://linkml.ohi.dev/model/converter#
+default_prefix: converter
+imports:
+  - ../shared
+
+enums:
+  CSharpDateType:
+    description: The C# types for `date` and `datetime` values.
+    permissible_values:
+      string:
+        description: >-
+          `string`, with the text from the data. The format is checked only with `strict`.
+      dotnet:
+        description: >-
+          `DateOnly` for `date` and `DateTimeOffset` for `datetime`, which keeps seven digits of
+          the seconds. `time` stays a `string`: .NET has no time with an offset.
+
+classes:
+  CSharpGeneratorOptions:
+    description: Options of the C# generator.
+    mixins: [PruningOptions, MetadataLanguageOptions]
+    slots:
+      - open
+    slot_usage:
+      pruning_mode:
+        ifabsent: PruningMode(skip)
+        description: >-
+          The classes and enums in the output. Each class always comes with its ancestors, and a
+          class with a type designator with its subclasses.
+      open:
+        description: >-
+          Whether the classes accept and keep properties beyond the ones in the schema. Classes
+          whose `extra_slots` allows them accept them anyway.
+    attributes:
+      strict:
+        range: boolean
+        required: true
+        ifabsent: 'false'
+        description: >-
+          Whether loading also checks the constraints of the schema: patterns, minimum and maximum
+          values, lengths, cardinality, date formats and the members of unions. Without it, loading
+          checks only JSON types, required slots, enums, type designators, dict keys and unknown
+          keys.
+      namespace:
+        examples:
+          - value: Example.Prov
+        range: string
+        description: >-
+          The namespace of the generated types. If unset, the schema's name in PascalCase is used,
+          with `Model` at the end if a type has that name.
+      date_type:
+        range: CSharpDateType
+        required: true
+        ifabsent: CSharpDateType(string)
+        description: The C# types for `date` and `datetime` values.
+
+functions:
+  csharp:
+    description: >-
+      Generate C# records for the schema's JSON data, in one file. They use `System.Text.Json` and
+      no NuGet packages. Load data with `JsonSerializer.Deserialize<X>(text)` and dump it with
+      `JsonSerializer.Serialize(x)`.
+    parameters: CSharpGeneratorOptions
+    returns: string
