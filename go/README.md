@@ -4,6 +4,10 @@ Go bindings for [ohi LinkML](https://linkml.ohi.dev): load and lint LinkML schem
 JSON Schema, SHACL, OWL, RDFS, Pydantic, TypeScript, Java, Scala, Rust, Go and more from them. The
 package calls the ohi LinkML shared library, so there is no JVM and no process per schema.
 
+```shell
+go get github.com/NeverBlink-OSS/ohi-go/linkml
+```
+
 ```go
 schema, err := linkml.LoadFile("model.yaml", nil)
 if err != nil {

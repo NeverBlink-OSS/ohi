@@ -26,21 +26,60 @@ object `package` extends Module {
     * are relative to the repository root. Prints the folder of the module.
     */
   def module(@mainargs.arg(positional = true) archives: String) = Task.Command {
-    val folder = PackageFiles.argumentPath(archives, build.moduleDir)
-    val found = os.list(folder)
-      .filter(f => f.last.startsWith("ohi-linkml-lib-") && Set("gz", "zip").contains(f.ext))
-    val missing = GoModule.platforms.filterNot(p => found.exists(_.last.startsWith(s"ohi-linkml-lib-$p.")))
-    if missing.nonEmpty then
-      Task.fail(s"No library archives in $folder for ${missing.mkString(", ")}")
     val module = Task.dest / "linkml"
-    GoModule.layOut(
+    layOut(
       module,
+      PackageFiles.argumentPath(archives, build.moduleDir),
       moduleFiles().map(_.path),
       build.license().path,
-      found,
       Task.dest / "archives",
     )
     println(module)
     PathRef(module)
+  }
+
+  /** Test the module of a release and publish it, like
+    * `./mill go.publish 0.20.0 <archives> <checkout>`. Requires Go and git on the PATH.
+    *
+    *   - `version`: the version of the module, like 0.20.0 (no leading v)
+    *   - `archives`: the folder with the release archives, as for `module`
+    *   - `checkout`: a clone of the repository for Go modules
+    *
+    * Commits the module to `linkml/` in the checkout, and pushes it with the tag `linkml/v<version>`,
+    * which is how Go finds a version of a module in a folder. Does nothing if the tag exists, so a
+    * failed release can run again.
+    */
+  def publish(
+      @mainargs.arg(positional = true) version: String,
+      @mainargs.arg(positional = true) archives: String,
+      @mainargs.arg(positional = true) checkout: String,
+  ) = Task.Command(exclusive = true) {
+    val module = Task.dest / "linkml"
+    layOut(
+      module,
+      PackageFiles.argumentPath(archives, build.moduleDir),
+      moduleFiles().map(_.path),
+      build.license().path,
+      Task.dest / "archives",
+    )
+    GoModule.test(module, testFiles().map(_.path), build.moduleDir, Task.dest / "test", Task.env)
+    GoModule.publish(module, PackageFiles.argumentPath(checkout, build.moduleDir), version, Task.env)
+  }
+
+  /** Lay out a module with the library of each platform, from the release archives in `folder`. */
+  private def layOut(
+      module: os.Path,
+      folder: os.Path,
+      files: Seq[os.Path],
+      license: os.Path,
+      work: os.Path,
+  ): Unit = {
+    val found = os.list(folder)
+      .filter(f => f.last.startsWith("ohi-linkml-lib-") && Set("gz", "zip").contains(f.ext))
+    val missing =
+      GoModule.platforms.filterNot(p => found.exists(_.last.startsWith(s"ohi-linkml-lib-$p.")))
+    if missing.nonEmpty then
+      sys.error(s"No library archives in $folder for ${missing.mkString(", ")}")
+    GoModule.layOut(module, files, license, found, work)
   }
 }

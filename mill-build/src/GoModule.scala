@@ -36,6 +36,63 @@ object GoModule {
     archives.foreach(embed(dest, _, work))
   }
 
+  /** Run the tests of the Go bindings on a copy of a module in `work`, with its embedded library.
+    * Needs Go.
+    *
+    * @param tests
+    *   the test files from `go/`
+    * @param repository
+    *   this repository, which has the schemas that the tests use
+    */
+  def test(
+      module: os.Path,
+      tests: Seq[os.Path],
+      repository: os.Path,
+      work: os.Path,
+      env: Map[String, String],
+      args: Seq[String] = Nil,
+  ): Unit = {
+    os.copy(module, work)
+    tests.foreach(f => os.copy(f, work / f.last))
+    // Without cgo, as when Go compiles for another platform
+    val goEnv = env ++ Map(
+      "CGO_ENABLED" -> "0",
+      "LINKML_SCALA_LIB" -> null,
+      "LINKML_SCALA_REPO" -> repository.toString,
+    )
+    run(work, goEnv, Seq("go", "vet", "."))
+    // The key of Go's test cache doesn't have the schemas of the repository
+    run(work, goEnv, Seq("go", "test", "-count=1", ".") ++ args)
+  }
+
+  /** Commit a module to `linkml/` in `checkout`, and push it with the tag `linkml/v<version>`. Does
+    * nothing if the remote has the tag.
+    */
+  def publish(
+      module: os.Path,
+      checkout: os.Path,
+      version: String,
+      env: Map[String, String],
+  ): Unit = {
+    val tag = s"linkml/v$version"
+    val existing = os.call(("git", "ls-remote", "origin", s"refs/tags/$tag"), cwd = checkout, env = env)
+    if existing.out.trim().nonEmpty then println(s"$tag is already published")
+    else {
+      os.remove.all(checkout / "linkml")
+      os.copy(module, checkout / "linkml")
+      def git(args: String*): Unit = run(checkout, env, "git" +: args)
+      git("add", "linkml")
+      git("commit", "--quiet", "-m", s"linkml v$version")
+      git("tag", tag)
+      git("push", "--atomic", "origin", "HEAD", tag)
+    }
+  }
+
+  private def run(cwd: os.Path, env: Map[String, String], command: Seq[String]): Unit = {
+    os.call(command, cwd = cwd, env = env, stdout = os.Inherit, stderr = os.Inherit)
+    ()
+  }
+
   private def embed(dest: os.Path, archive: os.Path, work: os.Path): Unit = {
     val (os_, arch) = archive.last match {
       case s"ohi-linkml-lib-$os-$arch.$_" => (goOs(os), goArch(arch))

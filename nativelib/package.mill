@@ -295,22 +295,15 @@ object `package` extends Module, NativeOptional {
       */
     def goTest(args: String*) = Task.Command(exclusive = true) {
       val module = Task.dest / "linkml"
-      val files = build.go.moduleFiles() ++ build.go.testFiles()
       GoModule.layOut(
         module,
-        files.map(_.path),
+        build.go.moduleFiles().map(_.path),
         build.license().path,
         Seq(libraryArchive().path),
         Task.dest / "archives",
       )
-      // Without cgo, as when Go compiles for another platform
-      val env = Map(
-        "CGO_ENABLED" -> "0",
-        "LINKML_SCALA_LIB" -> null,
-        "LINKML_SCALA_REPO" -> build.moduleDir.toString,
-      )
-      runGo(module, Seq("vet", "."), Task.env ++ env)
-      runGo(module, Seq("test", "-count=1", ".") ++ args, Task.env ++ env)
+      val tests = build.go.testFiles().map(_.path)
+      GoModule.test(module, tests, build.moduleDir, Task.dest / "test", Task.env, args)
     }
 
     /** Run the Go binding's tests in `go/` in a build with cgo, against the release archive built
@@ -325,16 +318,16 @@ object `package` extends Module, NativeOptional {
         "LINKML_SCALA_LIB" -> (prefix / "lib").toString,
         "PKG_CONFIG_PATH" -> prefix.toString,
       )
-      runGo(build.go.moduleDir, Seq("test", "-tags", "ohi_linkml_cgo", "-count=1", ".") ++ args, env)
+      runGo(Seq("test", "-tags", "ohi_linkml_cgo", "-count=1", ".") ++ args, env)
       // Without the tag, purego calls C in another way if the program uses cgo
-      runGo(build.go.moduleDir, Seq("test", "-count=1", ".") ++ args, env)
+      runGo(Seq("test", "-count=1", ".") ++ args, env)
     }
 
     /** Runs a `go` command. Tests need `-count=1`, because the key of Go's test cache doesn't have
       * the library and the files of this repository.
       */
-    private def runGo(module: os.Path, args: Seq[String], env: Map[String, String]): Unit = {
-      os.call("go" +: args, cwd = module, env = env, stdout = os.Inherit, stderr = os.Inherit)
+    private def runGo(args: Seq[String], env: Map[String, String]): Unit = {
+      os.call("go" +: args, cwd = build.go.moduleDir, env = env, stdout = os.Inherit, stderr = os.Inherit)
       ()
     }
 

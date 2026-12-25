@@ -7,6 +7,14 @@ The Go package `linkml` calls the same native library as the [Python bindings](/
 
 To generate Go code from a schema, see the [Go generator](/docs/generators/go/) instead.
 
+## Installation
+
+```shell
+go get github.com/NeverBlink-OSS/ohi-go/linkml
+```
+
+The versions are those of the ohi [releases](https://github.com/NeverBlink-OSS/ohi/releases).
+
 ## The library
 
 The package includes the library for these platforms, so building your program doesn't need a C compiler. `CGO_ENABLED=0` and compiling for another platform work too.

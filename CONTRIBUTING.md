@@ -254,4 +254,11 @@ The JMH benchmarks are in [`benchmark/`](benchmark/).
 
 Create a release in the GitHub UI with a new tag like `v0.2.3`, and press "Generate release notes". The tag starts [`release.yml`](.github/workflows/release.yml), which builds and publishes everything. A tag with a `-` in it, like `v0.3.0-rc1`, makes a pre-release and publishes the npm package under the `next` tag.
 
+The Go bindings are published to a repository of their own, because Go downloads modules from Git and the module includes the compiled libraries. The job is off until these are set in this repository:
+
+- the variable `GO_MODULES_REPO`: `NeverBlink-OSS/ohi-go`, which must exist and have a first commit
+- the secret `GO_MODULES_DEPLOY_KEY`: the private key of a deploy key that can write to that repository
+
+From version 2 on, Go needs the major version at the end of the module path, so change the path in `go/go.mod` to end in `/linkml/v2` first.
+
 [Snapshot versions](https://central.sonatype.com/repository/maven-snapshots/eu/neverblink/linkml/generator_3/maven-metadata.xml) are published to Maven Central's snapshot repository.
