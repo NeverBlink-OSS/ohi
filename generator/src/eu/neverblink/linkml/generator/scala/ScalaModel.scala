@@ -37,6 +37,13 @@ final case class ScalaModel(
   lazy val classByName: Map[String, ScalaModel.ClassDef] = classes.map(c => c.name -> c).toMap
   lazy val classByImpl: Map[String, ScalaModel.ClassDef] =
     classes.flatMap(c => c.implName.map(_ -> c)).toMap
+
+  /** The case classes that implement each class, including its own, by the name of the class. */
+  lazy val implementations: Map[String, Seq[String]] =
+    classes.map { c =>
+      c.name -> classes.filter(d => d.name == c.name || d.ancestors.contains(c.name))
+        .flatMap(_.implName)
+    }.toMap
   lazy val enumByName: Map[String, ScalaModel.EnumDef] = enums.map(e => e.name -> e).toMap
 
   /** The names of every generated type: interfaces, case classes, enums and the document type. */

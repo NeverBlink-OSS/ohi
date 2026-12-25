@@ -35,15 +35,21 @@ object GenerateMetaWalks {
     "generator/test/src-jvm/eu/neverblink/linkml/metamodel" -> Seq(ModelWalkDerivation),
   )
 
-  def main(args: Array[String]): Unit = {
+  /** Returns the path of each file, relative to the root of the repository, and its content before
+    * formatting.
+    */
+  def generated(): Seq[(os.RelPath, String)] = {
     given SchemaView = SchemaIssues.orThrow(SchemaView.loadSchemaViewFromUri("linkml:meta"))
     val options = ScalaGeneratorOptions(`package` = "eu.neverblink.linkml.metamodel")
-    targets.foreach { (to, derivations) =>
-      val dir = os.Path(to, os.pwd)
-      ScalaDeriveGenerator().generate(options, derivations).foreach { (file, content) =>
-        os.write.over(dir / file, content, createFolders = true)
-        println(dir / file)
-      }
+    targets.flatMap { (to, derivations) =>
+      ScalaDeriveGenerator().generate(options, derivations)
+        .map((file, content) => os.RelPath(to) / file -> content)
     }
   }
+
+  def main(args: Array[String]): Unit =
+    generated().foreach { (path, content) =>
+      os.write.over(os.pwd / path, content, createFolders = true)
+      println(os.pwd / path)
+    }
 }

@@ -49,6 +49,10 @@ class ModelWalkSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
       |        range: integer
       |      boss:
       |        range: Keeper
+      |      mood:
+      |        range: Mood
+      |      badge:
+      |        range: Badge
       |  Animal:
       |    abstract: true
       |    attributes:
@@ -72,6 +76,13 @@ class ModelWalkSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
       |  R:
       |    attributes:
       |      name:
+      |types:
+      |  Badge:
+      |    union_of: [string, integer]
+      |enums:
+      |  Mood:
+      |    permissible_values:
+      |      happy:
       |""".stripMargin
 
   private val zooCheck =
@@ -109,13 +120,13 @@ class ModelWalkSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
       |      case r: Reference[Keeper] => c += r.value
       |      case _ => ()
       |    }
-      |    inline def missing(inline className: String, inline key: String, c: Out): Unit =
+      |    inline def missing(inline className: String, inline key: String, inline c: Out): Unit =
       |      c += "no " + key + " in " + className
       |  }
       |
       |  private val bosses: ZooWalk[Out, Unit] = ZooWalk(Bosses)
       |
-      |  def spliced(): String = {
+      |  def inlined(): String = {
       |    val out = mutable.ListBuffer.empty[String]
       |    bosses.walk(zoo, out)
       |    out.mkString("|")
@@ -136,6 +147,17 @@ class ModelWalkSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
       |      .on(ZooValueKinds.dogObject, (d, path) => out += s"${path.pointer} ${d.name.get}")
       |      .on(ZooValueKinds.zooObject, (z, path) => out += s"${path.pointer} ${z.name.get}")
       |      .walk(zoo)
+      |    out.mkString("|")
+      |  }
+      |
+      |  def enumsAndUnions(): String = {
+      |    val out = mutable.ListBuffer.empty[String]
+      |    val keeper = Keeper(id = "a", mood = Some(Mood.Happy), badge = Some(42))
+      |    new ZooVisitor()
+      |      .on(ZooValueKinds.moodValue, (m, path) => out += s"${path.pointer}=$m")
+      |      .on(ZooValueKinds.stringOrIntValue, (b, path) => out += s"${path.pointer}=$b")
+      |      .on(ZooValueKinds.intValue, (_, _) => out += "not an integer field")
+      |      .walk(keeper)
       |    out.mkString("|")
       |  }
       |
@@ -186,9 +208,38 @@ class ModelWalkSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
   private val manyCheck =
     """package generated.many
       |
+      |import eu.neverblink.linkml.runtime.walk.*
+      |
       |import scala.collection.mutable
+      |import scala.compiletime.erasedValue
       |
       |object Check {
+      |  private type Out = mutable.ListBuffer[String]
+      |
+      |  object LastParts
+      |      extends NoResult[Out],
+      |        SameContext[Out, Unit],
+      |        AllFields[Out, Unit],
+      |        IgnoreMissing[Out, Unit] {
+      |    inline def handles[T]: Boolean = inline erasedValue[T] match {
+      |      case _: Part80 => true
+      |      case _ => false
+      |    }
+      |    inline def value[T](inline kind: ValueKind[T], x: T, c: Out): Unit = inline x match {
+      |      case p: Part80 => c += p.name.get
+      |      case _ => ()
+      |    }
+      |  }
+      |
+      |  private val lastParts: ManyWalk[Out, Unit] = ManyWalk(LastParts)
+      |
+      |  def lastKindInline(): String = {
+      |    val out = mutable.ListBuffer.empty[String]
+      |    val root = Root(p79 = Some(Part79(name = Some("a"))), p80 = Some(Part80(name = Some("b"))))
+      |    lastParts.walk(root, out)
+      |    out.mkString("|")
+      |  }
+      |
       |  def lastKinds(): String = {
       |    val out = mutable.ListBuffer.empty[String]
       |    val root = Root(
@@ -204,9 +255,39 @@ class ModelWalkSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
       |}
       |""".stripMargin
 
+  /** Enough classes to make the compiler run out of stack if the code has a chain of operators with
+    * one for each kind.
+    */
+  private val largeSchema = {
+    val classes = (1 to 200).map(i => s"  Part$i:\n    attributes:\n      name:\n").mkString
+    s"""id: https://example.org/large
+       |name: large
+       |imports:
+       |  - linkml:types
+       |default_range: string
+       |classes:
+       |$classes""".stripMargin
+  }
+
+  /** Classes with the names of types that the generated walk uses. */
+  private val namesSchema = {
+    val names = Seq("Unit", "Long", "Vector", "IndexedSeq", "ValueKind", "ValueHandler") ++
+      Seq("ValueHandlers", "VisitorActions", "VisitorContext", "WalkActions", "WalkPath")
+    val classes = names.map(n => s"  $n:\n    attributes:\n      name:\n").mkString
+    s"""id: https://example.org/names
+       |name: names
+       |imports:
+       |  - linkml:types
+       |default_range: string
+       |classes:
+       |$classes""".stripMargin
+  }
+
   private def sources(name: String, schema: String, check: String): Seq[(String, String)] =
-    sources(name, SchemaIssues.orThrow(SchemaView.loadSchemaViewFromString(schema))) :+
-      ("Check.scala" -> check)
+    sources(name, schema) :+ ("Check.scala" -> check)
+
+  private def sources(name: String, schema: String): Seq[(String, String)] =
+    sources(name, SchemaIssues.orThrow(SchemaView.loadSchemaViewFromString(schema)))
 
   private def sources(name: String, sv: SchemaView): Seq[(String, String)] = {
     given SchemaView = sv
@@ -222,11 +303,12 @@ class ModelWalkSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
   private lazy val catalogueSources: Map[String, Try[Seq[(String, String)]]] =
     catalogue.map((name, entry) => name -> Try(sources(name, entry.model))).toMap
 
-  // One compiler run for all schemas, as a run for each is much slower
   private lazy val compiled = ScalaBatchCompiler.compile(
     Seq(
       "zoo" -> sources("zoo", zooSchema, zooCheck),
       "many" -> sources("many", manySchema, manyCheck),
+      "large" -> sources("large", largeSchema),
+      "names" -> sources("names", namesSchema),
     ) ++ catalogueSources.collect { case (name, Success(files)) => name -> files },
   )
 
@@ -242,7 +324,7 @@ class ModelWalkSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
 
   "A generated walk" should {
     "run the actions copied into it, also in values of an abstract class" in {
-      run("zoo", "spliced") shouldBe
+      run("zoo", "inlined") shouldBe
         "no keeper in Cat|b|a/1|b|a"
     }
 
@@ -262,6 +344,19 @@ class ModelWalkSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
 
     "tell apart kinds that share a bit" in {
       run("many", "lastKinds") shouldBe "/p80 b of 82"
+      run("many", "lastKindInline") shouldBe "b"
+    }
+
+    "find the values of enum and union fields, each as a kind of its own" in {
+      run("zoo", "enumsAndUnions") shouldBe "/badge=42|/mood=Happy"
+    }
+
+    "compile for a schema with hundreds of classes" in {
+      compiled.errors.get("large").foreach(e => fail(s"compiler output:\n$e"))
+    }
+
+    "compile for a schema with classes named like the types it uses" in {
+      compiled.errors.get("names").foreach(e => fail(s"compiler output:\n$e"))
     }
 
     for ((name, entry) <- catalogue) {

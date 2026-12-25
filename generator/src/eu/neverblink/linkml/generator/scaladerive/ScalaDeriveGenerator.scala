@@ -46,11 +46,12 @@ object Derivation {
   /** Returns the name of a derivation's object: the schema's type name with `suffix`, such as
     * `MetaCodecs`, with `_` appended until it differs from every generated type name.
     */
-  def objectName(model: ScalaModel, suffix: String): String = {
-    var name = model.schemaTypeName.concat(suffix)
-    while (model.typeNames.contains(name)) name = name.concat("_")
-    name
-  }
+  def objectName(model: ScalaModel, suffix: String): String =
+    unusedName(model.schemaTypeName.concat(suffix), model.typeNames)
+
+  /** Returns `name` with `_` appended until it is not one of `used`. */
+  private[scaladerive] def unusedName(name: String, used: String => Boolean): String =
+    if (used(name)) unusedName(name.concat("_"), used) else name
 
   /** Returns the name of a value for the type `typeName`: the type name in lower camel case with
     * `suffix`, such as `schemaDefinitionCodec`, or `suffix` in lower case if the name has no

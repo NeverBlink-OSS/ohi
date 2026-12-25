@@ -12,7 +12,7 @@ import scala.compiletime.erasedValue
 /** The three walks of `MetaWalksSpec` as actions for the generated [[MetaWalk]]: collectors of
   * references, a validator, and a collector of references with their paths.
   */
-object SplicedWalks {
+object InlineWalks {
 
   // --- ReferenceCollector ---
 
@@ -70,22 +70,10 @@ object SplicedWalks {
   val references: MetaWalk[References, Unit] = MetaWalk(AllReferences)
 
   def underivedClassReferences(x: ClassDefinition, c: References): Unit =
-    MetaWalk.fields(
-      UnderivedClassReferences,
-      MetaWalk.kindsOf(UnderivedClassReferences),
-      references,
-      x,
-      c,
-    )
+    MetaWalk.fields(UnderivedClassReferences, references, x, c)
 
   def derivedClassReferences(x: ClassDefinition, c: References): Unit =
-    MetaWalk.fields(
-      DerivedClassReferences,
-      MetaWalk.kindsOf(DerivedClassReferences),
-      references,
-      x,
-      c,
-    )
+    MetaWalk.fields(DerivedClassReferences, references, x, c)
 
   // --- MacroValidator ---
 
@@ -120,7 +108,7 @@ object SplicedWalks {
     inline def missing(
         inline className: String,
         inline key: String,
-        c: Validation,
+        inline c: Validation,
     ): ValidatorResult = inline key match {
       case "range" => c.missingRange
       case _ => ValidatorResult.ok

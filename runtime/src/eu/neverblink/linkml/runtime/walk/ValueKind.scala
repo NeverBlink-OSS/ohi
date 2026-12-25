@@ -15,8 +15,8 @@ package eu.neverblink.linkml.runtime.walk
   */
 final class ValueKind[T](val name: String, val index: Int) {
 
-  /** The bit of this kind in a set of kinds. The kinds from the 64th on share the last bit. That is
-    * safe because the bits only decide which parts of a value to skip.
+  /** The bit of this kind in a set of kinds. The kinds from the 64th on share the last bit, so a
+    * set with that bit can contain more kinds than were added.
     */
   def bit: Long = ValueKind.bit(index)
 

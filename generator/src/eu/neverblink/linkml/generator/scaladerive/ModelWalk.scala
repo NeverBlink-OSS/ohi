@@ -6,8 +6,9 @@ import eu.neverblink.linkml.runtime.walk.ValueKind
 
 import scala.collection.mutable
 
-/** Writes a walk over all classes of the model that takes its actions later, when code that uses it
-  * is compiled or run. A [[MetaWalkDerivation]] instead has the actions as text in its rules.
+/** Writes a walk over all classes of the model, without fixed actions. The code that uses the walk
+  * passes the actions, which are compiled into it or run as lambdas. In a [[MetaWalkDerivation]],
+  * the actions are part of the generated code.
   *
   * For the schema `meta` it writes three files:
   *   - `MetaValueKinds`: a [[ValueKind]] for each kind of value in the model.
@@ -28,20 +29,44 @@ private final class ModelWalk(model: ScalaModel) {
   private val visitorName = Derivation.objectName(model, "Visitor")
 
   // Types that the generated walk defines, with names that hide no class of the model
-  private val context = unusedName("C", model.typeNames)
-  private val result = unusedName("R", model.typeNames)
-  private val copyName = unusedName("Copy", model.typeNames)
+  private val context = Derivation.unusedName("C", model.typeNames)
+  private val result = Derivation.unusedName("R", model.typeNames)
+  private val copyName = Derivation.unusedName("Copy", model.typeNames)
 
-  private def unusedName(name: String, used: String => Boolean): String =
-    if (used(name)) unusedName(name.concat("_"), used) else name
+  // Types that the generated code uses. Their full names are needed only if the model has a class
+  // with the same name.
+  private val unit = typeName("scala", "Unit")
+  private val long = typeName("scala", "Long")
+  private val vector = typeName("scala.collection.immutable", "Vector")
+  private val indexedSeq = typeName("scala.collection.immutable", "IndexedSeq")
+  private val walkPackage = "eu.neverblink.linkml.runtime.walk"
+  private val valueKind = typeName(walkPackage, "ValueKind")
+  private val valueHandler = typeName(walkPackage, "ValueHandler")
+  private val valueHandlers = typeName(walkPackage, "ValueHandlers")
+  private val visitorActions = typeName(walkPackage, "VisitorActions")
+  private val visitorContext = typeName(walkPackage, "VisitorContext")
+  private val walkActions = typeName(walkPackage, "WalkActions")
+
+  private def typeName(pkg: String, name: String): String =
+    if (model.typeNames.contains(name)) s"_root_.$pkg.$name" else name
+
+  /** Returns the import of those of the runtime's walk types that the code uses by their short
+    * name.
+    */
+  private def walkImport(names: String*): String =
+    names.filterNot(_.startsWith("_root_")).sorted match {
+      case Seq() => ""
+      case Seq(name) => s"import $walkPackage.$name\n"
+      case several => several.mkString(s"import $walkPackage.{", ", ", "}\n")
+    }
 
   // --- The kinds of values ---
 
   private val classes = model.classes.filter(_.implName.isDefined)
 
-  /** The types of the values that have a [[ValueKind]], by index. Objects come last, so that the
-    * types that share a bit in a large schema are objects. An interface has no kind of its own: its
-    * values have the kinds of their case classes.
+  /** The types of the values that have a [[ValueKind]], by index. Objects come last, so they are
+    * the first to share a bit in a large schema. An interface has no kind: its values have the
+    * kinds of their case classes.
     */
   private val types: Seq[ValueType] = {
     val fieldTypes = classes.flatMap(_.fields).map(_.valueType.dealiased).distinct
@@ -56,7 +81,7 @@ private final class ModelWalk(model: ScalaModel) {
   private val kindNames: Seq[String] = {
     val used = mutable.HashSet.empty[String]
     types.map { t =>
-      val name = unusedName(kindName(t), used.contains)
+      val name = Derivation.unusedName(kindName(t), used.contains)
       used.add(name)
       name
     }
@@ -111,8 +136,7 @@ private final class ModelWalk(model: ScalaModel) {
   private def bitsIn(v: ValueType, bitsInClass: collection.Map[String, Long]): Long = v match {
     case ValueType.Impl(n) => bitsInClass(n)
     case ValueType.Interface(n) =>
-      classes.filter(c => c.name == n || c.ancestors.contains(n))
-        .foldLeft(0L)((acc, c) => acc | bitsInClass(c.implName.get))
+      model.implementations(n).foldLeft(0L)((acc, impl) => acc | bitsInClass(impl))
     case other => ownBit(other)
   }
 
@@ -120,8 +144,8 @@ private final class ModelWalk(model: ScalaModel) {
 
   // --- The walk ---
 
-  /** Rules whose code calls the methods of `actions`. The generated code skips a part if `kinds`,
-    * the bits of the kinds that the actions handle, has none of the bits of that part.
+  /** Rules whose code calls the methods of `actions`. In the generated code, `kinds` has the bits
+    * of the kinds that the actions handle. A part that can't hold any of those kinds is skipped.
     */
   private object Rules extends WalkRules {
     def prefix = "walk"
@@ -140,11 +164,6 @@ private final class ModelWalk(model: ScalaModel) {
           case Step.Key(k) => s"actions.fromEntry($r, $k)"
         },
     )
-
-    override private[scaladerive] def methodName(t: Ty): String = t match {
-      case Ty.One(ValueType.Impl(_)) => "walk"
-      case _ => super.methodName(t)
-    }
 
     def leaf(v: ValueType, x: String, env: Env): Option[String] =
       Option.when(!isInterface(v))(value(v, x, env))
@@ -176,7 +195,7 @@ private final class ModelWalk(model: ScalaModel) {
       s"actions.value[${v.scalaType}](${kind(v)}, $x, ${env("c")})"
 
     private def reaches(bits: Long, env: Env): String =
-      s"WalkActions.reaches(kinds, ${literal(bits)}, ${env("c")})"
+      s"$walkActions.reaches(kinds, ${literal(bits)}, ${env("c")})"
 
     private def field(c: ClassDef, f: Field): String =
       s"${ScalaGenerator.scalaStringLiteral(c.name)}, ${ScalaGenerator.scalaStringLiteral(f.key)}"
@@ -191,8 +210,22 @@ private final class ModelWalk(model: ScalaModel) {
     case _ => false
   }
 
-  private def signature(m: WalkMethod): String =
-    s"def ${m.name}(x: ${m.tpe.scalaType}, c: $context): $result"
+  private def signature(name: String, m: WalkMethod): String =
+    s"def $name(x: ${m.tpe.scalaType}, c: $context): $result"
+
+  /** The name of the method that walks the fields of an object with the actions as a parameter. */
+  private def fieldsName(m: WalkMethod): String = s"fields_${m.tpe.key}"
+
+  /** Returns `terms` joined with `|`, with parentheses that keep the nesting shallow. The compiler
+    * runs out of stack on a long chain.
+    */
+  private def union(terms: Seq[String]): String =
+    if (terms.isEmpty) "0L" // A model with only abstract classes has no kinds
+    else if (terms.sizeIs == 1) terms.head
+    else {
+      val (left, right) = terms.splitAt(terms.size / 2)
+      s"(${union(left)} |\n      ${union(right)})"
+    }
 
   // --- The files ---
 
@@ -205,45 +238,55 @@ private final class ModelWalk(model: ScalaModel) {
   private def kindsFile: String = {
     val values = types.indices.map { i =>
       val tpe = types(i).scalaType
-      s"  val ${kindNames(i)}: ValueKind[$tpe] =\n" +
-        s"    new ValueKind[$tpe](${ScalaGenerator.scalaStringLiteral(tpe)}, $i)\n"
+      s"  val ${kindNames(i)}: $valueKind[$tpe] =\n" +
+        s"    new $valueKind[$tpe](${ScalaGenerator.scalaStringLiteral(tpe)}, $i)\n"
     }.mkString
     s"""package ${model.pkg}
        |
        |import eu.neverblink.linkml.runtime.*
-       |import eu.neverblink.linkml.runtime.walk.ValueKind
-       |
-       |/** The kinds of values in the classes of the schema, to choose what a [[$visitorName]] looks for. */
+       |${walkImport(valueKind)}
+       |/** The kinds of values in the classes of the schema. Pass one to `on` of a [[$visitorName]] to
+       |  * handle the values of that kind.
+       |  */
        |object $kindsName {
        |$values
        |  /** All kinds, by index. */
-       |  val all: IndexedSeq[ValueKind[?]] = Vector(${kindNames.mkString(", ")})
+       |  val all: $indexedSeq[$valueKind[?]] = $vector(${kindNames.mkString(", ")})
        |}
        |""".stripMargin
   }
 
   private def walkFile: String = {
     val typeParams = s"[$context, $result]"
-    val actions = s"inline actions: WalkActions$typeParams"
-    // A model with only abstract classes has no kinds
-    val handled =
-      if (types.isEmpty) "0L"
-      else {
-        types.map { t =>
-          s"(inline if (actions.handles[${t.scalaType}]) ${literal(ownBit(t))} else 0L)"
-        }.mkString(" |\n      ")
-      }
+    val actions = s"inline actions: $walkActions$typeParams"
+    val handled = union(types.map { t =>
+      s"(inline if (actions.handles[${t.scalaType}]) ${literal(ownBit(t))} else 0L)"
+    })
+    val entries = objectMethods.map { m =>
+      s"  final ${signature("walk", m)} = ${m.name}(x, c)\n"
+    }.mkString
+    val signatures = methods.map(m => s"  ${signature(m.name, m)}\n").mkString
     val delegates = objectMethods.map { m =>
-      s"      ${signature(m)} = $walkName.fields$typeParams(actions, kinds, this, x, c)\n"
+      s"      ${signature(m.name, m)} =\n" +
+        s"        $walkName.${fieldsName(m)}$typeParams(actions, kinds, this, x, c)\n"
     }.mkString
     val parts = partMethods.map { m =>
-      s"      ${signature(m)} =\n" +
+      s"      ${signature(m.name, m)} =\n" +
         s"  if ((kinds & ${literal(bitsIn(m.tpe.value))}) != 0L) {\n${m.body}  } else actions.empty\n"
     }.mkString
-    val fields = objectMethods.map { m =>
+    val fieldsEntries = objectMethods.map { m =>
       s"""  inline def fields$typeParams(
          |      $actions,
-         |      inline kinds: Long,
+         |      w: $walkName$typeParams,
+         |      x: ${m.tpe.scalaType},
+         |      c: $context,
+         |  ): $result = ${fieldsName(m)}$typeParams(actions, kindsOf$typeParams(actions), w, x, c)
+         |""".stripMargin
+    }.mkString("\n")
+    val fields = objectMethods.map { m =>
+      s"""  inline def ${fieldsName(m)}$typeParams(
+         |      $actions,
+         |      inline kinds: $long,
          |      w: $walkName$typeParams,
          |      x: ${m.tpe.scalaType},
          |      c: $context,
@@ -255,25 +298,25 @@ private final class ModelWalk(model: ScalaModel) {
     s"""package ${model.pkg}
        |
        |import eu.neverblink.linkml.runtime.*
-       |import eu.neverblink.linkml.runtime.walk.WalkActions
-       |
+       |${walkImport(walkActions)}
        |/** A walk over the values in objects of the schema's classes, at any depth.
        |  *
-       |  * [[$walkName.apply]] makes one from [[WalkActions]]. The generated code uses the methods other
-       |  * than `walk` for lists, maps and options.
+       |  * Create one from [[$walkActions]] with [[$walkName.apply]], then call `walk`. The other methods
+       |  * are for the generated code.
        |  *
        |  * @tparam $context
        |  *   the context passed down
        |  * @tparam $result
-       |  *   the result of each part
+       |  *   the result for a value, such as a list of problems, or `Unit`
        |  */
        |trait $walkName$typeParams {
-       |${methods.map(m => s"  ${signature(m)}\n").mkString}}
+       |$entries
+       |$signatures}
        |
        |object $walkName {
        |
-       |  /** Returns a walk with the code of `actions` copied into it. Every use compiles a new copy of
-       |    * the walk, so keep the result in a `val`.
+       |  /** Returns a walk with the code of `actions` copied into it. Each call adds another copy of the
+       |    * whole walk to the compiled code, so keep the result in a `val`.
        |    */
        |  inline def apply$typeParams($actions): $walkName$typeParams = {
        |    inline val kinds = kindsOf$typeParams(actions)
@@ -284,12 +327,15 @@ private final class ModelWalk(model: ScalaModel) {
        |    new $copyName
        |  }
        |
-       |  /** Returns the bits of the kinds that `actions` handles, as a constant. */
-       |  transparent inline def kindsOf$typeParams($actions): Long =
-       |    $handled
+       |  // Each `fields` method walks one object with `actions`, and the objects inside it with `w`. Call
+       |  // it to use other actions for the first object, for example to skip some of its fields.
        |
-       |  // Each `fields` method walks one object with `actions` and the objects in it with `w`. Call it
-       |  // directly to use other actions for the first object, such as ones that skip some of its fields.
+       |$fieldsEntries
+       |  // The methods below are for the generated code
+       |
+       |  /** Returns the bits of the kinds that `actions` handles, as a constant. */
+       |  transparent inline def kindsOf$typeParams($actions): $long =
+       |    $handled
        |
        |$fields}
        |""".stripMargin
@@ -297,32 +343,35 @@ private final class ModelWalk(model: ScalaModel) {
 
   private def visitorFile: String = {
     val walks = objectMethods.map { m =>
-      s"  def walk(x: ${m.tpe.scalaType}): Unit = $visitorName.walk.walk(x, handlers.start)\n"
+      s"  def walk(x: ${m.tpe.scalaType}): $unit = $visitorName.walk.${m.name}(x, handlers.start)\n"
     }.mkString
+    val imports =
+      walkImport(valueHandler, valueHandlers, valueKind, visitorActions, visitorContext)
     s"""package ${model.pkg}
        |
-       |import eu.neverblink.linkml.runtime.walk.*
-       |
-       |/** Runs lambdas on the values in an object of the schema's classes, at any depth.
+       |$imports
+       |/** Runs lambdas on an object of the schema's classes and on the values in it, at any depth.
        |  *
-       |  * Choose the values with [[on]] and the kinds in [[$kindsName]], then call `walk`. A visitor is
-       |  * immutable, so `on` returns a new one.
+       |  * Add a lambda for a kind of value with [[on]], then call `walk`. The kinds are in
+       |  * [[$kindsName]]. An abstract class has no kind: use the kinds of its concrete classes. A field
+       |  * with a union type has a kind of its own, and so do `uriorcurie` fields, whose values a handler
+       |  * for `uri` doesn't get. A visitor is immutable, so `on` returns a new one.
        |  */
-       |final class $visitorName private (handlers: ValueHandlers) {
+       |final class $visitorName private (handlers: $valueHandlers) {
        |
        |  /** Creates a visitor without handlers. */
-       |  def this() = this(ValueHandlers($kindsName.all))
+       |  def this() = this($valueHandlers($kindsName.all))
        |
        |  /** Returns this visitor with a handler for the values of a kind. An object is handled before the
        |    * values in it, and handlers of the same kind run in the order they were added.
        |    */
-       |  def on[T](kind: ValueKind[T], handler: ValueHandler[T]): $visitorName =
+       |  def on[T](kind: $valueKind[T], handler: $valueHandler[T]): $visitorName =
        |    new $visitorName(handlers.on(kind, handler))
        |
        |$walks}
        |
        |object $visitorName {
-       |  private val walk: $walkName[VisitorContext, Unit] = $walkName(VisitorActions)
+       |  private val walk: $walkName[$visitorContext, $unit] = $walkName($visitorActions)
        |}
        |""".stripMargin
   }

@@ -14,13 +14,13 @@ import dotty.tools.dotc.reporting.{AbstractReporter, Diagnostic}
   *     and `MetaValidators` (`gen-schemaview`),
   *   - the `PathCollector.derived[SchemaDefinition]` macro of the tests (`macro-paths`), and the
   *     generated `MetaPathCollectors` (`gen-paths`),
-  *   - all of these walks as actions for the generated `MetaWalk` (`spliced`), and `MetaWalk`
-  *     itself with its lambda visitor (`walk`).
+  *   - all of these walks as actions for the generated `MetaWalk` (`inline`), and `MetaWalk` itself
+  *     with its lambda visitor (`walk`).
   *
   * Compiled with `-Wunused:all`, but not `-Xcheck-macros`.
   *
-  * Arguments: the CSV file to write, the number of timed runs. Run it from the root of the
-  * repository:
+  * Arguments: the CSV file to write, the number of timed runs. Set the system property `variants`
+  * to a comma-separated list to run only those. Run it from the root of the repository:
   * `./mill generator.jvm.test.runMain eu.neverblink.linkml.generator.scaladerive.WalkCompileBench walk-bench.csv 10`.
   */
 object WalkCompileBench {
@@ -71,8 +71,8 @@ object WalkCompileBench {
       "macro-paths" -> Seq("MacroPaths.scala" -> macroPaths),
       "gen-paths" ->
         Seq(source("generator/test/src-jvm/eu/neverblink/linkml/nav/MetaPathCollectors.scala")),
-      "spliced" ->
-        Seq(source("generator/test/src-jvm/eu/neverblink/linkml/schemaview/SplicedWalks.scala")),
+      "inline" ->
+        Seq(source("generator/test/src-jvm/eu/neverblink/linkml/schemaview/InlineWalks.scala")),
       "walk" -> Seq("MetaValueKinds.scala", "MetaWalk.scala", "MetaVisitor.scala").map { f =>
         source(s"generator/test/src-jvm/eu/neverblink/linkml/metamodel/$f")
       },
@@ -134,8 +134,8 @@ object WalkCompileBench {
 
   private def compile(src: os.Path, out: os.Path): Seq[String] = {
     val reporter = Errors()
-    // Not `-Xcheck-macros`: it reports quoted code used outside its splice in all three macros and
-    // fails. The build doesn't use it either.
+    // Not `-Xcheck-macros`: all three macros fail with it. The generator and schemaview modules turn
+    // it off too.
     val args = Seq(
       "-Wunused:all",
       "-Xmax-inlines:256",

@@ -3,12 +3,20 @@
 
 package eu.neverblink.linkml.metamodel
 
-import eu.neverblink.linkml.runtime.walk.*
+import eu.neverblink.linkml.runtime.walk.{
+  ValueHandler,
+  ValueHandlers,
+  ValueKind,
+  VisitorActions,
+  VisitorContext,
+}
 
-/** Runs lambdas on the values in an object of the schema's classes, at any depth.
+/** Runs lambdas on an object of the schema's classes and on the values in it, at any depth.
   *
-  * Choose the values with [[on]] and the kinds in [[MetaValueKinds]], then call `walk`. A visitor
-  * is immutable, so `on` returns a new one.
+  * Add a lambda for a kind of value with [[on]], then call `walk`. The kinds are in
+  * [[MetaValueKinds]]. An abstract class has no kind: use the kinds of its concrete classes. A
+  * field with a union type has a kind of its own, and so do `uriorcurie` fields, whose values a
+  * handler for `uri` doesn't get. A visitor is immutable, so `on` returns a new one.
   */
 final class MetaVisitor private (handlers: ValueHandlers) {
 
@@ -21,40 +29,48 @@ final class MetaVisitor private (handlers: ValueHandlers) {
   def on[T](kind: ValueKind[T], handler: ValueHandler[T]): MetaVisitor =
     new MetaVisitor(handlers.on(kind, handler))
 
-  def walk(x: SchemaDefinition): Unit = MetaVisitor.walk.walk(x, handlers.start)
-  def walk(x: ClassDefinition): Unit = MetaVisitor.walk.walk(x, handlers.start)
-  def walk(x: SlotDefinition): Unit = MetaVisitor.walk.walk(x, handlers.start)
-  def walk(x: TypeDefinition): Unit = MetaVisitor.walk.walk(x, handlers.start)
-  def walk(x: EnumDefinition): Unit = MetaVisitor.walk.walk(x, handlers.start)
-  def walk(x: SubsetDefinition): Unit = MetaVisitor.walk.walk(x, handlers.start)
-  def walk(x: Prefix): Unit = MetaVisitor.walk.walk(x, handlers.start)
-  def walk(x: PermissibleValue): Unit = MetaVisitor.walk.walk(x, handlers.start)
-  def walk(x: UniqueKey): Unit = MetaVisitor.walk.walk(x, handlers.start)
-  def walk(x: TypeMapping): Unit = MetaVisitor.walk.walk(x, handlers.start)
-  def walk(x: UnitOfMeasure): Unit = MetaVisitor.walk.walk(x, handlers.start)
-  def walk(x: AltDescription): Unit = MetaVisitor.walk.walk(x, handlers.start)
-  def walk(x: Annotation): Unit = MetaVisitor.walk.walk(x, handlers.start)
-  def walk(x: AnonymousClassExpression): Unit = MetaVisitor.walk.walk(x, handlers.start)
-  def walk(x: AnonymousEnumExpression): Unit = MetaVisitor.walk.walk(x, handlers.start)
-  def walk(x: AnonymousSlotExpression): Unit = MetaVisitor.walk.walk(x, handlers.start)
-  def walk(x: AnonymousTypeExpression): Unit = MetaVisitor.walk.walk(x, handlers.start)
-  def walk(x: ArrayExpression): Unit = MetaVisitor.walk.walk(x, handlers.start)
-  def walk(x: ClassRule): Unit = MetaVisitor.walk.walk(x, handlers.start)
-  def walk(x: DimensionExpression): Unit = MetaVisitor.walk.walk(x, handlers.start)
-  def walk(x: EnumBinding): Unit = MetaVisitor.walk.walk(x, handlers.start)
-  def walk(x: EnumExpressionImpl): Unit = MetaVisitor.walk.walk(x, handlers.start)
-  def walk(x: Example): Unit = MetaVisitor.walk.walk(x, handlers.start)
-  def walk(x: ExtensionImpl): Unit = MetaVisitor.walk.walk(x, handlers.start)
-  def walk(x: ExtraSlotsExpression): Unit = MetaVisitor.walk.walk(x, handlers.start)
-  def walk(x: FunctionDefinition): Unit = MetaVisitor.walk.walk(x, handlers.start)
-  def walk(x: ImportExpression): Unit = MetaVisitor.walk.walk(x, handlers.start)
-  def walk(x: LocalName): Unit = MetaVisitor.walk.walk(x, handlers.start)
-  def walk(x: MatchQuery): Unit = MetaVisitor.walk.walk(x, handlers.start)
-  def walk(x: PathExpression): Unit = MetaVisitor.walk.walk(x, handlers.start)
-  def walk(x: PatternExpression): Unit = MetaVisitor.walk.walk(x, handlers.start)
-  def walk(x: ReachabilityQuery): Unit = MetaVisitor.walk.walk(x, handlers.start)
-  def walk(x: Setting): Unit = MetaVisitor.walk.walk(x, handlers.start)
-  def walk(x: StructuredAlias): Unit = MetaVisitor.walk.walk(x, handlers.start)
+  def walk(x: SchemaDefinition): Unit = MetaVisitor.walk.walk_CSchemaDefinition(x, handlers.start)
+  def walk(x: ClassDefinition): Unit = MetaVisitor.walk.walk_CClassDefinition(x, handlers.start)
+  def walk(x: SlotDefinition): Unit = MetaVisitor.walk.walk_CSlotDefinition(x, handlers.start)
+  def walk(x: TypeDefinition): Unit = MetaVisitor.walk.walk_CTypeDefinition(x, handlers.start)
+  def walk(x: EnumDefinition): Unit = MetaVisitor.walk.walk_CEnumDefinition(x, handlers.start)
+  def walk(x: SubsetDefinition): Unit = MetaVisitor.walk.walk_CSubsetDefinition(x, handlers.start)
+  def walk(x: Prefix): Unit = MetaVisitor.walk.walk_CPrefix(x, handlers.start)
+  def walk(x: PermissibleValue): Unit = MetaVisitor.walk.walk_CPermissibleValue(x, handlers.start)
+  def walk(x: UniqueKey): Unit = MetaVisitor.walk.walk_CUniqueKey(x, handlers.start)
+  def walk(x: TypeMapping): Unit = MetaVisitor.walk.walk_CTypeMapping(x, handlers.start)
+  def walk(x: UnitOfMeasure): Unit = MetaVisitor.walk.walk_CUnitOfMeasure(x, handlers.start)
+  def walk(x: AltDescription): Unit = MetaVisitor.walk.walk_CAltDescription(x, handlers.start)
+  def walk(x: Annotation): Unit = MetaVisitor.walk.walk_CAnnotation(x, handlers.start)
+  def walk(x: AnonymousClassExpression): Unit =
+    MetaVisitor.walk.walk_CAnonymousClassExpression(x, handlers.start)
+  def walk(x: AnonymousEnumExpression): Unit =
+    MetaVisitor.walk.walk_CAnonymousEnumExpression(x, handlers.start)
+  def walk(x: AnonymousSlotExpression): Unit =
+    MetaVisitor.walk.walk_CAnonymousSlotExpression(x, handlers.start)
+  def walk(x: AnonymousTypeExpression): Unit =
+    MetaVisitor.walk.walk_CAnonymousTypeExpression(x, handlers.start)
+  def walk(x: ArrayExpression): Unit = MetaVisitor.walk.walk_CArrayExpression(x, handlers.start)
+  def walk(x: ClassRule): Unit = MetaVisitor.walk.walk_CClassRule(x, handlers.start)
+  def walk(x: DimensionExpression): Unit =
+    MetaVisitor.walk.walk_CDimensionExpression(x, handlers.start)
+  def walk(x: EnumBinding): Unit = MetaVisitor.walk.walk_CEnumBinding(x, handlers.start)
+  def walk(x: EnumExpressionImpl): Unit =
+    MetaVisitor.walk.walk_CEnumExpressionImpl(x, handlers.start)
+  def walk(x: Example): Unit = MetaVisitor.walk.walk_CExample(x, handlers.start)
+  def walk(x: ExtensionImpl): Unit = MetaVisitor.walk.walk_CExtensionImpl(x, handlers.start)
+  def walk(x: ExtraSlotsExpression): Unit =
+    MetaVisitor.walk.walk_CExtraSlotsExpression(x, handlers.start)
+  def walk(x: FunctionDefinition): Unit =
+    MetaVisitor.walk.walk_CFunctionDefinition(x, handlers.start)
+  def walk(x: ImportExpression): Unit = MetaVisitor.walk.walk_CImportExpression(x, handlers.start)
+  def walk(x: LocalName): Unit = MetaVisitor.walk.walk_CLocalName(x, handlers.start)
+  def walk(x: MatchQuery): Unit = MetaVisitor.walk.walk_CMatchQuery(x, handlers.start)
+  def walk(x: PathExpression): Unit = MetaVisitor.walk.walk_CPathExpression(x, handlers.start)
+  def walk(x: PatternExpression): Unit = MetaVisitor.walk.walk_CPatternExpression(x, handlers.start)
+  def walk(x: ReachabilityQuery): Unit = MetaVisitor.walk.walk_CReachabilityQuery(x, handlers.start)
+  def walk(x: Setting): Unit = MetaVisitor.walk.walk_CSetting(x, handlers.start)
+  def walk(x: StructuredAlias): Unit = MetaVisitor.walk.walk_CStructuredAlias(x, handlers.start)
 }
 
 object MetaVisitor {

@@ -2,10 +2,9 @@ package eu.neverblink.linkml.runtime.walk
 
 /** What a generated walk does with the values it finds.
   *
-  * The generated walk of a schema, such as `MetaWalk`, only goes through the values. Its `apply`
-  * copies the code of these methods into the walk at compile time, so they must be defined in an
-  * `object`. The parts of a value that hold nothing the actions handle are left out of the compiled
-  * walk.
+  * The generated walk of a schema, such as `MetaWalk`, goes through the values. Its `apply` copies
+  * the code of these methods into the walk at compile time, so define them in an `object`. Code for
+  * values that the actions don't handle is left out.
   *
   * The compiler doesn't let an `inline` method have a default that can be overridden. Instead, the
   * defaults are in traits to mix in: [[NoResult]], [[SameContext]], [[AllFields]] and
@@ -15,33 +14,38 @@ package eu.neverblink.linkml.runtime.walk
   * ordinary method for longer code, which also gives that code correct line numbers in stack
   * traces.
   *
-  * Class names are those of the generated Scala classes. Keys are the names of the fields in YAML.
+  * `className` is the name of the generated interface, or of the case class if there is no
+  * interface. `key` is the name of the field in YAML.
   *
   * @tparam C
   *   the context passed down, such as a buffer to add to
   * @tparam R
-  *   the result of each part, such as a list of problems, or `Unit`
+  *   the result for a value, such as a list of problems, or `Unit`
   */
 trait WalkActions[C, R] {
 
-  /** Returns true if [[value]] does something with values of type `T`. Must be known at compile
-    * time, such as an `inline match` on `scala.compiletime.erasedValue[T]`.
+  /** Returns true if [[value]] does something with values of type `T`. The result must be a
+    * compile-time constant, for example from an `inline match` on
+    * `scala.compiletime.erasedValue[T]`.
     */
   inline def handles[T]: Boolean
 
-  /** Returns the result for `x`. Called for each value of a type that [[handles]] accepts. An
-    * object comes before its fields. For other types it may be compiled but is never called, so an
-    * `inline match` needs a last case that returns [[empty]].
+  /** Returns the result for `x`, a value of a type that [[handles]] accepts. An object comes before
+    * its fields.
+    *
+    * In a schema with more than 64 kinds of values, this can also be called for types that
+    * [[handles]] rejects, so an `inline match` needs a last case that returns [[empty]].
     *
     * @param kind
     *   the kind of the value, for code that needs it at run time
     */
   inline def value[T](inline kind: ValueKind[T], x: T, c: C): R
 
-  /** Returns the result for an optional field without a value. Called only for the fields that can
-    * hold something the actions handle.
+  /** Returns the result for an optional field without a value. Called only for fields that can hold
+    * something the actions handle. Not called for an optional boolean, which is `false` when
+    * absent.
     */
-  inline def missing(inline className: String, inline key: String, c: C): R
+  inline def missing(inline className: String, inline key: String, inline c: C): R
 
   /** Returns true if the walk goes into the field. Must be known at compile time. */
   inline def enters(inline className: String, inline key: String): Boolean
@@ -58,22 +62,28 @@ trait WalkActions[C, R] {
   /** Returns the context for the entry of a map with the key `k`. */
   inline def enterEntry(k: String, c: C): C
 
-  /** Returns the result of a part where nothing was found. */
+  /** Returns an empty result. */
   inline def empty: R
 
-  /** Returns true if nothing was found. */
+  /** Returns true if `r` is empty. */
   inline def isEmpty(r: R): Boolean
 
   /** Combines the results of two parts, in the order of the walk. */
   inline def plus(a: R, b: R): R
 
-  /** Returns the result of a field as seen from its object. */
+  /** Returns `r`, the result for a field, for use in the result of its object, for example with
+    * `key` added to a path.
+    */
   inline def fromField(r: R, inline key: String): R
 
-  /** Returns the result of a list element as seen from the list. */
+  /** Returns `r`, the result for a list element, for use in the result of the list, for example
+    * with `i` added to a path.
+    */
   inline def fromItem(r: R, i: Int): R
 
-  /** Returns the result of a map entry as seen from the map. */
+  /** Returns `r`, the result for a map entry, for use in the result of the map, for example with
+    * `k` added to a path.
+    */
   inline def fromEntry(r: R, k: String): R
 }
 
@@ -124,5 +134,5 @@ trait AllFields[C, R] extends WalkActions[C, R] {
 
 /** Actions that do nothing for optional fields without a value. */
 trait IgnoreMissing[C, R] extends WalkActions[C, R] {
-  inline def missing(inline className: String, inline key: String, c: C): R = empty
+  inline def missing(inline className: String, inline key: String, inline c: C): R = empty
 }

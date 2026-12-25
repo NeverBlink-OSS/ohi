@@ -3,7 +3,7 @@ package eu.neverblink.linkml.generator.scaladerive
 import eu.neverblink.linkml.generator.scala.{ScalaGenerator, ScalaModel}
 import eu.neverblink.linkml.generator.scala.ScalaModel.*
 
-/** A walk over the classes of the metamodel, written as one object.
+/** Writes a walk over the classes of the metamodel as one object.
   *
   * @param pkg
   *   the package of the object, which may differ from the model's
@@ -48,9 +48,12 @@ abstract class MetaWalkDerivation(pkg: String, objectName: String) extends Deriv
     Seq(s"$objectName.scala" -> content)
   }
 
-  /** The class of the model named `name`. */
+  /** Returns the class of the model with the Scala name `name`. */
   protected def classNamed(model: ScalaModel, name: String): ClassDef =
-    model.classByName.getOrElse(name, throw IllegalArgumentException(s"No class '$name'"))
+    model.classByName.getOrElse(
+      name,
+      throw IllegalArgumentException(s"The generated classes have no class '$name'"),
+    )
 
   /** Returns true for `domain_of` and `owner`, which SchemaView fills in when it loads a schema. */
   protected def isDerivedField(f: Field): Boolean = f.key == "domain_of" || f.key == "owner"
@@ -186,9 +189,8 @@ final case class MacroValidatorDerivation(
       }
     }
 
-    // A missing `range` means the default range, which the schema may not allow. The macro checks
-    // every `None` inside a range, but ranges hold only references, and a missing `returns` has no
-    // default, so `range` is the only field to check.
+    // A missing `range` means the default range, which the schema may not allow. `returns` has no
+    // default, so only `range` is checked.
     override def whenNone(c: ClassDef, f: Field, env: Env): Option[String] =
       Option.when(f.key == "range") {
         val vc = env("vc")

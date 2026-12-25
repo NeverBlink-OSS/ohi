@@ -6,7 +6,9 @@ package eu.neverblink.linkml.metamodel
 import eu.neverblink.linkml.runtime.*
 import eu.neverblink.linkml.runtime.walk.ValueKind
 
-/** The kinds of values in the classes of the schema, to choose what a [[MetaVisitor]] looks for. */
+/** The kinds of values in the classes of the schema. Pass one to `on` of a [[MetaVisitor]] to
+  * handle the values of that kind.
+  */
 object MetaValueKinds {
   val uriValue: ValueKind[Uri] =
     new ValueKind[Uri]("Uri", 0)

@@ -21,7 +21,7 @@ object MetaValidators {
       sv: SchemaView,
       vc: ValidatorContext,
   ): ValidatorResult = {
-    var acc = ValidatorResult.ok
+    var acc: ValidatorResult = ValidatorResult.ok
     {
       val r = MacroValidator.uriValidator.validate(x.id)(using sv, vc)
       if (!r.isEmpty) acc = acc + r.prependedPath("id/")
@@ -197,7 +197,7 @@ object MetaValidators {
   ): ValidatorResult =
     if (x.isEmpty) ValidatorResult.ok
     else {
-      var acc = ValidatorResult.ok
+      var acc: ValidatorResult = ValidatorResult.ok
       x.foreachEntry { (k, e) =>
         {
           val r = v_CPrefix(e, sv, vc)
@@ -214,7 +214,7 @@ object MetaValidators {
   ): ValidatorResult =
     if (x.isEmpty) ValidatorResult.ok
     else {
-      var acc = ValidatorResult.ok
+      var acc: ValidatorResult = ValidatorResult.ok
       val it = x.iterator
       var i = 0
       while (it.hasNext) {
@@ -235,7 +235,7 @@ object MetaValidators {
   ): ValidatorResult =
     if (x.isEmpty) ValidatorResult.ok
     else {
-      var acc = ValidatorResult.ok
+      var acc: ValidatorResult = ValidatorResult.ok
       val it = x.iterator
       var i = 0
       while (it.hasNext) {
@@ -256,7 +256,7 @@ object MetaValidators {
   ): ValidatorResult =
     if (x.isEmpty) ValidatorResult.ok
     else {
-      var acc = ValidatorResult.ok
+      var acc: ValidatorResult = ValidatorResult.ok
       x.foreachEntry { (k, e) =>
         {
           val r = v_CAnnotation(e, sv, vc)
@@ -273,7 +273,7 @@ object MetaValidators {
   ): ValidatorResult =
     if (x.isEmpty) ValidatorResult.ok
     else {
-      var acc = ValidatorResult.ok
+      var acc: ValidatorResult = ValidatorResult.ok
       val it = x.iterator
       var i = 0
       while (it.hasNext) {
@@ -294,7 +294,7 @@ object MetaValidators {
   ): ValidatorResult =
     if (x.isEmpty) ValidatorResult.ok
     else {
-      var acc = ValidatorResult.ok
+      var acc: ValidatorResult = ValidatorResult.ok
       x.foreachEntry { (k, e) =>
         {
           val r = v_CExtensionImpl(e, sv, vc)
@@ -311,7 +311,7 @@ object MetaValidators {
   ): ValidatorResult =
     if (x.isEmpty) ValidatorResult.ok
     else {
-      var acc = ValidatorResult.ok
+      var acc: ValidatorResult = ValidatorResult.ok
       val it = x.iterator
       var i = 0
       while (it.hasNext) {
@@ -332,7 +332,7 @@ object MetaValidators {
   ): ValidatorResult =
     if (x.isEmpty) ValidatorResult.ok
     else {
-      var acc = ValidatorResult.ok
+      var acc: ValidatorResult = ValidatorResult.ok
       x.foreachEntry { (k, e) =>
         {
           val r = v_CClassDefinition(e, sv, vc)
@@ -349,7 +349,7 @@ object MetaValidators {
   ): ValidatorResult =
     if (x.isEmpty) ValidatorResult.ok
     else {
-      var acc = ValidatorResult.ok
+      var acc: ValidatorResult = ValidatorResult.ok
       x.foreachEntry { (k, e) =>
         {
           val r = v_CEnumDefinition(e, sv, vc)
@@ -366,7 +366,7 @@ object MetaValidators {
   ): ValidatorResult =
     if (x.isEmpty) ValidatorResult.ok
     else {
-      var acc = ValidatorResult.ok
+      var acc: ValidatorResult = ValidatorResult.ok
       x.foreachEntry { (k, e) =>
         {
           val r = v_CTypeDefinition(e, sv, vc)
@@ -383,7 +383,7 @@ object MetaValidators {
   ): ValidatorResult =
     if (x.isEmpty) ValidatorResult.ok
     else {
-      var acc = ValidatorResult.ok
+      var acc: ValidatorResult = ValidatorResult.ok
       x.foreachEntry { (k, e) =>
         {
           val r = v_CSlotDefinition(e, sv, vc)
@@ -400,7 +400,7 @@ object MetaValidators {
   ): ValidatorResult =
     if (x.isEmpty) ValidatorResult.ok
     else {
-      var acc = ValidatorResult.ok
+      var acc: ValidatorResult = ValidatorResult.ok
       x.foreachEntry { (k, e) =>
         {
           val r = v_CSubsetDefinition(e, sv, vc)
@@ -417,7 +417,7 @@ object MetaValidators {
   ): ValidatorResult =
     if (x.isEmpty) ValidatorResult.ok
     else {
-      var acc = ValidatorResult.ok
+      var acc: ValidatorResult = ValidatorResult.ok
       x.foreachEntry { (k, e) =>
         {
           val r = v_CFunctionDefinition(e, sv, vc)
@@ -428,7 +428,7 @@ object MetaValidators {
     }
 
   private def v_CPrefix(x: Prefix, sv: SchemaView, vc: ValidatorContext): ValidatorResult = {
-    var acc = ValidatorResult.ok
+    var acc: ValidatorResult = ValidatorResult.ok
     {
       val r = MacroValidator.uriValidator.validate(x.prefixReference)(using sv, vc)
       if (!r.isEmpty) acc = acc + r.prependedPath("prefix_reference/")
@@ -441,7 +441,7 @@ object MetaValidators {
       sv: SchemaView,
       vc: ValidatorContext,
   ): ValidatorResult = {
-    var acc = ValidatorResult.ok
+    var acc: ValidatorResult = ValidatorResult.ok
     {
       val r = v_LSUriOrCurie(x.broadMappings, sv, vc)
       if (!r.isEmpty) acc = acc + r.prependedPath("broad_mappings/")
@@ -554,7 +554,7 @@ object MetaValidators {
       sv: SchemaView,
       vc: ValidatorContext,
   ): ValidatorResult = {
-    var acc = ValidatorResult.ok
+    var acc: ValidatorResult = ValidatorResult.ok
     {
       val r = v_MCAnnotation(x.annotations, sv, vc)
       if (!r.isEmpty) acc = acc + r.prependedPath("annotations/")
@@ -575,7 +575,7 @@ object MetaValidators {
       sv: SchemaView,
       vc: ValidatorContext,
   ): ValidatorResult = {
-    var acc = ValidatorResult.ok
+    var acc: ValidatorResult = ValidatorResult.ok
     {
       val r = v_LSUriOrCurie(x.broadMappings, sv, vc)
       if (!r.isEmpty) acc = acc + r.prependedPath("broad_mappings/")
@@ -677,17 +677,14 @@ object MetaValidators {
       if (!r.isEmpty) acc = acc + r.prependedPath("in_subset/")
     }
     {
-      val r =
-        if (x.range ne None)
-          MacroValidator.referenceValidator[EnumDefinition].validate(x.range.get)(using
-            sv,
-            vc.asRange,
-          )
-        else if (!vc.asRange.defaultRangeAllowed)
-          ValidatorResult(invalidDefaultRanges =
-            Seq(InvalidDefaultRange("", vc.asRange.fromSchema)),
-          )
-        else ValidatorResult.ok
+      val r = if (x.range ne None) {
+        MacroValidator.referenceValidator[EnumDefinition].validate(x.range.get)(using
+          sv,
+          vc.asRange,
+        )
+      } else if (!vc.asRange.defaultRangeAllowed)
+        ValidatorResult(invalidDefaultRanges = Seq(InvalidDefaultRange("", vc.asRange.fromSchema)))
+      else ValidatorResult.ok
       if (!r.isEmpty) acc = acc + r.prependedPath("range/")
     }
     acc
@@ -698,7 +695,7 @@ object MetaValidators {
       sv: SchemaView,
       vc: ValidatorContext,
   ): ValidatorResult = {
-    var acc = ValidatorResult.ok
+    var acc: ValidatorResult = ValidatorResult.ok
     {
       val r = v_MCExtensionImpl(x.extensions, sv, vc)
       if (!r.isEmpty) acc = acc + r.prependedPath("extensions/")
@@ -716,7 +713,7 @@ object MetaValidators {
       vc: ValidatorContext,
   ): ValidatorResult = {
     val vc1 = vc.withClassScope(x.name)
-    var acc = ValidatorResult.ok
+    var acc: ValidatorResult = ValidatorResult.ok
     {
       val r =
         if (x.classUri ne None)
@@ -933,7 +930,7 @@ object MetaValidators {
       sv: SchemaView,
       vc: ValidatorContext,
   ): ValidatorResult = {
-    var acc = ValidatorResult.ok
+    var acc: ValidatorResult = ValidatorResult.ok
     {
       val r =
         if (x.isA ne None)
@@ -1118,7 +1115,7 @@ object MetaValidators {
       sv: SchemaView,
       vc: ValidatorContext,
   ): ValidatorResult = {
-    var acc = ValidatorResult.ok
+    var acc: ValidatorResult = ValidatorResult.ok
     {
       val r =
         if (x.typeUri ne None)
@@ -1284,7 +1281,7 @@ object MetaValidators {
       sv: SchemaView,
       vc: ValidatorContext,
   ): ValidatorResult = {
-    var acc = ValidatorResult.ok
+    var acc: ValidatorResult = ValidatorResult.ok
     {
       val r =
         if (x.slotUri ne None)
@@ -1483,14 +1480,11 @@ object MetaValidators {
       if (!r.isEmpty) acc = acc + r.prependedPath("path_rule/")
     }
     {
-      val r =
-        if (x.range ne None)
-          MacroValidator.referenceValidator[Element].validate(x.range.get)(using sv, vc.asRange)
-        else if (!vc.asRange.defaultRangeAllowed)
-          ValidatorResult(invalidDefaultRanges =
-            Seq(InvalidDefaultRange("", vc.asRange.fromSchema)),
-          )
-        else ValidatorResult.ok
+      val r = if (x.range ne None) {
+        MacroValidator.referenceValidator[Element].validate(x.range.get)(using sv, vc.asRange)
+      } else if (!vc.asRange.defaultRangeAllowed)
+        ValidatorResult(invalidDefaultRanges = Seq(InvalidDefaultRange("", vc.asRange.fromSchema)))
+      else ValidatorResult.ok
       if (!r.isEmpty) acc = acc + r.prependedPath("range/")
     }
     {
@@ -1573,7 +1567,7 @@ object MetaValidators {
       sv: SchemaView,
       vc: ValidatorContext,
   ): ValidatorResult = {
-    var acc = ValidatorResult.ok
+    var acc: ValidatorResult = ValidatorResult.ok
     {
       val r = v_LSUriOrCurie(x.broadMappings, sv, vc)
       if (!r.isEmpty) acc = acc + r.prependedPath("broad_mappings/")
@@ -1697,7 +1691,7 @@ object MetaValidators {
       sv: SchemaView,
       vc: ValidatorContext,
   ): ValidatorResult = {
-    var acc = ValidatorResult.ok
+    var acc: ValidatorResult = ValidatorResult.ok
     {
       val r = v_LSUriOrCurie(x.broadMappings, sv, vc)
       if (!r.isEmpty) acc = acc + r.prependedPath("broad_mappings/")
@@ -1843,7 +1837,7 @@ object MetaValidators {
   private def v_LSUri(x: Seq[Uri], sv: SchemaView, vc: ValidatorContext): ValidatorResult =
     if (x.isEmpty) ValidatorResult.ok
     else {
-      var acc = ValidatorResult.ok
+      var acc: ValidatorResult = ValidatorResult.ok
       val it = x.iterator
       var i = 0
       while (it.hasNext) {
@@ -1864,7 +1858,7 @@ object MetaValidators {
   ): ValidatorResult =
     if (x.isEmpty) ValidatorResult.ok
     else {
-      var acc = ValidatorResult.ok
+      var acc: ValidatorResult = ValidatorResult.ok
       val it = x.iterator
       var i = 0
       while (it.hasNext) {
@@ -1885,7 +1879,7 @@ object MetaValidators {
   ): ValidatorResult =
     if (x.isEmpty) ValidatorResult.ok
     else {
-      var acc = ValidatorResult.ok
+      var acc: ValidatorResult = ValidatorResult.ok
       val it = x.iterator
       var i = 0
       while (it.hasNext) {
@@ -1906,7 +1900,7 @@ object MetaValidators {
   ): ValidatorResult =
     if (x.isEmpty) ValidatorResult.ok
     else {
-      var acc = ValidatorResult.ok
+      var acc: ValidatorResult = ValidatorResult.ok
       val it = x.iterator
       var i = 0
       while (it.hasNext) {
@@ -1934,7 +1928,7 @@ object MetaValidators {
   ): ValidatorResult =
     if (x.isEmpty) ValidatorResult.ok
     else {
-      var acc = ValidatorResult.ok
+      var acc: ValidatorResult = ValidatorResult.ok
       val it = x.iterator
       var i = 0
       while (it.hasNext) {
@@ -1955,7 +1949,7 @@ object MetaValidators {
   ): ValidatorResult =
     if (x.isEmpty) ValidatorResult.ok
     else {
-      var acc = ValidatorResult.ok
+      var acc: ValidatorResult = ValidatorResult.ok
       x.foreachEntry { (k, e) =>
         {
           val r = v_CUniqueKey(e, sv, vc)
@@ -1972,7 +1966,7 @@ object MetaValidators {
   ): ValidatorResult =
     if (x.isEmpty) ValidatorResult.ok
     else {
-      var acc = ValidatorResult.ok
+      var acc: ValidatorResult = ValidatorResult.ok
       val it = x.iterator
       var i = 0
       while (it.hasNext) {
@@ -1993,7 +1987,7 @@ object MetaValidators {
   ): ValidatorResult =
     if (x.isEmpty) ValidatorResult.ok
     else {
-      var acc = ValidatorResult.ok
+      var acc: ValidatorResult = ValidatorResult.ok
       x.foreachEntry { (k, e) =>
         {
           val r = v_CPermissibleValue(e, sv, vc)
@@ -2010,7 +2004,7 @@ object MetaValidators {
   ): ValidatorResult =
     if (x.isEmpty) ValidatorResult.ok
     else {
-      var acc = ValidatorResult.ok
+      var acc: ValidatorResult = ValidatorResult.ok
       val it = x.iterator
       var i = 0
       while (it.hasNext) {
@@ -2031,7 +2025,7 @@ object MetaValidators {
   ): ValidatorResult =
     if (x.isEmpty) ValidatorResult.ok
     else {
-      var acc = ValidatorResult.ok
+      var acc: ValidatorResult = ValidatorResult.ok
       val it = x.iterator
       var i = 0
       while (it.hasNext) {
@@ -2080,7 +2074,7 @@ object MetaValidators {
   ): ValidatorResult =
     if (x.isEmpty) ValidatorResult.ok
     else {
-      var acc = ValidatorResult.ok
+      var acc: ValidatorResult = ValidatorResult.ok
       val it = x.iterator
       var i = 0
       while (it.hasNext) {
@@ -2101,7 +2095,7 @@ object MetaValidators {
   ): ValidatorResult =
     if (x.isEmpty) ValidatorResult.ok
     else {
-      var acc = ValidatorResult.ok
+      var acc: ValidatorResult = ValidatorResult.ok
       val it = x.iterator
       var i = 0
       while (it.hasNext) {
@@ -2157,7 +2151,7 @@ object MetaValidators {
   ): ValidatorResult =
     if (x.isEmpty) ValidatorResult.ok
     else {
-      var acc = ValidatorResult.ok
+      var acc: ValidatorResult = ValidatorResult.ok
       x.foreachEntry { (k, e) =>
         {
           val r = v_CTypeMapping(e, sv, vc)
@@ -2174,7 +2168,7 @@ object MetaValidators {
   ): ValidatorResult =
     if (x.isEmpty) ValidatorResult.ok
     else {
-      var acc = ValidatorResult.ok
+      var acc: ValidatorResult = ValidatorResult.ok
       val it = x.iterator
       var i = 0
       while (it.hasNext) {
@@ -2193,7 +2187,7 @@ object MetaValidators {
       sv: SchemaView,
       vc: ValidatorContext,
   ): ValidatorResult = {
-    var acc = ValidatorResult.ok
+    var acc: ValidatorResult = ValidatorResult.ok
     {
       val r =
         if (x.isA ne None)
@@ -2329,7 +2323,7 @@ object MetaValidators {
       sv: SchemaView,
       vc: ValidatorContext,
   ): ValidatorResult = {
-    var acc = ValidatorResult.ok
+    var acc: ValidatorResult = ValidatorResult.ok
     {
       val r = v_OCAnonymousSlotExpression(x.rangeExpression, sv, vc)
       if (!r.isEmpty) acc = acc + r.prependedPath("range_expression/")
@@ -2338,7 +2332,7 @@ object MetaValidators {
   }
 
   private def v_CClassRule(x: ClassRule, sv: SchemaView, vc: ValidatorContext): ValidatorResult = {
-    var acc = ValidatorResult.ok
+    var acc: ValidatorResult = ValidatorResult.ok
     {
       val r = v_LSUriOrCurie(x.broadMappings, sv, vc)
       if (!r.isEmpty) acc = acc + r.prependedPath("broad_mappings/")
@@ -2455,7 +2449,7 @@ object MetaValidators {
   }
 
   private def v_CUniqueKey(x: UniqueKey, sv: SchemaView, vc: ValidatorContext): ValidatorResult = {
-    var acc = ValidatorResult.ok
+    var acc: ValidatorResult = ValidatorResult.ok
     {
       val r = v_LSUriOrCurie(x.broadMappings, sv, vc)
       if (!r.isEmpty) acc = acc + r.prependedPath("broad_mappings/")
@@ -2568,7 +2562,7 @@ object MetaValidators {
       sv: SchemaView,
       vc: ValidatorContext,
   ): ValidatorResult = {
-    var acc = ValidatorResult.ok
+    var acc: ValidatorResult = ValidatorResult.ok
     {
       val r =
         if (x.meaning ne None)
@@ -2696,7 +2690,7 @@ object MetaValidators {
       sv: SchemaView,
       vc: ValidatorContext,
   ): ValidatorResult = {
-    var acc = ValidatorResult.ok
+    var acc: ValidatorResult = ValidatorResult.ok
     {
       val r =
         if (x.codeSet ne None)
@@ -2740,7 +2734,7 @@ object MetaValidators {
       sv: SchemaView,
       vc: ValidatorContext,
   ): ValidatorResult = {
-    var acc = ValidatorResult.ok
+    var acc: ValidatorResult = ValidatorResult.ok
     {
       val r = v_LSUriOrCurie(x.relationshipTypes, sv, vc)
       if (!r.isEmpty) acc = acc + r.prependedPath("relationship_types/")
@@ -2764,7 +2758,7 @@ object MetaValidators {
       sv: SchemaView,
       vc: ValidatorContext,
   ): ValidatorResult = {
-    var acc = ValidatorResult.ok
+    var acc: ValidatorResult = ValidatorResult.ok
     {
       val r =
         if (x.sourceOntology ne None)
@@ -2780,7 +2774,7 @@ object MetaValidators {
       sv: SchemaView,
       vc: ValidatorContext,
   ): ValidatorResult = {
-    var acc = ValidatorResult.ok
+    var acc: ValidatorResult = ValidatorResult.ok
     {
       val r = v_LSUriOrCurie(x.exactMappings, sv, vc)
       if (!r.isEmpty) acc = acc + r.prependedPath("exact_mappings/")
@@ -2800,7 +2794,7 @@ object MetaValidators {
       sv: SchemaView,
       vc: ValidatorContext,
   ): ValidatorResult = {
-    var acc = ValidatorResult.ok
+    var acc: ValidatorResult = ValidatorResult.ok
     {
       val r = v_LSUriOrCurie(x.broadMappings, sv, vc)
       if (!r.isEmpty) acc = acc + r.prependedPath("broad_mappings/")
@@ -2909,7 +2903,7 @@ object MetaValidators {
       sv: SchemaView,
       vc: ValidatorContext,
   ): ValidatorResult = {
-    var acc = ValidatorResult.ok
+    var acc: ValidatorResult = ValidatorResult.ok
     {
       val r = v_OCUnitOfMeasure(x.unit, sv, vc)
       if (!r.isEmpty) acc = acc + r.prependedPath("unit/")
@@ -2942,7 +2936,7 @@ object MetaValidators {
       sv: SchemaView,
       vc: ValidatorContext,
   ): ValidatorResult = {
-    var acc = ValidatorResult.ok
+    var acc: ValidatorResult = ValidatorResult.ok
     {
       val r = v_LSUriOrCurie(x.broadMappings, sv, vc)
       if (!r.isEmpty) acc = acc + r.prependedPath("broad_mappings/")
@@ -3068,14 +3062,11 @@ object MetaValidators {
       if (!r.isEmpty) acc = acc + r.prependedPath("in_subset/")
     }
     {
-      val r =
-        if (x.range ne None)
-          MacroValidator.referenceValidator[Element].validate(x.range.get)(using sv, vc.asRange)
-        else if (!vc.asRange.defaultRangeAllowed)
-          ValidatorResult(invalidDefaultRanges =
-            Seq(InvalidDefaultRange("", vc.asRange.fromSchema)),
-          )
-        else ValidatorResult.ok
+      val r = if (x.range ne None) {
+        MacroValidator.referenceValidator[Element].validate(x.range.get)(using sv, vc.asRange)
+      } else if (!vc.asRange.defaultRangeAllowed)
+        ValidatorResult(invalidDefaultRanges = Seq(InvalidDefaultRange("", vc.asRange.fromSchema)))
+      else ValidatorResult.ok
       if (!r.isEmpty) acc = acc + r.prependedPath("range/")
     }
     {
@@ -3110,7 +3101,7 @@ object MetaValidators {
       sv: SchemaView,
       vc: ValidatorContext,
   ): ValidatorResult = {
-    var acc = ValidatorResult.ok
+    var acc: ValidatorResult = ValidatorResult.ok
     {
       val r = v_LSUriOrCurie(x.broadMappings, sv, vc)
       if (!r.isEmpty) acc = acc + r.prependedPath("broad_mappings/")
@@ -3223,7 +3214,7 @@ object MetaValidators {
       sv: SchemaView,
       vc: ValidatorContext,
   ): ValidatorResult = {
-    var acc = ValidatorResult.ok
+    var acc: ValidatorResult = ValidatorResult.ok
     {
       val r =
         if (x.codeSet ne None)
@@ -3267,7 +3258,7 @@ object MetaValidators {
       sv: SchemaView,
       vc: ValidatorContext,
   ): ValidatorResult = {
-    var acc = ValidatorResult.ok
+    var acc: ValidatorResult = ValidatorResult.ok
     {
       val r = v_LSUriOrCurie(x.broadMappings, sv, vc)
       if (!r.isEmpty) acc = acc + r.prependedPath("broad_mappings/")
@@ -3407,7 +3398,7 @@ object MetaValidators {
       sv: SchemaView,
       vc: ValidatorContext,
   ): ValidatorResult = {
-    var acc = ValidatorResult.ok
+    var acc: ValidatorResult = ValidatorResult.ok
     {
       val r = v_LSUriOrCurie(x.broadMappings, sv, vc)
       if (!r.isEmpty) acc = acc + r.prependedPath("broad_mappings/")
@@ -3525,7 +3516,7 @@ object MetaValidators {
   ): ValidatorResult =
     if (x.isEmpty) ValidatorResult.ok
     else {
-      var acc = ValidatorResult.ok
+      var acc: ValidatorResult = ValidatorResult.ok
       val it = x.iterator
       var i = 0
       while (it.hasNext) {
@@ -3546,7 +3537,7 @@ object MetaValidators {
   ): ValidatorResult =
     if (x.isEmpty) ValidatorResult.ok
     else {
-      var acc = ValidatorResult.ok
+      var acc: ValidatorResult = ValidatorResult.ok
       val it = x.iterator
       var i = 0
       while (it.hasNext) {
@@ -3565,7 +3556,7 @@ object MetaValidators {
       sv: SchemaView,
       vc: ValidatorContext,
   ): ValidatorResult = {
-    var acc = ValidatorResult.ok
+    var acc: ValidatorResult = ValidatorResult.ok
     {
       val r = v_LSUriOrCurie(x.broadMappings, sv, vc)
       if (!r.isEmpty) acc = acc + r.prependedPath("broad_mappings/")

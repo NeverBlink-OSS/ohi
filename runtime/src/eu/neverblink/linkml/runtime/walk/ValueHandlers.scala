@@ -7,10 +7,13 @@ trait ValueHandler[-T] {
   def handle(value: T, path: WalkPath): Unit
 }
 
-/** Where a value is, seen from the object that the walk started at. */
+/** The path from the object where the walk started to a value. */
 trait WalkPath {
 
-  /** Returns the path as a JSON pointer (RFC 6901), such as `/classes/Person/slots/0`. */
+  /** Returns the path as a JSON pointer (RFC 6901), such as `/classes/Person/slots/0`. It follows
+    * the fields of the objects, so it can differ from the YAML where a map is written in a short
+    * form.
+    */
   def pointer: String
 }
 
@@ -92,7 +95,7 @@ object VisitorActions
     extends NoResult[VisitorContext],
       AllFields[VisitorContext, Unit],
       IgnoreMissing[VisitorContext, Unit] {
-  // The context decides at run time
+  // The handlers are known only at run time
   inline def handles[T]: Boolean = true
   inline def value[T](inline kind: ValueKind[T], x: T, c: VisitorContext): Unit = c.handle(kind, x)
   inline def enterObject[T](x: T, c: VisitorContext): VisitorContext = c

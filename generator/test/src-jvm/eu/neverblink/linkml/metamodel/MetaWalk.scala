@@ -8,49 +8,84 @@ import eu.neverblink.linkml.runtime.walk.WalkActions
 
 /** A walk over the values in objects of the schema's classes, at any depth.
   *
-  * [[MetaWalk.apply]] makes one from [[WalkActions]]. The generated code uses the methods other
-  * than `walk` for lists, maps and options.
+  * Create one from [[WalkActions]] with [[MetaWalk.apply]], then call `walk`. The other methods are
+  * for the generated code.
   *
   * @tparam C
   *   the context passed down
   * @tparam R
-  *   the result of each part
+  *   the result for a value, such as a list of problems, or `Unit`
   */
 trait MetaWalk[C, R] {
-  def walk(x: SchemaDefinition, c: C): R
-  def walk(x: ClassDefinition, c: C): R
-  def walk(x: SlotDefinition, c: C): R
-  def walk(x: TypeDefinition, c: C): R
-  def walk(x: EnumDefinition, c: C): R
-  def walk(x: SubsetDefinition, c: C): R
-  def walk(x: Prefix, c: C): R
-  def walk(x: PermissibleValue, c: C): R
-  def walk(x: UniqueKey, c: C): R
-  def walk(x: TypeMapping, c: C): R
-  def walk(x: UnitOfMeasure, c: C): R
-  def walk(x: AltDescription, c: C): R
-  def walk(x: Annotation, c: C): R
-  def walk(x: AnonymousClassExpression, c: C): R
-  def walk(x: AnonymousEnumExpression, c: C): R
-  def walk(x: AnonymousSlotExpression, c: C): R
-  def walk(x: AnonymousTypeExpression, c: C): R
-  def walk(x: ArrayExpression, c: C): R
-  def walk(x: ClassRule, c: C): R
-  def walk(x: DimensionExpression, c: C): R
-  def walk(x: EnumBinding, c: C): R
-  def walk(x: EnumExpressionImpl, c: C): R
-  def walk(x: Example, c: C): R
-  def walk(x: ExtensionImpl, c: C): R
-  def walk(x: ExtraSlotsExpression, c: C): R
-  def walk(x: FunctionDefinition, c: C): R
-  def walk(x: ImportExpression, c: C): R
-  def walk(x: LocalName, c: C): R
-  def walk(x: MatchQuery, c: C): R
-  def walk(x: PathExpression, c: C): R
-  def walk(x: PatternExpression, c: C): R
-  def walk(x: ReachabilityQuery, c: C): R
-  def walk(x: Setting, c: C): R
-  def walk(x: StructuredAlias, c: C): R
+  final def walk(x: SchemaDefinition, c: C): R = walk_CSchemaDefinition(x, c)
+  final def walk(x: ClassDefinition, c: C): R = walk_CClassDefinition(x, c)
+  final def walk(x: SlotDefinition, c: C): R = walk_CSlotDefinition(x, c)
+  final def walk(x: TypeDefinition, c: C): R = walk_CTypeDefinition(x, c)
+  final def walk(x: EnumDefinition, c: C): R = walk_CEnumDefinition(x, c)
+  final def walk(x: SubsetDefinition, c: C): R = walk_CSubsetDefinition(x, c)
+  final def walk(x: Prefix, c: C): R = walk_CPrefix(x, c)
+  final def walk(x: PermissibleValue, c: C): R = walk_CPermissibleValue(x, c)
+  final def walk(x: UniqueKey, c: C): R = walk_CUniqueKey(x, c)
+  final def walk(x: TypeMapping, c: C): R = walk_CTypeMapping(x, c)
+  final def walk(x: UnitOfMeasure, c: C): R = walk_CUnitOfMeasure(x, c)
+  final def walk(x: AltDescription, c: C): R = walk_CAltDescription(x, c)
+  final def walk(x: Annotation, c: C): R = walk_CAnnotation(x, c)
+  final def walk(x: AnonymousClassExpression, c: C): R = walk_CAnonymousClassExpression(x, c)
+  final def walk(x: AnonymousEnumExpression, c: C): R = walk_CAnonymousEnumExpression(x, c)
+  final def walk(x: AnonymousSlotExpression, c: C): R = walk_CAnonymousSlotExpression(x, c)
+  final def walk(x: AnonymousTypeExpression, c: C): R = walk_CAnonymousTypeExpression(x, c)
+  final def walk(x: ArrayExpression, c: C): R = walk_CArrayExpression(x, c)
+  final def walk(x: ClassRule, c: C): R = walk_CClassRule(x, c)
+  final def walk(x: DimensionExpression, c: C): R = walk_CDimensionExpression(x, c)
+  final def walk(x: EnumBinding, c: C): R = walk_CEnumBinding(x, c)
+  final def walk(x: EnumExpressionImpl, c: C): R = walk_CEnumExpressionImpl(x, c)
+  final def walk(x: Example, c: C): R = walk_CExample(x, c)
+  final def walk(x: ExtensionImpl, c: C): R = walk_CExtensionImpl(x, c)
+  final def walk(x: ExtraSlotsExpression, c: C): R = walk_CExtraSlotsExpression(x, c)
+  final def walk(x: FunctionDefinition, c: C): R = walk_CFunctionDefinition(x, c)
+  final def walk(x: ImportExpression, c: C): R = walk_CImportExpression(x, c)
+  final def walk(x: LocalName, c: C): R = walk_CLocalName(x, c)
+  final def walk(x: MatchQuery, c: C): R = walk_CMatchQuery(x, c)
+  final def walk(x: PathExpression, c: C): R = walk_CPathExpression(x, c)
+  final def walk(x: PatternExpression, c: C): R = walk_CPatternExpression(x, c)
+  final def walk(x: ReachabilityQuery, c: C): R = walk_CReachabilityQuery(x, c)
+  final def walk(x: Setting, c: C): R = walk_CSetting(x, c)
+  final def walk(x: StructuredAlias, c: C): R = walk_CStructuredAlias(x, c)
+
+  def walk_CSchemaDefinition(x: SchemaDefinition, c: C): R
+  def walk_CClassDefinition(x: ClassDefinition, c: C): R
+  def walk_CSlotDefinition(x: SlotDefinition, c: C): R
+  def walk_CTypeDefinition(x: TypeDefinition, c: C): R
+  def walk_CEnumDefinition(x: EnumDefinition, c: C): R
+  def walk_CSubsetDefinition(x: SubsetDefinition, c: C): R
+  def walk_CPrefix(x: Prefix, c: C): R
+  def walk_CPermissibleValue(x: PermissibleValue, c: C): R
+  def walk_CUniqueKey(x: UniqueKey, c: C): R
+  def walk_CTypeMapping(x: TypeMapping, c: C): R
+  def walk_CUnitOfMeasure(x: UnitOfMeasure, c: C): R
+  def walk_CAltDescription(x: AltDescription, c: C): R
+  def walk_CAnnotation(x: Annotation, c: C): R
+  def walk_CAnonymousClassExpression(x: AnonymousClassExpression, c: C): R
+  def walk_CAnonymousEnumExpression(x: AnonymousEnumExpression, c: C): R
+  def walk_CAnonymousSlotExpression(x: AnonymousSlotExpression, c: C): R
+  def walk_CAnonymousTypeExpression(x: AnonymousTypeExpression, c: C): R
+  def walk_CArrayExpression(x: ArrayExpression, c: C): R
+  def walk_CClassRule(x: ClassRule, c: C): R
+  def walk_CDimensionExpression(x: DimensionExpression, c: C): R
+  def walk_CEnumBinding(x: EnumBinding, c: C): R
+  def walk_CEnumExpressionImpl(x: EnumExpressionImpl, c: C): R
+  def walk_CExample(x: Example, c: C): R
+  def walk_CExtensionImpl(x: ExtensionImpl, c: C): R
+  def walk_CExtraSlotsExpression(x: ExtraSlotsExpression, c: C): R
+  def walk_CFunctionDefinition(x: FunctionDefinition, c: C): R
+  def walk_CImportExpression(x: ImportExpression, c: C): R
+  def walk_CLocalName(x: LocalName, c: C): R
+  def walk_CMatchQuery(x: MatchQuery, c: C): R
+  def walk_CPathExpression(x: PathExpression, c: C): R
+  def walk_CPatternExpression(x: PatternExpression, c: C): R
+  def walk_CReachabilityQuery(x: ReachabilityQuery, c: C): R
+  def walk_CSetting(x: Setting, c: C): R
+  def walk_CStructuredAlias(x: StructuredAlias, c: C): R
   def walk_MCPrefix(x: Map[String, Prefix], c: C): R
   def walk_MCSetting(x: Map[String, Setting], c: C): R
   def walk_LSUriOrCurie(x: Seq[UriOrCurie], c: C): R
@@ -91,61 +126,91 @@ trait MetaWalk[C, R] {
 
 object MetaWalk {
 
-  /** Returns a walk with the code of `actions` copied into it. Every use compiles a new copy of the
-    * walk, so keep the result in a `val`.
+  /** Returns a walk with the code of `actions` copied into it. Each call adds another copy of the
+    * whole walk to the compiled code, so keep the result in a `val`.
     */
   inline def apply[C, R](inline actions: WalkActions[C, R]): MetaWalk[C, R] = {
     inline val kinds = kindsOf[C, R](actions)
     // Not an anonymous class, because the compiler warns about those in inline methods
     final class Copy extends MetaWalk[C, R] {
-      def walk(x: SchemaDefinition, c: C): R = MetaWalk.fields[C, R](actions, kinds, this, x, c)
-      def walk(x: ClassDefinition, c: C): R = MetaWalk.fields[C, R](actions, kinds, this, x, c)
-      def walk(x: SlotDefinition, c: C): R = MetaWalk.fields[C, R](actions, kinds, this, x, c)
-      def walk(x: TypeDefinition, c: C): R = MetaWalk.fields[C, R](actions, kinds, this, x, c)
-      def walk(x: EnumDefinition, c: C): R = MetaWalk.fields[C, R](actions, kinds, this, x, c)
-      def walk(x: SubsetDefinition, c: C): R = MetaWalk.fields[C, R](actions, kinds, this, x, c)
-      def walk(x: Prefix, c: C): R = MetaWalk.fields[C, R](actions, kinds, this, x, c)
-      def walk(x: PermissibleValue, c: C): R = MetaWalk.fields[C, R](actions, kinds, this, x, c)
-      def walk(x: UniqueKey, c: C): R = MetaWalk.fields[C, R](actions, kinds, this, x, c)
-      def walk(x: TypeMapping, c: C): R = MetaWalk.fields[C, R](actions, kinds, this, x, c)
-      def walk(x: UnitOfMeasure, c: C): R = MetaWalk.fields[C, R](actions, kinds, this, x, c)
-      def walk(x: AltDescription, c: C): R = MetaWalk.fields[C, R](actions, kinds, this, x, c)
-      def walk(x: Annotation, c: C): R = MetaWalk.fields[C, R](actions, kinds, this, x, c)
-      def walk(x: AnonymousClassExpression, c: C): R =
-        MetaWalk.fields[C, R](actions, kinds, this, x, c)
-      def walk(x: AnonymousEnumExpression, c: C): R =
-        MetaWalk.fields[C, R](actions, kinds, this, x, c)
-      def walk(x: AnonymousSlotExpression, c: C): R =
-        MetaWalk.fields[C, R](actions, kinds, this, x, c)
-      def walk(x: AnonymousTypeExpression, c: C): R =
-        MetaWalk.fields[C, R](actions, kinds, this, x, c)
-      def walk(x: ArrayExpression, c: C): R = MetaWalk.fields[C, R](actions, kinds, this, x, c)
-      def walk(x: ClassRule, c: C): R = MetaWalk.fields[C, R](actions, kinds, this, x, c)
-      def walk(x: DimensionExpression, c: C): R = MetaWalk.fields[C, R](actions, kinds, this, x, c)
-      def walk(x: EnumBinding, c: C): R = MetaWalk.fields[C, R](actions, kinds, this, x, c)
-      def walk(x: EnumExpressionImpl, c: C): R = MetaWalk.fields[C, R](actions, kinds, this, x, c)
-      def walk(x: Example, c: C): R = MetaWalk.fields[C, R](actions, kinds, this, x, c)
-      def walk(x: ExtensionImpl, c: C): R = MetaWalk.fields[C, R](actions, kinds, this, x, c)
-      def walk(x: ExtraSlotsExpression, c: C): R = MetaWalk.fields[C, R](actions, kinds, this, x, c)
-      def walk(x: FunctionDefinition, c: C): R = MetaWalk.fields[C, R](actions, kinds, this, x, c)
-      def walk(x: ImportExpression, c: C): R = MetaWalk.fields[C, R](actions, kinds, this, x, c)
-      def walk(x: LocalName, c: C): R = MetaWalk.fields[C, R](actions, kinds, this, x, c)
-      def walk(x: MatchQuery, c: C): R = MetaWalk.fields[C, R](actions, kinds, this, x, c)
-      def walk(x: PathExpression, c: C): R = MetaWalk.fields[C, R](actions, kinds, this, x, c)
-      def walk(x: PatternExpression, c: C): R = MetaWalk.fields[C, R](actions, kinds, this, x, c)
-      def walk(x: ReachabilityQuery, c: C): R = MetaWalk.fields[C, R](actions, kinds, this, x, c)
-      def walk(x: Setting, c: C): R = MetaWalk.fields[C, R](actions, kinds, this, x, c)
-      def walk(x: StructuredAlias, c: C): R = MetaWalk.fields[C, R](actions, kinds, this, x, c)
+      def walk_CSchemaDefinition(x: SchemaDefinition, c: C): R =
+        MetaWalk.fields_CSchemaDefinition[C, R](actions, kinds, this, x, c)
+      def walk_CClassDefinition(x: ClassDefinition, c: C): R =
+        MetaWalk.fields_CClassDefinition[C, R](actions, kinds, this, x, c)
+      def walk_CSlotDefinition(x: SlotDefinition, c: C): R =
+        MetaWalk.fields_CSlotDefinition[C, R](actions, kinds, this, x, c)
+      def walk_CTypeDefinition(x: TypeDefinition, c: C): R =
+        MetaWalk.fields_CTypeDefinition[C, R](actions, kinds, this, x, c)
+      def walk_CEnumDefinition(x: EnumDefinition, c: C): R =
+        MetaWalk.fields_CEnumDefinition[C, R](actions, kinds, this, x, c)
+      def walk_CSubsetDefinition(x: SubsetDefinition, c: C): R =
+        MetaWalk.fields_CSubsetDefinition[C, R](actions, kinds, this, x, c)
+      def walk_CPrefix(x: Prefix, c: C): R =
+        MetaWalk.fields_CPrefix[C, R](actions, kinds, this, x, c)
+      def walk_CPermissibleValue(x: PermissibleValue, c: C): R =
+        MetaWalk.fields_CPermissibleValue[C, R](actions, kinds, this, x, c)
+      def walk_CUniqueKey(x: UniqueKey, c: C): R =
+        MetaWalk.fields_CUniqueKey[C, R](actions, kinds, this, x, c)
+      def walk_CTypeMapping(x: TypeMapping, c: C): R =
+        MetaWalk.fields_CTypeMapping[C, R](actions, kinds, this, x, c)
+      def walk_CUnitOfMeasure(x: UnitOfMeasure, c: C): R =
+        MetaWalk.fields_CUnitOfMeasure[C, R](actions, kinds, this, x, c)
+      def walk_CAltDescription(x: AltDescription, c: C): R =
+        MetaWalk.fields_CAltDescription[C, R](actions, kinds, this, x, c)
+      def walk_CAnnotation(x: Annotation, c: C): R =
+        MetaWalk.fields_CAnnotation[C, R](actions, kinds, this, x, c)
+      def walk_CAnonymousClassExpression(x: AnonymousClassExpression, c: C): R =
+        MetaWalk.fields_CAnonymousClassExpression[C, R](actions, kinds, this, x, c)
+      def walk_CAnonymousEnumExpression(x: AnonymousEnumExpression, c: C): R =
+        MetaWalk.fields_CAnonymousEnumExpression[C, R](actions, kinds, this, x, c)
+      def walk_CAnonymousSlotExpression(x: AnonymousSlotExpression, c: C): R =
+        MetaWalk.fields_CAnonymousSlotExpression[C, R](actions, kinds, this, x, c)
+      def walk_CAnonymousTypeExpression(x: AnonymousTypeExpression, c: C): R =
+        MetaWalk.fields_CAnonymousTypeExpression[C, R](actions, kinds, this, x, c)
+      def walk_CArrayExpression(x: ArrayExpression, c: C): R =
+        MetaWalk.fields_CArrayExpression[C, R](actions, kinds, this, x, c)
+      def walk_CClassRule(x: ClassRule, c: C): R =
+        MetaWalk.fields_CClassRule[C, R](actions, kinds, this, x, c)
+      def walk_CDimensionExpression(x: DimensionExpression, c: C): R =
+        MetaWalk.fields_CDimensionExpression[C, R](actions, kinds, this, x, c)
+      def walk_CEnumBinding(x: EnumBinding, c: C): R =
+        MetaWalk.fields_CEnumBinding[C, R](actions, kinds, this, x, c)
+      def walk_CEnumExpressionImpl(x: EnumExpressionImpl, c: C): R =
+        MetaWalk.fields_CEnumExpressionImpl[C, R](actions, kinds, this, x, c)
+      def walk_CExample(x: Example, c: C): R =
+        MetaWalk.fields_CExample[C, R](actions, kinds, this, x, c)
+      def walk_CExtensionImpl(x: ExtensionImpl, c: C): R =
+        MetaWalk.fields_CExtensionImpl[C, R](actions, kinds, this, x, c)
+      def walk_CExtraSlotsExpression(x: ExtraSlotsExpression, c: C): R =
+        MetaWalk.fields_CExtraSlotsExpression[C, R](actions, kinds, this, x, c)
+      def walk_CFunctionDefinition(x: FunctionDefinition, c: C): R =
+        MetaWalk.fields_CFunctionDefinition[C, R](actions, kinds, this, x, c)
+      def walk_CImportExpression(x: ImportExpression, c: C): R =
+        MetaWalk.fields_CImportExpression[C, R](actions, kinds, this, x, c)
+      def walk_CLocalName(x: LocalName, c: C): R =
+        MetaWalk.fields_CLocalName[C, R](actions, kinds, this, x, c)
+      def walk_CMatchQuery(x: MatchQuery, c: C): R =
+        MetaWalk.fields_CMatchQuery[C, R](actions, kinds, this, x, c)
+      def walk_CPathExpression(x: PathExpression, c: C): R =
+        MetaWalk.fields_CPathExpression[C, R](actions, kinds, this, x, c)
+      def walk_CPatternExpression(x: PatternExpression, c: C): R =
+        MetaWalk.fields_CPatternExpression[C, R](actions, kinds, this, x, c)
+      def walk_CReachabilityQuery(x: ReachabilityQuery, c: C): R =
+        MetaWalk.fields_CReachabilityQuery[C, R](actions, kinds, this, x, c)
+      def walk_CSetting(x: Setting, c: C): R =
+        MetaWalk.fields_CSetting[C, R](actions, kinds, this, x, c)
+      def walk_CStructuredAlias(x: StructuredAlias, c: C): R =
+        MetaWalk.fields_CStructuredAlias[C, R](actions, kinds, this, x, c)
 
       def walk_MCPrefix(x: Map[String, Prefix], c: C): R =
         if ((kinds & 0x8000003L) != 0L) {
           if (x.isEmpty) actions.empty
           else {
-            var acc = actions.empty
+            var acc: R = actions.empty
             x.foreachEntry { (k, e) =>
               val c1 = actions.enterEntry(k, c)
               {
-                val r = walk(e, c1)
+                val r = walk_CPrefix(e, c1)
                 if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromEntry(r, k))
               }
             }
@@ -156,11 +221,11 @@ object MetaWalk {
         if ((kinds & 0x20000000000002L) != 0L) {
           if (x.isEmpty) actions.empty
           else {
-            var acc = actions.empty
+            var acc: R = actions.empty
             x.foreachEntry { (k, e) =>
               val c1 = actions.enterEntry(k, c)
               {
-                val r = walk(e, c1)
+                val r = walk_CSetting(e, c1)
                 if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromEntry(r, k))
               }
             }
@@ -171,7 +236,7 @@ object MetaWalk {
         if ((kinds & 0x10L) != 0L) {
           if (x.isEmpty) actions.empty
           else {
-            var acc = actions.empty
+            var acc: R = actions.empty
             val it = x.iterator
             var i = 0
             while (it.hasNext) {
@@ -190,7 +255,7 @@ object MetaWalk {
         if ((kinds & 0x4L) != 0L) {
           if (x.isEmpty) actions.empty
           else {
-            var acc = actions.empty
+            var acc: R = actions.empty
             val it = x.iterator
             var i = 0
             while (it.hasNext) {
@@ -209,11 +274,11 @@ object MetaWalk {
         if ((kinds & 0x100000006L) != 0L) {
           if (x.isEmpty) actions.empty
           else {
-            var acc = actions.empty
+            var acc: R = actions.empty
             x.foreachEntry { (k, e) =>
               val c1 = actions.enterEntry(k, c)
               {
-                val r = walk(e, c1)
+                val r = walk_CAltDescription(e, c1)
                 if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromEntry(r, k))
               }
             }
@@ -224,14 +289,14 @@ object MetaWalk {
         if ((kinds & 0x80000000806L) != 0L) {
           if (x.isEmpty) actions.empty
           else {
-            var acc = actions.empty
+            var acc: R = actions.empty
             val it = x.iterator
             var i = 0
             while (it.hasNext) {
               val e = it.next()
               val c1 = actions.enterItem(i, c)
               {
-                val r = walk(e, c1)
+                val r = walk_CExample(e, c1)
                 if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromItem(r, i))
               }
               i += 1
@@ -243,11 +308,11 @@ object MetaWalk {
         if ((kinds & 0x1000000000006L) != 0L) {
           if (x.isEmpty) actions.empty
           else {
-            var acc = actions.empty
+            var acc: R = actions.empty
             x.foreachEntry { (k, e) =>
               val c1 = actions.enterEntry(k, c)
               {
-                val r = walk(e, c1)
+                val r = walk_CLocalName(e, c1)
                 if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromEntry(r, k))
               }
             }
@@ -258,14 +323,14 @@ object MetaWalk {
         if ((kinds & 0x40180300100977L) != 0L) {
           if (x.isEmpty) actions.empty
           else {
-            var acc = actions.empty
+            var acc: R = actions.empty
             val it = x.iterator
             var i = 0
             while (it.hasNext) {
               val e = it.next()
               val c1 = actions.enterItem(i, c)
               {
-                val r = walk(e, c1)
+                val r = walk_CStructuredAlias(e, c1)
                 if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromItem(r, i))
               }
               i += 1
@@ -277,7 +342,7 @@ object MetaWalk {
         if ((kinds & 0x2L) != 0L) {
           if (x.isEmpty) actions.empty
           else {
-            var acc = actions.empty
+            var acc: R = actions.empty
             val it = x.iterator
             var i = 0
             while (it.hasNext) {
@@ -296,11 +361,11 @@ object MetaWalk {
         if ((kinds & 0x100200000810L) != 0L) {
           if (x.isEmpty) actions.empty
           else {
-            var acc = actions.empty
+            var acc: R = actions.empty
             x.foreachEntry { (k, e) =>
               val c1 = actions.enterEntry(k, c)
               {
-                val r = walk(e, c1)
+                val r = walk_CAnnotation(e, c1)
                 if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromEntry(r, k))
               }
             }
@@ -311,14 +376,14 @@ object MetaWalk {
         if ((kinds & 0x401a03001b0977L) != 0L) {
           if (x.isEmpty) actions.empty
           else {
-            var acc = actions.empty
+            var acc: R = actions.empty
             val it = x.iterator
             var i = 0
             while (it.hasNext) {
               val e = it.next()
               val c1 = actions.enterItem(i, c)
               {
-                val r = walk(e, c1)
+                val r = walk_CEnumBinding(e, c1)
                 if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromItem(r, i))
               }
               i += 1
@@ -330,11 +395,11 @@ object MetaWalk {
         if ((kinds & 0x100000000810L) != 0L) {
           if (x.isEmpty) actions.empty
           else {
-            var acc = actions.empty
+            var acc: R = actions.empty
             x.foreachEntry { (k, e) =>
               val c1 = actions.enterEntry(k, c)
               {
-                val r = walk(e, c1)
+                val r = walk_CExtensionImpl(e, c1)
                 if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromEntry(r, k))
               }
             }
@@ -345,7 +410,7 @@ object MetaWalk {
         if ((kinds & 0x100L) != 0L) {
           if (x.isEmpty) actions.empty
           else {
-            var acc = actions.empty
+            var acc: R = actions.empty
             val it = x.iterator
             var i = 0
             while (it.hasNext) {
@@ -368,11 +433,11 @@ object MetaWalk {
         if ((kinds & 0x5f3fdff0dfffffL) != 0L) {
           if (x.isEmpty) actions.empty
           else {
-            var acc = actions.empty
+            var acc: R = actions.empty
             x.foreachEntry { (k, e) =>
               val c1 = actions.enterEntry(k, c)
               {
-                val r = walk(e, c1)
+                val r = walk_CClassDefinition(e, c1)
                 if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromEntry(r, k))
               }
             }
@@ -383,11 +448,11 @@ object MetaWalk {
         if ((kinds & 0x53180b921789f7L) != 0L) {
           if (x.isEmpty) actions.empty
           else {
-            var acc = actions.empty
+            var acc: R = actions.empty
             x.foreachEntry { (k, e) =>
               val c1 = actions.enterEntry(k, c)
               {
-                val r = walk(e, c1)
+                val r = walk_CEnumDefinition(e, c1)
                 if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromEntry(r, k))
               }
             }
@@ -398,11 +463,11 @@ object MetaWalk {
         if ((kinds & 0x491823811009ffL) != 0L) {
           if (x.isEmpty) actions.empty
           else {
-            var acc = actions.empty
+            var acc: R = actions.empty
             x.foreachEntry { (k, e) =>
               val c1 = actions.enterEntry(k, c)
               {
-                val r = walk(e, c1)
+                val r = walk_CTypeDefinition(e, c1)
                 if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromEntry(r, k))
               }
             }
@@ -413,11 +478,11 @@ object MetaWalk {
         if ((kinds & 0x5f1f5fd09fffffL) != 0L) {
           if (x.isEmpty) actions.empty
           else {
-            var acc = actions.empty
+            var acc: R = actions.empty
             x.foreachEntry { (k, e) =>
               val c1 = actions.enterEntry(k, c)
               {
-                val r = walk(e, c1)
+                val r = walk_CSlotDefinition(e, c1)
                 if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromEntry(r, k))
               }
             }
@@ -428,11 +493,11 @@ object MetaWalk {
         if ((kinds & 0x411803041009f7L) != 0L) {
           if (x.isEmpty) actions.empty
           else {
-            var acc = actions.empty
+            var acc: R = actions.empty
             x.foreachEntry { (k, e) =>
               val c1 = actions.enterEntry(k, c)
               {
-                val r = walk(e, c1)
+                val r = walk_CSubsetDefinition(e, c1)
                 if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromEntry(r, k))
               }
             }
@@ -443,11 +508,11 @@ object MetaWalk {
         if ((kinds & 0x41580300101bf7L) != 0L) {
           if (x.isEmpty) actions.empty
           else {
-            var acc = actions.empty
+            var acc: R = actions.empty
             x.foreachEntry { (k, e) =>
               val c1 = actions.enterEntry(k, c)
               {
-                val r = walk(e, c1)
+                val r = walk_CFunctionDefinition(e, c1)
                 if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromEntry(r, k))
               }
             }
@@ -458,7 +523,7 @@ object MetaWalk {
         if ((kinds & 0x200L) != 0L) {
           if (x.isEmpty) actions.empty
           else {
-            var acc = actions.empty
+            var acc: R = actions.empty
             val it = x.iterator
             var i = 0
             while (it.hasNext) {
@@ -481,7 +546,7 @@ object MetaWalk {
         if ((kinds & 0x400L) != 0L) {
           if (x.isEmpty) actions.empty
           else {
-            var acc = actions.empty
+            var acc: R = actions.empty
             val it = x.iterator
             var i = 0
             while (it.hasNext) {
@@ -504,14 +569,14 @@ object MetaWalk {
         if ((kinds & 0x5f1f5fd09fffffL) != 0L) {
           if (x.isEmpty) actions.empty
           else {
-            var acc = actions.empty
+            var acc: R = actions.empty
             val it = x.iterator
             var i = 0
             while (it.hasNext) {
               val e = it.next()
               val c1 = actions.enterItem(i, c)
               {
-                val r = walk(e, c1)
+                val r = walk_CAnonymousClassExpression(e, c1)
                 if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromItem(r, i))
               }
               i += 1
@@ -523,14 +588,14 @@ object MetaWalk {
         if ((kinds & 0x5f1fdfd09fffffL) != 0L) {
           if (x.isEmpty) actions.empty
           else {
-            var acc = actions.empty
+            var acc: R = actions.empty
             val it = x.iterator
             var i = 0
             while (it.hasNext) {
               val e = it.next()
               val c1 = actions.enterItem(i, c)
               {
-                val r = walk(e, c1)
+                val r = walk_CClassRule(e, c1)
                 if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromItem(r, i))
               }
               i += 1
@@ -542,11 +607,11 @@ object MetaWalk {
         if ((kinds & 0x40180320100df7L) != 0L) {
           if (x.isEmpty) actions.empty
           else {
-            var acc = actions.empty
+            var acc: R = actions.empty
             x.foreachEntry { (k, e) =>
               val c1 = actions.enterEntry(k, c)
               {
-                val r = walk(e, c1)
+                val r = walk_CUniqueKey(e, c1)
                 if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromEntry(r, k))
               }
             }
@@ -557,11 +622,11 @@ object MetaWalk {
         if ((kinds & 0x4018034010097fL) != 0L) {
           if (x.isEmpty) actions.empty
           else {
-            var acc = actions.empty
+            var acc: R = actions.empty
             x.foreachEntry { (k, e) =>
               val c1 = actions.enterEntry(k, c)
               {
-                val r = walk(e, c1)
+                val r = walk_CTypeMapping(e, c1)
                 if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromEntry(r, k))
               }
             }
@@ -572,14 +637,14 @@ object MetaWalk {
         if ((kinds & 0x5f1f5fd09fffffL) != 0L) {
           if (x.isEmpty) actions.empty
           else {
-            var acc = actions.empty
+            var acc: R = actions.empty
             val it = x.iterator
             var i = 0
             while (it.hasNext) {
               val e = it.next()
               val c1 = actions.enterItem(i, c)
               {
-                val r = walk(e, c1)
+                val r = walk_CAnonymousSlotExpression(e, c1)
                 if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromItem(r, i))
               }
               i += 1
@@ -591,7 +656,7 @@ object MetaWalk {
         if ((kinds & 0x8L) != 0L) {
           if (x.isEmpty) actions.empty
           else {
-            var acc = actions.empty
+            var acc: R = actions.empty
             val it = x.iterator
             var i = 0
             while (it.hasNext) {
@@ -614,14 +679,14 @@ object MetaWalk {
         if ((kinds & 0x481823801009f7L) != 0L) {
           if (x.isEmpty) actions.empty
           else {
-            var acc = actions.empty
+            var acc: R = actions.empty
             val it = x.iterator
             var i = 0
             while (it.hasNext) {
               val e = it.next()
               val c1 = actions.enterItem(i, c)
               {
-                val r = walk(e, c1)
+                val r = walk_CAnonymousTypeExpression(e, c1)
                 if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromItem(r, i))
               }
               i += 1
@@ -633,7 +698,7 @@ object MetaWalk {
         if ((kinds & 0x8000L) != 0L) {
           if (x.isEmpty) actions.empty
           else {
-            var acc = actions.empty
+            var acc: R = actions.empty
             val it = x.iterator
             var i = 0
             while (it.hasNext) {
@@ -653,11 +718,11 @@ object MetaWalk {
         if ((kinds & 0x40180390140977L) != 0L) {
           if (x.isEmpty) actions.empty
           else {
-            var acc = actions.empty
+            var acc: R = actions.empty
             x.foreachEntry { (k, e) =>
               val c1 = actions.enterEntry(k, c)
               {
-                val r = walk(e, c1)
+                val r = walk_CPermissibleValue(e, c1)
                 if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromEntry(r, k))
               }
             }
@@ -668,7 +733,7 @@ object MetaWalk {
         if ((kinds & 0x10000L) != 0L) {
           if (x.isEmpty) actions.empty
           else {
-            var acc = actions.empty
+            var acc: R = actions.empty
             val it = x.iterator
             var i = 0
             while (it.hasNext) {
@@ -691,14 +756,14 @@ object MetaWalk {
         if ((kinds & 0x52180b901709f7L) != 0L) {
           if (x.isEmpty) actions.empty
           else {
-            var acc = actions.empty
+            var acc: R = actions.empty
             val it = x.iterator
             var i = 0
             while (it.hasNext) {
               val e = it.next()
               val c1 = actions.enterItem(i, c)
               {
-                val r = walk(e, c1)
+                val r = walk_CAnonymousEnumExpression(e, c1)
                 if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromItem(r, i))
               }
               i += 1
@@ -710,7 +775,7 @@ object MetaWalk {
         if ((kinds & 0x40000L) != 0L) {
           if (x.isEmpty) actions.empty
           else {
-            var acc = actions.empty
+            var acc: R = actions.empty
             val it = x.iterator
             var i = 0
             while (it.hasNext) {
@@ -733,14 +798,14 @@ object MetaWalk {
         if ((kinds & 0x40190300100977L) != 0L) {
           if (x.isEmpty) actions.empty
           else {
-            var acc = actions.empty
+            var acc: R = actions.empty
             val it = x.iterator
             var i = 0
             while (it.hasNext) {
               val e = it.next()
               val c1 = actions.enterItem(i, c)
               {
-                val r = walk(e, c1)
+                val r = walk_CDimensionExpression(e, c1)
                 if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromItem(r, i))
               }
               i += 1
@@ -752,14 +817,14 @@ object MetaWalk {
         if ((kinds & 0x5f1f5fd09fffffL) != 0L) {
           if (x.isEmpty) actions.empty
           else {
-            var acc = actions.empty
+            var acc: R = actions.empty
             val it = x.iterator
             var i = 0
             while (it.hasNext) {
               val e = it.next()
               val c1 = actions.enterItem(i, c)
               {
-                val r = walk(e, c1)
+                val r = walk_CPathExpression(e, c1)
                 if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromItem(r, i))
               }
               i += 1
@@ -771,7 +836,7 @@ object MetaWalk {
         if ((kinds & 0x1L) != 0L) {
           if (x.isEmpty) actions.empty
           else {
-            var acc = actions.empty
+            var acc: R = actions.empty
             val it = x.iterator
             var i = 0
             while (it.hasNext) {
@@ -790,68 +855,308 @@ object MetaWalk {
     new Copy
   }
 
-  /** Returns the bits of the kinds that `actions` handles, as a constant. */
-  transparent inline def kindsOf[C, R](inline actions: WalkActions[C, R]): Long =
-    (inline if (actions.handles[Uri]) 0x1L else 0L) |
-      (inline if (actions.handles[String]) 0x2L else 0L) |
-      (inline if (actions.handles[LocalizedText]) 0x4L else 0L) |
-      (inline if (actions.handles[Reference[TypeDefinition]]) 0x8L else 0L) |
-      (inline if (actions.handles[UriOrCurie]) 0x10L else 0L) |
-      (inline if (actions.handles[Int]) 0x20L else 0L) |
-      (inline if (actions.handles[LinkmlDateTime]) 0x40L else 0L) |
-      (inline if (actions.handles[Boolean]) 0x80L else 0L) |
-      (inline if (actions.handles[Reference[SubsetDefinition]]) 0x100L else 0L) |
-      (inline if (actions.handles[Reference[ClassDefinition]]) 0x200L else 0L) |
-      (inline if (actions.handles[Reference[SlotDefinition]]) 0x400L else 0L) |
-      (inline if (actions.handles[LinkmlAny]) 0x800L else 0L) |
-      (inline if (actions.handles[Reference[Element]]) 0x1000L else 0L) |
-      (inline if (actions.handles[RelationalRoleEnum]) 0x2000L else 0L) |
-      (inline if (actions.handles[PresenceEnum]) 0x4000L else 0L) |
-      (inline if (actions.handles[Reference[Definition]]) 0x8000L else 0L) |
-      (inline if (actions.handles[Reference[EnumDefinition]]) 0x10000L else 0L) |
-      (inline if (actions.handles[PvFormulaOptions]) 0x20000L else 0L) |
-      (inline if (actions.handles[Reference[PermissibleValue]]) 0x40000L else 0L) |
-      (inline if (actions.handles[ObligationLevelEnum]) 0x80000L else 0L) |
-      (inline if (actions.handles[AliasPredicateEnum]) 0x100000L else 0L) |
-      (inline if (actions.handles[SchemaDefinition]) 0x200000L else 0L) |
-      (inline if (actions.handles[ClassDefinition]) 0x400000L else 0L) |
-      (inline if (actions.handles[SlotDefinition]) 0x800000L else 0L) |
-      (inline if (actions.handles[TypeDefinition]) 0x1000000L else 0L) |
-      (inline if (actions.handles[EnumDefinition]) 0x2000000L else 0L) |
-      (inline if (actions.handles[SubsetDefinition]) 0x4000000L else 0L) |
-      (inline if (actions.handles[Prefix]) 0x8000000L else 0L) |
-      (inline if (actions.handles[PermissibleValue]) 0x10000000L else 0L) |
-      (inline if (actions.handles[UniqueKey]) 0x20000000L else 0L) |
-      (inline if (actions.handles[TypeMapping]) 0x40000000L else 0L) |
-      (inline if (actions.handles[UnitOfMeasure]) 0x80000000L else 0L) |
-      (inline if (actions.handles[AltDescription]) 0x100000000L else 0L) |
-      (inline if (actions.handles[Annotation]) 0x200000000L else 0L) |
-      (inline if (actions.handles[AnonymousClassExpression]) 0x400000000L else 0L) |
-      (inline if (actions.handles[AnonymousEnumExpression]) 0x800000000L else 0L) |
-      (inline if (actions.handles[AnonymousSlotExpression]) 0x1000000000L else 0L) |
-      (inline if (actions.handles[AnonymousTypeExpression]) 0x2000000000L else 0L) |
-      (inline if (actions.handles[ArrayExpression]) 0x4000000000L else 0L) |
-      (inline if (actions.handles[ClassRule]) 0x8000000000L else 0L) |
-      (inline if (actions.handles[DimensionExpression]) 0x10000000000L else 0L) |
-      (inline if (actions.handles[EnumBinding]) 0x20000000000L else 0L) |
-      (inline if (actions.handles[EnumExpressionImpl]) 0x40000000000L else 0L) |
-      (inline if (actions.handles[Example]) 0x80000000000L else 0L) |
-      (inline if (actions.handles[ExtensionImpl]) 0x100000000000L else 0L) |
-      (inline if (actions.handles[ExtraSlotsExpression]) 0x200000000000L else 0L) |
-      (inline if (actions.handles[FunctionDefinition]) 0x400000000000L else 0L) |
-      (inline if (actions.handles[ImportExpression]) 0x800000000000L else 0L) |
-      (inline if (actions.handles[LocalName]) 0x1000000000000L else 0L) |
-      (inline if (actions.handles[MatchQuery]) 0x2000000000000L else 0L) |
-      (inline if (actions.handles[PathExpression]) 0x4000000000000L else 0L) |
-      (inline if (actions.handles[PatternExpression]) 0x8000000000000L else 0L) |
-      (inline if (actions.handles[ReachabilityQuery]) 0x10000000000000L else 0L) |
-      (inline if (actions.handles[Setting]) 0x20000000000000L else 0L) |
-      (inline if (actions.handles[StructuredAlias]) 0x40000000000000L else 0L)
-
-  // Each `fields` method walks one object with `actions` and the objects in it with `w`. Call it
-  // directly to use other actions for the first object, such as ones that skip some of its fields.
+  // Each `fields` method walks one object with `actions`, and the objects inside it with `w`. Call
+  // it to use other actions for the first object, for example to skip some of its fields.
 
   inline def fields[C, R](
+      inline actions: WalkActions[C, R],
+      w: MetaWalk[C, R],
+      x: SchemaDefinition,
+      c: C,
+  ): R = fields_CSchemaDefinition[C, R](actions, kindsOf[C, R](actions), w, x, c)
+
+  inline def fields[C, R](
+      inline actions: WalkActions[C, R],
+      w: MetaWalk[C, R],
+      x: ClassDefinition,
+      c: C,
+  ): R = fields_CClassDefinition[C, R](actions, kindsOf[C, R](actions), w, x, c)
+
+  inline def fields[C, R](
+      inline actions: WalkActions[C, R],
+      w: MetaWalk[C, R],
+      x: SlotDefinition,
+      c: C,
+  ): R = fields_CSlotDefinition[C, R](actions, kindsOf[C, R](actions), w, x, c)
+
+  inline def fields[C, R](
+      inline actions: WalkActions[C, R],
+      w: MetaWalk[C, R],
+      x: TypeDefinition,
+      c: C,
+  ): R = fields_CTypeDefinition[C, R](actions, kindsOf[C, R](actions), w, x, c)
+
+  inline def fields[C, R](
+      inline actions: WalkActions[C, R],
+      w: MetaWalk[C, R],
+      x: EnumDefinition,
+      c: C,
+  ): R = fields_CEnumDefinition[C, R](actions, kindsOf[C, R](actions), w, x, c)
+
+  inline def fields[C, R](
+      inline actions: WalkActions[C, R],
+      w: MetaWalk[C, R],
+      x: SubsetDefinition,
+      c: C,
+  ): R = fields_CSubsetDefinition[C, R](actions, kindsOf[C, R](actions), w, x, c)
+
+  inline def fields[C, R](
+      inline actions: WalkActions[C, R],
+      w: MetaWalk[C, R],
+      x: Prefix,
+      c: C,
+  ): R = fields_CPrefix[C, R](actions, kindsOf[C, R](actions), w, x, c)
+
+  inline def fields[C, R](
+      inline actions: WalkActions[C, R],
+      w: MetaWalk[C, R],
+      x: PermissibleValue,
+      c: C,
+  ): R = fields_CPermissibleValue[C, R](actions, kindsOf[C, R](actions), w, x, c)
+
+  inline def fields[C, R](
+      inline actions: WalkActions[C, R],
+      w: MetaWalk[C, R],
+      x: UniqueKey,
+      c: C,
+  ): R = fields_CUniqueKey[C, R](actions, kindsOf[C, R](actions), w, x, c)
+
+  inline def fields[C, R](
+      inline actions: WalkActions[C, R],
+      w: MetaWalk[C, R],
+      x: TypeMapping,
+      c: C,
+  ): R = fields_CTypeMapping[C, R](actions, kindsOf[C, R](actions), w, x, c)
+
+  inline def fields[C, R](
+      inline actions: WalkActions[C, R],
+      w: MetaWalk[C, R],
+      x: UnitOfMeasure,
+      c: C,
+  ): R = fields_CUnitOfMeasure[C, R](actions, kindsOf[C, R](actions), w, x, c)
+
+  inline def fields[C, R](
+      inline actions: WalkActions[C, R],
+      w: MetaWalk[C, R],
+      x: AltDescription,
+      c: C,
+  ): R = fields_CAltDescription[C, R](actions, kindsOf[C, R](actions), w, x, c)
+
+  inline def fields[C, R](
+      inline actions: WalkActions[C, R],
+      w: MetaWalk[C, R],
+      x: Annotation,
+      c: C,
+  ): R = fields_CAnnotation[C, R](actions, kindsOf[C, R](actions), w, x, c)
+
+  inline def fields[C, R](
+      inline actions: WalkActions[C, R],
+      w: MetaWalk[C, R],
+      x: AnonymousClassExpression,
+      c: C,
+  ): R = fields_CAnonymousClassExpression[C, R](actions, kindsOf[C, R](actions), w, x, c)
+
+  inline def fields[C, R](
+      inline actions: WalkActions[C, R],
+      w: MetaWalk[C, R],
+      x: AnonymousEnumExpression,
+      c: C,
+  ): R = fields_CAnonymousEnumExpression[C, R](actions, kindsOf[C, R](actions), w, x, c)
+
+  inline def fields[C, R](
+      inline actions: WalkActions[C, R],
+      w: MetaWalk[C, R],
+      x: AnonymousSlotExpression,
+      c: C,
+  ): R = fields_CAnonymousSlotExpression[C, R](actions, kindsOf[C, R](actions), w, x, c)
+
+  inline def fields[C, R](
+      inline actions: WalkActions[C, R],
+      w: MetaWalk[C, R],
+      x: AnonymousTypeExpression,
+      c: C,
+  ): R = fields_CAnonymousTypeExpression[C, R](actions, kindsOf[C, R](actions), w, x, c)
+
+  inline def fields[C, R](
+      inline actions: WalkActions[C, R],
+      w: MetaWalk[C, R],
+      x: ArrayExpression,
+      c: C,
+  ): R = fields_CArrayExpression[C, R](actions, kindsOf[C, R](actions), w, x, c)
+
+  inline def fields[C, R](
+      inline actions: WalkActions[C, R],
+      w: MetaWalk[C, R],
+      x: ClassRule,
+      c: C,
+  ): R = fields_CClassRule[C, R](actions, kindsOf[C, R](actions), w, x, c)
+
+  inline def fields[C, R](
+      inline actions: WalkActions[C, R],
+      w: MetaWalk[C, R],
+      x: DimensionExpression,
+      c: C,
+  ): R = fields_CDimensionExpression[C, R](actions, kindsOf[C, R](actions), w, x, c)
+
+  inline def fields[C, R](
+      inline actions: WalkActions[C, R],
+      w: MetaWalk[C, R],
+      x: EnumBinding,
+      c: C,
+  ): R = fields_CEnumBinding[C, R](actions, kindsOf[C, R](actions), w, x, c)
+
+  inline def fields[C, R](
+      inline actions: WalkActions[C, R],
+      w: MetaWalk[C, R],
+      x: EnumExpressionImpl,
+      c: C,
+  ): R = fields_CEnumExpressionImpl[C, R](actions, kindsOf[C, R](actions), w, x, c)
+
+  inline def fields[C, R](
+      inline actions: WalkActions[C, R],
+      w: MetaWalk[C, R],
+      x: Example,
+      c: C,
+  ): R = fields_CExample[C, R](actions, kindsOf[C, R](actions), w, x, c)
+
+  inline def fields[C, R](
+      inline actions: WalkActions[C, R],
+      w: MetaWalk[C, R],
+      x: ExtensionImpl,
+      c: C,
+  ): R = fields_CExtensionImpl[C, R](actions, kindsOf[C, R](actions), w, x, c)
+
+  inline def fields[C, R](
+      inline actions: WalkActions[C, R],
+      w: MetaWalk[C, R],
+      x: ExtraSlotsExpression,
+      c: C,
+  ): R = fields_CExtraSlotsExpression[C, R](actions, kindsOf[C, R](actions), w, x, c)
+
+  inline def fields[C, R](
+      inline actions: WalkActions[C, R],
+      w: MetaWalk[C, R],
+      x: FunctionDefinition,
+      c: C,
+  ): R = fields_CFunctionDefinition[C, R](actions, kindsOf[C, R](actions), w, x, c)
+
+  inline def fields[C, R](
+      inline actions: WalkActions[C, R],
+      w: MetaWalk[C, R],
+      x: ImportExpression,
+      c: C,
+  ): R = fields_CImportExpression[C, R](actions, kindsOf[C, R](actions), w, x, c)
+
+  inline def fields[C, R](
+      inline actions: WalkActions[C, R],
+      w: MetaWalk[C, R],
+      x: LocalName,
+      c: C,
+  ): R = fields_CLocalName[C, R](actions, kindsOf[C, R](actions), w, x, c)
+
+  inline def fields[C, R](
+      inline actions: WalkActions[C, R],
+      w: MetaWalk[C, R],
+      x: MatchQuery,
+      c: C,
+  ): R = fields_CMatchQuery[C, R](actions, kindsOf[C, R](actions), w, x, c)
+
+  inline def fields[C, R](
+      inline actions: WalkActions[C, R],
+      w: MetaWalk[C, R],
+      x: PathExpression,
+      c: C,
+  ): R = fields_CPathExpression[C, R](actions, kindsOf[C, R](actions), w, x, c)
+
+  inline def fields[C, R](
+      inline actions: WalkActions[C, R],
+      w: MetaWalk[C, R],
+      x: PatternExpression,
+      c: C,
+  ): R = fields_CPatternExpression[C, R](actions, kindsOf[C, R](actions), w, x, c)
+
+  inline def fields[C, R](
+      inline actions: WalkActions[C, R],
+      w: MetaWalk[C, R],
+      x: ReachabilityQuery,
+      c: C,
+  ): R = fields_CReachabilityQuery[C, R](actions, kindsOf[C, R](actions), w, x, c)
+
+  inline def fields[C, R](
+      inline actions: WalkActions[C, R],
+      w: MetaWalk[C, R],
+      x: Setting,
+      c: C,
+  ): R = fields_CSetting[C, R](actions, kindsOf[C, R](actions), w, x, c)
+
+  inline def fields[C, R](
+      inline actions: WalkActions[C, R],
+      w: MetaWalk[C, R],
+      x: StructuredAlias,
+      c: C,
+  ): R = fields_CStructuredAlias[C, R](actions, kindsOf[C, R](actions), w, x, c)
+
+  // The methods below are for the generated code
+
+  /** Returns the bits of the kinds that `actions` handles, as a constant. */
+  transparent inline def kindsOf[C, R](inline actions: WalkActions[C, R]): Long =
+    ((((((inline if (actions.handles[Uri]) 0x1L else 0L) |
+      ((inline if (actions.handles[String]) 0x2L else 0L) |
+        (inline if (actions.handles[LocalizedText]) 0x4L else 0L))) |
+      ((inline if (actions.handles[Reference[TypeDefinition]]) 0x8L else 0L) |
+        ((inline if (actions.handles[UriOrCurie]) 0x10L else 0L) |
+          (inline if (actions.handles[Int]) 0x20L else 0L)))) |
+      (((inline if (actions.handles[LinkmlDateTime]) 0x40L else 0L) |
+        ((inline if (actions.handles[Boolean]) 0x80L else 0L) |
+          (inline if (actions.handles[Reference[SubsetDefinition]]) 0x100L else 0L))) |
+        (((inline if (actions.handles[Reference[ClassDefinition]]) 0x200L else 0L) |
+          (inline if (actions.handles[Reference[SlotDefinition]]) 0x400L else 0L)) |
+          ((inline if (actions.handles[LinkmlAny]) 0x800L else 0L) |
+            (inline if (actions.handles[Reference[Element]]) 0x1000L else 0L))))) |
+      ((((inline if (actions.handles[RelationalRoleEnum]) 0x2000L else 0L) |
+        ((inline if (actions.handles[PresenceEnum]) 0x4000L else 0L) |
+          (inline if (actions.handles[Reference[Definition]]) 0x8000L else 0L))) |
+        (((inline if (actions.handles[Reference[EnumDefinition]]) 0x10000L else 0L) |
+          (inline if (actions.handles[PvFormulaOptions]) 0x20000L else 0L)) |
+          ((inline if (actions.handles[Reference[PermissibleValue]]) 0x40000L else 0L) |
+            (inline if (actions.handles[ObligationLevelEnum]) 0x80000L else 0L)))) |
+        (((inline if (actions.handles[AliasPredicateEnum]) 0x100000L else 0L) |
+          ((inline if (actions.handles[SchemaDefinition]) 0x200000L else 0L) |
+            (inline if (actions.handles[ClassDefinition]) 0x400000L else 0L))) |
+          (((inline if (actions.handles[SlotDefinition]) 0x800000L else 0L) |
+            (inline if (actions.handles[TypeDefinition]) 0x1000000L else 0L)) |
+            ((inline if (actions.handles[EnumDefinition]) 0x2000000L else 0L) |
+              (inline if (actions.handles[SubsetDefinition]) 0x4000000L else 0L)))))) |
+      (((((inline if (actions.handles[Prefix]) 0x8000000L else 0L) |
+        ((inline if (actions.handles[PermissibleValue]) 0x10000000L else 0L) |
+          (inline if (actions.handles[UniqueKey]) 0x20000000L else 0L))) |
+        (((inline if (actions.handles[TypeMapping]) 0x40000000L else 0L) |
+          (inline if (actions.handles[UnitOfMeasure]) 0x80000000L else 0L)) |
+          ((inline if (actions.handles[AltDescription]) 0x100000000L else 0L) |
+            (inline if (actions.handles[Annotation]) 0x200000000L else 0L)))) |
+        (((inline if (actions.handles[AnonymousClassExpression]) 0x400000000L else 0L) |
+          ((inline if (actions.handles[AnonymousEnumExpression]) 0x800000000L else 0L) |
+            (inline if (actions.handles[AnonymousSlotExpression]) 0x1000000000L else 0L))) |
+          (((inline if (actions.handles[AnonymousTypeExpression]) 0x2000000000L else 0L) |
+            (inline if (actions.handles[ArrayExpression]) 0x4000000000L else 0L)) |
+            ((inline if (actions.handles[ClassRule]) 0x8000000000L else 0L) |
+              (inline if (actions.handles[DimensionExpression]) 0x10000000000L else 0L))))) |
+        ((((inline if (actions.handles[EnumBinding]) 0x20000000000L else 0L) |
+          ((inline if (actions.handles[EnumExpressionImpl]) 0x40000000000L else 0L) |
+            (inline if (actions.handles[Example]) 0x80000000000L else 0L))) |
+          (((inline if (actions.handles[ExtensionImpl]) 0x100000000000L else 0L) |
+            (inline if (actions.handles[ExtraSlotsExpression]) 0x200000000000L else 0L)) |
+            ((inline if (actions.handles[FunctionDefinition]) 0x400000000000L else 0L) |
+              (inline if (actions.handles[ImportExpression]) 0x800000000000L else 0L)))) |
+          (((inline if (actions.handles[LocalName]) 0x1000000000000L else 0L) |
+            ((inline if (actions.handles[MatchQuery]) 0x2000000000000L else 0L) |
+              (inline if (actions.handles[PathExpression]) 0x4000000000000L else 0L))) |
+            (((inline if (actions.handles[PatternExpression]) 0x8000000000000L else 0L) |
+              (inline if (actions.handles[ReachabilityQuery]) 0x10000000000000L else 0L)) |
+              ((inline if (actions.handles[Setting]) 0x20000000000000L else 0L) |
+                (inline if (actions.handles[StructuredAlias]) 0x40000000000000L else 0L)))))))
+
+  inline def fields_CSchemaDefinition[C, R](
       inline actions: WalkActions[C, R],
       inline kinds: Long,
       w: MetaWalk[C, R],
@@ -861,7 +1166,7 @@ object MetaWalk {
     import w.*
     {
       val c1 = actions.enterObject(x, c)
-      var acc =
+      var acc: R =
         if (WalkActions.reaches(kinds, 0x200000L, c))
           actions.value[SchemaDefinition](MetaValueKinds.schemaDefinitionObject, x, c)
         else actions.empty
@@ -882,37 +1187,35 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "name"))
       }
       if (actions.enters("SchemaDefinition", "title") && WalkActions.reaches(kinds, 0x4L, c1)) {
-        val r =
-          if (x.title ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.title.get,
-              actions.enterField("SchemaDefinition", "title", c1),
-            )
-          else
-            actions.missing(
-              "SchemaDefinition",
-              "title",
-              actions.enterField("SchemaDefinition", "title", c1),
-            )
+        val r = if (x.title ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.title.get,
+            actions.enterField("SchemaDefinition", "title", c1),
+          )
+        } else
+          actions.missing(
+            "SchemaDefinition",
+            "title",
+            actions.enterField("SchemaDefinition", "title", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "title"))
       }
       if (
         actions.enters("SchemaDefinition", "description") && WalkActions.reaches(kinds, 0x4L, c1)
       ) {
-        val r =
-          if (x.description ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.description.get,
-              actions.enterField("SchemaDefinition", "description", c1),
-            )
-          else
-            actions.missing(
-              "SchemaDefinition",
-              "description",
-              actions.enterField("SchemaDefinition", "description", c1),
-            )
+        val r = if (x.description ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.description.get,
+            actions.enterField("SchemaDefinition", "description", c1),
+          )
+        } else
+          actions.missing(
+            "SchemaDefinition",
+            "description",
+            actions.enterField("SchemaDefinition", "description", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "description"))
       }
       if (
@@ -924,37 +1227,35 @@ object MetaWalk {
       if (
         actions.enters("SchemaDefinition", "default_prefix") && WalkActions.reaches(kinds, 0x2L, c1)
       ) {
-        val r =
-          if (x.defaultPrefix ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.defaultPrefix.get,
-              actions.enterField("SchemaDefinition", "default_prefix", c1),
-            )
-          else
-            actions.missing(
-              "SchemaDefinition",
-              "default_prefix",
-              actions.enterField("SchemaDefinition", "default_prefix", c1),
-            )
+        val r = if (x.defaultPrefix ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.defaultPrefix.get,
+            actions.enterField("SchemaDefinition", "default_prefix", c1),
+          )
+        } else
+          actions.missing(
+            "SchemaDefinition",
+            "default_prefix",
+            actions.enterField("SchemaDefinition", "default_prefix", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "default_prefix"))
       }
       if (
         actions.enters("SchemaDefinition", "default_range") && WalkActions.reaches(kinds, 0x8L, c1)
       ) {
-        val r =
-          if (x.defaultRange ne None)
-            actions.value[Reference[TypeDefinition]](
-              MetaValueKinds.typeDefinitionReference,
-              x.defaultRange.get,
-              actions.enterField("SchemaDefinition", "default_range", c1),
-            )
-          else
-            actions.missing(
-              "SchemaDefinition",
-              "default_range",
-              actions.enterField("SchemaDefinition", "default_range", c1),
-            )
+        val r = if (x.defaultRange ne None) {
+          actions.value[Reference[TypeDefinition]](
+            MetaValueKinds.typeDefinitionReference,
+            x.defaultRange.get,
+            actions.enterField("SchemaDefinition", "default_range", c1),
+          )
+        } else
+          actions.missing(
+            "SchemaDefinition",
+            "default_range",
+            actions.enterField("SchemaDefinition", "default_range", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "default_range"))
       }
       if (
@@ -972,35 +1273,33 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "imports"))
       }
       if (actions.enters("SchemaDefinition", "license") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.license ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.license.get,
-              actions.enterField("SchemaDefinition", "license", c1),
-            )
-          else
-            actions.missing(
-              "SchemaDefinition",
-              "license",
-              actions.enterField("SchemaDefinition", "license", c1),
-            )
+        val r = if (x.license ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.license.get,
+            actions.enterField("SchemaDefinition", "license", c1),
+          )
+        } else
+          actions.missing(
+            "SchemaDefinition",
+            "license",
+            actions.enterField("SchemaDefinition", "license", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "license"))
       }
       if (actions.enters("SchemaDefinition", "rank") && WalkActions.reaches(kinds, 0x20L, c1)) {
-        val r =
-          if (x.rank ne None)
-            actions.value[Int](
-              MetaValueKinds.intValue,
-              x.rank.get,
-              actions.enterField("SchemaDefinition", "rank", c1),
-            )
-          else
-            actions.missing(
-              "SchemaDefinition",
-              "rank",
-              actions.enterField("SchemaDefinition", "rank", c1),
-            )
+        val r = if (x.rank ne None) {
+          actions.value[Int](
+            MetaValueKinds.intValue,
+            x.rank.get,
+            actions.enterField("SchemaDefinition", "rank", c1),
+          )
+        } else
+          actions.missing(
+            "SchemaDefinition",
+            "rank",
+            actions.enterField("SchemaDefinition", "rank", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "rank"))
       }
       if (actions.enters("SchemaDefinition", "aliases") && WalkActions.reaches(kinds, 0x4L, c1)) {
@@ -1062,19 +1361,18 @@ object MetaWalk {
       if (
         actions.enters("SchemaDefinition", "conforms_to") && WalkActions.reaches(kinds, 0x2L, c1)
       ) {
-        val r =
-          if (x.conformsTo ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.conformsTo.get,
-              actions.enterField("SchemaDefinition", "conforms_to", c1),
-            )
-          else
-            actions.missing(
-              "SchemaDefinition",
-              "conforms_to",
-              actions.enterField("SchemaDefinition", "conforms_to", c1),
-            )
+        val r = if (x.conformsTo ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.conformsTo.get,
+            actions.enterField("SchemaDefinition", "conforms_to", c1),
+          )
+        } else
+          actions.missing(
+            "SchemaDefinition",
+            "conforms_to",
+            actions.enterField("SchemaDefinition", "conforms_to", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "conforms_to"))
       }
       if (
@@ -1089,37 +1387,35 @@ object MetaWalk {
       if (
         actions.enters("SchemaDefinition", "created_by") && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.createdBy ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.createdBy.get,
-              actions.enterField("SchemaDefinition", "created_by", c1),
-            )
-          else
-            actions.missing(
-              "SchemaDefinition",
-              "created_by",
-              actions.enterField("SchemaDefinition", "created_by", c1),
-            )
+        val r = if (x.createdBy ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.createdBy.get,
+            actions.enterField("SchemaDefinition", "created_by", c1),
+          )
+        } else
+          actions.missing(
+            "SchemaDefinition",
+            "created_by",
+            actions.enterField("SchemaDefinition", "created_by", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "created_by"))
       }
       if (
         actions.enters("SchemaDefinition", "created_on") && WalkActions.reaches(kinds, 0x40L, c1)
       ) {
-        val r =
-          if (x.createdOn ne None)
-            actions.value[LinkmlDateTime](
-              MetaValueKinds.linkmlDateTimeValue,
-              x.createdOn.get,
-              actions.enterField("SchemaDefinition", "created_on", c1),
-            )
-          else
-            actions.missing(
-              "SchemaDefinition",
-              "created_on",
-              actions.enterField("SchemaDefinition", "created_on", c1),
-            )
+        val r = if (x.createdOn ne None) {
+          actions.value[LinkmlDateTime](
+            MetaValueKinds.linkmlDateTimeValue,
+            x.createdOn.get,
+            actions.enterField("SchemaDefinition", "created_on", c1),
+          )
+        } else
+          actions.missing(
+            "SchemaDefinition",
+            "created_on",
+            actions.enterField("SchemaDefinition", "created_on", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "created_on"))
       }
       if (
@@ -1129,37 +1425,35 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.definitionUri ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.definitionUri.get,
-              actions.enterField("SchemaDefinition", "definition_uri", c1),
-            )
-          else
-            actions.missing(
-              "SchemaDefinition",
-              "definition_uri",
-              actions.enterField("SchemaDefinition", "definition_uri", c1),
-            )
+        val r = if (x.definitionUri ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.definitionUri.get,
+            actions.enterField("SchemaDefinition", "definition_uri", c1),
+          )
+        } else
+          actions.missing(
+            "SchemaDefinition",
+            "definition_uri",
+            actions.enterField("SchemaDefinition", "definition_uri", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "definition_uri"))
       }
       if (
         actions.enters("SchemaDefinition", "deprecated") && WalkActions.reaches(kinds, 0x4L, c1)
       ) {
-        val r =
-          if (x.deprecated ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.deprecated.get,
-              actions.enterField("SchemaDefinition", "deprecated", c1),
-            )
-          else
-            actions.missing(
-              "SchemaDefinition",
-              "deprecated",
-              actions.enterField("SchemaDefinition", "deprecated", c1),
-            )
+        val r = if (x.deprecated ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.deprecated.get,
+            actions.enterField("SchemaDefinition", "deprecated", c1),
+          )
+        } else
+          actions.missing(
+            "SchemaDefinition",
+            "deprecated",
+            actions.enterField("SchemaDefinition", "deprecated", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "deprecated"))
       }
       if (
@@ -1168,19 +1462,18 @@ object MetaWalk {
           "deprecated_element_has_exact_replacement",
         ) && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.deprecatedElementHasExactReplacement ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.deprecatedElementHasExactReplacement.get,
-              actions.enterField("SchemaDefinition", "deprecated_element_has_exact_replacement", c1),
-            )
-          else
-            actions.missing(
-              "SchemaDefinition",
-              "deprecated_element_has_exact_replacement",
-              actions.enterField("SchemaDefinition", "deprecated_element_has_exact_replacement", c1),
-            )
+        val r = if (x.deprecatedElementHasExactReplacement ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.deprecatedElementHasExactReplacement.get,
+            actions.enterField("SchemaDefinition", "deprecated_element_has_exact_replacement", c1),
+          )
+        } else
+          actions.missing(
+            "SchemaDefinition",
+            "deprecated_element_has_exact_replacement",
+            actions.enterField("SchemaDefinition", "deprecated_element_has_exact_replacement", c1),
+          )
         if (!actions.isEmpty(r))
           acc = actions.plus(acc, actions.fromField(r, "deprecated_element_has_exact_replacement"))
       }
@@ -1190,27 +1483,26 @@ object MetaWalk {
           "deprecated_element_has_possible_replacement",
         ) && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.deprecatedElementHasPossibleReplacement ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.deprecatedElementHasPossibleReplacement.get,
-              actions.enterField(
-                "SchemaDefinition",
-                "deprecated_element_has_possible_replacement",
-                c1,
-              ),
-            )
-          else
-            actions.missing(
+        val r = if (x.deprecatedElementHasPossibleReplacement ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.deprecatedElementHasPossibleReplacement.get,
+            actions.enterField(
               "SchemaDefinition",
               "deprecated_element_has_possible_replacement",
-              actions.enterField(
-                "SchemaDefinition",
-                "deprecated_element_has_possible_replacement",
-                c1,
-              ),
-            )
+              c1,
+            ),
+          )
+        } else
+          actions.missing(
+            "SchemaDefinition",
+            "deprecated_element_has_possible_replacement",
+            actions.enterField(
+              "SchemaDefinition",
+              "deprecated_element_has_possible_replacement",
+              c1,
+            ),
+          )
         if (!actions.isEmpty(r))
           acc =
             actions.plus(acc, actions.fromField(r, "deprecated_element_has_possible_replacement"))
@@ -1241,19 +1533,18 @@ object MetaWalk {
       if (
         actions.enters("SchemaDefinition", "from_schema") && WalkActions.reaches(kinds, 0x1L, c1)
       ) {
-        val r =
-          if (x.fromSchema ne None)
-            actions.value[Uri](
-              MetaValueKinds.uriValue,
-              x.fromSchema.get,
-              actions.enterField("SchemaDefinition", "from_schema", c1),
-            )
-          else
-            actions.missing(
-              "SchemaDefinition",
-              "from_schema",
-              actions.enterField("SchemaDefinition", "from_schema", c1),
-            )
+        val r = if (x.fromSchema ne None) {
+          actions.value[Uri](
+            MetaValueKinds.uriValue,
+            x.fromSchema.get,
+            actions.enterField("SchemaDefinition", "from_schema", c1),
+          )
+        } else
+          actions.missing(
+            "SchemaDefinition",
+            "from_schema",
+            actions.enterField("SchemaDefinition", "from_schema", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "from_schema"))
       }
       if (
@@ -1263,19 +1554,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.generationDate ne None)
-            actions.value[LinkmlDateTime](
-              MetaValueKinds.linkmlDateTimeValue,
-              x.generationDate.get,
-              actions.enterField("SchemaDefinition", "generation_date", c1),
-            )
-          else
-            actions.missing(
-              "SchemaDefinition",
-              "generation_date",
-              actions.enterField("SchemaDefinition", "generation_date", c1),
-            )
+        val r = if (x.generationDate ne None) {
+          actions.value[LinkmlDateTime](
+            MetaValueKinds.linkmlDateTimeValue,
+            x.generationDate.get,
+            actions.enterField("SchemaDefinition", "generation_date", c1),
+          )
+        } else
+          actions.missing(
+            "SchemaDefinition",
+            "generation_date",
+            actions.enterField("SchemaDefinition", "generation_date", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "generation_date"))
       }
       if (
@@ -1288,37 +1578,35 @@ object MetaWalk {
       if (
         actions.enters("SchemaDefinition", "imported_from") && WalkActions.reaches(kinds, 0x2L, c1)
       ) {
-        val r =
-          if (x.importedFrom ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.importedFrom.get,
-              actions.enterField("SchemaDefinition", "imported_from", c1),
-            )
-          else
-            actions.missing(
-              "SchemaDefinition",
-              "imported_from",
-              actions.enterField("SchemaDefinition", "imported_from", c1),
-            )
+        val r = if (x.importedFrom ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.importedFrom.get,
+            actions.enterField("SchemaDefinition", "imported_from", c1),
+          )
+        } else
+          actions.missing(
+            "SchemaDefinition",
+            "imported_from",
+            actions.enterField("SchemaDefinition", "imported_from", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "imported_from"))
       }
       if (
         actions.enters("SchemaDefinition", "in_language") && WalkActions.reaches(kinds, 0x2L, c1)
       ) {
-        val r =
-          if (x.inLanguage ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.inLanguage.get,
-              actions.enterField("SchemaDefinition", "in_language", c1),
-            )
-          else
-            actions.missing(
-              "SchemaDefinition",
-              "in_language",
-              actions.enterField("SchemaDefinition", "in_language", c1),
-            )
+        val r = if (x.inLanguage ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.inLanguage.get,
+            actions.enterField("SchemaDefinition", "in_language", c1),
+          )
+        } else
+          actions.missing(
+            "SchemaDefinition",
+            "in_language",
+            actions.enterField("SchemaDefinition", "in_language", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "in_language"))
       }
       if (
@@ -1342,19 +1630,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.lastUpdatedOn ne None)
-            actions.value[LinkmlDateTime](
-              MetaValueKinds.linkmlDateTimeValue,
-              x.lastUpdatedOn.get,
-              actions.enterField("SchemaDefinition", "last_updated_on", c1),
-            )
-          else
-            actions.missing(
-              "SchemaDefinition",
-              "last_updated_on",
-              actions.enterField("SchemaDefinition", "last_updated_on", c1),
-            )
+        val r = if (x.lastUpdatedOn ne None) {
+          actions.value[LinkmlDateTime](
+            MetaValueKinds.linkmlDateTimeValue,
+            x.lastUpdatedOn.get,
+            actions.enterField("SchemaDefinition", "last_updated_on", c1),
+          )
+        } else
+          actions.missing(
+            "SchemaDefinition",
+            "last_updated_on",
+            actions.enterField("SchemaDefinition", "last_updated_on", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "last_updated_on"))
       }
       if (
@@ -1376,19 +1663,18 @@ object MetaWalk {
       if (
         actions.enters("SchemaDefinition", "modified_by") && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.modifiedBy ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.modifiedBy.get,
-              actions.enterField("SchemaDefinition", "modified_by", c1),
-            )
-          else
-            actions.missing(
-              "SchemaDefinition",
-              "modified_by",
-              actions.enterField("SchemaDefinition", "modified_by", c1),
-            )
+        val r = if (x.modifiedBy ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.modifiedBy.get,
+            actions.enterField("SchemaDefinition", "modified_by", c1),
+          )
+        } else
+          actions.missing(
+            "SchemaDefinition",
+            "modified_by",
+            actions.enterField("SchemaDefinition", "modified_by", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "modified_by"))
       }
       if (
@@ -1426,37 +1712,35 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "see_also"))
       }
       if (actions.enters("SchemaDefinition", "source") && WalkActions.reaches(kinds, 0x10L, c1)) {
-        val r =
-          if (x.source ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.source.get,
-              actions.enterField("SchemaDefinition", "source", c1),
-            )
-          else
-            actions.missing(
-              "SchemaDefinition",
-              "source",
-              actions.enterField("SchemaDefinition", "source", c1),
-            )
+        val r = if (x.source ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.source.get,
+            actions.enterField("SchemaDefinition", "source", c1),
+          )
+        } else
+          actions.missing(
+            "SchemaDefinition",
+            "source",
+            actions.enterField("SchemaDefinition", "source", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "source"))
       }
       if (
         actions.enters("SchemaDefinition", "source_file") && WalkActions.reaches(kinds, 0x2L, c1)
       ) {
-        val r =
-          if (x.sourceFile ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.sourceFile.get,
-              actions.enterField("SchemaDefinition", "source_file", c1),
-            )
-          else
-            actions.missing(
-              "SchemaDefinition",
-              "source_file",
-              actions.enterField("SchemaDefinition", "source_file", c1),
-            )
+        val r = if (x.sourceFile ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.sourceFile.get,
+            actions.enterField("SchemaDefinition", "source_file", c1),
+          )
+        } else
+          actions.missing(
+            "SchemaDefinition",
+            "source_file",
+            actions.enterField("SchemaDefinition", "source_file", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "source_file"))
       }
       if (
@@ -1466,19 +1750,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.sourceFileDate ne None)
-            actions.value[LinkmlDateTime](
-              MetaValueKinds.linkmlDateTimeValue,
-              x.sourceFileDate.get,
-              actions.enterField("SchemaDefinition", "source_file_date", c1),
-            )
-          else
-            actions.missing(
-              "SchemaDefinition",
-              "source_file_date",
-              actions.enterField("SchemaDefinition", "source_file_date", c1),
-            )
+        val r = if (x.sourceFileDate ne None) {
+          actions.value[LinkmlDateTime](
+            MetaValueKinds.linkmlDateTimeValue,
+            x.sourceFileDate.get,
+            actions.enterField("SchemaDefinition", "source_file_date", c1),
+          )
+        } else
+          actions.missing(
+            "SchemaDefinition",
+            "source_file_date",
+            actions.enterField("SchemaDefinition", "source_file_date", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "source_file_date"))
       }
       if (
@@ -1488,35 +1771,33 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.sourceFileSize ne None)
-            actions.value[Int](
-              MetaValueKinds.intValue,
-              x.sourceFileSize.get,
-              actions.enterField("SchemaDefinition", "source_file_size", c1),
-            )
-          else
-            actions.missing(
-              "SchemaDefinition",
-              "source_file_size",
-              actions.enterField("SchemaDefinition", "source_file_size", c1),
-            )
+        val r = if (x.sourceFileSize ne None) {
+          actions.value[Int](
+            MetaValueKinds.intValue,
+            x.sourceFileSize.get,
+            actions.enterField("SchemaDefinition", "source_file_size", c1),
+          )
+        } else
+          actions.missing(
+            "SchemaDefinition",
+            "source_file_size",
+            actions.enterField("SchemaDefinition", "source_file_size", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "source_file_size"))
       }
       if (actions.enters("SchemaDefinition", "status") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.status ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.status.get,
-              actions.enterField("SchemaDefinition", "status", c1),
-            )
-          else
-            actions.missing(
-              "SchemaDefinition",
-              "status",
-              actions.enterField("SchemaDefinition", "status", c1),
-            )
+        val r = if (x.status ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.status.get,
+            actions.enterField("SchemaDefinition", "status", c1),
+          )
+        } else
+          actions.missing(
+            "SchemaDefinition",
+            "status",
+            actions.enterField("SchemaDefinition", "status", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "status"))
       }
       if (
@@ -1537,19 +1818,18 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "todos"))
       }
       if (actions.enters("SchemaDefinition", "version") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.version ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.version.get,
-              actions.enterField("SchemaDefinition", "version", c1),
-            )
-          else
-            actions.missing(
-              "SchemaDefinition",
-              "version",
-              actions.enterField("SchemaDefinition", "version", c1),
-            )
+        val r = if (x.version ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.version.get,
+            actions.enterField("SchemaDefinition", "version", c1),
+          )
+        } else
+          actions.missing(
+            "SchemaDefinition",
+            "version",
+            actions.enterField("SchemaDefinition", "version", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "version"))
       }
       if (
@@ -1647,19 +1927,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.metamodelVersion ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.metamodelVersion.get,
-              actions.enterField("SchemaDefinition", "metamodel_version", c1),
-            )
-          else
-            actions.missing(
-              "SchemaDefinition",
-              "metamodel_version",
-              actions.enterField("SchemaDefinition", "metamodel_version", c1),
-            )
+        val r = if (x.metamodelVersion ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.metamodelVersion.get,
+            actions.enterField("SchemaDefinition", "metamodel_version", c1),
+          )
+        } else
+          actions.missing(
+            "SchemaDefinition",
+            "metamodel_version",
+            actions.enterField("SchemaDefinition", "metamodel_version", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "metamodel_version"))
       }
       if (
@@ -1748,7 +2027,7 @@ object MetaWalk {
     }
   }
 
-  inline def fields[C, R](
+  inline def fields_CClassDefinition[C, R](
       inline actions: WalkActions[C, R],
       inline kinds: Long,
       w: MetaWalk[C, R],
@@ -1758,7 +2037,7 @@ object MetaWalk {
     import w.*
     {
       val c1 = actions.enterObject(x, c)
-      var acc =
+      var acc: R =
         if (WalkActions.reaches(kinds, 0x400000L, c))
           actions.value[ClassDefinition](MetaValueKinds.classDefinitionObject, x, c)
         else actions.empty
@@ -1771,85 +2050,80 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "name"))
       }
       if (actions.enters("ClassDefinition", "class_uri") && WalkActions.reaches(kinds, 0x10L, c1)) {
-        val r =
-          if (x.classUri ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.classUri.get,
-              actions.enterField("ClassDefinition", "class_uri", c1),
-            )
-          else
-            actions.missing(
-              "ClassDefinition",
-              "class_uri",
-              actions.enterField("ClassDefinition", "class_uri", c1),
-            )
+        val r = if (x.classUri ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.classUri.get,
+            actions.enterField("ClassDefinition", "class_uri", c1),
+          )
+        } else
+          actions.missing(
+            "ClassDefinition",
+            "class_uri",
+            actions.enterField("ClassDefinition", "class_uri", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "class_uri"))
       }
       if (actions.enters("ClassDefinition", "title") && WalkActions.reaches(kinds, 0x4L, c1)) {
-        val r =
-          if (x.title ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.title.get,
-              actions.enterField("ClassDefinition", "title", c1),
-            )
-          else
-            actions.missing(
-              "ClassDefinition",
-              "title",
-              actions.enterField("ClassDefinition", "title", c1),
-            )
+        val r = if (x.title ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.title.get,
+            actions.enterField("ClassDefinition", "title", c1),
+          )
+        } else
+          actions.missing(
+            "ClassDefinition",
+            "title",
+            actions.enterField("ClassDefinition", "title", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "title"))
       }
       if (
         actions.enters("ClassDefinition", "description") && WalkActions.reaches(kinds, 0x4L, c1)
       ) {
-        val r =
-          if (x.description ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.description.get,
-              actions.enterField("ClassDefinition", "description", c1),
-            )
-          else
-            actions.missing(
-              "ClassDefinition",
-              "description",
-              actions.enterField("ClassDefinition", "description", c1),
-            )
+        val r = if (x.description ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.description.get,
+            actions.enterField("ClassDefinition", "description", c1),
+          )
+        } else
+          actions.missing(
+            "ClassDefinition",
+            "description",
+            actions.enterField("ClassDefinition", "description", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "description"))
       }
       if (actions.enters("ClassDefinition", "alias") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.alias ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.alias.get,
-              actions.enterField("ClassDefinition", "alias", c1),
-            )
-          else
-            actions.missing(
-              "ClassDefinition",
-              "alias",
-              actions.enterField("ClassDefinition", "alias", c1),
-            )
+        val r = if (x.alias ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.alias.get,
+            actions.enterField("ClassDefinition", "alias", c1),
+          )
+        } else
+          actions.missing(
+            "ClassDefinition",
+            "alias",
+            actions.enterField("ClassDefinition", "alias", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "alias"))
       }
       if (actions.enters("ClassDefinition", "is_a") && WalkActions.reaches(kinds, 0x200L, c1)) {
-        val r =
-          if (x.isA ne None)
-            actions.value[Reference[ClassDefinition]](
-              MetaValueKinds.classDefinitionReference,
-              x.isA.get,
-              actions.enterField("ClassDefinition", "is_a", c1),
-            )
-          else
-            actions.missing(
-              "ClassDefinition",
-              "is_a",
-              actions.enterField("ClassDefinition", "is_a", c1),
-            )
+        val r = if (x.isA ne None) {
+          actions.value[Reference[ClassDefinition]](
+            MetaValueKinds.classDefinitionReference,
+            x.isA.get,
+            actions.enterField("ClassDefinition", "is_a", c1),
+          )
+        } else
+          actions.missing(
+            "ClassDefinition",
+            "is_a",
+            actions.enterField("ClassDefinition", "is_a", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "is_a"))
       }
       if (actions.enters("ClassDefinition", "mixins") && WalkActions.reaches(kinds, 0x200L, c1)) {
@@ -1866,19 +2140,18 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "tree_root"))
       }
       if (actions.enters("ClassDefinition", "rank") && WalkActions.reaches(kinds, 0x20L, c1)) {
-        val r =
-          if (x.rank ne None)
-            actions.value[Int](
-              MetaValueKinds.intValue,
-              x.rank.get,
-              actions.enterField("ClassDefinition", "rank", c1),
-            )
-          else
-            actions.missing(
-              "ClassDefinition",
-              "rank",
-              actions.enterField("ClassDefinition", "rank", c1),
-            )
+        val r = if (x.rank ne None) {
+          actions.value[Int](
+            MetaValueKinds.intValue,
+            x.rank.get,
+            actions.enterField("ClassDefinition", "rank", c1),
+          )
+        } else
+          actions.missing(
+            "ClassDefinition",
+            "rank",
+            actions.enterField("ClassDefinition", "rank", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "rank"))
       }
       if (actions.enters("ClassDefinition", "aliases") && WalkActions.reaches(kinds, 0x4L, c1)) {
@@ -1937,19 +2210,18 @@ object MetaWalk {
       if (
         actions.enters("ClassDefinition", "conforms_to") && WalkActions.reaches(kinds, 0x2L, c1)
       ) {
-        val r =
-          if (x.conformsTo ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.conformsTo.get,
-              actions.enterField("ClassDefinition", "conforms_to", c1),
-            )
-          else
-            actions.missing(
-              "ClassDefinition",
-              "conforms_to",
-              actions.enterField("ClassDefinition", "conforms_to", c1),
-            )
+        val r = if (x.conformsTo ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.conformsTo.get,
+            actions.enterField("ClassDefinition", "conforms_to", c1),
+          )
+        } else
+          actions.missing(
+            "ClassDefinition",
+            "conforms_to",
+            actions.enterField("ClassDefinition", "conforms_to", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "conforms_to"))
       }
       if (
@@ -1964,37 +2236,35 @@ object MetaWalk {
       if (
         actions.enters("ClassDefinition", "created_by") && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.createdBy ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.createdBy.get,
-              actions.enterField("ClassDefinition", "created_by", c1),
-            )
-          else
-            actions.missing(
-              "ClassDefinition",
-              "created_by",
-              actions.enterField("ClassDefinition", "created_by", c1),
-            )
+        val r = if (x.createdBy ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.createdBy.get,
+            actions.enterField("ClassDefinition", "created_by", c1),
+          )
+        } else
+          actions.missing(
+            "ClassDefinition",
+            "created_by",
+            actions.enterField("ClassDefinition", "created_by", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "created_by"))
       }
       if (
         actions.enters("ClassDefinition", "created_on") && WalkActions.reaches(kinds, 0x40L, c1)
       ) {
-        val r =
-          if (x.createdOn ne None)
-            actions.value[LinkmlDateTime](
-              MetaValueKinds.linkmlDateTimeValue,
-              x.createdOn.get,
-              actions.enterField("ClassDefinition", "created_on", c1),
-            )
-          else
-            actions.missing(
-              "ClassDefinition",
-              "created_on",
-              actions.enterField("ClassDefinition", "created_on", c1),
-            )
+        val r = if (x.createdOn ne None) {
+          actions.value[LinkmlDateTime](
+            MetaValueKinds.linkmlDateTimeValue,
+            x.createdOn.get,
+            actions.enterField("ClassDefinition", "created_on", c1),
+          )
+        } else
+          actions.missing(
+            "ClassDefinition",
+            "created_on",
+            actions.enterField("ClassDefinition", "created_on", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "created_on"))
       }
       if (
@@ -2013,35 +2283,33 @@ object MetaWalk {
       if (
         actions.enters("ClassDefinition", "definition_uri") && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.definitionUri ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.definitionUri.get,
-              actions.enterField("ClassDefinition", "definition_uri", c1),
-            )
-          else
-            actions.missing(
-              "ClassDefinition",
-              "definition_uri",
-              actions.enterField("ClassDefinition", "definition_uri", c1),
-            )
+        val r = if (x.definitionUri ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.definitionUri.get,
+            actions.enterField("ClassDefinition", "definition_uri", c1),
+          )
+        } else
+          actions.missing(
+            "ClassDefinition",
+            "definition_uri",
+            actions.enterField("ClassDefinition", "definition_uri", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "definition_uri"))
       }
       if (actions.enters("ClassDefinition", "deprecated") && WalkActions.reaches(kinds, 0x4L, c1)) {
-        val r =
-          if (x.deprecated ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.deprecated.get,
-              actions.enterField("ClassDefinition", "deprecated", c1),
-            )
-          else
-            actions.missing(
-              "ClassDefinition",
-              "deprecated",
-              actions.enterField("ClassDefinition", "deprecated", c1),
-            )
+        val r = if (x.deprecated ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.deprecated.get,
+            actions.enterField("ClassDefinition", "deprecated", c1),
+          )
+        } else
+          actions.missing(
+            "ClassDefinition",
+            "deprecated",
+            actions.enterField("ClassDefinition", "deprecated", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "deprecated"))
       }
       if (
@@ -2050,19 +2318,18 @@ object MetaWalk {
           "deprecated_element_has_exact_replacement",
         ) && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.deprecatedElementHasExactReplacement ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.deprecatedElementHasExactReplacement.get,
-              actions.enterField("ClassDefinition", "deprecated_element_has_exact_replacement", c1),
-            )
-          else
-            actions.missing(
-              "ClassDefinition",
-              "deprecated_element_has_exact_replacement",
-              actions.enterField("ClassDefinition", "deprecated_element_has_exact_replacement", c1),
-            )
+        val r = if (x.deprecatedElementHasExactReplacement ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.deprecatedElementHasExactReplacement.get,
+            actions.enterField("ClassDefinition", "deprecated_element_has_exact_replacement", c1),
+          )
+        } else
+          actions.missing(
+            "ClassDefinition",
+            "deprecated_element_has_exact_replacement",
+            actions.enterField("ClassDefinition", "deprecated_element_has_exact_replacement", c1),
+          )
         if (!actions.isEmpty(r))
           acc = actions.plus(acc, actions.fromField(r, "deprecated_element_has_exact_replacement"))
       }
@@ -2072,27 +2339,18 @@ object MetaWalk {
           "deprecated_element_has_possible_replacement",
         ) && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.deprecatedElementHasPossibleReplacement ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.deprecatedElementHasPossibleReplacement.get,
-              actions.enterField(
-                "ClassDefinition",
-                "deprecated_element_has_possible_replacement",
-                c1,
-              ),
-            )
-          else
-            actions.missing(
-              "ClassDefinition",
-              "deprecated_element_has_possible_replacement",
-              actions.enterField(
-                "ClassDefinition",
-                "deprecated_element_has_possible_replacement",
-                c1,
-              ),
-            )
+        val r = if (x.deprecatedElementHasPossibleReplacement ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.deprecatedElementHasPossibleReplacement.get,
+            actions.enterField("ClassDefinition", "deprecated_element_has_possible_replacement", c1),
+          )
+        } else
+          actions.missing(
+            "ClassDefinition",
+            "deprecated_element_has_possible_replacement",
+            actions.enterField("ClassDefinition", "deprecated_element_has_possible_replacement", c1),
+          )
         if (!actions.isEmpty(r))
           acc =
             actions.plus(acc, actions.fromField(r, "deprecated_element_has_possible_replacement"))
@@ -2119,19 +2377,18 @@ object MetaWalk {
       if (
         actions.enters("ClassDefinition", "from_schema") && WalkActions.reaches(kinds, 0x1L, c1)
       ) {
-        val r =
-          if (x.fromSchema ne None)
-            actions.value[Uri](
-              MetaValueKinds.uriValue,
-              x.fromSchema.get,
-              actions.enterField("ClassDefinition", "from_schema", c1),
-            )
-          else
-            actions.missing(
-              "ClassDefinition",
-              "from_schema",
-              actions.enterField("ClassDefinition", "from_schema", c1),
-            )
+        val r = if (x.fromSchema ne None) {
+          actions.value[Uri](
+            MetaValueKinds.uriValue,
+            x.fromSchema.get,
+            actions.enterField("ClassDefinition", "from_schema", c1),
+          )
+        } else
+          actions.missing(
+            "ClassDefinition",
+            "from_schema",
+            actions.enterField("ClassDefinition", "from_schema", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "from_schema"))
       }
       if (
@@ -2144,37 +2401,35 @@ object MetaWalk {
       if (
         actions.enters("ClassDefinition", "imported_from") && WalkActions.reaches(kinds, 0x2L, c1)
       ) {
-        val r =
-          if (x.importedFrom ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.importedFrom.get,
-              actions.enterField("ClassDefinition", "imported_from", c1),
-            )
-          else
-            actions.missing(
-              "ClassDefinition",
-              "imported_from",
-              actions.enterField("ClassDefinition", "imported_from", c1),
-            )
+        val r = if (x.importedFrom ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.importedFrom.get,
+            actions.enterField("ClassDefinition", "imported_from", c1),
+          )
+        } else
+          actions.missing(
+            "ClassDefinition",
+            "imported_from",
+            actions.enterField("ClassDefinition", "imported_from", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "imported_from"))
       }
       if (
         actions.enters("ClassDefinition", "in_language") && WalkActions.reaches(kinds, 0x2L, c1)
       ) {
-        val r =
-          if (x.inLanguage ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.inLanguage.get,
-              actions.enterField("ClassDefinition", "in_language", c1),
-            )
-          else
-            actions.missing(
-              "ClassDefinition",
-              "in_language",
-              actions.enterField("ClassDefinition", "in_language", c1),
-            )
+        val r = if (x.inLanguage ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.inLanguage.get,
+            actions.enterField("ClassDefinition", "in_language", c1),
+          )
+        } else
+          actions.missing(
+            "ClassDefinition",
+            "in_language",
+            actions.enterField("ClassDefinition", "in_language", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "in_language"))
       }
       if (
@@ -2198,19 +2453,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.lastUpdatedOn ne None)
-            actions.value[LinkmlDateTime](
-              MetaValueKinds.linkmlDateTimeValue,
-              x.lastUpdatedOn.get,
-              actions.enterField("ClassDefinition", "last_updated_on", c1),
-            )
-          else
-            actions.missing(
-              "ClassDefinition",
-              "last_updated_on",
-              actions.enterField("ClassDefinition", "last_updated_on", c1),
-            )
+        val r = if (x.lastUpdatedOn ne None) {
+          actions.value[LinkmlDateTime](
+            MetaValueKinds.linkmlDateTimeValue,
+            x.lastUpdatedOn.get,
+            actions.enterField("ClassDefinition", "last_updated_on", c1),
+          )
+        } else
+          actions.missing(
+            "ClassDefinition",
+            "last_updated_on",
+            actions.enterField("ClassDefinition", "last_updated_on", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "last_updated_on"))
       }
       if (
@@ -2231,19 +2485,18 @@ object MetaWalk {
       if (
         actions.enters("ClassDefinition", "modified_by") && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.modifiedBy ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.modifiedBy.get,
-              actions.enterField("ClassDefinition", "modified_by", c1),
-            )
-          else
-            actions.missing(
-              "ClassDefinition",
-              "modified_by",
-              actions.enterField("ClassDefinition", "modified_by", c1),
-            )
+        val r = if (x.modifiedBy ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.modifiedBy.get,
+            actions.enterField("ClassDefinition", "modified_by", c1),
+          )
+        } else
+          actions.missing(
+            "ClassDefinition",
+            "modified_by",
+            actions.enterField("ClassDefinition", "modified_by", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "modified_by"))
       }
       if (
@@ -2281,35 +2534,33 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "see_also"))
       }
       if (actions.enters("ClassDefinition", "source") && WalkActions.reaches(kinds, 0x10L, c1)) {
-        val r =
-          if (x.source ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.source.get,
-              actions.enterField("ClassDefinition", "source", c1),
-            )
-          else
-            actions.missing(
-              "ClassDefinition",
-              "source",
-              actions.enterField("ClassDefinition", "source", c1),
-            )
+        val r = if (x.source ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.source.get,
+            actions.enterField("ClassDefinition", "source", c1),
+          )
+        } else
+          actions.missing(
+            "ClassDefinition",
+            "source",
+            actions.enterField("ClassDefinition", "source", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "source"))
       }
       if (actions.enters("ClassDefinition", "status") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.status ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.status.get,
-              actions.enterField("ClassDefinition", "status", c1),
-            )
-          else
-            actions.missing(
-              "ClassDefinition",
-              "status",
-              actions.enterField("ClassDefinition", "status", c1),
-            )
+        val r = if (x.status ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.status.get,
+            actions.enterField("ClassDefinition", "status", c1),
+          )
+        } else
+          actions.missing(
+            "ClassDefinition",
+            "status",
+            actions.enterField("ClassDefinition", "status", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "status"))
       }
       if (
@@ -2406,15 +2657,17 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.extraSlots ne None)
-            walk(x.extraSlots.get, actions.enterField("ClassDefinition", "extra_slots", c1))
-          else
-            actions.missing(
-              "ClassDefinition",
-              "extra_slots",
-              actions.enterField("ClassDefinition", "extra_slots", c1),
-            )
+        val r = if (x.extraSlots ne None) {
+          walk_CExtraSlotsExpression(
+            x.extraSlots.get,
+            actions.enterField("ClassDefinition", "extra_slots", c1),
+          )
+        } else
+          actions.missing(
+            "ClassDefinition",
+            "extra_slots",
+            actions.enterField("ClassDefinition", "extra_slots", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "extra_slots"))
       }
       if (
@@ -2515,19 +2768,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.stringSerialization ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.stringSerialization.get,
-              actions.enterField("ClassDefinition", "string_serialization", c1),
-            )
-          else
-            actions.missing(
-              "ClassDefinition",
-              "string_serialization",
-              actions.enterField("ClassDefinition", "string_serialization", c1),
-            )
+        val r = if (x.stringSerialization ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.stringSerialization.get,
+            actions.enterField("ClassDefinition", "string_serialization", c1),
+          )
+        } else
+          actions.missing(
+            "ClassDefinition",
+            "string_serialization",
+            actions.enterField("ClassDefinition", "string_serialization", c1),
+          )
         if (!actions.isEmpty(r))
           acc = actions.plus(acc, actions.fromField(r, "string_serialization"))
       }
@@ -2639,26 +2891,25 @@ object MetaWalk {
       if (
         actions.enters("ClassDefinition", "subclass_of") && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.subclassOf ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.subclassOf.get,
-              actions.enterField("ClassDefinition", "subclass_of", c1),
-            )
-          else
-            actions.missing(
-              "ClassDefinition",
-              "subclass_of",
-              actions.enterField("ClassDefinition", "subclass_of", c1),
-            )
+        val r = if (x.subclassOf ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.subclassOf.get,
+            actions.enterField("ClassDefinition", "subclass_of", c1),
+          )
+        } else
+          actions.missing(
+            "ClassDefinition",
+            "subclass_of",
+            actions.enterField("ClassDefinition", "subclass_of", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "subclass_of"))
       }
       acc
     }
   }
 
-  inline def fields[C, R](
+  inline def fields_CSlotDefinition[C, R](
       inline actions: WalkActions[C, R],
       inline kinds: Long,
       w: MetaWalk[C, R],
@@ -2668,7 +2919,7 @@ object MetaWalk {
     import w.*
     {
       val c1 = actions.enterObject(x, c)
-      var acc =
+      var acc: R =
         if (WalkActions.reaches(kinds, 0x800000L, c))
           actions.value[SlotDefinition](MetaValueKinds.slotDefinitionObject, x, c)
         else actions.empty
@@ -2681,51 +2932,48 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "name"))
       }
       if (actions.enters("SlotDefinition", "slot_uri") && WalkActions.reaches(kinds, 0x10L, c1)) {
-        val r =
-          if (x.slotUri ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.slotUri.get,
-              actions.enterField("SlotDefinition", "slot_uri", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "slot_uri",
-              actions.enterField("SlotDefinition", "slot_uri", c1),
-            )
+        val r = if (x.slotUri ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.slotUri.get,
+            actions.enterField("SlotDefinition", "slot_uri", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "slot_uri",
+            actions.enterField("SlotDefinition", "slot_uri", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "slot_uri"))
       }
       if (actions.enters("SlotDefinition", "title") && WalkActions.reaches(kinds, 0x4L, c1)) {
-        val r =
-          if (x.title ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.title.get,
-              actions.enterField("SlotDefinition", "title", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "title",
-              actions.enterField("SlotDefinition", "title", c1),
-            )
+        val r = if (x.title ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.title.get,
+            actions.enterField("SlotDefinition", "title", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "title",
+            actions.enterField("SlotDefinition", "title", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "title"))
       }
       if (actions.enters("SlotDefinition", "description") && WalkActions.reaches(kinds, 0x4L, c1)) {
-        val r =
-          if (x.description ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.description.get,
-              actions.enterField("SlotDefinition", "description", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "description",
-              actions.enterField("SlotDefinition", "description", c1),
-            )
+        val r = if (x.description ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.description.get,
+            actions.enterField("SlotDefinition", "description", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "description",
+            actions.enterField("SlotDefinition", "description", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "description"))
       }
       if (actions.enters("SlotDefinition", "identifier") && WalkActions.reaches(kinds, 0x80L, c1)) {
@@ -2737,19 +2985,18 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "identifier"))
       }
       if (actions.enters("SlotDefinition", "alias") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.alias ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.alias.get,
-              actions.enterField("SlotDefinition", "alias", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "alias",
-              actions.enterField("SlotDefinition", "alias", c1),
-            )
+        val r = if (x.alias ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.alias.get,
+            actions.enterField("SlotDefinition", "alias", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "alias",
+            actions.enterField("SlotDefinition", "alias", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "alias"))
       }
       if (
@@ -2781,19 +3028,18 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "recommended"))
       }
       if (actions.enters("SlotDefinition", "is_a") && WalkActions.reaches(kinds, 0x400L, c1)) {
-        val r =
-          if (x.isA ne None)
-            actions.value[Reference[SlotDefinition]](
-              MetaValueKinds.slotDefinitionReference,
-              x.isA.get,
-              actions.enterField("SlotDefinition", "is_a", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "is_a",
-              actions.enterField("SlotDefinition", "is_a", c1),
-            )
+        val r = if (x.isA ne None) {
+          actions.value[Reference[SlotDefinition]](
+            MetaValueKinds.slotDefinitionReference,
+            x.isA.get,
+            actions.enterField("SlotDefinition", "is_a", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "is_a",
+            actions.enterField("SlotDefinition", "is_a", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "is_a"))
       }
       if (actions.enters("SlotDefinition", "mixins") && WalkActions.reaches(kinds, 0x400L, c1)) {
@@ -2819,71 +3065,67 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "inlined_as_list"))
       }
       if (actions.enters("SlotDefinition", "pattern") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.pattern ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.pattern.get,
-              actions.enterField("SlotDefinition", "pattern", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "pattern",
-              actions.enterField("SlotDefinition", "pattern", c1),
-            )
+        val r = if (x.pattern ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.pattern.get,
+            actions.enterField("SlotDefinition", "pattern", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "pattern",
+            actions.enterField("SlotDefinition", "pattern", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "pattern"))
       }
       if (
         actions.enters("SlotDefinition", "minimum_length") && WalkActions.reaches(kinds, 0x20L, c1)
       ) {
-        val r =
-          if (x.minimumLength ne None)
-            actions.value[Int](
-              MetaValueKinds.intValue,
-              x.minimumLength.get,
-              actions.enterField("SlotDefinition", "minimum_length", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "minimum_length",
-              actions.enterField("SlotDefinition", "minimum_length", c1),
-            )
+        val r = if (x.minimumLength ne None) {
+          actions.value[Int](
+            MetaValueKinds.intValue,
+            x.minimumLength.get,
+            actions.enterField("SlotDefinition", "minimum_length", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "minimum_length",
+            actions.enterField("SlotDefinition", "minimum_length", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "minimum_length"))
       }
       if (
         actions.enters("SlotDefinition", "maximum_length") && WalkActions.reaches(kinds, 0x20L, c1)
       ) {
-        val r =
-          if (x.maximumLength ne None)
-            actions.value[Int](
-              MetaValueKinds.intValue,
-              x.maximumLength.get,
-              actions.enterField("SlotDefinition", "maximum_length", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "maximum_length",
-              actions.enterField("SlotDefinition", "maximum_length", c1),
-            )
+        val r = if (x.maximumLength ne None) {
+          actions.value[Int](
+            MetaValueKinds.intValue,
+            x.maximumLength.get,
+            actions.enterField("SlotDefinition", "maximum_length", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "maximum_length",
+            actions.enterField("SlotDefinition", "maximum_length", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "maximum_length"))
       }
       if (actions.enters("SlotDefinition", "rank") && WalkActions.reaches(kinds, 0x20L, c1)) {
-        val r =
-          if (x.rank ne None)
-            actions.value[Int](
-              MetaValueKinds.intValue,
-              x.rank.get,
-              actions.enterField("SlotDefinition", "rank", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "rank",
-              actions.enterField("SlotDefinition", "rank", c1),
-            )
+        val r = if (x.rank ne None) {
+          actions.value[Int](
+            MetaValueKinds.intValue,
+            x.rank.get,
+            actions.enterField("SlotDefinition", "rank", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "rank",
+            actions.enterField("SlotDefinition", "rank", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "rank"))
       }
       if (actions.enters("SlotDefinition", "aliases") && WalkActions.reaches(kinds, 0x4L, c1)) {
@@ -2937,19 +3179,18 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "comments"))
       }
       if (actions.enters("SlotDefinition", "conforms_to") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.conformsTo ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.conformsTo.get,
-              actions.enterField("SlotDefinition", "conforms_to", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "conforms_to",
-              actions.enterField("SlotDefinition", "conforms_to", c1),
-            )
+        val r = if (x.conformsTo ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.conformsTo.get,
+            actions.enterField("SlotDefinition", "conforms_to", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "conforms_to",
+            actions.enterField("SlotDefinition", "conforms_to", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "conforms_to"))
       }
       if (
@@ -2962,69 +3203,65 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "contributors"))
       }
       if (actions.enters("SlotDefinition", "created_by") && WalkActions.reaches(kinds, 0x10L, c1)) {
-        val r =
-          if (x.createdBy ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.createdBy.get,
-              actions.enterField("SlotDefinition", "created_by", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "created_by",
-              actions.enterField("SlotDefinition", "created_by", c1),
-            )
+        val r = if (x.createdBy ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.createdBy.get,
+            actions.enterField("SlotDefinition", "created_by", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "created_by",
+            actions.enterField("SlotDefinition", "created_by", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "created_by"))
       }
       if (actions.enters("SlotDefinition", "created_on") && WalkActions.reaches(kinds, 0x40L, c1)) {
-        val r =
-          if (x.createdOn ne None)
-            actions.value[LinkmlDateTime](
-              MetaValueKinds.linkmlDateTimeValue,
-              x.createdOn.get,
-              actions.enterField("SlotDefinition", "created_on", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "created_on",
-              actions.enterField("SlotDefinition", "created_on", c1),
-            )
+        val r = if (x.createdOn ne None) {
+          actions.value[LinkmlDateTime](
+            MetaValueKinds.linkmlDateTimeValue,
+            x.createdOn.get,
+            actions.enterField("SlotDefinition", "created_on", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "created_on",
+            actions.enterField("SlotDefinition", "created_on", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "created_on"))
       }
       if (
         actions.enters("SlotDefinition", "definition_uri") && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.definitionUri ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.definitionUri.get,
-              actions.enterField("SlotDefinition", "definition_uri", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "definition_uri",
-              actions.enterField("SlotDefinition", "definition_uri", c1),
-            )
+        val r = if (x.definitionUri ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.definitionUri.get,
+            actions.enterField("SlotDefinition", "definition_uri", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "definition_uri",
+            actions.enterField("SlotDefinition", "definition_uri", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "definition_uri"))
       }
       if (actions.enters("SlotDefinition", "deprecated") && WalkActions.reaches(kinds, 0x4L, c1)) {
-        val r =
-          if (x.deprecated ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.deprecated.get,
-              actions.enterField("SlotDefinition", "deprecated", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "deprecated",
-              actions.enterField("SlotDefinition", "deprecated", c1),
-            )
+        val r = if (x.deprecated ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.deprecated.get,
+            actions.enterField("SlotDefinition", "deprecated", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "deprecated",
+            actions.enterField("SlotDefinition", "deprecated", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "deprecated"))
       }
       if (
@@ -3033,19 +3270,18 @@ object MetaWalk {
           "deprecated_element_has_exact_replacement",
         ) && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.deprecatedElementHasExactReplacement ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.deprecatedElementHasExactReplacement.get,
-              actions.enterField("SlotDefinition", "deprecated_element_has_exact_replacement", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "deprecated_element_has_exact_replacement",
-              actions.enterField("SlotDefinition", "deprecated_element_has_exact_replacement", c1),
-            )
+        val r = if (x.deprecatedElementHasExactReplacement ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.deprecatedElementHasExactReplacement.get,
+            actions.enterField("SlotDefinition", "deprecated_element_has_exact_replacement", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "deprecated_element_has_exact_replacement",
+            actions.enterField("SlotDefinition", "deprecated_element_has_exact_replacement", c1),
+          )
         if (!actions.isEmpty(r))
           acc = actions.plus(acc, actions.fromField(r, "deprecated_element_has_exact_replacement"))
       }
@@ -3055,27 +3291,18 @@ object MetaWalk {
           "deprecated_element_has_possible_replacement",
         ) && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.deprecatedElementHasPossibleReplacement ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.deprecatedElementHasPossibleReplacement.get,
-              actions.enterField(
-                "SlotDefinition",
-                "deprecated_element_has_possible_replacement",
-                c1,
-              ),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "deprecated_element_has_possible_replacement",
-              actions.enterField(
-                "SlotDefinition",
-                "deprecated_element_has_possible_replacement",
-                c1,
-              ),
-            )
+        val r = if (x.deprecatedElementHasPossibleReplacement ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.deprecatedElementHasPossibleReplacement.get,
+            actions.enterField("SlotDefinition", "deprecated_element_has_possible_replacement", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "deprecated_element_has_possible_replacement",
+            actions.enterField("SlotDefinition", "deprecated_element_has_possible_replacement", c1),
+          )
         if (!actions.isEmpty(r))
           acc =
             actions.plus(acc, actions.fromField(r, "deprecated_element_has_possible_replacement"))
@@ -3100,19 +3327,18 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "examples"))
       }
       if (actions.enters("SlotDefinition", "from_schema") && WalkActions.reaches(kinds, 0x1L, c1)) {
-        val r =
-          if (x.fromSchema ne None)
-            actions.value[Uri](
-              MetaValueKinds.uriValue,
-              x.fromSchema.get,
-              actions.enterField("SlotDefinition", "from_schema", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "from_schema",
-              actions.enterField("SlotDefinition", "from_schema", c1),
-            )
+        val r = if (x.fromSchema ne None) {
+          actions.value[Uri](
+            MetaValueKinds.uriValue,
+            x.fromSchema.get,
+            actions.enterField("SlotDefinition", "from_schema", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "from_schema",
+            actions.enterField("SlotDefinition", "from_schema", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "from_schema"))
       }
       if (actions.enters("SlotDefinition", "implements") && WalkActions.reaches(kinds, 0x10L, c1)) {
@@ -3123,35 +3349,33 @@ object MetaWalk {
       if (
         actions.enters("SlotDefinition", "imported_from") && WalkActions.reaches(kinds, 0x2L, c1)
       ) {
-        val r =
-          if (x.importedFrom ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.importedFrom.get,
-              actions.enterField("SlotDefinition", "imported_from", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "imported_from",
-              actions.enterField("SlotDefinition", "imported_from", c1),
-            )
+        val r = if (x.importedFrom ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.importedFrom.get,
+            actions.enterField("SlotDefinition", "imported_from", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "imported_from",
+            actions.enterField("SlotDefinition", "imported_from", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "imported_from"))
       }
       if (actions.enters("SlotDefinition", "in_language") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.inLanguage ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.inLanguage.get,
-              actions.enterField("SlotDefinition", "in_language", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "in_language",
-              actions.enterField("SlotDefinition", "in_language", c1),
-            )
+        val r = if (x.inLanguage ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.inLanguage.get,
+            actions.enterField("SlotDefinition", "in_language", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "in_language",
+            actions.enterField("SlotDefinition", "in_language", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "in_language"))
       }
       if (
@@ -3171,19 +3395,18 @@ object MetaWalk {
       if (
         actions.enters("SlotDefinition", "last_updated_on") && WalkActions.reaches(kinds, 0x40L, c1)
       ) {
-        val r =
-          if (x.lastUpdatedOn ne None)
-            actions.value[LinkmlDateTime](
-              MetaValueKinds.linkmlDateTimeValue,
-              x.lastUpdatedOn.get,
-              actions.enterField("SlotDefinition", "last_updated_on", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "last_updated_on",
-              actions.enterField("SlotDefinition", "last_updated_on", c1),
-            )
+        val r = if (x.lastUpdatedOn ne None) {
+          actions.value[LinkmlDateTime](
+            MetaValueKinds.linkmlDateTimeValue,
+            x.lastUpdatedOn.get,
+            actions.enterField("SlotDefinition", "last_updated_on", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "last_updated_on",
+            actions.enterField("SlotDefinition", "last_updated_on", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "last_updated_on"))
       }
       if (
@@ -3204,19 +3427,18 @@ object MetaWalk {
       if (
         actions.enters("SlotDefinition", "modified_by") && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.modifiedBy ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.modifiedBy.get,
-              actions.enterField("SlotDefinition", "modified_by", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "modified_by",
-              actions.enterField("SlotDefinition", "modified_by", c1),
-            )
+        val r = if (x.modifiedBy ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.modifiedBy.get,
+            actions.enterField("SlotDefinition", "modified_by", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "modified_by",
+            actions.enterField("SlotDefinition", "modified_by", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "modified_by"))
       }
       if (
@@ -3246,19 +3468,18 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "related_mappings"))
       }
       if (actions.enters("SlotDefinition", "role") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.role ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.role.get,
-              actions.enterField("SlotDefinition", "role", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "role",
-              actions.enterField("SlotDefinition", "role", c1),
-            )
+        val r = if (x.role ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.role.get,
+            actions.enterField("SlotDefinition", "role", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "role",
+            actions.enterField("SlotDefinition", "role", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "role"))
       }
       if (actions.enters("SlotDefinition", "see_also") && WalkActions.reaches(kinds, 0x10L, c1)) {
@@ -3268,69 +3489,65 @@ object MetaWalk {
       if (
         actions.enters("SlotDefinition", "singular_name") && WalkActions.reaches(kinds, 0x2L, c1)
       ) {
-        val r =
-          if (x.singularName ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.singularName.get,
-              actions.enterField("SlotDefinition", "singular_name", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "singular_name",
-              actions.enterField("SlotDefinition", "singular_name", c1),
-            )
+        val r = if (x.singularName ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.singularName.get,
+            actions.enterField("SlotDefinition", "singular_name", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "singular_name",
+            actions.enterField("SlotDefinition", "singular_name", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "singular_name"))
       }
       if (
         actions.enters("SlotDefinition", "slot_group") && WalkActions.reaches(kinds, 0x400L, c1)
       ) {
-        val r =
-          if (x.slotGroup ne None)
-            actions.value[Reference[SlotDefinition]](
-              MetaValueKinds.slotDefinitionReference,
-              x.slotGroup.get,
-              actions.enterField("SlotDefinition", "slot_group", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "slot_group",
-              actions.enterField("SlotDefinition", "slot_group", c1),
-            )
+        val r = if (x.slotGroup ne None) {
+          actions.value[Reference[SlotDefinition]](
+            MetaValueKinds.slotDefinitionReference,
+            x.slotGroup.get,
+            actions.enterField("SlotDefinition", "slot_group", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "slot_group",
+            actions.enterField("SlotDefinition", "slot_group", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "slot_group"))
       }
       if (actions.enters("SlotDefinition", "source") && WalkActions.reaches(kinds, 0x10L, c1)) {
-        val r =
-          if (x.source ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.source.get,
-              actions.enterField("SlotDefinition", "source", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "source",
-              actions.enterField("SlotDefinition", "source", c1),
-            )
+        val r = if (x.source ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.source.get,
+            actions.enterField("SlotDefinition", "source", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "source",
+            actions.enterField("SlotDefinition", "source", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "source"))
       }
       if (actions.enters("SlotDefinition", "status") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.status ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.status.get,
-              actions.enterField("SlotDefinition", "status", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "status",
-              actions.enterField("SlotDefinition", "status", c1),
-            )
+        val r = if (x.status ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.status.get,
+            actions.enterField("SlotDefinition", "status", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "status",
+            actions.enterField("SlotDefinition", "status", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "status"))
       }
       if (
@@ -3351,14 +3568,14 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "todos"))
       }
       if (actions.enters("SlotDefinition", "unit") && WalkActions.reaches(kinds, 0x80000012L, c1)) {
-        val r =
-          if (x.unit ne None) walk(x.unit.get, actions.enterField("SlotDefinition", "unit", c1))
-          else
-            actions.missing(
-              "SlotDefinition",
-              "unit",
-              actions.enterField("SlotDefinition", "unit", c1),
-            )
+        val r = if (x.unit ne None) {
+          walk_CUnitOfMeasure(x.unit.get, actions.enterField("SlotDefinition", "unit", c1))
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "unit",
+            actions.enterField("SlotDefinition", "unit", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "unit"))
       }
       if (actions.enters("SlotDefinition", "abstract") && WalkActions.reaches(kinds, 0x80L, c1)) {
@@ -3376,15 +3593,17 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.allMembers ne None)
-            walk(x.allMembers.get, actions.enterField("SlotDefinition", "all_members", c1))
-          else
-            actions.missing(
-              "SlotDefinition",
-              "all_members",
-              actions.enterField("SlotDefinition", "all_members", c1),
-            )
+        val r = if (x.allMembers ne None) {
+          walk_CAnonymousSlotExpression(
+            x.allMembers.get,
+            actions.enterField("SlotDefinition", "all_members", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "all_members",
+            actions.enterField("SlotDefinition", "all_members", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "all_members"))
       }
       if (
@@ -3405,14 +3624,14 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.array ne None) walk(x.array.get, actions.enterField("SlotDefinition", "array", c1))
-          else
-            actions.missing(
-              "SlotDefinition",
-              "array",
-              actions.enterField("SlotDefinition", "array", c1),
-            )
+        val r = if (x.array ne None) {
+          walk_CArrayExpression(x.array.get, actions.enterField("SlotDefinition", "array", c1))
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "array",
+            actions.enterField("SlotDefinition", "array", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "array"))
       }
       if (actions.enters("SlotDefinition", "asymmetric") && WalkActions.reaches(kinds, 0x80L, c1)) {
@@ -3468,19 +3687,18 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "disjoint_with"))
       }
       if (actions.enters("SlotDefinition", "domain") && WalkActions.reaches(kinds, 0x200L, c1)) {
-        val r =
-          if (x.domain ne None)
-            actions.value[Reference[ClassDefinition]](
-              MetaValueKinds.classDefinitionReference,
-              x.domain.get,
-              actions.enterField("SlotDefinition", "domain", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "domain",
-              actions.enterField("SlotDefinition", "domain", c1),
-            )
+        val r = if (x.domain ne None) {
+          actions.value[Reference[ClassDefinition]](
+            MetaValueKinds.classDefinitionReference,
+            x.domain.get,
+            actions.enterField("SlotDefinition", "domain", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "domain",
+            actions.enterField("SlotDefinition", "domain", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "domain"))
       }
       if (actions.enters("SlotDefinition", "domain_of") && WalkActions.reaches(kinds, 0x200L, c1)) {
@@ -3495,15 +3713,17 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.enumRange ne None)
-            walk(x.enumRange.get, actions.enterField("SlotDefinition", "enum_range", c1))
-          else
-            actions.missing(
-              "SlotDefinition",
-              "enum_range",
-              actions.enterField("SlotDefinition", "enum_range", c1),
-            )
+        val r = if (x.enumRange ne None) {
+          walk_CEnumExpressionImpl(
+            x.enumRange.get,
+            actions.enterField("SlotDefinition", "enum_range", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "enum_range",
+            actions.enterField("SlotDefinition", "enum_range", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "enum_range"))
       }
       if (
@@ -3513,55 +3733,52 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.equalsExpression ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.equalsExpression.get,
-              actions.enterField("SlotDefinition", "equals_expression", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "equals_expression",
-              actions.enterField("SlotDefinition", "equals_expression", c1),
-            )
+        val r = if (x.equalsExpression ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.equalsExpression.get,
+            actions.enterField("SlotDefinition", "equals_expression", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "equals_expression",
+            actions.enterField("SlotDefinition", "equals_expression", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "equals_expression"))
       }
       if (
         actions.enters("SlotDefinition", "equals_number") && WalkActions.reaches(kinds, 0x20L, c1)
       ) {
-        val r =
-          if (x.equalsNumber ne None)
-            actions.value[Int](
-              MetaValueKinds.intValue,
-              x.equalsNumber.get,
-              actions.enterField("SlotDefinition", "equals_number", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "equals_number",
-              actions.enterField("SlotDefinition", "equals_number", c1),
-            )
+        val r = if (x.equalsNumber ne None) {
+          actions.value[Int](
+            MetaValueKinds.intValue,
+            x.equalsNumber.get,
+            actions.enterField("SlotDefinition", "equals_number", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "equals_number",
+            actions.enterField("SlotDefinition", "equals_number", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "equals_number"))
       }
       if (
         actions.enters("SlotDefinition", "equals_string") && WalkActions.reaches(kinds, 0x2L, c1)
       ) {
-        val r =
-          if (x.equalsString ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.equalsString.get,
-              actions.enterField("SlotDefinition", "equals_string", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "equals_string",
-              actions.enterField("SlotDefinition", "equals_string", c1),
-            )
+        val r = if (x.equalsString ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.equalsString.get,
+            actions.enterField("SlotDefinition", "equals_string", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "equals_string",
+            actions.enterField("SlotDefinition", "equals_string", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "equals_string"))
       }
       if (
@@ -3580,19 +3797,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.exactCardinality ne None)
-            actions.value[Int](
-              MetaValueKinds.intValue,
-              x.exactCardinality.get,
-              actions.enterField("SlotDefinition", "exact_cardinality", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "exact_cardinality",
-              actions.enterField("SlotDefinition", "exact_cardinality", c1),
-            )
+        val r = if (x.exactCardinality ne None) {
+          actions.value[Int](
+            MetaValueKinds.intValue,
+            x.exactCardinality.get,
+            actions.enterField("SlotDefinition", "exact_cardinality", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "exact_cardinality",
+            actions.enterField("SlotDefinition", "exact_cardinality", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "exact_cardinality"))
       }
       if (
@@ -3613,15 +3829,17 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.hasMember ne None)
-            walk(x.hasMember.get, actions.enterField("SlotDefinition", "has_member", c1))
-          else
-            actions.missing(
-              "SlotDefinition",
-              "has_member",
-              actions.enterField("SlotDefinition", "has_member", c1),
-            )
+        val r = if (x.hasMember ne None) {
+          walk_CAnonymousSlotExpression(
+            x.hasMember.get,
+            actions.enterField("SlotDefinition", "has_member", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "has_member",
+            actions.enterField("SlotDefinition", "has_member", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "has_member"))
       }
       if (actions.enters("SlotDefinition", "id_prefixes") && WalkActions.reaches(kinds, 0x2L, c1)) {
@@ -3644,37 +3862,35 @@ object MetaWalk {
           acc = actions.plus(acc, actions.fromField(r, "id_prefixes_are_closed"))
       }
       if (actions.enters("SlotDefinition", "ifabsent") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.ifabsent ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.ifabsent.get,
-              actions.enterField("SlotDefinition", "ifabsent", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "ifabsent",
-              actions.enterField("SlotDefinition", "ifabsent", c1),
-            )
+        val r = if (x.ifabsent ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.ifabsent.get,
+            actions.enterField("SlotDefinition", "ifabsent", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "ifabsent",
+            actions.enterField("SlotDefinition", "ifabsent", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "ifabsent"))
       }
       if (
         actions.enters("SlotDefinition", "implicit_prefix") && WalkActions.reaches(kinds, 0x2L, c1)
       ) {
-        val r =
-          if (x.implicitPrefix ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.implicitPrefix.get,
-              actions.enterField("SlotDefinition", "implicit_prefix", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "implicit_prefix",
-              actions.enterField("SlotDefinition", "implicit_prefix", c1),
-            )
+        val r = if (x.implicitPrefix ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.implicitPrefix.get,
+            actions.enterField("SlotDefinition", "implicit_prefix", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "implicit_prefix",
+            actions.enterField("SlotDefinition", "implicit_prefix", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "implicit_prefix"))
       }
       if (actions.enters("SlotDefinition", "in_subset") && WalkActions.reaches(kinds, 0x100L, c1)) {
@@ -3691,19 +3907,18 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "inherited"))
       }
       if (actions.enters("SlotDefinition", "inverse") && WalkActions.reaches(kinds, 0x400L, c1)) {
-        val r =
-          if (x.inverse ne None)
-            actions.value[Reference[SlotDefinition]](
-              MetaValueKinds.slotDefinitionReference,
-              x.inverse.get,
-              actions.enterField("SlotDefinition", "inverse", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "inverse",
-              actions.enterField("SlotDefinition", "inverse", c1),
-            )
+        val r = if (x.inverse ne None) {
+          actions.value[Reference[SlotDefinition]](
+            MetaValueKinds.slotDefinitionReference,
+            x.inverse.get,
+            actions.enterField("SlotDefinition", "inverse", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "inverse",
+            actions.enterField("SlotDefinition", "inverse", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "inverse"))
       }
       if (
@@ -3799,38 +4014,36 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.maximumCardinality ne None)
-            actions.value[Int](
-              MetaValueKinds.intValue,
-              x.maximumCardinality.get,
-              actions.enterField("SlotDefinition", "maximum_cardinality", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "maximum_cardinality",
-              actions.enterField("SlotDefinition", "maximum_cardinality", c1),
-            )
+        val r = if (x.maximumCardinality ne None) {
+          actions.value[Int](
+            MetaValueKinds.intValue,
+            x.maximumCardinality.get,
+            actions.enterField("SlotDefinition", "maximum_cardinality", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "maximum_cardinality",
+            actions.enterField("SlotDefinition", "maximum_cardinality", c1),
+          )
         if (!actions.isEmpty(r))
           acc = actions.plus(acc, actions.fromField(r, "maximum_cardinality"))
       }
       if (
         actions.enters("SlotDefinition", "maximum_value") && WalkActions.reaches(kinds, 0x800L, c1)
       ) {
-        val r =
-          if (x.maximumValue ne None)
-            actions.value[LinkmlAny](
-              MetaValueKinds.linkmlAnyValue,
-              x.maximumValue.get,
-              actions.enterField("SlotDefinition", "maximum_value", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "maximum_value",
-              actions.enterField("SlotDefinition", "maximum_value", c1),
-            )
+        val r = if (x.maximumValue ne None) {
+          actions.value[LinkmlAny](
+            MetaValueKinds.linkmlAnyValue,
+            x.maximumValue.get,
+            actions.enterField("SlotDefinition", "maximum_value", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "maximum_value",
+            actions.enterField("SlotDefinition", "maximum_value", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "maximum_value"))
       }
       if (
@@ -3840,38 +4053,36 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.minimumCardinality ne None)
-            actions.value[Int](
-              MetaValueKinds.intValue,
-              x.minimumCardinality.get,
-              actions.enterField("SlotDefinition", "minimum_cardinality", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "minimum_cardinality",
-              actions.enterField("SlotDefinition", "minimum_cardinality", c1),
-            )
+        val r = if (x.minimumCardinality ne None) {
+          actions.value[Int](
+            MetaValueKinds.intValue,
+            x.minimumCardinality.get,
+            actions.enterField("SlotDefinition", "minimum_cardinality", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "minimum_cardinality",
+            actions.enterField("SlotDefinition", "minimum_cardinality", c1),
+          )
         if (!actions.isEmpty(r))
           acc = actions.plus(acc, actions.fromField(r, "minimum_cardinality"))
       }
       if (
         actions.enters("SlotDefinition", "minimum_value") && WalkActions.reaches(kinds, 0x800L, c1)
       ) {
-        val r =
-          if (x.minimumValue ne None)
-            actions.value[LinkmlAny](
-              MetaValueKinds.linkmlAnyValue,
-              x.minimumValue.get,
-              actions.enterField("SlotDefinition", "minimum_value", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "minimum_value",
-              actions.enterField("SlotDefinition", "minimum_value", c1),
-            )
+        val r = if (x.minimumValue ne None) {
+          actions.value[LinkmlAny](
+            MetaValueKinds.linkmlAnyValue,
+            x.minimumValue.get,
+            actions.enterField("SlotDefinition", "minimum_value", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "minimum_value",
+            actions.enterField("SlotDefinition", "minimum_value", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "minimum_value"))
       }
       if (actions.enters("SlotDefinition", "mixin") && WalkActions.reaches(kinds, 0x80L, c1)) {
@@ -3889,31 +4100,32 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.pathRule ne None)
-            walk(x.pathRule.get, actions.enterField("SlotDefinition", "path_rule", c1))
-          else
-            actions.missing(
-              "SlotDefinition",
-              "path_rule",
-              actions.enterField("SlotDefinition", "path_rule", c1),
-            )
+        val r = if (x.pathRule ne None) {
+          walk_CPathExpression(
+            x.pathRule.get,
+            actions.enterField("SlotDefinition", "path_rule", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "path_rule",
+            actions.enterField("SlotDefinition", "path_rule", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "path_rule"))
       }
       if (actions.enters("SlotDefinition", "range") && WalkActions.reaches(kinds, 0x1000L, c1)) {
-        val r =
-          if (x.range ne None)
-            actions.value[Reference[Element]](
-              MetaValueKinds.elementReference,
-              x.range.get,
-              actions.enterField("SlotDefinition", "range", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "range",
-              actions.enterField("SlotDefinition", "range", c1),
-            )
+        val r = if (x.range ne None) {
+          actions.value[Reference[Element]](
+            MetaValueKinds.elementReference,
+            x.range.get,
+            actions.enterField("SlotDefinition", "range", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "range",
+            actions.enterField("SlotDefinition", "range", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "range"))
       }
       if (
@@ -3923,34 +4135,32 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.rangeExpression ne None)
-            walk(
-              x.rangeExpression.get,
-              actions.enterField("SlotDefinition", "range_expression", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "range_expression",
-              actions.enterField("SlotDefinition", "range_expression", c1),
-            )
+        val r = if (x.rangeExpression ne None) {
+          walk_CAnonymousClassExpression(
+            x.rangeExpression.get,
+            actions.enterField("SlotDefinition", "range_expression", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "range_expression",
+            actions.enterField("SlotDefinition", "range_expression", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "range_expression"))
       }
       if (actions.enters("SlotDefinition", "readonly") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.readonly ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.readonly.get,
-              actions.enterField("SlotDefinition", "readonly", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "readonly",
-              actions.enterField("SlotDefinition", "readonly", c1),
-            )
+        val r = if (x.readonly ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.readonly.get,
+            actions.enterField("SlotDefinition", "readonly", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "readonly",
+            actions.enterField("SlotDefinition", "readonly", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "readonly"))
       }
       if (actions.enters("SlotDefinition", "reflexive") && WalkActions.reaches(kinds, 0x80L, c1)) {
@@ -3968,19 +4178,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.reflexiveTransitiveFormOf ne None)
-            actions.value[Reference[SlotDefinition]](
-              MetaValueKinds.slotDefinitionReference,
-              x.reflexiveTransitiveFormOf.get,
-              actions.enterField("SlotDefinition", "reflexive_transitive_form_of", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "reflexive_transitive_form_of",
-              actions.enterField("SlotDefinition", "reflexive_transitive_form_of", c1),
-            )
+        val r = if (x.reflexiveTransitiveFormOf ne None) {
+          actions.value[Reference[SlotDefinition]](
+            MetaValueKinds.slotDefinitionReference,
+            x.reflexiveTransitiveFormOf.get,
+            actions.enterField("SlotDefinition", "reflexive_transitive_form_of", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "reflexive_transitive_form_of",
+            actions.enterField("SlotDefinition", "reflexive_transitive_form_of", c1),
+          )
         if (!actions.isEmpty(r))
           acc = actions.plus(acc, actions.fromField(r, "reflexive_transitive_form_of"))
       }
@@ -3991,19 +4200,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.relationalRole ne None)
-            actions.value[RelationalRoleEnum](
-              MetaValueKinds.relationalRoleEnumValue,
-              x.relationalRole.get,
-              actions.enterField("SlotDefinition", "relational_role", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "relational_role",
-              actions.enterField("SlotDefinition", "relational_role", c1),
-            )
+        val r = if (x.relationalRole ne None) {
+          actions.value[RelationalRoleEnum](
+            MetaValueKinds.relationalRoleEnumValue,
+            x.relationalRole.get,
+            actions.enterField("SlotDefinition", "relational_role", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "relational_role",
+            actions.enterField("SlotDefinition", "relational_role", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "relational_role"))
       }
       if (actions.enters("SlotDefinition", "shared") && WalkActions.reaches(kinds, 0x80L, c1)) {
@@ -4021,19 +4229,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.stringSerialization ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.stringSerialization.get,
-              actions.enterField("SlotDefinition", "string_serialization", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "string_serialization",
-              actions.enterField("SlotDefinition", "string_serialization", c1),
-            )
+        val r = if (x.stringSerialization ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.stringSerialization.get,
+            actions.enterField("SlotDefinition", "string_serialization", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "string_serialization",
+            actions.enterField("SlotDefinition", "string_serialization", c1),
+          )
         if (!actions.isEmpty(r))
           acc = actions.plus(acc, actions.fromField(r, "string_serialization"))
       }
@@ -4044,36 +4251,34 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.structuredPattern ne None)
-            walk(
-              x.structuredPattern.get,
-              actions.enterField("SlotDefinition", "structured_pattern", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "structured_pattern",
-              actions.enterField("SlotDefinition", "structured_pattern", c1),
-            )
+        val r = if (x.structuredPattern ne None) {
+          walk_CPatternExpression(
+            x.structuredPattern.get,
+            actions.enterField("SlotDefinition", "structured_pattern", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "structured_pattern",
+            actions.enterField("SlotDefinition", "structured_pattern", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "structured_pattern"))
       }
       if (
         actions.enters("SlotDefinition", "subproperty_of") && WalkActions.reaches(kinds, 0x400L, c1)
       ) {
-        val r =
-          if (x.subpropertyOf ne None)
-            actions.value[Reference[SlotDefinition]](
-              MetaValueKinds.slotDefinitionReference,
-              x.subpropertyOf.get,
-              actions.enterField("SlotDefinition", "subproperty_of", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "subproperty_of",
-              actions.enterField("SlotDefinition", "subproperty_of", c1),
-            )
+        val r = if (x.subpropertyOf ne None) {
+          actions.value[Reference[SlotDefinition]](
+            MetaValueKinds.slotDefinitionReference,
+            x.subpropertyOf.get,
+            actions.enterField("SlotDefinition", "subproperty_of", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "subproperty_of",
+            actions.enterField("SlotDefinition", "subproperty_of", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "subproperty_of"))
       }
       if (actions.enters("SlotDefinition", "symmetric") && WalkActions.reaches(kinds, 0x80L, c1)) {
@@ -4099,19 +4304,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.transitiveFormOf ne None)
-            actions.value[Reference[SlotDefinition]](
-              MetaValueKinds.slotDefinitionReference,
-              x.transitiveFormOf.get,
-              actions.enterField("SlotDefinition", "transitive_form_of", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "transitive_form_of",
-              actions.enterField("SlotDefinition", "transitive_form_of", c1),
-            )
+        val r = if (x.transitiveFormOf ne None) {
+          actions.value[Reference[SlotDefinition]](
+            MetaValueKinds.slotDefinitionReference,
+            x.transitiveFormOf.get,
+            actions.enterField("SlotDefinition", "transitive_form_of", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "transitive_form_of",
+            actions.enterField("SlotDefinition", "transitive_form_of", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "transitive_form_of"))
       }
       if (
@@ -4135,19 +4339,18 @@ object MetaWalk {
       if (
         actions.enters("SlotDefinition", "usage_slot_name") && WalkActions.reaches(kinds, 0x2L, c1)
       ) {
-        val r =
-          if (x.usageSlotName ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.usageSlotName.get,
-              actions.enterField("SlotDefinition", "usage_slot_name", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "usage_slot_name",
-              actions.enterField("SlotDefinition", "usage_slot_name", c1),
-            )
+        val r = if (x.usageSlotName ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.usageSlotName.get,
+            actions.enterField("SlotDefinition", "usage_slot_name", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "usage_slot_name",
+            actions.enterField("SlotDefinition", "usage_slot_name", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "usage_slot_name"))
       }
       if (
@@ -4157,19 +4360,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.valuePresence ne None)
-            actions.value[PresenceEnum](
-              MetaValueKinds.presenceEnumValue,
-              x.valuePresence.get,
-              actions.enterField("SlotDefinition", "value_presence", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "value_presence",
-              actions.enterField("SlotDefinition", "value_presence", c1),
-            )
+        val r = if (x.valuePresence ne None) {
+          actions.value[PresenceEnum](
+            MetaValueKinds.presenceEnumValue,
+            x.valuePresence.get,
+            actions.enterField("SlotDefinition", "value_presence", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "value_presence",
+            actions.enterField("SlotDefinition", "value_presence", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "value_presence"))
       }
       if (
@@ -4242,26 +4444,25 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "is_usage_slot"))
       }
       if (actions.enters("SlotDefinition", "owner") && WalkActions.reaches(kinds, 0x8000L, c1)) {
-        val r =
-          if (x.owner ne None)
-            actions.value[Reference[Definition]](
-              MetaValueKinds.definitionReference,
-              x.owner.get,
-              actions.enterField("SlotDefinition", "owner", c1),
-            )
-          else
-            actions.missing(
-              "SlotDefinition",
-              "owner",
-              actions.enterField("SlotDefinition", "owner", c1),
-            )
+        val r = if (x.owner ne None) {
+          actions.value[Reference[Definition]](
+            MetaValueKinds.definitionReference,
+            x.owner.get,
+            actions.enterField("SlotDefinition", "owner", c1),
+          )
+        } else
+          actions.missing(
+            "SlotDefinition",
+            "owner",
+            actions.enterField("SlotDefinition", "owner", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "owner"))
       }
       acc
     }
   }
 
-  inline def fields[C, R](
+  inline def fields_CTypeDefinition[C, R](
       inline actions: WalkActions[C, R],
       inline kinds: Long,
       w: MetaWalk[C, R],
@@ -4271,7 +4472,7 @@ object MetaWalk {
     import w.*
     {
       val c1 = actions.enterObject(x, c)
-      var acc =
+      var acc: R =
         if (WalkActions.reaches(kinds, 0x1000000L, c))
           actions.value[TypeDefinition](MetaValueKinds.typeDefinitionObject, x, c)
         else actions.empty
@@ -4284,183 +4485,168 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "name"))
       }
       if (actions.enters("TypeDefinition", "uri") && WalkActions.reaches(kinds, 0x10L, c1)) {
-        val r =
-          if (x.typeUri ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.typeUri.get,
-              actions.enterField("TypeDefinition", "uri", c1),
-            )
-          else
-            actions.missing(
-              "TypeDefinition",
-              "uri",
-              actions.enterField("TypeDefinition", "uri", c1),
-            )
+        val r = if (x.typeUri ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.typeUri.get,
+            actions.enterField("TypeDefinition", "uri", c1),
+          )
+        } else
+          actions.missing("TypeDefinition", "uri", actions.enterField("TypeDefinition", "uri", c1))
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "uri"))
       }
       if (actions.enters("TypeDefinition", "title") && WalkActions.reaches(kinds, 0x4L, c1)) {
-        val r =
-          if (x.title ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.title.get,
-              actions.enterField("TypeDefinition", "title", c1),
-            )
-          else
-            actions.missing(
-              "TypeDefinition",
-              "title",
-              actions.enterField("TypeDefinition", "title", c1),
-            )
+        val r = if (x.title ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.title.get,
+            actions.enterField("TypeDefinition", "title", c1),
+          )
+        } else
+          actions.missing(
+            "TypeDefinition",
+            "title",
+            actions.enterField("TypeDefinition", "title", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "title"))
       }
       if (actions.enters("TypeDefinition", "description") && WalkActions.reaches(kinds, 0x4L, c1)) {
-        val r =
-          if (x.description ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.description.get,
-              actions.enterField("TypeDefinition", "description", c1),
-            )
-          else
-            actions.missing(
-              "TypeDefinition",
-              "description",
-              actions.enterField("TypeDefinition", "description", c1),
-            )
+        val r = if (x.description ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.description.get,
+            actions.enterField("TypeDefinition", "description", c1),
+          )
+        } else
+          actions.missing(
+            "TypeDefinition",
+            "description",
+            actions.enterField("TypeDefinition", "description", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "description"))
       }
       if (actions.enters("TypeDefinition", "alias") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.alias ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.alias.get,
-              actions.enterField("TypeDefinition", "alias", c1),
-            )
-          else
-            actions.missing(
-              "TypeDefinition",
-              "alias",
-              actions.enterField("TypeDefinition", "alias", c1),
-            )
+        val r = if (x.alias ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.alias.get,
+            actions.enterField("TypeDefinition", "alias", c1),
+          )
+        } else
+          actions.missing(
+            "TypeDefinition",
+            "alias",
+            actions.enterField("TypeDefinition", "alias", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "alias"))
       }
       if (actions.enters("TypeDefinition", "typeof") && WalkActions.reaches(kinds, 0x8L, c1)) {
-        val r =
-          if (x.typeof ne None)
-            actions.value[Reference[TypeDefinition]](
-              MetaValueKinds.typeDefinitionReference,
-              x.typeof.get,
-              actions.enterField("TypeDefinition", "typeof", c1),
-            )
-          else
-            actions.missing(
-              "TypeDefinition",
-              "typeof",
-              actions.enterField("TypeDefinition", "typeof", c1),
-            )
+        val r = if (x.typeof ne None) {
+          actions.value[Reference[TypeDefinition]](
+            MetaValueKinds.typeDefinitionReference,
+            x.typeof.get,
+            actions.enterField("TypeDefinition", "typeof", c1),
+          )
+        } else
+          actions.missing(
+            "TypeDefinition",
+            "typeof",
+            actions.enterField("TypeDefinition", "typeof", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "typeof"))
       }
       if (actions.enters("TypeDefinition", "base") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.base ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.base.get,
-              actions.enterField("TypeDefinition", "base", c1),
-            )
-          else
-            actions.missing(
-              "TypeDefinition",
-              "base",
-              actions.enterField("TypeDefinition", "base", c1),
-            )
+        val r = if (x.base ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.base.get,
+            actions.enterField("TypeDefinition", "base", c1),
+          )
+        } else
+          actions.missing(
+            "TypeDefinition",
+            "base",
+            actions.enterField("TypeDefinition", "base", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "base"))
       }
       if (actions.enters("TypeDefinition", "repr") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.repr ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.repr.get,
-              actions.enterField("TypeDefinition", "repr", c1),
-            )
-          else
-            actions.missing(
-              "TypeDefinition",
-              "repr",
-              actions.enterField("TypeDefinition", "repr", c1),
-            )
+        val r = if (x.repr ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.repr.get,
+            actions.enterField("TypeDefinition", "repr", c1),
+          )
+        } else
+          actions.missing(
+            "TypeDefinition",
+            "repr",
+            actions.enterField("TypeDefinition", "repr", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "repr"))
       }
       if (actions.enters("TypeDefinition", "pattern") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.pattern ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.pattern.get,
-              actions.enterField("TypeDefinition", "pattern", c1),
-            )
-          else
-            actions.missing(
-              "TypeDefinition",
-              "pattern",
-              actions.enterField("TypeDefinition", "pattern", c1),
-            )
+        val r = if (x.pattern ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.pattern.get,
+            actions.enterField("TypeDefinition", "pattern", c1),
+          )
+        } else
+          actions.missing(
+            "TypeDefinition",
+            "pattern",
+            actions.enterField("TypeDefinition", "pattern", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "pattern"))
       }
       if (
         actions.enters("TypeDefinition", "minimum_length") && WalkActions.reaches(kinds, 0x20L, c1)
       ) {
-        val r =
-          if (x.minimumLength ne None)
-            actions.value[Int](
-              MetaValueKinds.intValue,
-              x.minimumLength.get,
-              actions.enterField("TypeDefinition", "minimum_length", c1),
-            )
-          else
-            actions.missing(
-              "TypeDefinition",
-              "minimum_length",
-              actions.enterField("TypeDefinition", "minimum_length", c1),
-            )
+        val r = if (x.minimumLength ne None) {
+          actions.value[Int](
+            MetaValueKinds.intValue,
+            x.minimumLength.get,
+            actions.enterField("TypeDefinition", "minimum_length", c1),
+          )
+        } else
+          actions.missing(
+            "TypeDefinition",
+            "minimum_length",
+            actions.enterField("TypeDefinition", "minimum_length", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "minimum_length"))
       }
       if (
         actions.enters("TypeDefinition", "maximum_length") && WalkActions.reaches(kinds, 0x20L, c1)
       ) {
-        val r =
-          if (x.maximumLength ne None)
-            actions.value[Int](
-              MetaValueKinds.intValue,
-              x.maximumLength.get,
-              actions.enterField("TypeDefinition", "maximum_length", c1),
-            )
-          else
-            actions.missing(
-              "TypeDefinition",
-              "maximum_length",
-              actions.enterField("TypeDefinition", "maximum_length", c1),
-            )
+        val r = if (x.maximumLength ne None) {
+          actions.value[Int](
+            MetaValueKinds.intValue,
+            x.maximumLength.get,
+            actions.enterField("TypeDefinition", "maximum_length", c1),
+          )
+        } else
+          actions.missing(
+            "TypeDefinition",
+            "maximum_length",
+            actions.enterField("TypeDefinition", "maximum_length", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "maximum_length"))
       }
       if (actions.enters("TypeDefinition", "rank") && WalkActions.reaches(kinds, 0x20L, c1)) {
-        val r =
-          if (x.rank ne None)
-            actions.value[Int](
-              MetaValueKinds.intValue,
-              x.rank.get,
-              actions.enterField("TypeDefinition", "rank", c1),
-            )
-          else
-            actions.missing(
-              "TypeDefinition",
-              "rank",
-              actions.enterField("TypeDefinition", "rank", c1),
-            )
+        val r = if (x.rank ne None) {
+          actions.value[Int](
+            MetaValueKinds.intValue,
+            x.rank.get,
+            actions.enterField("TypeDefinition", "rank", c1),
+          )
+        } else
+          actions.missing(
+            "TypeDefinition",
+            "rank",
+            actions.enterField("TypeDefinition", "rank", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "rank"))
       }
       if (actions.enters("TypeDefinition", "aliases") && WalkActions.reaches(kinds, 0x4L, c1)) {
@@ -4509,19 +4695,18 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "comments"))
       }
       if (actions.enters("TypeDefinition", "conforms_to") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.conformsTo ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.conformsTo.get,
-              actions.enterField("TypeDefinition", "conforms_to", c1),
-            )
-          else
-            actions.missing(
-              "TypeDefinition",
-              "conforms_to",
-              actions.enterField("TypeDefinition", "conforms_to", c1),
-            )
+        val r = if (x.conformsTo ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.conformsTo.get,
+            actions.enterField("TypeDefinition", "conforms_to", c1),
+          )
+        } else
+          actions.missing(
+            "TypeDefinition",
+            "conforms_to",
+            actions.enterField("TypeDefinition", "conforms_to", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "conforms_to"))
       }
       if (
@@ -4534,69 +4719,65 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "contributors"))
       }
       if (actions.enters("TypeDefinition", "created_by") && WalkActions.reaches(kinds, 0x10L, c1)) {
-        val r =
-          if (x.createdBy ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.createdBy.get,
-              actions.enterField("TypeDefinition", "created_by", c1),
-            )
-          else
-            actions.missing(
-              "TypeDefinition",
-              "created_by",
-              actions.enterField("TypeDefinition", "created_by", c1),
-            )
+        val r = if (x.createdBy ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.createdBy.get,
+            actions.enterField("TypeDefinition", "created_by", c1),
+          )
+        } else
+          actions.missing(
+            "TypeDefinition",
+            "created_by",
+            actions.enterField("TypeDefinition", "created_by", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "created_by"))
       }
       if (actions.enters("TypeDefinition", "created_on") && WalkActions.reaches(kinds, 0x40L, c1)) {
-        val r =
-          if (x.createdOn ne None)
-            actions.value[LinkmlDateTime](
-              MetaValueKinds.linkmlDateTimeValue,
-              x.createdOn.get,
-              actions.enterField("TypeDefinition", "created_on", c1),
-            )
-          else
-            actions.missing(
-              "TypeDefinition",
-              "created_on",
-              actions.enterField("TypeDefinition", "created_on", c1),
-            )
+        val r = if (x.createdOn ne None) {
+          actions.value[LinkmlDateTime](
+            MetaValueKinds.linkmlDateTimeValue,
+            x.createdOn.get,
+            actions.enterField("TypeDefinition", "created_on", c1),
+          )
+        } else
+          actions.missing(
+            "TypeDefinition",
+            "created_on",
+            actions.enterField("TypeDefinition", "created_on", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "created_on"))
       }
       if (
         actions.enters("TypeDefinition", "definition_uri") && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.definitionUri ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.definitionUri.get,
-              actions.enterField("TypeDefinition", "definition_uri", c1),
-            )
-          else
-            actions.missing(
-              "TypeDefinition",
-              "definition_uri",
-              actions.enterField("TypeDefinition", "definition_uri", c1),
-            )
+        val r = if (x.definitionUri ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.definitionUri.get,
+            actions.enterField("TypeDefinition", "definition_uri", c1),
+          )
+        } else
+          actions.missing(
+            "TypeDefinition",
+            "definition_uri",
+            actions.enterField("TypeDefinition", "definition_uri", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "definition_uri"))
       }
       if (actions.enters("TypeDefinition", "deprecated") && WalkActions.reaches(kinds, 0x4L, c1)) {
-        val r =
-          if (x.deprecated ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.deprecated.get,
-              actions.enterField("TypeDefinition", "deprecated", c1),
-            )
-          else
-            actions.missing(
-              "TypeDefinition",
-              "deprecated",
-              actions.enterField("TypeDefinition", "deprecated", c1),
-            )
+        val r = if (x.deprecated ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.deprecated.get,
+            actions.enterField("TypeDefinition", "deprecated", c1),
+          )
+        } else
+          actions.missing(
+            "TypeDefinition",
+            "deprecated",
+            actions.enterField("TypeDefinition", "deprecated", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "deprecated"))
       }
       if (
@@ -4605,19 +4786,18 @@ object MetaWalk {
           "deprecated_element_has_exact_replacement",
         ) && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.deprecatedElementHasExactReplacement ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.deprecatedElementHasExactReplacement.get,
-              actions.enterField("TypeDefinition", "deprecated_element_has_exact_replacement", c1),
-            )
-          else
-            actions.missing(
-              "TypeDefinition",
-              "deprecated_element_has_exact_replacement",
-              actions.enterField("TypeDefinition", "deprecated_element_has_exact_replacement", c1),
-            )
+        val r = if (x.deprecatedElementHasExactReplacement ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.deprecatedElementHasExactReplacement.get,
+            actions.enterField("TypeDefinition", "deprecated_element_has_exact_replacement", c1),
+          )
+        } else
+          actions.missing(
+            "TypeDefinition",
+            "deprecated_element_has_exact_replacement",
+            actions.enterField("TypeDefinition", "deprecated_element_has_exact_replacement", c1),
+          )
         if (!actions.isEmpty(r))
           acc = actions.plus(acc, actions.fromField(r, "deprecated_element_has_exact_replacement"))
       }
@@ -4627,27 +4807,18 @@ object MetaWalk {
           "deprecated_element_has_possible_replacement",
         ) && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.deprecatedElementHasPossibleReplacement ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.deprecatedElementHasPossibleReplacement.get,
-              actions.enterField(
-                "TypeDefinition",
-                "deprecated_element_has_possible_replacement",
-                c1,
-              ),
-            )
-          else
-            actions.missing(
-              "TypeDefinition",
-              "deprecated_element_has_possible_replacement",
-              actions.enterField(
-                "TypeDefinition",
-                "deprecated_element_has_possible_replacement",
-                c1,
-              ),
-            )
+        val r = if (x.deprecatedElementHasPossibleReplacement ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.deprecatedElementHasPossibleReplacement.get,
+            actions.enterField("TypeDefinition", "deprecated_element_has_possible_replacement", c1),
+          )
+        } else
+          actions.missing(
+            "TypeDefinition",
+            "deprecated_element_has_possible_replacement",
+            actions.enterField("TypeDefinition", "deprecated_element_has_possible_replacement", c1),
+          )
         if (!actions.isEmpty(r))
           acc =
             actions.plus(acc, actions.fromField(r, "deprecated_element_has_possible_replacement"))
@@ -4672,19 +4843,18 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "examples"))
       }
       if (actions.enters("TypeDefinition", "from_schema") && WalkActions.reaches(kinds, 0x1L, c1)) {
-        val r =
-          if (x.fromSchema ne None)
-            actions.value[Uri](
-              MetaValueKinds.uriValue,
-              x.fromSchema.get,
-              actions.enterField("TypeDefinition", "from_schema", c1),
-            )
-          else
-            actions.missing(
-              "TypeDefinition",
-              "from_schema",
-              actions.enterField("TypeDefinition", "from_schema", c1),
-            )
+        val r = if (x.fromSchema ne None) {
+          actions.value[Uri](
+            MetaValueKinds.uriValue,
+            x.fromSchema.get,
+            actions.enterField("TypeDefinition", "from_schema", c1),
+          )
+        } else
+          actions.missing(
+            "TypeDefinition",
+            "from_schema",
+            actions.enterField("TypeDefinition", "from_schema", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "from_schema"))
       }
       if (actions.enters("TypeDefinition", "implements") && WalkActions.reaches(kinds, 0x10L, c1)) {
@@ -4695,35 +4865,33 @@ object MetaWalk {
       if (
         actions.enters("TypeDefinition", "imported_from") && WalkActions.reaches(kinds, 0x2L, c1)
       ) {
-        val r =
-          if (x.importedFrom ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.importedFrom.get,
-              actions.enterField("TypeDefinition", "imported_from", c1),
-            )
-          else
-            actions.missing(
-              "TypeDefinition",
-              "imported_from",
-              actions.enterField("TypeDefinition", "imported_from", c1),
-            )
+        val r = if (x.importedFrom ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.importedFrom.get,
+            actions.enterField("TypeDefinition", "imported_from", c1),
+          )
+        } else
+          actions.missing(
+            "TypeDefinition",
+            "imported_from",
+            actions.enterField("TypeDefinition", "imported_from", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "imported_from"))
       }
       if (actions.enters("TypeDefinition", "in_language") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.inLanguage ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.inLanguage.get,
-              actions.enterField("TypeDefinition", "in_language", c1),
-            )
-          else
-            actions.missing(
-              "TypeDefinition",
-              "in_language",
-              actions.enterField("TypeDefinition", "in_language", c1),
-            )
+        val r = if (x.inLanguage ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.inLanguage.get,
+            actions.enterField("TypeDefinition", "in_language", c1),
+          )
+        } else
+          actions.missing(
+            "TypeDefinition",
+            "in_language",
+            actions.enterField("TypeDefinition", "in_language", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "in_language"))
       }
       if (
@@ -4743,19 +4911,18 @@ object MetaWalk {
       if (
         actions.enters("TypeDefinition", "last_updated_on") && WalkActions.reaches(kinds, 0x40L, c1)
       ) {
-        val r =
-          if (x.lastUpdatedOn ne None)
-            actions.value[LinkmlDateTime](
-              MetaValueKinds.linkmlDateTimeValue,
-              x.lastUpdatedOn.get,
-              actions.enterField("TypeDefinition", "last_updated_on", c1),
-            )
-          else
-            actions.missing(
-              "TypeDefinition",
-              "last_updated_on",
-              actions.enterField("TypeDefinition", "last_updated_on", c1),
-            )
+        val r = if (x.lastUpdatedOn ne None) {
+          actions.value[LinkmlDateTime](
+            MetaValueKinds.linkmlDateTimeValue,
+            x.lastUpdatedOn.get,
+            actions.enterField("TypeDefinition", "last_updated_on", c1),
+          )
+        } else
+          actions.missing(
+            "TypeDefinition",
+            "last_updated_on",
+            actions.enterField("TypeDefinition", "last_updated_on", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "last_updated_on"))
       }
       if (
@@ -4776,19 +4943,18 @@ object MetaWalk {
       if (
         actions.enters("TypeDefinition", "modified_by") && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.modifiedBy ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.modifiedBy.get,
-              actions.enterField("TypeDefinition", "modified_by", c1),
-            )
-          else
-            actions.missing(
-              "TypeDefinition",
-              "modified_by",
-              actions.enterField("TypeDefinition", "modified_by", c1),
-            )
+        val r = if (x.modifiedBy ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.modifiedBy.get,
+            actions.enterField("TypeDefinition", "modified_by", c1),
+          )
+        } else
+          actions.missing(
+            "TypeDefinition",
+            "modified_by",
+            actions.enterField("TypeDefinition", "modified_by", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "modified_by"))
       }
       if (
@@ -4822,35 +4988,33 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "see_also"))
       }
       if (actions.enters("TypeDefinition", "source") && WalkActions.reaches(kinds, 0x10L, c1)) {
-        val r =
-          if (x.source ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.source.get,
-              actions.enterField("TypeDefinition", "source", c1),
-            )
-          else
-            actions.missing(
-              "TypeDefinition",
-              "source",
-              actions.enterField("TypeDefinition", "source", c1),
-            )
+        val r = if (x.source ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.source.get,
+            actions.enterField("TypeDefinition", "source", c1),
+          )
+        } else
+          actions.missing(
+            "TypeDefinition",
+            "source",
+            actions.enterField("TypeDefinition", "source", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "source"))
       }
       if (actions.enters("TypeDefinition", "status") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.status ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.status.get,
-              actions.enterField("TypeDefinition", "status", c1),
-            )
-          else
-            actions.missing(
-              "TypeDefinition",
-              "status",
-              actions.enterField("TypeDefinition", "status", c1),
-            )
+        val r = if (x.status ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.status.get,
+            actions.enterField("TypeDefinition", "status", c1),
+          )
+        } else
+          actions.missing(
+            "TypeDefinition",
+            "status",
+            actions.enterField("TypeDefinition", "status", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "status"))
       }
       if (
@@ -4871,14 +5035,14 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "todos"))
       }
       if (actions.enters("TypeDefinition", "unit") && WalkActions.reaches(kinds, 0x80000012L, c1)) {
-        val r =
-          if (x.unit ne None) walk(x.unit.get, actions.enterField("TypeDefinition", "unit", c1))
-          else
-            actions.missing(
-              "TypeDefinition",
-              "unit",
-              actions.enterField("TypeDefinition", "unit", c1),
-            )
+        val r = if (x.unit ne None) {
+          walk_CUnitOfMeasure(x.unit.get, actions.enterField("TypeDefinition", "unit", c1))
+        } else
+          actions.missing(
+            "TypeDefinition",
+            "unit",
+            actions.enterField("TypeDefinition", "unit", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "unit"))
       }
       if (
@@ -4895,37 +5059,35 @@ object MetaWalk {
       if (
         actions.enters("TypeDefinition", "equals_number") && WalkActions.reaches(kinds, 0x20L, c1)
       ) {
-        val r =
-          if (x.equalsNumber ne None)
-            actions.value[Int](
-              MetaValueKinds.intValue,
-              x.equalsNumber.get,
-              actions.enterField("TypeDefinition", "equals_number", c1),
-            )
-          else
-            actions.missing(
-              "TypeDefinition",
-              "equals_number",
-              actions.enterField("TypeDefinition", "equals_number", c1),
-            )
+        val r = if (x.equalsNumber ne None) {
+          actions.value[Int](
+            MetaValueKinds.intValue,
+            x.equalsNumber.get,
+            actions.enterField("TypeDefinition", "equals_number", c1),
+          )
+        } else
+          actions.missing(
+            "TypeDefinition",
+            "equals_number",
+            actions.enterField("TypeDefinition", "equals_number", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "equals_number"))
       }
       if (
         actions.enters("TypeDefinition", "equals_string") && WalkActions.reaches(kinds, 0x2L, c1)
       ) {
-        val r =
-          if (x.equalsString ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.equalsString.get,
-              actions.enterField("TypeDefinition", "equals_string", c1),
-            )
-          else
-            actions.missing(
-              "TypeDefinition",
-              "equals_string",
-              actions.enterField("TypeDefinition", "equals_string", c1),
-            )
+        val r = if (x.equalsString ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.equalsString.get,
+            actions.enterField("TypeDefinition", "equals_string", c1),
+          )
+        } else
+          actions.missing(
+            "TypeDefinition",
+            "equals_string",
+            actions.enterField("TypeDefinition", "equals_string", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "equals_string"))
       }
       if (
@@ -4970,19 +5132,18 @@ object MetaWalk {
       if (
         actions.enters("TypeDefinition", "implicit_prefix") && WalkActions.reaches(kinds, 0x2L, c1)
       ) {
-        val r =
-          if (x.implicitPrefix ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.implicitPrefix.get,
-              actions.enterField("TypeDefinition", "implicit_prefix", c1),
-            )
-          else
-            actions.missing(
-              "TypeDefinition",
-              "implicit_prefix",
-              actions.enterField("TypeDefinition", "implicit_prefix", c1),
-            )
+        val r = if (x.implicitPrefix ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.implicitPrefix.get,
+            actions.enterField("TypeDefinition", "implicit_prefix", c1),
+          )
+        } else
+          actions.missing(
+            "TypeDefinition",
+            "implicit_prefix",
+            actions.enterField("TypeDefinition", "implicit_prefix", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "implicit_prefix"))
       }
       if (actions.enters("TypeDefinition", "in_subset") && WalkActions.reaches(kinds, 0x100L, c1)) {
@@ -4993,37 +5154,35 @@ object MetaWalk {
       if (
         actions.enters("TypeDefinition", "maximum_value") && WalkActions.reaches(kinds, 0x800L, c1)
       ) {
-        val r =
-          if (x.maximumValue ne None)
-            actions.value[LinkmlAny](
-              MetaValueKinds.linkmlAnyValue,
-              x.maximumValue.get,
-              actions.enterField("TypeDefinition", "maximum_value", c1),
-            )
-          else
-            actions.missing(
-              "TypeDefinition",
-              "maximum_value",
-              actions.enterField("TypeDefinition", "maximum_value", c1),
-            )
+        val r = if (x.maximumValue ne None) {
+          actions.value[LinkmlAny](
+            MetaValueKinds.linkmlAnyValue,
+            x.maximumValue.get,
+            actions.enterField("TypeDefinition", "maximum_value", c1),
+          )
+        } else
+          actions.missing(
+            "TypeDefinition",
+            "maximum_value",
+            actions.enterField("TypeDefinition", "maximum_value", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "maximum_value"))
       }
       if (
         actions.enters("TypeDefinition", "minimum_value") && WalkActions.reaches(kinds, 0x800L, c1)
       ) {
-        val r =
-          if (x.minimumValue ne None)
-            actions.value[LinkmlAny](
-              MetaValueKinds.linkmlAnyValue,
-              x.minimumValue.get,
-              actions.enterField("TypeDefinition", "minimum_value", c1),
-            )
-          else
-            actions.missing(
-              "TypeDefinition",
-              "minimum_value",
-              actions.enterField("TypeDefinition", "minimum_value", c1),
-            )
+        val r = if (x.minimumValue ne None) {
+          actions.value[LinkmlAny](
+            MetaValueKinds.linkmlAnyValue,
+            x.minimumValue.get,
+            actions.enterField("TypeDefinition", "minimum_value", c1),
+          )
+        } else
+          actions.missing(
+            "TypeDefinition",
+            "minimum_value",
+            actions.enterField("TypeDefinition", "minimum_value", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "minimum_value"))
       }
       if (
@@ -5033,18 +5192,17 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.structuredPattern ne None)
-            walk(
-              x.structuredPattern.get,
-              actions.enterField("TypeDefinition", "structured_pattern", c1),
-            )
-          else
-            actions.missing(
-              "TypeDefinition",
-              "structured_pattern",
-              actions.enterField("TypeDefinition", "structured_pattern", c1),
-            )
+        val r = if (x.structuredPattern ne None) {
+          walk_CPatternExpression(
+            x.structuredPattern.get,
+            actions.enterField("TypeDefinition", "structured_pattern", c1),
+          )
+        } else
+          actions.missing(
+            "TypeDefinition",
+            "structured_pattern",
+            actions.enterField("TypeDefinition", "structured_pattern", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "structured_pattern"))
       }
       if (actions.enters("TypeDefinition", "union_of") && WalkActions.reaches(kinds, 0x8L, c1)) {
@@ -5108,7 +5266,7 @@ object MetaWalk {
     }
   }
 
-  inline def fields[C, R](
+  inline def fields_CEnumDefinition[C, R](
       inline actions: WalkActions[C, R],
       inline kinds: Long,
       w: MetaWalk[C, R],
@@ -5118,7 +5276,7 @@ object MetaWalk {
     import w.*
     {
       val c1 = actions.enterObject(x, c)
-      var acc =
+      var acc: R =
         if (WalkActions.reaches(kinds, 0x2000000L, c))
           actions.value[EnumDefinition](MetaValueKinds.enumDefinitionObject, x, c)
         else actions.empty
@@ -5131,67 +5289,63 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "name"))
       }
       if (actions.enters("EnumDefinition", "title") && WalkActions.reaches(kinds, 0x4L, c1)) {
-        val r =
-          if (x.title ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.title.get,
-              actions.enterField("EnumDefinition", "title", c1),
-            )
-          else
-            actions.missing(
-              "EnumDefinition",
-              "title",
-              actions.enterField("EnumDefinition", "title", c1),
-            )
+        val r = if (x.title ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.title.get,
+            actions.enterField("EnumDefinition", "title", c1),
+          )
+        } else
+          actions.missing(
+            "EnumDefinition",
+            "title",
+            actions.enterField("EnumDefinition", "title", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "title"))
       }
       if (actions.enters("EnumDefinition", "description") && WalkActions.reaches(kinds, 0x4L, c1)) {
-        val r =
-          if (x.description ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.description.get,
-              actions.enterField("EnumDefinition", "description", c1),
-            )
-          else
-            actions.missing(
-              "EnumDefinition",
-              "description",
-              actions.enterField("EnumDefinition", "description", c1),
-            )
+        val r = if (x.description ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.description.get,
+            actions.enterField("EnumDefinition", "description", c1),
+          )
+        } else
+          actions.missing(
+            "EnumDefinition",
+            "description",
+            actions.enterField("EnumDefinition", "description", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "description"))
       }
       if (actions.enters("EnumDefinition", "alias") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.alias ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.alias.get,
-              actions.enterField("EnumDefinition", "alias", c1),
-            )
-          else
-            actions.missing(
-              "EnumDefinition",
-              "alias",
-              actions.enterField("EnumDefinition", "alias", c1),
-            )
+        val r = if (x.alias ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.alias.get,
+            actions.enterField("EnumDefinition", "alias", c1),
+          )
+        } else
+          actions.missing(
+            "EnumDefinition",
+            "alias",
+            actions.enterField("EnumDefinition", "alias", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "alias"))
       }
       if (actions.enters("EnumDefinition", "is_a") && WalkActions.reaches(kinds, 0x8000L, c1)) {
-        val r =
-          if (x.isA ne None)
-            actions.value[Reference[Definition]](
-              MetaValueKinds.definitionReference,
-              x.isA.get,
-              actions.enterField("EnumDefinition", "is_a", c1),
-            )
-          else
-            actions.missing(
-              "EnumDefinition",
-              "is_a",
-              actions.enterField("EnumDefinition", "is_a", c1),
-            )
+        val r = if (x.isA ne None) {
+          actions.value[Reference[Definition]](
+            MetaValueKinds.definitionReference,
+            x.isA.get,
+            actions.enterField("EnumDefinition", "is_a", c1),
+          )
+        } else
+          actions.missing(
+            "EnumDefinition",
+            "is_a",
+            actions.enterField("EnumDefinition", "is_a", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "is_a"))
       }
       if (actions.enters("EnumDefinition", "mixins") && WalkActions.reaches(kinds, 0x8000L, c1)) {
@@ -5199,19 +5353,18 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "mixins"))
       }
       if (actions.enters("EnumDefinition", "rank") && WalkActions.reaches(kinds, 0x20L, c1)) {
-        val r =
-          if (x.rank ne None)
-            actions.value[Int](
-              MetaValueKinds.intValue,
-              x.rank.get,
-              actions.enterField("EnumDefinition", "rank", c1),
-            )
-          else
-            actions.missing(
-              "EnumDefinition",
-              "rank",
-              actions.enterField("EnumDefinition", "rank", c1),
-            )
+        val r = if (x.rank ne None) {
+          actions.value[Int](
+            MetaValueKinds.intValue,
+            x.rank.get,
+            actions.enterField("EnumDefinition", "rank", c1),
+          )
+        } else
+          actions.missing(
+            "EnumDefinition",
+            "rank",
+            actions.enterField("EnumDefinition", "rank", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "rank"))
       }
       if (actions.enters("EnumDefinition", "aliases") && WalkActions.reaches(kinds, 0x4L, c1)) {
@@ -5259,55 +5412,52 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "close_mappings"))
       }
       if (actions.enters("EnumDefinition", "code_set") && WalkActions.reaches(kinds, 0x10L, c1)) {
-        val r =
-          if (x.codeSet ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.codeSet.get,
-              actions.enterField("EnumDefinition", "code_set", c1),
-            )
-          else
-            actions.missing(
-              "EnumDefinition",
-              "code_set",
-              actions.enterField("EnumDefinition", "code_set", c1),
-            )
+        val r = if (x.codeSet ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.codeSet.get,
+            actions.enterField("EnumDefinition", "code_set", c1),
+          )
+        } else
+          actions.missing(
+            "EnumDefinition",
+            "code_set",
+            actions.enterField("EnumDefinition", "code_set", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "code_set"))
       }
       if (
         actions.enters("EnumDefinition", "code_set_tag") && WalkActions.reaches(kinds, 0x2L, c1)
       ) {
-        val r =
-          if (x.codeSetTag ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.codeSetTag.get,
-              actions.enterField("EnumDefinition", "code_set_tag", c1),
-            )
-          else
-            actions.missing(
-              "EnumDefinition",
-              "code_set_tag",
-              actions.enterField("EnumDefinition", "code_set_tag", c1),
-            )
+        val r = if (x.codeSetTag ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.codeSetTag.get,
+            actions.enterField("EnumDefinition", "code_set_tag", c1),
+          )
+        } else
+          actions.missing(
+            "EnumDefinition",
+            "code_set_tag",
+            actions.enterField("EnumDefinition", "code_set_tag", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "code_set_tag"))
       }
       if (
         actions.enters("EnumDefinition", "code_set_version") && WalkActions.reaches(kinds, 0x2L, c1)
       ) {
-        val r =
-          if (x.codeSetVersion ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.codeSetVersion.get,
-              actions.enterField("EnumDefinition", "code_set_version", c1),
-            )
-          else
-            actions.missing(
-              "EnumDefinition",
-              "code_set_version",
-              actions.enterField("EnumDefinition", "code_set_version", c1),
-            )
+        val r = if (x.codeSetVersion ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.codeSetVersion.get,
+            actions.enterField("EnumDefinition", "code_set_version", c1),
+          )
+        } else
+          actions.missing(
+            "EnumDefinition",
+            "code_set_version",
+            actions.enterField("EnumDefinition", "code_set_version", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "code_set_version"))
       }
       if (actions.enters("EnumDefinition", "comments") && WalkActions.reaches(kinds, 0x4L, c1)) {
@@ -5316,19 +5466,18 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "comments"))
       }
       if (actions.enters("EnumDefinition", "conforms_to") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.conformsTo ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.conformsTo.get,
-              actions.enterField("EnumDefinition", "conforms_to", c1),
-            )
-          else
-            actions.missing(
-              "EnumDefinition",
-              "conforms_to",
-              actions.enterField("EnumDefinition", "conforms_to", c1),
-            )
+        val r = if (x.conformsTo ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.conformsTo.get,
+            actions.enterField("EnumDefinition", "conforms_to", c1),
+          )
+        } else
+          actions.missing(
+            "EnumDefinition",
+            "conforms_to",
+            actions.enterField("EnumDefinition", "conforms_to", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "conforms_to"))
       }
       if (
@@ -5341,69 +5490,65 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "contributors"))
       }
       if (actions.enters("EnumDefinition", "created_by") && WalkActions.reaches(kinds, 0x10L, c1)) {
-        val r =
-          if (x.createdBy ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.createdBy.get,
-              actions.enterField("EnumDefinition", "created_by", c1),
-            )
-          else
-            actions.missing(
-              "EnumDefinition",
-              "created_by",
-              actions.enterField("EnumDefinition", "created_by", c1),
-            )
+        val r = if (x.createdBy ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.createdBy.get,
+            actions.enterField("EnumDefinition", "created_by", c1),
+          )
+        } else
+          actions.missing(
+            "EnumDefinition",
+            "created_by",
+            actions.enterField("EnumDefinition", "created_by", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "created_by"))
       }
       if (actions.enters("EnumDefinition", "created_on") && WalkActions.reaches(kinds, 0x40L, c1)) {
-        val r =
-          if (x.createdOn ne None)
-            actions.value[LinkmlDateTime](
-              MetaValueKinds.linkmlDateTimeValue,
-              x.createdOn.get,
-              actions.enterField("EnumDefinition", "created_on", c1),
-            )
-          else
-            actions.missing(
-              "EnumDefinition",
-              "created_on",
-              actions.enterField("EnumDefinition", "created_on", c1),
-            )
+        val r = if (x.createdOn ne None) {
+          actions.value[LinkmlDateTime](
+            MetaValueKinds.linkmlDateTimeValue,
+            x.createdOn.get,
+            actions.enterField("EnumDefinition", "created_on", c1),
+          )
+        } else
+          actions.missing(
+            "EnumDefinition",
+            "created_on",
+            actions.enterField("EnumDefinition", "created_on", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "created_on"))
       }
       if (
         actions.enters("EnumDefinition", "definition_uri") && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.definitionUri ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.definitionUri.get,
-              actions.enterField("EnumDefinition", "definition_uri", c1),
-            )
-          else
-            actions.missing(
-              "EnumDefinition",
-              "definition_uri",
-              actions.enterField("EnumDefinition", "definition_uri", c1),
-            )
+        val r = if (x.definitionUri ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.definitionUri.get,
+            actions.enterField("EnumDefinition", "definition_uri", c1),
+          )
+        } else
+          actions.missing(
+            "EnumDefinition",
+            "definition_uri",
+            actions.enterField("EnumDefinition", "definition_uri", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "definition_uri"))
       }
       if (actions.enters("EnumDefinition", "deprecated") && WalkActions.reaches(kinds, 0x4L, c1)) {
-        val r =
-          if (x.deprecated ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.deprecated.get,
-              actions.enterField("EnumDefinition", "deprecated", c1),
-            )
-          else
-            actions.missing(
-              "EnumDefinition",
-              "deprecated",
-              actions.enterField("EnumDefinition", "deprecated", c1),
-            )
+        val r = if (x.deprecated ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.deprecated.get,
+            actions.enterField("EnumDefinition", "deprecated", c1),
+          )
+        } else
+          actions.missing(
+            "EnumDefinition",
+            "deprecated",
+            actions.enterField("EnumDefinition", "deprecated", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "deprecated"))
       }
       if (
@@ -5412,19 +5557,18 @@ object MetaWalk {
           "deprecated_element_has_exact_replacement",
         ) && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.deprecatedElementHasExactReplacement ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.deprecatedElementHasExactReplacement.get,
-              actions.enterField("EnumDefinition", "deprecated_element_has_exact_replacement", c1),
-            )
-          else
-            actions.missing(
-              "EnumDefinition",
-              "deprecated_element_has_exact_replacement",
-              actions.enterField("EnumDefinition", "deprecated_element_has_exact_replacement", c1),
-            )
+        val r = if (x.deprecatedElementHasExactReplacement ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.deprecatedElementHasExactReplacement.get,
+            actions.enterField("EnumDefinition", "deprecated_element_has_exact_replacement", c1),
+          )
+        } else
+          actions.missing(
+            "EnumDefinition",
+            "deprecated_element_has_exact_replacement",
+            actions.enterField("EnumDefinition", "deprecated_element_has_exact_replacement", c1),
+          )
         if (!actions.isEmpty(r))
           acc = actions.plus(acc, actions.fromField(r, "deprecated_element_has_exact_replacement"))
       }
@@ -5434,27 +5578,18 @@ object MetaWalk {
           "deprecated_element_has_possible_replacement",
         ) && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.deprecatedElementHasPossibleReplacement ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.deprecatedElementHasPossibleReplacement.get,
-              actions.enterField(
-                "EnumDefinition",
-                "deprecated_element_has_possible_replacement",
-                c1,
-              ),
-            )
-          else
-            actions.missing(
-              "EnumDefinition",
-              "deprecated_element_has_possible_replacement",
-              actions.enterField(
-                "EnumDefinition",
-                "deprecated_element_has_possible_replacement",
-                c1,
-              ),
-            )
+        val r = if (x.deprecatedElementHasPossibleReplacement ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.deprecatedElementHasPossibleReplacement.get,
+            actions.enterField("EnumDefinition", "deprecated_element_has_possible_replacement", c1),
+          )
+        } else
+          actions.missing(
+            "EnumDefinition",
+            "deprecated_element_has_possible_replacement",
+            actions.enterField("EnumDefinition", "deprecated_element_has_possible_replacement", c1),
+          )
         if (!actions.isEmpty(r))
           acc =
             actions.plus(acc, actions.fromField(r, "deprecated_element_has_possible_replacement"))
@@ -5479,19 +5614,18 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "examples"))
       }
       if (actions.enters("EnumDefinition", "from_schema") && WalkActions.reaches(kinds, 0x1L, c1)) {
-        val r =
-          if (x.fromSchema ne None)
-            actions.value[Uri](
-              MetaValueKinds.uriValue,
-              x.fromSchema.get,
-              actions.enterField("EnumDefinition", "from_schema", c1),
-            )
-          else
-            actions.missing(
-              "EnumDefinition",
-              "from_schema",
-              actions.enterField("EnumDefinition", "from_schema", c1),
-            )
+        val r = if (x.fromSchema ne None) {
+          actions.value[Uri](
+            MetaValueKinds.uriValue,
+            x.fromSchema.get,
+            actions.enterField("EnumDefinition", "from_schema", c1),
+          )
+        } else
+          actions.missing(
+            "EnumDefinition",
+            "from_schema",
+            actions.enterField("EnumDefinition", "from_schema", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "from_schema"))
       }
       if (actions.enters("EnumDefinition", "implements") && WalkActions.reaches(kinds, 0x10L, c1)) {
@@ -5502,35 +5636,33 @@ object MetaWalk {
       if (
         actions.enters("EnumDefinition", "imported_from") && WalkActions.reaches(kinds, 0x2L, c1)
       ) {
-        val r =
-          if (x.importedFrom ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.importedFrom.get,
-              actions.enterField("EnumDefinition", "imported_from", c1),
-            )
-          else
-            actions.missing(
-              "EnumDefinition",
-              "imported_from",
-              actions.enterField("EnumDefinition", "imported_from", c1),
-            )
+        val r = if (x.importedFrom ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.importedFrom.get,
+            actions.enterField("EnumDefinition", "imported_from", c1),
+          )
+        } else
+          actions.missing(
+            "EnumDefinition",
+            "imported_from",
+            actions.enterField("EnumDefinition", "imported_from", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "imported_from"))
       }
       if (actions.enters("EnumDefinition", "in_language") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.inLanguage ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.inLanguage.get,
-              actions.enterField("EnumDefinition", "in_language", c1),
-            )
-          else
-            actions.missing(
-              "EnumDefinition",
-              "in_language",
-              actions.enterField("EnumDefinition", "in_language", c1),
-            )
+        val r = if (x.inLanguage ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.inLanguage.get,
+            actions.enterField("EnumDefinition", "in_language", c1),
+          )
+        } else
+          actions.missing(
+            "EnumDefinition",
+            "in_language",
+            actions.enterField("EnumDefinition", "in_language", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "in_language"))
       }
       if (
@@ -5550,19 +5682,18 @@ object MetaWalk {
       if (
         actions.enters("EnumDefinition", "last_updated_on") && WalkActions.reaches(kinds, 0x40L, c1)
       ) {
-        val r =
-          if (x.lastUpdatedOn ne None)
-            actions.value[LinkmlDateTime](
-              MetaValueKinds.linkmlDateTimeValue,
-              x.lastUpdatedOn.get,
-              actions.enterField("EnumDefinition", "last_updated_on", c1),
-            )
-          else
-            actions.missing(
-              "EnumDefinition",
-              "last_updated_on",
-              actions.enterField("EnumDefinition", "last_updated_on", c1),
-            )
+        val r = if (x.lastUpdatedOn ne None) {
+          actions.value[LinkmlDateTime](
+            MetaValueKinds.linkmlDateTimeValue,
+            x.lastUpdatedOn.get,
+            actions.enterField("EnumDefinition", "last_updated_on", c1),
+          )
+        } else
+          actions.missing(
+            "EnumDefinition",
+            "last_updated_on",
+            actions.enterField("EnumDefinition", "last_updated_on", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "last_updated_on"))
       }
       if (
@@ -5583,19 +5714,18 @@ object MetaWalk {
       if (
         actions.enters("EnumDefinition", "modified_by") && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.modifiedBy ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.modifiedBy.get,
-              actions.enterField("EnumDefinition", "modified_by", c1),
-            )
-          else
-            actions.missing(
-              "EnumDefinition",
-              "modified_by",
-              actions.enterField("EnumDefinition", "modified_by", c1),
-            )
+        val r = if (x.modifiedBy ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.modifiedBy.get,
+            actions.enterField("EnumDefinition", "modified_by", c1),
+          )
+        } else
+          actions.missing(
+            "EnumDefinition",
+            "modified_by",
+            actions.enterField("EnumDefinition", "modified_by", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "modified_by"))
       }
       if (
@@ -5629,35 +5759,33 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "see_also"))
       }
       if (actions.enters("EnumDefinition", "source") && WalkActions.reaches(kinds, 0x10L, c1)) {
-        val r =
-          if (x.source ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.source.get,
-              actions.enterField("EnumDefinition", "source", c1),
-            )
-          else
-            actions.missing(
-              "EnumDefinition",
-              "source",
-              actions.enterField("EnumDefinition", "source", c1),
-            )
+        val r = if (x.source ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.source.get,
+            actions.enterField("EnumDefinition", "source", c1),
+          )
+        } else
+          actions.missing(
+            "EnumDefinition",
+            "source",
+            actions.enterField("EnumDefinition", "source", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "source"))
       }
       if (actions.enters("EnumDefinition", "status") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.status ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.status.get,
-              actions.enterField("EnumDefinition", "status", c1),
-            )
-          else
-            actions.missing(
-              "EnumDefinition",
-              "status",
-              actions.enterField("EnumDefinition", "status", c1),
-            )
+        val r = if (x.status ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.status.get,
+            actions.enterField("EnumDefinition", "status", c1),
+          )
+        } else
+          actions.missing(
+            "EnumDefinition",
+            "status",
+            actions.enterField("EnumDefinition", "status", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "status"))
       }
       if (
@@ -5697,19 +5825,18 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "annotations"))
       }
       if (actions.enters("EnumDefinition", "enum_uri") && WalkActions.reaches(kinds, 0x10L, c1)) {
-        val r =
-          if (x.enumUri ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.enumUri.get,
-              actions.enterField("EnumDefinition", "enum_uri", c1),
-            )
-          else
-            actions.missing(
-              "EnumDefinition",
-              "enum_uri",
-              actions.enterField("EnumDefinition", "enum_uri", c1),
-            )
+        val r = if (x.enumUri ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.enumUri.get,
+            actions.enterField("EnumDefinition", "enum_uri", c1),
+          )
+        } else
+          actions.missing(
+            "EnumDefinition",
+            "enum_uri",
+            actions.enterField("EnumDefinition", "enum_uri", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "enum_uri"))
       }
       if (
@@ -5762,19 +5889,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.stringSerialization ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.stringSerialization.get,
-              actions.enterField("EnumDefinition", "string_serialization", c1),
-            )
-          else
-            actions.missing(
-              "EnumDefinition",
-              "string_serialization",
-              actions.enterField("EnumDefinition", "string_serialization", c1),
-            )
+        val r = if (x.stringSerialization ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.stringSerialization.get,
+            actions.enterField("EnumDefinition", "string_serialization", c1),
+          )
+        } else
+          actions.missing(
+            "EnumDefinition",
+            "string_serialization",
+            actions.enterField("EnumDefinition", "string_serialization", c1),
+          )
         if (!actions.isEmpty(r))
           acc = actions.plus(acc, actions.fromField(r, "string_serialization"))
       }
@@ -5827,15 +5953,17 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.reachableFrom ne None)
-            walk(x.reachableFrom.get, actions.enterField("EnumDefinition", "reachable_from", c1))
-          else
-            actions.missing(
-              "EnumDefinition",
-              "reachable_from",
-              actions.enterField("EnumDefinition", "reachable_from", c1),
-            )
+        val r = if (x.reachableFrom ne None) {
+          walk_CReachabilityQuery(
+            x.reachableFrom.get,
+            actions.enterField("EnumDefinition", "reachable_from", c1),
+          )
+        } else
+          actions.missing(
+            "EnumDefinition",
+            "reachable_from",
+            actions.enterField("EnumDefinition", "reachable_from", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "reachable_from"))
       }
       if (
@@ -5858,40 +5986,38 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.matches ne None)
-            walk(x.matches.get, actions.enterField("EnumDefinition", "matches", c1))
-          else
-            actions.missing(
-              "EnumDefinition",
-              "matches",
-              actions.enterField("EnumDefinition", "matches", c1),
-            )
+        val r = if (x.matches ne None) {
+          walk_CMatchQuery(x.matches.get, actions.enterField("EnumDefinition", "matches", c1))
+        } else
+          actions.missing(
+            "EnumDefinition",
+            "matches",
+            actions.enterField("EnumDefinition", "matches", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "matches"))
       }
       if (
         actions.enters("EnumDefinition", "pv_formula") && WalkActions.reaches(kinds, 0x20000L, c1)
       ) {
-        val r =
-          if (x.pvFormula ne None)
-            actions.value[PvFormulaOptions](
-              MetaValueKinds.pvFormulaOptionsValue,
-              x.pvFormula.get,
-              actions.enterField("EnumDefinition", "pv_formula", c1),
-            )
-          else
-            actions.missing(
-              "EnumDefinition",
-              "pv_formula",
-              actions.enterField("EnumDefinition", "pv_formula", c1),
-            )
+        val r = if (x.pvFormula ne None) {
+          actions.value[PvFormulaOptions](
+            MetaValueKinds.pvFormulaOptionsValue,
+            x.pvFormula.get,
+            actions.enterField("EnumDefinition", "pv_formula", c1),
+          )
+        } else
+          actions.missing(
+            "EnumDefinition",
+            "pv_formula",
+            actions.enterField("EnumDefinition", "pv_formula", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "pv_formula"))
       }
       acc
     }
   }
 
-  inline def fields[C, R](
+  inline def fields_CSubsetDefinition[C, R](
       inline actions: WalkActions[C, R],
       inline kinds: Long,
       w: MetaWalk[C, R],
@@ -5901,7 +6027,7 @@ object MetaWalk {
     import w.*
     {
       val c1 = actions.enterObject(x, c)
-      var acc =
+      var acc: R =
         if (WalkActions.reaches(kinds, 0x4000000L, c))
           actions.value[SubsetDefinition](MetaValueKinds.subsetDefinitionObject, x, c)
         else actions.empty
@@ -5914,53 +6040,50 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "name"))
       }
       if (actions.enters("SubsetDefinition", "title") && WalkActions.reaches(kinds, 0x4L, c1)) {
-        val r =
-          if (x.title ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.title.get,
-              actions.enterField("SubsetDefinition", "title", c1),
-            )
-          else
-            actions.missing(
-              "SubsetDefinition",
-              "title",
-              actions.enterField("SubsetDefinition", "title", c1),
-            )
+        val r = if (x.title ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.title.get,
+            actions.enterField("SubsetDefinition", "title", c1),
+          )
+        } else
+          actions.missing(
+            "SubsetDefinition",
+            "title",
+            actions.enterField("SubsetDefinition", "title", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "title"))
       }
       if (
         actions.enters("SubsetDefinition", "description") && WalkActions.reaches(kinds, 0x4L, c1)
       ) {
-        val r =
-          if (x.description ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.description.get,
-              actions.enterField("SubsetDefinition", "description", c1),
-            )
-          else
-            actions.missing(
-              "SubsetDefinition",
-              "description",
-              actions.enterField("SubsetDefinition", "description", c1),
-            )
+        val r = if (x.description ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.description.get,
+            actions.enterField("SubsetDefinition", "description", c1),
+          )
+        } else
+          actions.missing(
+            "SubsetDefinition",
+            "description",
+            actions.enterField("SubsetDefinition", "description", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "description"))
       }
       if (actions.enters("SubsetDefinition", "rank") && WalkActions.reaches(kinds, 0x20L, c1)) {
-        val r =
-          if (x.rank ne None)
-            actions.value[Int](
-              MetaValueKinds.intValue,
-              x.rank.get,
-              actions.enterField("SubsetDefinition", "rank", c1),
-            )
-          else
-            actions.missing(
-              "SubsetDefinition",
-              "rank",
-              actions.enterField("SubsetDefinition", "rank", c1),
-            )
+        val r = if (x.rank ne None) {
+          actions.value[Int](
+            MetaValueKinds.intValue,
+            x.rank.get,
+            actions.enterField("SubsetDefinition", "rank", c1),
+          )
+        } else
+          actions.missing(
+            "SubsetDefinition",
+            "rank",
+            actions.enterField("SubsetDefinition", "rank", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "rank"))
       }
       if (actions.enters("SubsetDefinition", "aliases") && WalkActions.reaches(kinds, 0x4L, c1)) {
@@ -6022,19 +6145,18 @@ object MetaWalk {
       if (
         actions.enters("SubsetDefinition", "conforms_to") && WalkActions.reaches(kinds, 0x2L, c1)
       ) {
-        val r =
-          if (x.conformsTo ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.conformsTo.get,
-              actions.enterField("SubsetDefinition", "conforms_to", c1),
-            )
-          else
-            actions.missing(
-              "SubsetDefinition",
-              "conforms_to",
-              actions.enterField("SubsetDefinition", "conforms_to", c1),
-            )
+        val r = if (x.conformsTo ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.conformsTo.get,
+            actions.enterField("SubsetDefinition", "conforms_to", c1),
+          )
+        } else
+          actions.missing(
+            "SubsetDefinition",
+            "conforms_to",
+            actions.enterField("SubsetDefinition", "conforms_to", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "conforms_to"))
       }
       if (
@@ -6049,37 +6171,35 @@ object MetaWalk {
       if (
         actions.enters("SubsetDefinition", "created_by") && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.createdBy ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.createdBy.get,
-              actions.enterField("SubsetDefinition", "created_by", c1),
-            )
-          else
-            actions.missing(
-              "SubsetDefinition",
-              "created_by",
-              actions.enterField("SubsetDefinition", "created_by", c1),
-            )
+        val r = if (x.createdBy ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.createdBy.get,
+            actions.enterField("SubsetDefinition", "created_by", c1),
+          )
+        } else
+          actions.missing(
+            "SubsetDefinition",
+            "created_by",
+            actions.enterField("SubsetDefinition", "created_by", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "created_by"))
       }
       if (
         actions.enters("SubsetDefinition", "created_on") && WalkActions.reaches(kinds, 0x40L, c1)
       ) {
-        val r =
-          if (x.createdOn ne None)
-            actions.value[LinkmlDateTime](
-              MetaValueKinds.linkmlDateTimeValue,
-              x.createdOn.get,
-              actions.enterField("SubsetDefinition", "created_on", c1),
-            )
-          else
-            actions.missing(
-              "SubsetDefinition",
-              "created_on",
-              actions.enterField("SubsetDefinition", "created_on", c1),
-            )
+        val r = if (x.createdOn ne None) {
+          actions.value[LinkmlDateTime](
+            MetaValueKinds.linkmlDateTimeValue,
+            x.createdOn.get,
+            actions.enterField("SubsetDefinition", "created_on", c1),
+          )
+        } else
+          actions.missing(
+            "SubsetDefinition",
+            "created_on",
+            actions.enterField("SubsetDefinition", "created_on", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "created_on"))
       }
       if (
@@ -6089,37 +6209,35 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.definitionUri ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.definitionUri.get,
-              actions.enterField("SubsetDefinition", "definition_uri", c1),
-            )
-          else
-            actions.missing(
-              "SubsetDefinition",
-              "definition_uri",
-              actions.enterField("SubsetDefinition", "definition_uri", c1),
-            )
+        val r = if (x.definitionUri ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.definitionUri.get,
+            actions.enterField("SubsetDefinition", "definition_uri", c1),
+          )
+        } else
+          actions.missing(
+            "SubsetDefinition",
+            "definition_uri",
+            actions.enterField("SubsetDefinition", "definition_uri", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "definition_uri"))
       }
       if (
         actions.enters("SubsetDefinition", "deprecated") && WalkActions.reaches(kinds, 0x4L, c1)
       ) {
-        val r =
-          if (x.deprecated ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.deprecated.get,
-              actions.enterField("SubsetDefinition", "deprecated", c1),
-            )
-          else
-            actions.missing(
-              "SubsetDefinition",
-              "deprecated",
-              actions.enterField("SubsetDefinition", "deprecated", c1),
-            )
+        val r = if (x.deprecated ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.deprecated.get,
+            actions.enterField("SubsetDefinition", "deprecated", c1),
+          )
+        } else
+          actions.missing(
+            "SubsetDefinition",
+            "deprecated",
+            actions.enterField("SubsetDefinition", "deprecated", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "deprecated"))
       }
       if (
@@ -6128,19 +6246,18 @@ object MetaWalk {
           "deprecated_element_has_exact_replacement",
         ) && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.deprecatedElementHasExactReplacement ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.deprecatedElementHasExactReplacement.get,
-              actions.enterField("SubsetDefinition", "deprecated_element_has_exact_replacement", c1),
-            )
-          else
-            actions.missing(
-              "SubsetDefinition",
-              "deprecated_element_has_exact_replacement",
-              actions.enterField("SubsetDefinition", "deprecated_element_has_exact_replacement", c1),
-            )
+        val r = if (x.deprecatedElementHasExactReplacement ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.deprecatedElementHasExactReplacement.get,
+            actions.enterField("SubsetDefinition", "deprecated_element_has_exact_replacement", c1),
+          )
+        } else
+          actions.missing(
+            "SubsetDefinition",
+            "deprecated_element_has_exact_replacement",
+            actions.enterField("SubsetDefinition", "deprecated_element_has_exact_replacement", c1),
+          )
         if (!actions.isEmpty(r))
           acc = actions.plus(acc, actions.fromField(r, "deprecated_element_has_exact_replacement"))
       }
@@ -6150,27 +6267,26 @@ object MetaWalk {
           "deprecated_element_has_possible_replacement",
         ) && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.deprecatedElementHasPossibleReplacement ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.deprecatedElementHasPossibleReplacement.get,
-              actions.enterField(
-                "SubsetDefinition",
-                "deprecated_element_has_possible_replacement",
-                c1,
-              ),
-            )
-          else
-            actions.missing(
+        val r = if (x.deprecatedElementHasPossibleReplacement ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.deprecatedElementHasPossibleReplacement.get,
+            actions.enterField(
               "SubsetDefinition",
               "deprecated_element_has_possible_replacement",
-              actions.enterField(
-                "SubsetDefinition",
-                "deprecated_element_has_possible_replacement",
-                c1,
-              ),
-            )
+              c1,
+            ),
+          )
+        } else
+          actions.missing(
+            "SubsetDefinition",
+            "deprecated_element_has_possible_replacement",
+            actions.enterField(
+              "SubsetDefinition",
+              "deprecated_element_has_possible_replacement",
+              c1,
+            ),
+          )
         if (!actions.isEmpty(r))
           acc =
             actions.plus(acc, actions.fromField(r, "deprecated_element_has_possible_replacement"))
@@ -6201,19 +6317,18 @@ object MetaWalk {
       if (
         actions.enters("SubsetDefinition", "from_schema") && WalkActions.reaches(kinds, 0x1L, c1)
       ) {
-        val r =
-          if (x.fromSchema ne None)
-            actions.value[Uri](
-              MetaValueKinds.uriValue,
-              x.fromSchema.get,
-              actions.enterField("SubsetDefinition", "from_schema", c1),
-            )
-          else
-            actions.missing(
-              "SubsetDefinition",
-              "from_schema",
-              actions.enterField("SubsetDefinition", "from_schema", c1),
-            )
+        val r = if (x.fromSchema ne None) {
+          actions.value[Uri](
+            MetaValueKinds.uriValue,
+            x.fromSchema.get,
+            actions.enterField("SubsetDefinition", "from_schema", c1),
+          )
+        } else
+          actions.missing(
+            "SubsetDefinition",
+            "from_schema",
+            actions.enterField("SubsetDefinition", "from_schema", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "from_schema"))
       }
       if (
@@ -6226,37 +6341,35 @@ object MetaWalk {
       if (
         actions.enters("SubsetDefinition", "imported_from") && WalkActions.reaches(kinds, 0x2L, c1)
       ) {
-        val r =
-          if (x.importedFrom ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.importedFrom.get,
-              actions.enterField("SubsetDefinition", "imported_from", c1),
-            )
-          else
-            actions.missing(
-              "SubsetDefinition",
-              "imported_from",
-              actions.enterField("SubsetDefinition", "imported_from", c1),
-            )
+        val r = if (x.importedFrom ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.importedFrom.get,
+            actions.enterField("SubsetDefinition", "imported_from", c1),
+          )
+        } else
+          actions.missing(
+            "SubsetDefinition",
+            "imported_from",
+            actions.enterField("SubsetDefinition", "imported_from", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "imported_from"))
       }
       if (
         actions.enters("SubsetDefinition", "in_language") && WalkActions.reaches(kinds, 0x2L, c1)
       ) {
-        val r =
-          if (x.inLanguage ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.inLanguage.get,
-              actions.enterField("SubsetDefinition", "in_language", c1),
-            )
-          else
-            actions.missing(
-              "SubsetDefinition",
-              "in_language",
-              actions.enterField("SubsetDefinition", "in_language", c1),
-            )
+        val r = if (x.inLanguage ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.inLanguage.get,
+            actions.enterField("SubsetDefinition", "in_language", c1),
+          )
+        } else
+          actions.missing(
+            "SubsetDefinition",
+            "in_language",
+            actions.enterField("SubsetDefinition", "in_language", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "in_language"))
       }
       if (
@@ -6280,19 +6393,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.lastUpdatedOn ne None)
-            actions.value[LinkmlDateTime](
-              MetaValueKinds.linkmlDateTimeValue,
-              x.lastUpdatedOn.get,
-              actions.enterField("SubsetDefinition", "last_updated_on", c1),
-            )
-          else
-            actions.missing(
-              "SubsetDefinition",
-              "last_updated_on",
-              actions.enterField("SubsetDefinition", "last_updated_on", c1),
-            )
+        val r = if (x.lastUpdatedOn ne None) {
+          actions.value[LinkmlDateTime](
+            MetaValueKinds.linkmlDateTimeValue,
+            x.lastUpdatedOn.get,
+            actions.enterField("SubsetDefinition", "last_updated_on", c1),
+          )
+        } else
+          actions.missing(
+            "SubsetDefinition",
+            "last_updated_on",
+            actions.enterField("SubsetDefinition", "last_updated_on", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "last_updated_on"))
       }
       if (
@@ -6314,19 +6426,18 @@ object MetaWalk {
       if (
         actions.enters("SubsetDefinition", "modified_by") && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.modifiedBy ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.modifiedBy.get,
-              actions.enterField("SubsetDefinition", "modified_by", c1),
-            )
-          else
-            actions.missing(
-              "SubsetDefinition",
-              "modified_by",
-              actions.enterField("SubsetDefinition", "modified_by", c1),
-            )
+        val r = if (x.modifiedBy ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.modifiedBy.get,
+            actions.enterField("SubsetDefinition", "modified_by", c1),
+          )
+        } else
+          actions.missing(
+            "SubsetDefinition",
+            "modified_by",
+            actions.enterField("SubsetDefinition", "modified_by", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "modified_by"))
       }
       if (
@@ -6364,35 +6475,33 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "see_also"))
       }
       if (actions.enters("SubsetDefinition", "source") && WalkActions.reaches(kinds, 0x10L, c1)) {
-        val r =
-          if (x.source ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.source.get,
-              actions.enterField("SubsetDefinition", "source", c1),
-            )
-          else
-            actions.missing(
-              "SubsetDefinition",
-              "source",
-              actions.enterField("SubsetDefinition", "source", c1),
-            )
+        val r = if (x.source ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.source.get,
+            actions.enterField("SubsetDefinition", "source", c1),
+          )
+        } else
+          actions.missing(
+            "SubsetDefinition",
+            "source",
+            actions.enterField("SubsetDefinition", "source", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "source"))
       }
       if (actions.enters("SubsetDefinition", "status") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.status ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.status.get,
-              actions.enterField("SubsetDefinition", "status", c1),
-            )
-          else
-            actions.missing(
-              "SubsetDefinition",
-              "status",
-              actions.enterField("SubsetDefinition", "status", c1),
-            )
+        val r = if (x.status ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.status.get,
+            actions.enterField("SubsetDefinition", "status", c1),
+          )
+        } else
+          actions.missing(
+            "SubsetDefinition",
+            "status",
+            actions.enterField("SubsetDefinition", "status", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "status"))
       }
       if (
@@ -6473,7 +6582,7 @@ object MetaWalk {
     }
   }
 
-  inline def fields[C, R](
+  inline def fields_CPrefix[C, R](
       inline actions: WalkActions[C, R],
       inline kinds: Long,
       w: MetaWalk[C, R],
@@ -6483,7 +6592,7 @@ object MetaWalk {
     import w.*
     {
       val c1 = actions.enterObject(x, c)
-      var acc =
+      var acc: R =
         if (WalkActions.reaches(kinds, 0x8000000L, c))
           actions.value[Prefix](MetaValueKinds.prefixObject, x, c)
         else actions.empty
@@ -6507,7 +6616,7 @@ object MetaWalk {
     }
   }
 
-  inline def fields[C, R](
+  inline def fields_CPermissibleValue[C, R](
       inline actions: WalkActions[C, R],
       inline kinds: Long,
       w: MetaWalk[C, R],
@@ -6517,74 +6626,70 @@ object MetaWalk {
     import w.*
     {
       val c1 = actions.enterObject(x, c)
-      var acc =
+      var acc: R =
         if (WalkActions.reaches(kinds, 0x10000000L, c))
           actions.value[PermissibleValue](MetaValueKinds.permissibleValueObject, x, c)
         else actions.empty
       if (actions.enters("PermissibleValue", "title") && WalkActions.reaches(kinds, 0x4L, c1)) {
-        val r =
-          if (x.title ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.title.get,
-              actions.enterField("PermissibleValue", "title", c1),
-            )
-          else
-            actions.missing(
-              "PermissibleValue",
-              "title",
-              actions.enterField("PermissibleValue", "title", c1),
-            )
+        val r = if (x.title ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.title.get,
+            actions.enterField("PermissibleValue", "title", c1),
+          )
+        } else
+          actions.missing(
+            "PermissibleValue",
+            "title",
+            actions.enterField("PermissibleValue", "title", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "title"))
       }
       if (
         actions.enters("PermissibleValue", "description") && WalkActions.reaches(kinds, 0x4L, c1)
       ) {
-        val r =
-          if (x.description ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.description.get,
-              actions.enterField("PermissibleValue", "description", c1),
-            )
-          else
-            actions.missing(
-              "PermissibleValue",
-              "description",
-              actions.enterField("PermissibleValue", "description", c1),
-            )
+        val r = if (x.description ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.description.get,
+            actions.enterField("PermissibleValue", "description", c1),
+          )
+        } else
+          actions.missing(
+            "PermissibleValue",
+            "description",
+            actions.enterField("PermissibleValue", "description", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "description"))
       }
       if (actions.enters("PermissibleValue", "alias") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.alias ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.alias.get,
-              actions.enterField("PermissibleValue", "alias", c1),
-            )
-          else
-            actions.missing(
-              "PermissibleValue",
-              "alias",
-              actions.enterField("PermissibleValue", "alias", c1),
-            )
+        val r = if (x.alias ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.alias.get,
+            actions.enterField("PermissibleValue", "alias", c1),
+          )
+        } else
+          actions.missing(
+            "PermissibleValue",
+            "alias",
+            actions.enterField("PermissibleValue", "alias", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "alias"))
       }
       if (actions.enters("PermissibleValue", "is_a") && WalkActions.reaches(kinds, 0x40000L, c1)) {
-        val r =
-          if (x.isA ne None)
-            actions.value[Reference[PermissibleValue]](
-              MetaValueKinds.permissibleValueReference,
-              x.isA.get,
-              actions.enterField("PermissibleValue", "is_a", c1),
-            )
-          else
-            actions.missing(
-              "PermissibleValue",
-              "is_a",
-              actions.enterField("PermissibleValue", "is_a", c1),
-            )
+        val r = if (x.isA ne None) {
+          actions.value[Reference[PermissibleValue]](
+            MetaValueKinds.permissibleValueReference,
+            x.isA.get,
+            actions.enterField("PermissibleValue", "is_a", c1),
+          )
+        } else
+          actions.missing(
+            "PermissibleValue",
+            "is_a",
+            actions.enterField("PermissibleValue", "is_a", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "is_a"))
       }
       if (
@@ -6603,35 +6708,33 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "text"))
       }
       if (actions.enters("PermissibleValue", "meaning") && WalkActions.reaches(kinds, 0x10L, c1)) {
-        val r =
-          if (x.meaning ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.meaning.get,
-              actions.enterField("PermissibleValue", "meaning", c1),
-            )
-          else
-            actions.missing(
-              "PermissibleValue",
-              "meaning",
-              actions.enterField("PermissibleValue", "meaning", c1),
-            )
+        val r = if (x.meaning ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.meaning.get,
+            actions.enterField("PermissibleValue", "meaning", c1),
+          )
+        } else
+          actions.missing(
+            "PermissibleValue",
+            "meaning",
+            actions.enterField("PermissibleValue", "meaning", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "meaning"))
       }
       if (actions.enters("PermissibleValue", "rank") && WalkActions.reaches(kinds, 0x20L, c1)) {
-        val r =
-          if (x.rank ne None)
-            actions.value[Int](
-              MetaValueKinds.intValue,
-              x.rank.get,
-              actions.enterField("PermissibleValue", "rank", c1),
-            )
-          else
-            actions.missing(
-              "PermissibleValue",
-              "rank",
-              actions.enterField("PermissibleValue", "rank", c1),
-            )
+        val r = if (x.rank ne None) {
+          actions.value[Int](
+            MetaValueKinds.intValue,
+            x.rank.get,
+            actions.enterField("PermissibleValue", "rank", c1),
+          )
+        } else
+          actions.missing(
+            "PermissibleValue",
+            "rank",
+            actions.enterField("PermissibleValue", "rank", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "rank"))
       }
       if (actions.enters("PermissibleValue", "aliases") && WalkActions.reaches(kinds, 0x4L, c1)) {
@@ -6702,55 +6805,52 @@ object MetaWalk {
       if (
         actions.enters("PermissibleValue", "created_by") && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.createdBy ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.createdBy.get,
-              actions.enterField("PermissibleValue", "created_by", c1),
-            )
-          else
-            actions.missing(
-              "PermissibleValue",
-              "created_by",
-              actions.enterField("PermissibleValue", "created_by", c1),
-            )
+        val r = if (x.createdBy ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.createdBy.get,
+            actions.enterField("PermissibleValue", "created_by", c1),
+          )
+        } else
+          actions.missing(
+            "PermissibleValue",
+            "created_by",
+            actions.enterField("PermissibleValue", "created_by", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "created_by"))
       }
       if (
         actions.enters("PermissibleValue", "created_on") && WalkActions.reaches(kinds, 0x40L, c1)
       ) {
-        val r =
-          if (x.createdOn ne None)
-            actions.value[LinkmlDateTime](
-              MetaValueKinds.linkmlDateTimeValue,
-              x.createdOn.get,
-              actions.enterField("PermissibleValue", "created_on", c1),
-            )
-          else
-            actions.missing(
-              "PermissibleValue",
-              "created_on",
-              actions.enterField("PermissibleValue", "created_on", c1),
-            )
+        val r = if (x.createdOn ne None) {
+          actions.value[LinkmlDateTime](
+            MetaValueKinds.linkmlDateTimeValue,
+            x.createdOn.get,
+            actions.enterField("PermissibleValue", "created_on", c1),
+          )
+        } else
+          actions.missing(
+            "PermissibleValue",
+            "created_on",
+            actions.enterField("PermissibleValue", "created_on", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "created_on"))
       }
       if (
         actions.enters("PermissibleValue", "deprecated") && WalkActions.reaches(kinds, 0x4L, c1)
       ) {
-        val r =
-          if (x.deprecated ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.deprecated.get,
-              actions.enterField("PermissibleValue", "deprecated", c1),
-            )
-          else
-            actions.missing(
-              "PermissibleValue",
-              "deprecated",
-              actions.enterField("PermissibleValue", "deprecated", c1),
-            )
+        val r = if (x.deprecated ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.deprecated.get,
+            actions.enterField("PermissibleValue", "deprecated", c1),
+          )
+        } else
+          actions.missing(
+            "PermissibleValue",
+            "deprecated",
+            actions.enterField("PermissibleValue", "deprecated", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "deprecated"))
       }
       if (
@@ -6759,19 +6859,18 @@ object MetaWalk {
           "deprecated_element_has_exact_replacement",
         ) && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.deprecatedElementHasExactReplacement ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.deprecatedElementHasExactReplacement.get,
-              actions.enterField("PermissibleValue", "deprecated_element_has_exact_replacement", c1),
-            )
-          else
-            actions.missing(
-              "PermissibleValue",
-              "deprecated_element_has_exact_replacement",
-              actions.enterField("PermissibleValue", "deprecated_element_has_exact_replacement", c1),
-            )
+        val r = if (x.deprecatedElementHasExactReplacement ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.deprecatedElementHasExactReplacement.get,
+            actions.enterField("PermissibleValue", "deprecated_element_has_exact_replacement", c1),
+          )
+        } else
+          actions.missing(
+            "PermissibleValue",
+            "deprecated_element_has_exact_replacement",
+            actions.enterField("PermissibleValue", "deprecated_element_has_exact_replacement", c1),
+          )
         if (!actions.isEmpty(r))
           acc = actions.plus(acc, actions.fromField(r, "deprecated_element_has_exact_replacement"))
       }
@@ -6781,27 +6880,26 @@ object MetaWalk {
           "deprecated_element_has_possible_replacement",
         ) && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.deprecatedElementHasPossibleReplacement ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.deprecatedElementHasPossibleReplacement.get,
-              actions.enterField(
-                "PermissibleValue",
-                "deprecated_element_has_possible_replacement",
-                c1,
-              ),
-            )
-          else
-            actions.missing(
+        val r = if (x.deprecatedElementHasPossibleReplacement ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.deprecatedElementHasPossibleReplacement.get,
+            actions.enterField(
               "PermissibleValue",
               "deprecated_element_has_possible_replacement",
-              actions.enterField(
-                "PermissibleValue",
-                "deprecated_element_has_possible_replacement",
-                c1,
-              ),
-            )
+              c1,
+            ),
+          )
+        } else
+          actions.missing(
+            "PermissibleValue",
+            "deprecated_element_has_possible_replacement",
+            actions.enterField(
+              "PermissibleValue",
+              "deprecated_element_has_possible_replacement",
+              c1,
+            ),
+          )
         if (!actions.isEmpty(r))
           acc =
             actions.plus(acc, actions.fromField(r, "deprecated_element_has_possible_replacement"))
@@ -6832,19 +6930,18 @@ object MetaWalk {
       if (
         actions.enters("PermissibleValue", "from_schema") && WalkActions.reaches(kinds, 0x1L, c1)
       ) {
-        val r =
-          if (x.fromSchema ne None)
-            actions.value[Uri](
-              MetaValueKinds.uriValue,
-              x.fromSchema.get,
-              actions.enterField("PermissibleValue", "from_schema", c1),
-            )
-          else
-            actions.missing(
-              "PermissibleValue",
-              "from_schema",
-              actions.enterField("PermissibleValue", "from_schema", c1),
-            )
+        val r = if (x.fromSchema ne None) {
+          actions.value[Uri](
+            MetaValueKinds.uriValue,
+            x.fromSchema.get,
+            actions.enterField("PermissibleValue", "from_schema", c1),
+          )
+        } else
+          actions.missing(
+            "PermissibleValue",
+            "from_schema",
+            actions.enterField("PermissibleValue", "from_schema", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "from_schema"))
       }
       if (
@@ -6857,37 +6954,35 @@ object MetaWalk {
       if (
         actions.enters("PermissibleValue", "imported_from") && WalkActions.reaches(kinds, 0x2L, c1)
       ) {
-        val r =
-          if (x.importedFrom ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.importedFrom.get,
-              actions.enterField("PermissibleValue", "imported_from", c1),
-            )
-          else
-            actions.missing(
-              "PermissibleValue",
-              "imported_from",
-              actions.enterField("PermissibleValue", "imported_from", c1),
-            )
+        val r = if (x.importedFrom ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.importedFrom.get,
+            actions.enterField("PermissibleValue", "imported_from", c1),
+          )
+        } else
+          actions.missing(
+            "PermissibleValue",
+            "imported_from",
+            actions.enterField("PermissibleValue", "imported_from", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "imported_from"))
       }
       if (
         actions.enters("PermissibleValue", "in_language") && WalkActions.reaches(kinds, 0x2L, c1)
       ) {
-        val r =
-          if (x.inLanguage ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.inLanguage.get,
-              actions.enterField("PermissibleValue", "in_language", c1),
-            )
-          else
-            actions.missing(
-              "PermissibleValue",
-              "in_language",
-              actions.enterField("PermissibleValue", "in_language", c1),
-            )
+        val r = if (x.inLanguage ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.inLanguage.get,
+            actions.enterField("PermissibleValue", "in_language", c1),
+          )
+        } else
+          actions.missing(
+            "PermissibleValue",
+            "in_language",
+            actions.enterField("PermissibleValue", "in_language", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "in_language"))
       }
       if (
@@ -6911,19 +7006,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.lastUpdatedOn ne None)
-            actions.value[LinkmlDateTime](
-              MetaValueKinds.linkmlDateTimeValue,
-              x.lastUpdatedOn.get,
-              actions.enterField("PermissibleValue", "last_updated_on", c1),
-            )
-          else
-            actions.missing(
-              "PermissibleValue",
-              "last_updated_on",
-              actions.enterField("PermissibleValue", "last_updated_on", c1),
-            )
+        val r = if (x.lastUpdatedOn ne None) {
+          actions.value[LinkmlDateTime](
+            MetaValueKinds.linkmlDateTimeValue,
+            x.lastUpdatedOn.get,
+            actions.enterField("PermissibleValue", "last_updated_on", c1),
+          )
+        } else
+          actions.missing(
+            "PermissibleValue",
+            "last_updated_on",
+            actions.enterField("PermissibleValue", "last_updated_on", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "last_updated_on"))
       }
       if (actions.enters("PermissibleValue", "mappings") && WalkActions.reaches(kinds, 0x10L, c1)) {
@@ -6934,19 +7028,18 @@ object MetaWalk {
       if (
         actions.enters("PermissibleValue", "modified_by") && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.modifiedBy ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.modifiedBy.get,
-              actions.enterField("PermissibleValue", "modified_by", c1),
-            )
-          else
-            actions.missing(
-              "PermissibleValue",
-              "modified_by",
-              actions.enterField("PermissibleValue", "modified_by", c1),
-            )
+        val r = if (x.modifiedBy ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.modifiedBy.get,
+            actions.enterField("PermissibleValue", "modified_by", c1),
+          )
+        } else
+          actions.missing(
+            "PermissibleValue",
+            "modified_by",
+            actions.enterField("PermissibleValue", "modified_by", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "modified_by"))
       }
       if (
@@ -6984,35 +7077,33 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "see_also"))
       }
       if (actions.enters("PermissibleValue", "source") && WalkActions.reaches(kinds, 0x10L, c1)) {
-        val r =
-          if (x.source ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.source.get,
-              actions.enterField("PermissibleValue", "source", c1),
-            )
-          else
-            actions.missing(
-              "PermissibleValue",
-              "source",
-              actions.enterField("PermissibleValue", "source", c1),
-            )
+        val r = if (x.source ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.source.get,
+            actions.enterField("PermissibleValue", "source", c1),
+          )
+        } else
+          actions.missing(
+            "PermissibleValue",
+            "source",
+            actions.enterField("PermissibleValue", "source", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "source"))
       }
       if (actions.enters("PermissibleValue", "status") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.status ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.status.get,
-              actions.enterField("PermissibleValue", "status", c1),
-            )
-          else
-            actions.missing(
-              "PermissibleValue",
-              "status",
-              actions.enterField("PermissibleValue", "status", c1),
-            )
+        val r = if (x.status ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.status.get,
+            actions.enterField("PermissibleValue", "status", c1),
+          )
+        } else
+          actions.missing(
+            "PermissibleValue",
+            "status",
+            actions.enterField("PermissibleValue", "status", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "status"))
       }
       if (
@@ -7035,14 +7126,14 @@ object MetaWalk {
       if (
         actions.enters("PermissibleValue", "unit") && WalkActions.reaches(kinds, 0x80000012L, c1)
       ) {
-        val r =
-          if (x.unit ne None) walk(x.unit.get, actions.enterField("PermissibleValue", "unit", c1))
-          else
-            actions.missing(
-              "PermissibleValue",
-              "unit",
-              actions.enterField("PermissibleValue", "unit", c1),
-            )
+        val r = if (x.unit ne None) {
+          walk_CUnitOfMeasure(x.unit.get, actions.enterField("PermissibleValue", "unit", c1))
+        } else
+          actions.missing(
+            "PermissibleValue",
+            "unit",
+            actions.enterField("PermissibleValue", "unit", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "unit"))
       }
       if (
@@ -7084,7 +7175,7 @@ object MetaWalk {
     }
   }
 
-  inline def fields[C, R](
+  inline def fields_CUniqueKey[C, R](
       inline actions: WalkActions[C, R],
       inline kinds: Long,
       w: MetaWalk[C, R],
@@ -7094,46 +7185,43 @@ object MetaWalk {
     import w.*
     {
       val c1 = actions.enterObject(x, c)
-      var acc =
+      var acc: R =
         if (WalkActions.reaches(kinds, 0x20000000L, c))
           actions.value[UniqueKey](MetaValueKinds.uniqueKeyObject, x, c)
         else actions.empty
       if (actions.enters("UniqueKey", "title") && WalkActions.reaches(kinds, 0x4L, c1)) {
-        val r =
-          if (x.title ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.title.get,
-              actions.enterField("UniqueKey", "title", c1),
-            )
-          else actions.missing("UniqueKey", "title", actions.enterField("UniqueKey", "title", c1))
+        val r = if (x.title ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.title.get,
+            actions.enterField("UniqueKey", "title", c1),
+          )
+        } else actions.missing("UniqueKey", "title", actions.enterField("UniqueKey", "title", c1))
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "title"))
       }
       if (actions.enters("UniqueKey", "description") && WalkActions.reaches(kinds, 0x4L, c1)) {
-        val r =
-          if (x.description ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.description.get,
-              actions.enterField("UniqueKey", "description", c1),
-            )
-          else
-            actions.missing(
-              "UniqueKey",
-              "description",
-              actions.enterField("UniqueKey", "description", c1),
-            )
+        val r = if (x.description ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.description.get,
+            actions.enterField("UniqueKey", "description", c1),
+          )
+        } else
+          actions.missing(
+            "UniqueKey",
+            "description",
+            actions.enterField("UniqueKey", "description", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "description"))
       }
       if (actions.enters("UniqueKey", "rank") && WalkActions.reaches(kinds, 0x20L, c1)) {
-        val r =
-          if (x.rank ne None)
-            actions.value[Int](
-              MetaValueKinds.intValue,
-              x.rank.get,
-              actions.enterField("UniqueKey", "rank", c1),
-            )
-          else actions.missing("UniqueKey", "rank", actions.enterField("UniqueKey", "rank", c1))
+        val r = if (x.rank ne None) {
+          actions.value[Int](
+            MetaValueKinds.intValue,
+            x.rank.get,
+            actions.enterField("UniqueKey", "rank", c1),
+          )
+        } else actions.missing("UniqueKey", "rank", actions.enterField("UniqueKey", "rank", c1))
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "rank"))
       }
       if (actions.enters("UniqueKey", "aliases") && WalkActions.reaches(kinds, 0x4L, c1)) {
@@ -7177,51 +7265,48 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "contributors"))
       }
       if (actions.enters("UniqueKey", "created_by") && WalkActions.reaches(kinds, 0x10L, c1)) {
-        val r =
-          if (x.createdBy ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.createdBy.get,
-              actions.enterField("UniqueKey", "created_by", c1),
-            )
-          else
-            actions.missing(
-              "UniqueKey",
-              "created_by",
-              actions.enterField("UniqueKey", "created_by", c1),
-            )
+        val r = if (x.createdBy ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.createdBy.get,
+            actions.enterField("UniqueKey", "created_by", c1),
+          )
+        } else
+          actions.missing(
+            "UniqueKey",
+            "created_by",
+            actions.enterField("UniqueKey", "created_by", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "created_by"))
       }
       if (actions.enters("UniqueKey", "created_on") && WalkActions.reaches(kinds, 0x40L, c1)) {
-        val r =
-          if (x.createdOn ne None)
-            actions.value[LinkmlDateTime](
-              MetaValueKinds.linkmlDateTimeValue,
-              x.createdOn.get,
-              actions.enterField("UniqueKey", "created_on", c1),
-            )
-          else
-            actions.missing(
-              "UniqueKey",
-              "created_on",
-              actions.enterField("UniqueKey", "created_on", c1),
-            )
+        val r = if (x.createdOn ne None) {
+          actions.value[LinkmlDateTime](
+            MetaValueKinds.linkmlDateTimeValue,
+            x.createdOn.get,
+            actions.enterField("UniqueKey", "created_on", c1),
+          )
+        } else
+          actions.missing(
+            "UniqueKey",
+            "created_on",
+            actions.enterField("UniqueKey", "created_on", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "created_on"))
       }
       if (actions.enters("UniqueKey", "deprecated") && WalkActions.reaches(kinds, 0x4L, c1)) {
-        val r =
-          if (x.deprecated ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.deprecated.get,
-              actions.enterField("UniqueKey", "deprecated", c1),
-            )
-          else
-            actions.missing(
-              "UniqueKey",
-              "deprecated",
-              actions.enterField("UniqueKey", "deprecated", c1),
-            )
+        val r = if (x.deprecated ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.deprecated.get,
+            actions.enterField("UniqueKey", "deprecated", c1),
+          )
+        } else
+          actions.missing(
+            "UniqueKey",
+            "deprecated",
+            actions.enterField("UniqueKey", "deprecated", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "deprecated"))
       }
       if (
@@ -7230,19 +7315,18 @@ object MetaWalk {
           "deprecated_element_has_exact_replacement",
         ) && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.deprecatedElementHasExactReplacement ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.deprecatedElementHasExactReplacement.get,
-              actions.enterField("UniqueKey", "deprecated_element_has_exact_replacement", c1),
-            )
-          else
-            actions.missing(
-              "UniqueKey",
-              "deprecated_element_has_exact_replacement",
-              actions.enterField("UniqueKey", "deprecated_element_has_exact_replacement", c1),
-            )
+        val r = if (x.deprecatedElementHasExactReplacement ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.deprecatedElementHasExactReplacement.get,
+            actions.enterField("UniqueKey", "deprecated_element_has_exact_replacement", c1),
+          )
+        } else
+          actions.missing(
+            "UniqueKey",
+            "deprecated_element_has_exact_replacement",
+            actions.enterField("UniqueKey", "deprecated_element_has_exact_replacement", c1),
+          )
         if (!actions.isEmpty(r))
           acc = actions.plus(acc, actions.fromField(r, "deprecated_element_has_exact_replacement"))
       }
@@ -7252,19 +7336,18 @@ object MetaWalk {
           "deprecated_element_has_possible_replacement",
         ) && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.deprecatedElementHasPossibleReplacement ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.deprecatedElementHasPossibleReplacement.get,
-              actions.enterField("UniqueKey", "deprecated_element_has_possible_replacement", c1),
-            )
-          else
-            actions.missing(
-              "UniqueKey",
-              "deprecated_element_has_possible_replacement",
-              actions.enterField("UniqueKey", "deprecated_element_has_possible_replacement", c1),
-            )
+        val r = if (x.deprecatedElementHasPossibleReplacement ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.deprecatedElementHasPossibleReplacement.get,
+            actions.enterField("UniqueKey", "deprecated_element_has_possible_replacement", c1),
+          )
+        } else
+          actions.missing(
+            "UniqueKey",
+            "deprecated_element_has_possible_replacement",
+            actions.enterField("UniqueKey", "deprecated_element_has_possible_replacement", c1),
+          )
         if (!actions.isEmpty(r))
           acc =
             actions.plus(acc, actions.fromField(r, "deprecated_element_has_possible_replacement"))
@@ -7281,51 +7364,48 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "examples"))
       }
       if (actions.enters("UniqueKey", "from_schema") && WalkActions.reaches(kinds, 0x1L, c1)) {
-        val r =
-          if (x.fromSchema ne None)
-            actions.value[Uri](
-              MetaValueKinds.uriValue,
-              x.fromSchema.get,
-              actions.enterField("UniqueKey", "from_schema", c1),
-            )
-          else
-            actions.missing(
-              "UniqueKey",
-              "from_schema",
-              actions.enterField("UniqueKey", "from_schema", c1),
-            )
+        val r = if (x.fromSchema ne None) {
+          actions.value[Uri](
+            MetaValueKinds.uriValue,
+            x.fromSchema.get,
+            actions.enterField("UniqueKey", "from_schema", c1),
+          )
+        } else
+          actions.missing(
+            "UniqueKey",
+            "from_schema",
+            actions.enterField("UniqueKey", "from_schema", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "from_schema"))
       }
       if (actions.enters("UniqueKey", "imported_from") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.importedFrom ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.importedFrom.get,
-              actions.enterField("UniqueKey", "imported_from", c1),
-            )
-          else
-            actions.missing(
-              "UniqueKey",
-              "imported_from",
-              actions.enterField("UniqueKey", "imported_from", c1),
-            )
+        val r = if (x.importedFrom ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.importedFrom.get,
+            actions.enterField("UniqueKey", "imported_from", c1),
+          )
+        } else
+          actions.missing(
+            "UniqueKey",
+            "imported_from",
+            actions.enterField("UniqueKey", "imported_from", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "imported_from"))
       }
       if (actions.enters("UniqueKey", "in_language") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.inLanguage ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.inLanguage.get,
-              actions.enterField("UniqueKey", "in_language", c1),
-            )
-          else
-            actions.missing(
-              "UniqueKey",
-              "in_language",
-              actions.enterField("UniqueKey", "in_language", c1),
-            )
+        val r = if (x.inLanguage ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.inLanguage.get,
+            actions.enterField("UniqueKey", "in_language", c1),
+          )
+        } else
+          actions.missing(
+            "UniqueKey",
+            "in_language",
+            actions.enterField("UniqueKey", "in_language", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "in_language"))
       }
       if (actions.enters("UniqueKey", "keywords") && WalkActions.reaches(kinds, 0x4L, c1)) {
@@ -7333,19 +7413,18 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "keywords"))
       }
       if (actions.enters("UniqueKey", "last_updated_on") && WalkActions.reaches(kinds, 0x40L, c1)) {
-        val r =
-          if (x.lastUpdatedOn ne None)
-            actions.value[LinkmlDateTime](
-              MetaValueKinds.linkmlDateTimeValue,
-              x.lastUpdatedOn.get,
-              actions.enterField("UniqueKey", "last_updated_on", c1),
-            )
-          else
-            actions.missing(
-              "UniqueKey",
-              "last_updated_on",
-              actions.enterField("UniqueKey", "last_updated_on", c1),
-            )
+        val r = if (x.lastUpdatedOn ne None) {
+          actions.value[LinkmlDateTime](
+            MetaValueKinds.linkmlDateTimeValue,
+            x.lastUpdatedOn.get,
+            actions.enterField("UniqueKey", "last_updated_on", c1),
+          )
+        } else
+          actions.missing(
+            "UniqueKey",
+            "last_updated_on",
+            actions.enterField("UniqueKey", "last_updated_on", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "last_updated_on"))
       }
       if (actions.enters("UniqueKey", "mappings") && WalkActions.reaches(kinds, 0x10L, c1)) {
@@ -7353,19 +7432,18 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "mappings"))
       }
       if (actions.enters("UniqueKey", "modified_by") && WalkActions.reaches(kinds, 0x10L, c1)) {
-        val r =
-          if (x.modifiedBy ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.modifiedBy.get,
-              actions.enterField("UniqueKey", "modified_by", c1),
-            )
-          else
-            actions.missing(
-              "UniqueKey",
-              "modified_by",
-              actions.enterField("UniqueKey", "modified_by", c1),
-            )
+        val r = if (x.modifiedBy ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.modifiedBy.get,
+            actions.enterField("UniqueKey", "modified_by", c1),
+          )
+        } else
+          actions.missing(
+            "UniqueKey",
+            "modified_by",
+            actions.enterField("UniqueKey", "modified_by", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "modified_by"))
       }
       if (actions.enters("UniqueKey", "narrow_mappings") && WalkActions.reaches(kinds, 0x10L, c1)) {
@@ -7393,25 +7471,23 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "see_also"))
       }
       if (actions.enters("UniqueKey", "source") && WalkActions.reaches(kinds, 0x10L, c1)) {
-        val r =
-          if (x.source ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.source.get,
-              actions.enterField("UniqueKey", "source", c1),
-            )
-          else actions.missing("UniqueKey", "source", actions.enterField("UniqueKey", "source", c1))
+        val r = if (x.source ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.source.get,
+            actions.enterField("UniqueKey", "source", c1),
+          )
+        } else actions.missing("UniqueKey", "source", actions.enterField("UniqueKey", "source", c1))
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "source"))
       }
       if (actions.enters("UniqueKey", "status") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.status ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.status.get,
-              actions.enterField("UniqueKey", "status", c1),
-            )
-          else actions.missing("UniqueKey", "status", actions.enterField("UniqueKey", "status", c1))
+        val r = if (x.status ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.status.get,
+            actions.enterField("UniqueKey", "status", c1),
+          )
+        } else actions.missing("UniqueKey", "status", actions.enterField("UniqueKey", "status", c1))
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "status"))
       }
       if (
@@ -7489,7 +7565,7 @@ object MetaWalk {
     }
   }
 
-  inline def fields[C, R](
+  inline def fields_CTypeMapping[C, R](
       inline actions: WalkActions[C, R],
       inline kinds: Long,
       w: MetaWalk[C, R],
@@ -7499,47 +7575,44 @@ object MetaWalk {
     import w.*
     {
       val c1 = actions.enterObject(x, c)
-      var acc =
+      var acc: R =
         if (WalkActions.reaches(kinds, 0x40000000L, c))
           actions.value[TypeMapping](MetaValueKinds.typeMappingObject, x, c)
         else actions.empty
       if (actions.enters("TypeMapping", "title") && WalkActions.reaches(kinds, 0x4L, c1)) {
-        val r =
-          if (x.title ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.title.get,
-              actions.enterField("TypeMapping", "title", c1),
-            )
-          else
-            actions.missing("TypeMapping", "title", actions.enterField("TypeMapping", "title", c1))
+        val r = if (x.title ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.title.get,
+            actions.enterField("TypeMapping", "title", c1),
+          )
+        } else
+          actions.missing("TypeMapping", "title", actions.enterField("TypeMapping", "title", c1))
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "title"))
       }
       if (actions.enters("TypeMapping", "description") && WalkActions.reaches(kinds, 0x4L, c1)) {
-        val r =
-          if (x.description ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.description.get,
-              actions.enterField("TypeMapping", "description", c1),
-            )
-          else
-            actions.missing(
-              "TypeMapping",
-              "description",
-              actions.enterField("TypeMapping", "description", c1),
-            )
+        val r = if (x.description ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.description.get,
+            actions.enterField("TypeMapping", "description", c1),
+          )
+        } else
+          actions.missing(
+            "TypeMapping",
+            "description",
+            actions.enterField("TypeMapping", "description", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "description"))
       }
       if (actions.enters("TypeMapping", "rank") && WalkActions.reaches(kinds, 0x20L, c1)) {
-        val r =
-          if (x.rank ne None)
-            actions.value[Int](
-              MetaValueKinds.intValue,
-              x.rank.get,
-              actions.enterField("TypeMapping", "rank", c1),
-            )
-          else actions.missing("TypeMapping", "rank", actions.enterField("TypeMapping", "rank", c1))
+        val r = if (x.rank ne None) {
+          actions.value[Int](
+            MetaValueKinds.intValue,
+            x.rank.get,
+            actions.enterField("TypeMapping", "rank", c1),
+          )
+        } else actions.missing("TypeMapping", "rank", actions.enterField("TypeMapping", "rank", c1))
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "rank"))
       }
       if (actions.enters("TypeMapping", "aliases") && WalkActions.reaches(kinds, 0x4L, c1)) {
@@ -7591,51 +7664,48 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "contributors"))
       }
       if (actions.enters("TypeMapping", "created_by") && WalkActions.reaches(kinds, 0x10L, c1)) {
-        val r =
-          if (x.createdBy ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.createdBy.get,
-              actions.enterField("TypeMapping", "created_by", c1),
-            )
-          else
-            actions.missing(
-              "TypeMapping",
-              "created_by",
-              actions.enterField("TypeMapping", "created_by", c1),
-            )
+        val r = if (x.createdBy ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.createdBy.get,
+            actions.enterField("TypeMapping", "created_by", c1),
+          )
+        } else
+          actions.missing(
+            "TypeMapping",
+            "created_by",
+            actions.enterField("TypeMapping", "created_by", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "created_by"))
       }
       if (actions.enters("TypeMapping", "created_on") && WalkActions.reaches(kinds, 0x40L, c1)) {
-        val r =
-          if (x.createdOn ne None)
-            actions.value[LinkmlDateTime](
-              MetaValueKinds.linkmlDateTimeValue,
-              x.createdOn.get,
-              actions.enterField("TypeMapping", "created_on", c1),
-            )
-          else
-            actions.missing(
-              "TypeMapping",
-              "created_on",
-              actions.enterField("TypeMapping", "created_on", c1),
-            )
+        val r = if (x.createdOn ne None) {
+          actions.value[LinkmlDateTime](
+            MetaValueKinds.linkmlDateTimeValue,
+            x.createdOn.get,
+            actions.enterField("TypeMapping", "created_on", c1),
+          )
+        } else
+          actions.missing(
+            "TypeMapping",
+            "created_on",
+            actions.enterField("TypeMapping", "created_on", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "created_on"))
       }
       if (actions.enters("TypeMapping", "deprecated") && WalkActions.reaches(kinds, 0x4L, c1)) {
-        val r =
-          if (x.deprecated ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.deprecated.get,
-              actions.enterField("TypeMapping", "deprecated", c1),
-            )
-          else
-            actions.missing(
-              "TypeMapping",
-              "deprecated",
-              actions.enterField("TypeMapping", "deprecated", c1),
-            )
+        val r = if (x.deprecated ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.deprecated.get,
+            actions.enterField("TypeMapping", "deprecated", c1),
+          )
+        } else
+          actions.missing(
+            "TypeMapping",
+            "deprecated",
+            actions.enterField("TypeMapping", "deprecated", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "deprecated"))
       }
       if (
@@ -7644,19 +7714,18 @@ object MetaWalk {
           "deprecated_element_has_exact_replacement",
         ) && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.deprecatedElementHasExactReplacement ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.deprecatedElementHasExactReplacement.get,
-              actions.enterField("TypeMapping", "deprecated_element_has_exact_replacement", c1),
-            )
-          else
-            actions.missing(
-              "TypeMapping",
-              "deprecated_element_has_exact_replacement",
-              actions.enterField("TypeMapping", "deprecated_element_has_exact_replacement", c1),
-            )
+        val r = if (x.deprecatedElementHasExactReplacement ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.deprecatedElementHasExactReplacement.get,
+            actions.enterField("TypeMapping", "deprecated_element_has_exact_replacement", c1),
+          )
+        } else
+          actions.missing(
+            "TypeMapping",
+            "deprecated_element_has_exact_replacement",
+            actions.enterField("TypeMapping", "deprecated_element_has_exact_replacement", c1),
+          )
         if (!actions.isEmpty(r))
           acc = actions.plus(acc, actions.fromField(r, "deprecated_element_has_exact_replacement"))
       }
@@ -7666,19 +7735,18 @@ object MetaWalk {
           "deprecated_element_has_possible_replacement",
         ) && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.deprecatedElementHasPossibleReplacement ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.deprecatedElementHasPossibleReplacement.get,
-              actions.enterField("TypeMapping", "deprecated_element_has_possible_replacement", c1),
-            )
-          else
-            actions.missing(
-              "TypeMapping",
-              "deprecated_element_has_possible_replacement",
-              actions.enterField("TypeMapping", "deprecated_element_has_possible_replacement", c1),
-            )
+        val r = if (x.deprecatedElementHasPossibleReplacement ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.deprecatedElementHasPossibleReplacement.get,
+            actions.enterField("TypeMapping", "deprecated_element_has_possible_replacement", c1),
+          )
+        } else
+          actions.missing(
+            "TypeMapping",
+            "deprecated_element_has_possible_replacement",
+            actions.enterField("TypeMapping", "deprecated_element_has_possible_replacement", c1),
+          )
         if (!actions.isEmpty(r))
           acc =
             actions.plus(acc, actions.fromField(r, "deprecated_element_has_possible_replacement"))
@@ -7699,51 +7767,48 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "examples"))
       }
       if (actions.enters("TypeMapping", "from_schema") && WalkActions.reaches(kinds, 0x1L, c1)) {
-        val r =
-          if (x.fromSchema ne None)
-            actions.value[Uri](
-              MetaValueKinds.uriValue,
-              x.fromSchema.get,
-              actions.enterField("TypeMapping", "from_schema", c1),
-            )
-          else
-            actions.missing(
-              "TypeMapping",
-              "from_schema",
-              actions.enterField("TypeMapping", "from_schema", c1),
-            )
+        val r = if (x.fromSchema ne None) {
+          actions.value[Uri](
+            MetaValueKinds.uriValue,
+            x.fromSchema.get,
+            actions.enterField("TypeMapping", "from_schema", c1),
+          )
+        } else
+          actions.missing(
+            "TypeMapping",
+            "from_schema",
+            actions.enterField("TypeMapping", "from_schema", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "from_schema"))
       }
       if (actions.enters("TypeMapping", "imported_from") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.importedFrom ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.importedFrom.get,
-              actions.enterField("TypeMapping", "imported_from", c1),
-            )
-          else
-            actions.missing(
-              "TypeMapping",
-              "imported_from",
-              actions.enterField("TypeMapping", "imported_from", c1),
-            )
+        val r = if (x.importedFrom ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.importedFrom.get,
+            actions.enterField("TypeMapping", "imported_from", c1),
+          )
+        } else
+          actions.missing(
+            "TypeMapping",
+            "imported_from",
+            actions.enterField("TypeMapping", "imported_from", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "imported_from"))
       }
       if (actions.enters("TypeMapping", "in_language") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.inLanguage ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.inLanguage.get,
-              actions.enterField("TypeMapping", "in_language", c1),
-            )
-          else
-            actions.missing(
-              "TypeMapping",
-              "in_language",
-              actions.enterField("TypeMapping", "in_language", c1),
-            )
+        val r = if (x.inLanguage ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.inLanguage.get,
+            actions.enterField("TypeMapping", "in_language", c1),
+          )
+        } else
+          actions.missing(
+            "TypeMapping",
+            "in_language",
+            actions.enterField("TypeMapping", "in_language", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "in_language"))
       }
       if (actions.enters("TypeMapping", "keywords") && WalkActions.reaches(kinds, 0x4L, c1)) {
@@ -7753,19 +7818,18 @@ object MetaWalk {
       if (
         actions.enters("TypeMapping", "last_updated_on") && WalkActions.reaches(kinds, 0x40L, c1)
       ) {
-        val r =
-          if (x.lastUpdatedOn ne None)
-            actions.value[LinkmlDateTime](
-              MetaValueKinds.linkmlDateTimeValue,
-              x.lastUpdatedOn.get,
-              actions.enterField("TypeMapping", "last_updated_on", c1),
-            )
-          else
-            actions.missing(
-              "TypeMapping",
-              "last_updated_on",
-              actions.enterField("TypeMapping", "last_updated_on", c1),
-            )
+        val r = if (x.lastUpdatedOn ne None) {
+          actions.value[LinkmlDateTime](
+            MetaValueKinds.linkmlDateTimeValue,
+            x.lastUpdatedOn.get,
+            actions.enterField("TypeMapping", "last_updated_on", c1),
+          )
+        } else
+          actions.missing(
+            "TypeMapping",
+            "last_updated_on",
+            actions.enterField("TypeMapping", "last_updated_on", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "last_updated_on"))
       }
       if (actions.enters("TypeMapping", "mappings") && WalkActions.reaches(kinds, 0x10L, c1)) {
@@ -7773,19 +7837,18 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "mappings"))
       }
       if (actions.enters("TypeMapping", "modified_by") && WalkActions.reaches(kinds, 0x10L, c1)) {
-        val r =
-          if (x.modifiedBy ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.modifiedBy.get,
-              actions.enterField("TypeMapping", "modified_by", c1),
-            )
-          else
-            actions.missing(
-              "TypeMapping",
-              "modified_by",
-              actions.enterField("TypeMapping", "modified_by", c1),
-            )
+        val r = if (x.modifiedBy ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.modifiedBy.get,
+            actions.enterField("TypeMapping", "modified_by", c1),
+          )
+        } else
+          actions.missing(
+            "TypeMapping",
+            "modified_by",
+            actions.enterField("TypeMapping", "modified_by", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "modified_by"))
       }
       if (
@@ -7815,35 +7878,25 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "see_also"))
       }
       if (actions.enters("TypeMapping", "source") && WalkActions.reaches(kinds, 0x10L, c1)) {
-        val r =
-          if (x.source ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.source.get,
-              actions.enterField("TypeMapping", "source", c1),
-            )
-          else
-            actions.missing(
-              "TypeMapping",
-              "source",
-              actions.enterField("TypeMapping", "source", c1),
-            )
+        val r = if (x.source ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.source.get,
+            actions.enterField("TypeMapping", "source", c1),
+          )
+        } else
+          actions.missing("TypeMapping", "source", actions.enterField("TypeMapping", "source", c1))
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "source"))
       }
       if (actions.enters("TypeMapping", "status") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.status ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.status.get,
-              actions.enterField("TypeMapping", "status", c1),
-            )
-          else
-            actions.missing(
-              "TypeMapping",
-              "status",
-              actions.enterField("TypeMapping", "status", c1),
-            )
+        val r = if (x.status ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.status.get,
+            actions.enterField("TypeMapping", "status", c1),
+          )
+        } else
+          actions.missing("TypeMapping", "status", actions.enterField("TypeMapping", "status", c1))
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "status"))
       }
       if (
@@ -7897,19 +7950,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.stringSerialization ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.stringSerialization.get,
-              actions.enterField("TypeMapping", "string_serialization", c1),
-            )
-          else
-            actions.missing(
-              "TypeMapping",
-              "string_serialization",
-              actions.enterField("TypeMapping", "string_serialization", c1),
-            )
+        val r = if (x.stringSerialization ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.stringSerialization.get,
+            actions.enterField("TypeMapping", "string_serialization", c1),
+          )
+        } else
+          actions.missing(
+            "TypeMapping",
+            "string_serialization",
+            actions.enterField("TypeMapping", "string_serialization", c1),
+          )
         if (!actions.isEmpty(r))
           acc = actions.plus(acc, actions.fromField(r, "string_serialization"))
       }
@@ -7922,21 +7974,20 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "framework"))
       }
       if (actions.enters("TypeMapping", "type") && WalkActions.reaches(kinds, 0x8L, c1)) {
-        val r =
-          if (x.mappedType ne None)
-            actions.value[Reference[TypeDefinition]](
-              MetaValueKinds.typeDefinitionReference,
-              x.mappedType.get,
-              actions.enterField("TypeMapping", "type", c1),
-            )
-          else actions.missing("TypeMapping", "type", actions.enterField("TypeMapping", "type", c1))
+        val r = if (x.mappedType ne None) {
+          actions.value[Reference[TypeDefinition]](
+            MetaValueKinds.typeDefinitionReference,
+            x.mappedType.get,
+            actions.enterField("TypeMapping", "type", c1),
+          )
+        } else actions.missing("TypeMapping", "type", actions.enterField("TypeMapping", "type", c1))
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "type"))
       }
       acc
     }
   }
 
-  inline def fields[C, R](
+  inline def fields_CUnitOfMeasure[C, R](
       inline actions: WalkActions[C, R],
       inline kinds: Long,
       w: MetaWalk[C, R],
@@ -7946,7 +7997,7 @@ object MetaWalk {
     import w.*
     {
       val c1 = actions.enterObject(x, c)
-      var acc =
+      var acc: R =
         if (WalkActions.reaches(kinds, 0x80000000L, c))
           actions.value[UnitOfMeasure](MetaValueKinds.unitOfMeasureObject, x, c)
         else actions.empty
@@ -7960,53 +8011,50 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "exact_mappings"))
       }
       if (actions.enters("UnitOfMeasure", "abbreviation") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.abbreviation ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.abbreviation.get,
-              actions.enterField("UnitOfMeasure", "abbreviation", c1),
-            )
-          else
-            actions.missing(
-              "UnitOfMeasure",
-              "abbreviation",
-              actions.enterField("UnitOfMeasure", "abbreviation", c1),
-            )
+        val r = if (x.abbreviation ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.abbreviation.get,
+            actions.enterField("UnitOfMeasure", "abbreviation", c1),
+          )
+        } else
+          actions.missing(
+            "UnitOfMeasure",
+            "abbreviation",
+            actions.enterField("UnitOfMeasure", "abbreviation", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "abbreviation"))
       }
       if (actions.enters("UnitOfMeasure", "derivation") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.derivation ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.derivation.get,
-              actions.enterField("UnitOfMeasure", "derivation", c1),
-            )
-          else
-            actions.missing(
-              "UnitOfMeasure",
-              "derivation",
-              actions.enterField("UnitOfMeasure", "derivation", c1),
-            )
+        val r = if (x.derivation ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.derivation.get,
+            actions.enterField("UnitOfMeasure", "derivation", c1),
+          )
+        } else
+          actions.missing(
+            "UnitOfMeasure",
+            "derivation",
+            actions.enterField("UnitOfMeasure", "derivation", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "derivation"))
       }
       if (
         actions.enters("UnitOfMeasure", "descriptive_name") && WalkActions.reaches(kinds, 0x2L, c1)
       ) {
-        val r =
-          if (x.descriptiveName ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.descriptiveName.get,
-              actions.enterField("UnitOfMeasure", "descriptive_name", c1),
-            )
-          else
-            actions.missing(
-              "UnitOfMeasure",
-              "descriptive_name",
-              actions.enterField("UnitOfMeasure", "descriptive_name", c1),
-            )
+        val r = if (x.descriptiveName ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.descriptiveName.get,
+            actions.enterField("UnitOfMeasure", "descriptive_name", c1),
+          )
+        } else
+          actions.missing(
+            "UnitOfMeasure",
+            "descriptive_name",
+            actions.enterField("UnitOfMeasure", "descriptive_name", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "descriptive_name"))
       }
       if (
@@ -8016,74 +8064,70 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.hasQuantityKind ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.hasQuantityKind.get,
-              actions.enterField("UnitOfMeasure", "has_quantity_kind", c1),
-            )
-          else
-            actions.missing(
-              "UnitOfMeasure",
-              "has_quantity_kind",
-              actions.enterField("UnitOfMeasure", "has_quantity_kind", c1),
-            )
+        val r = if (x.hasQuantityKind ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.hasQuantityKind.get,
+            actions.enterField("UnitOfMeasure", "has_quantity_kind", c1),
+          )
+        } else
+          actions.missing(
+            "UnitOfMeasure",
+            "has_quantity_kind",
+            actions.enterField("UnitOfMeasure", "has_quantity_kind", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "has_quantity_kind"))
       }
       if (actions.enters("UnitOfMeasure", "iec61360code") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.iec61360code ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.iec61360code.get,
-              actions.enterField("UnitOfMeasure", "iec61360code", c1),
-            )
-          else
-            actions.missing(
-              "UnitOfMeasure",
-              "iec61360code",
-              actions.enterField("UnitOfMeasure", "iec61360code", c1),
-            )
+        val r = if (x.iec61360code ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.iec61360code.get,
+            actions.enterField("UnitOfMeasure", "iec61360code", c1),
+          )
+        } else
+          actions.missing(
+            "UnitOfMeasure",
+            "iec61360code",
+            actions.enterField("UnitOfMeasure", "iec61360code", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "iec61360code"))
       }
       if (actions.enters("UnitOfMeasure", "symbol") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.symbol ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.symbol.get,
-              actions.enterField("UnitOfMeasure", "symbol", c1),
-            )
-          else
-            actions.missing(
-              "UnitOfMeasure",
-              "symbol",
-              actions.enterField("UnitOfMeasure", "symbol", c1),
-            )
+        val r = if (x.symbol ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.symbol.get,
+            actions.enterField("UnitOfMeasure", "symbol", c1),
+          )
+        } else
+          actions.missing(
+            "UnitOfMeasure",
+            "symbol",
+            actions.enterField("UnitOfMeasure", "symbol", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "symbol"))
       }
       if (actions.enters("UnitOfMeasure", "ucum_code") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.ucumCode ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.ucumCode.get,
-              actions.enterField("UnitOfMeasure", "ucum_code", c1),
-            )
-          else
-            actions.missing(
-              "UnitOfMeasure",
-              "ucum_code",
-              actions.enterField("UnitOfMeasure", "ucum_code", c1),
-            )
+        val r = if (x.ucumCode ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.ucumCode.get,
+            actions.enterField("UnitOfMeasure", "ucum_code", c1),
+          )
+        } else
+          actions.missing(
+            "UnitOfMeasure",
+            "ucum_code",
+            actions.enterField("UnitOfMeasure", "ucum_code", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "ucum_code"))
       }
       acc
     }
   }
 
-  inline def fields[C, R](
+  inline def fields_CAltDescription[C, R](
       inline actions: WalkActions[C, R],
       inline kinds: Long,
       w: MetaWalk[C, R],
@@ -8093,7 +8137,7 @@ object MetaWalk {
     import w.*
     {
       val c1 = actions.enterObject(x, c)
-      var acc =
+      var acc: R =
         if (WalkActions.reaches(kinds, 0x100000000L, c))
           actions.value[AltDescription](MetaValueKinds.altDescriptionObject, x, c)
         else actions.empty
@@ -8117,7 +8161,7 @@ object MetaWalk {
     }
   }
 
-  inline def fields[C, R](
+  inline def fields_CAnnotation[C, R](
       inline actions: WalkActions[C, R],
       inline kinds: Long,
       w: MetaWalk[C, R],
@@ -8127,7 +8171,7 @@ object MetaWalk {
     import w.*
     {
       val c1 = actions.enterObject(x, c)
-      var acc =
+      var acc: R =
         if (WalkActions.reaches(kinds, 0x200000000L, c))
           actions.value[Annotation](MetaValueKinds.annotationObject, x, c)
         else actions.empty
@@ -8173,7 +8217,7 @@ object MetaWalk {
     }
   }
 
-  inline def fields[C, R](
+  inline def fields_CAnonymousClassExpression[C, R](
       inline actions: WalkActions[C, R],
       inline kinds: Long,
       w: MetaWalk[C, R],
@@ -8183,7 +8227,7 @@ object MetaWalk {
     import w.*
     {
       val c1 = actions.enterObject(x, c)
-      var acc =
+      var acc: R =
         if (WalkActions.reaches(kinds, 0x400000000L, c))
           actions.value[AnonymousClassExpression](
             MetaValueKinds.anonymousClassExpressionObject,
@@ -8194,19 +8238,18 @@ object MetaWalk {
       if (
         actions.enters("AnonymousClassExpression", "title") && WalkActions.reaches(kinds, 0x4L, c1)
       ) {
-        val r =
-          if (x.title ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.title.get,
-              actions.enterField("AnonymousClassExpression", "title", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousClassExpression",
-              "title",
-              actions.enterField("AnonymousClassExpression", "title", c1),
-            )
+        val r = if (x.title ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.title.get,
+            actions.enterField("AnonymousClassExpression", "title", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousClassExpression",
+            "title",
+            actions.enterField("AnonymousClassExpression", "title", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "title"))
       }
       if (
@@ -8216,55 +8259,52 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.description ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.description.get,
-              actions.enterField("AnonymousClassExpression", "description", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousClassExpression",
-              "description",
-              actions.enterField("AnonymousClassExpression", "description", c1),
-            )
+        val r = if (x.description ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.description.get,
+            actions.enterField("AnonymousClassExpression", "description", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousClassExpression",
+            "description",
+            actions.enterField("AnonymousClassExpression", "description", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "description"))
       }
       if (
         actions.enters("AnonymousClassExpression", "is_a") && WalkActions.reaches(kinds, 0x200L, c1)
       ) {
-        val r =
-          if (x.isA ne None)
-            actions.value[Reference[ClassDefinition]](
-              MetaValueKinds.classDefinitionReference,
-              x.isA.get,
-              actions.enterField("AnonymousClassExpression", "is_a", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousClassExpression",
-              "is_a",
-              actions.enterField("AnonymousClassExpression", "is_a", c1),
-            )
+        val r = if (x.isA ne None) {
+          actions.value[Reference[ClassDefinition]](
+            MetaValueKinds.classDefinitionReference,
+            x.isA.get,
+            actions.enterField("AnonymousClassExpression", "is_a", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousClassExpression",
+            "is_a",
+            actions.enterField("AnonymousClassExpression", "is_a", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "is_a"))
       }
       if (
         actions.enters("AnonymousClassExpression", "rank") && WalkActions.reaches(kinds, 0x20L, c1)
       ) {
-        val r =
-          if (x.rank ne None)
-            actions.value[Int](
-              MetaValueKinds.intValue,
-              x.rank.get,
-              actions.enterField("AnonymousClassExpression", "rank", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousClassExpression",
-              "rank",
-              actions.enterField("AnonymousClassExpression", "rank", c1),
-            )
+        val r = if (x.rank ne None) {
+          actions.value[Int](
+            MetaValueKinds.intValue,
+            x.rank.get,
+            actions.enterField("AnonymousClassExpression", "rank", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousClassExpression",
+            "rank",
+            actions.enterField("AnonymousClassExpression", "rank", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "rank"))
       }
       if (
@@ -8365,19 +8405,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.createdBy ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.createdBy.get,
-              actions.enterField("AnonymousClassExpression", "created_by", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousClassExpression",
-              "created_by",
-              actions.enterField("AnonymousClassExpression", "created_by", c1),
-            )
+        val r = if (x.createdBy ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.createdBy.get,
+            actions.enterField("AnonymousClassExpression", "created_by", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousClassExpression",
+            "created_by",
+            actions.enterField("AnonymousClassExpression", "created_by", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "created_by"))
       }
       if (
@@ -8387,19 +8426,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.createdOn ne None)
-            actions.value[LinkmlDateTime](
-              MetaValueKinds.linkmlDateTimeValue,
-              x.createdOn.get,
-              actions.enterField("AnonymousClassExpression", "created_on", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousClassExpression",
-              "created_on",
-              actions.enterField("AnonymousClassExpression", "created_on", c1),
-            )
+        val r = if (x.createdOn ne None) {
+          actions.value[LinkmlDateTime](
+            MetaValueKinds.linkmlDateTimeValue,
+            x.createdOn.get,
+            actions.enterField("AnonymousClassExpression", "created_on", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousClassExpression",
+            "created_on",
+            actions.enterField("AnonymousClassExpression", "created_on", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "created_on"))
       }
       if (
@@ -8409,19 +8447,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.deprecated ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.deprecated.get,
-              actions.enterField("AnonymousClassExpression", "deprecated", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousClassExpression",
-              "deprecated",
-              actions.enterField("AnonymousClassExpression", "deprecated", c1),
-            )
+        val r = if (x.deprecated ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.deprecated.get,
+            actions.enterField("AnonymousClassExpression", "deprecated", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousClassExpression",
+            "deprecated",
+            actions.enterField("AnonymousClassExpression", "deprecated", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "deprecated"))
       }
       if (
@@ -8430,27 +8467,26 @@ object MetaWalk {
           "deprecated_element_has_exact_replacement",
         ) && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.deprecatedElementHasExactReplacement ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.deprecatedElementHasExactReplacement.get,
-              actions.enterField(
-                "AnonymousClassExpression",
-                "deprecated_element_has_exact_replacement",
-                c1,
-              ),
-            )
-          else
-            actions.missing(
+        val r = if (x.deprecatedElementHasExactReplacement ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.deprecatedElementHasExactReplacement.get,
+            actions.enterField(
               "AnonymousClassExpression",
               "deprecated_element_has_exact_replacement",
-              actions.enterField(
-                "AnonymousClassExpression",
-                "deprecated_element_has_exact_replacement",
-                c1,
-              ),
-            )
+              c1,
+            ),
+          )
+        } else
+          actions.missing(
+            "AnonymousClassExpression",
+            "deprecated_element_has_exact_replacement",
+            actions.enterField(
+              "AnonymousClassExpression",
+              "deprecated_element_has_exact_replacement",
+              c1,
+            ),
+          )
         if (!actions.isEmpty(r))
           acc = actions.plus(acc, actions.fromField(r, "deprecated_element_has_exact_replacement"))
       }
@@ -8460,27 +8496,26 @@ object MetaWalk {
           "deprecated_element_has_possible_replacement",
         ) && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.deprecatedElementHasPossibleReplacement ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.deprecatedElementHasPossibleReplacement.get,
-              actions.enterField(
-                "AnonymousClassExpression",
-                "deprecated_element_has_possible_replacement",
-                c1,
-              ),
-            )
-          else
-            actions.missing(
+        val r = if (x.deprecatedElementHasPossibleReplacement ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.deprecatedElementHasPossibleReplacement.get,
+            actions.enterField(
               "AnonymousClassExpression",
               "deprecated_element_has_possible_replacement",
-              actions.enterField(
-                "AnonymousClassExpression",
-                "deprecated_element_has_possible_replacement",
-                c1,
-              ),
-            )
+              c1,
+            ),
+          )
+        } else
+          actions.missing(
+            "AnonymousClassExpression",
+            "deprecated_element_has_possible_replacement",
+            actions.enterField(
+              "AnonymousClassExpression",
+              "deprecated_element_has_possible_replacement",
+              c1,
+            ),
+          )
         if (!actions.isEmpty(r))
           acc =
             actions.plus(acc, actions.fromField(r, "deprecated_element_has_possible_replacement"))
@@ -8516,19 +8551,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.fromSchema ne None)
-            actions.value[Uri](
-              MetaValueKinds.uriValue,
-              x.fromSchema.get,
-              actions.enterField("AnonymousClassExpression", "from_schema", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousClassExpression",
-              "from_schema",
-              actions.enterField("AnonymousClassExpression", "from_schema", c1),
-            )
+        val r = if (x.fromSchema ne None) {
+          actions.value[Uri](
+            MetaValueKinds.uriValue,
+            x.fromSchema.get,
+            actions.enterField("AnonymousClassExpression", "from_schema", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousClassExpression",
+            "from_schema",
+            actions.enterField("AnonymousClassExpression", "from_schema", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "from_schema"))
       }
       if (
@@ -8538,19 +8572,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.importedFrom ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.importedFrom.get,
-              actions.enterField("AnonymousClassExpression", "imported_from", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousClassExpression",
-              "imported_from",
-              actions.enterField("AnonymousClassExpression", "imported_from", c1),
-            )
+        val r = if (x.importedFrom ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.importedFrom.get,
+            actions.enterField("AnonymousClassExpression", "imported_from", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousClassExpression",
+            "imported_from",
+            actions.enterField("AnonymousClassExpression", "imported_from", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "imported_from"))
       }
       if (
@@ -8560,19 +8593,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.inLanguage ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.inLanguage.get,
-              actions.enterField("AnonymousClassExpression", "in_language", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousClassExpression",
-              "in_language",
-              actions.enterField("AnonymousClassExpression", "in_language", c1),
-            )
+        val r = if (x.inLanguage ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.inLanguage.get,
+            actions.enterField("AnonymousClassExpression", "in_language", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousClassExpression",
+            "in_language",
+            actions.enterField("AnonymousClassExpression", "in_language", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "in_language"))
       }
       if (
@@ -8595,19 +8627,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.lastUpdatedOn ne None)
-            actions.value[LinkmlDateTime](
-              MetaValueKinds.linkmlDateTimeValue,
-              x.lastUpdatedOn.get,
-              actions.enterField("AnonymousClassExpression", "last_updated_on", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousClassExpression",
-              "last_updated_on",
-              actions.enterField("AnonymousClassExpression", "last_updated_on", c1),
-            )
+        val r = if (x.lastUpdatedOn ne None) {
+          actions.value[LinkmlDateTime](
+            MetaValueKinds.linkmlDateTimeValue,
+            x.lastUpdatedOn.get,
+            actions.enterField("AnonymousClassExpression", "last_updated_on", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousClassExpression",
+            "last_updated_on",
+            actions.enterField("AnonymousClassExpression", "last_updated_on", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "last_updated_on"))
       }
       if (
@@ -8630,19 +8661,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.modifiedBy ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.modifiedBy.get,
-              actions.enterField("AnonymousClassExpression", "modified_by", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousClassExpression",
-              "modified_by",
-              actions.enterField("AnonymousClassExpression", "modified_by", c1),
-            )
+        val r = if (x.modifiedBy ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.modifiedBy.get,
+            actions.enterField("AnonymousClassExpression", "modified_by", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousClassExpression",
+            "modified_by",
+            actions.enterField("AnonymousClassExpression", "modified_by", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "modified_by"))
       }
       if (
@@ -8698,37 +8728,35 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.source ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.source.get,
-              actions.enterField("AnonymousClassExpression", "source", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousClassExpression",
-              "source",
-              actions.enterField("AnonymousClassExpression", "source", c1),
-            )
+        val r = if (x.source ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.source.get,
+            actions.enterField("AnonymousClassExpression", "source", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousClassExpression",
+            "source",
+            actions.enterField("AnonymousClassExpression", "source", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "source"))
       }
       if (
         actions.enters("AnonymousClassExpression", "status") && WalkActions.reaches(kinds, 0x2L, c1)
       ) {
-        val r =
-          if (x.status ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.status.get,
-              actions.enterField("AnonymousClassExpression", "status", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousClassExpression",
-              "status",
-              actions.enterField("AnonymousClassExpression", "status", c1),
-            )
+        val r = if (x.status ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.status.get,
+            actions.enterField("AnonymousClassExpression", "status", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousClassExpression",
+            "status",
+            actions.enterField("AnonymousClassExpression", "status", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "status"))
       }
       if (
@@ -8858,7 +8886,7 @@ object MetaWalk {
     }
   }
 
-  inline def fields[C, R](
+  inline def fields_CAnonymousEnumExpression[C, R](
       inline actions: WalkActions[C, R],
       inline kinds: Long,
       w: MetaWalk[C, R],
@@ -8868,7 +8896,7 @@ object MetaWalk {
     import w.*
     {
       val c1 = actions.enterObject(x, c)
-      var acc =
+      var acc: R =
         if (WalkActions.reaches(kinds, 0x800000000L, c))
           actions.value[AnonymousEnumExpression](MetaValueKinds.anonymousEnumExpressionObject, x, c)
         else actions.empty
@@ -8879,19 +8907,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.codeSet ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.codeSet.get,
-              actions.enterField("AnonymousEnumExpression", "code_set", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousEnumExpression",
-              "code_set",
-              actions.enterField("AnonymousEnumExpression", "code_set", c1),
-            )
+        val r = if (x.codeSet ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.codeSet.get,
+            actions.enterField("AnonymousEnumExpression", "code_set", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousEnumExpression",
+            "code_set",
+            actions.enterField("AnonymousEnumExpression", "code_set", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "code_set"))
       }
       if (
@@ -8901,19 +8928,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.codeSetTag ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.codeSetTag.get,
-              actions.enterField("AnonymousEnumExpression", "code_set_tag", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousEnumExpression",
-              "code_set_tag",
-              actions.enterField("AnonymousEnumExpression", "code_set_tag", c1),
-            )
+        val r = if (x.codeSetTag ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.codeSetTag.get,
+            actions.enterField("AnonymousEnumExpression", "code_set_tag", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousEnumExpression",
+            "code_set_tag",
+            actions.enterField("AnonymousEnumExpression", "code_set_tag", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "code_set_tag"))
       }
       if (
@@ -8923,19 +8949,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.codeSetVersion ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.codeSetVersion.get,
-              actions.enterField("AnonymousEnumExpression", "code_set_version", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousEnumExpression",
-              "code_set_version",
-              actions.enterField("AnonymousEnumExpression", "code_set_version", c1),
-            )
+        val r = if (x.codeSetVersion ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.codeSetVersion.get,
+            actions.enterField("AnonymousEnumExpression", "code_set_version", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousEnumExpression",
+            "code_set_version",
+            actions.enterField("AnonymousEnumExpression", "code_set_version", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "code_set_version"))
       }
       if (
@@ -8997,18 +9022,17 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.reachableFrom ne None)
-            walk(
-              x.reachableFrom.get,
-              actions.enterField("AnonymousEnumExpression", "reachable_from", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousEnumExpression",
-              "reachable_from",
-              actions.enterField("AnonymousEnumExpression", "reachable_from", c1),
-            )
+        val r = if (x.reachableFrom ne None) {
+          walk_CReachabilityQuery(
+            x.reachableFrom.get,
+            actions.enterField("AnonymousEnumExpression", "reachable_from", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousEnumExpression",
+            "reachable_from",
+            actions.enterField("AnonymousEnumExpression", "reachable_from", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "reachable_from"))
       }
       if (
@@ -9031,15 +9055,17 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.matches ne None)
-            walk(x.matches.get, actions.enterField("AnonymousEnumExpression", "matches", c1))
-          else
-            actions.missing(
-              "AnonymousEnumExpression",
-              "matches",
-              actions.enterField("AnonymousEnumExpression", "matches", c1),
-            )
+        val r = if (x.matches ne None) {
+          walk_CMatchQuery(
+            x.matches.get,
+            actions.enterField("AnonymousEnumExpression", "matches", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousEnumExpression",
+            "matches",
+            actions.enterField("AnonymousEnumExpression", "matches", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "matches"))
       }
       if (
@@ -9049,26 +9075,25 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.pvFormula ne None)
-            actions.value[PvFormulaOptions](
-              MetaValueKinds.pvFormulaOptionsValue,
-              x.pvFormula.get,
-              actions.enterField("AnonymousEnumExpression", "pv_formula", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousEnumExpression",
-              "pv_formula",
-              actions.enterField("AnonymousEnumExpression", "pv_formula", c1),
-            )
+        val r = if (x.pvFormula ne None) {
+          actions.value[PvFormulaOptions](
+            MetaValueKinds.pvFormulaOptionsValue,
+            x.pvFormula.get,
+            actions.enterField("AnonymousEnumExpression", "pv_formula", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousEnumExpression",
+            "pv_formula",
+            actions.enterField("AnonymousEnumExpression", "pv_formula", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "pv_formula"))
       }
       acc
     }
   }
 
-  inline def fields[C, R](
+  inline def fields_CAnonymousSlotExpression[C, R](
       inline actions: WalkActions[C, R],
       inline kinds: Long,
       w: MetaWalk[C, R],
@@ -9078,26 +9103,25 @@ object MetaWalk {
     import w.*
     {
       val c1 = actions.enterObject(x, c)
-      var acc =
+      var acc: R =
         if (WalkActions.reaches(kinds, 0x1000000000L, c))
           actions.value[AnonymousSlotExpression](MetaValueKinds.anonymousSlotExpressionObject, x, c)
         else actions.empty
       if (
         actions.enters("AnonymousSlotExpression", "title") && WalkActions.reaches(kinds, 0x4L, c1)
       ) {
-        val r =
-          if (x.title ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.title.get,
-              actions.enterField("AnonymousSlotExpression", "title", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousSlotExpression",
-              "title",
-              actions.enterField("AnonymousSlotExpression", "title", c1),
-            )
+        val r = if (x.title ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.title.get,
+            actions.enterField("AnonymousSlotExpression", "title", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousSlotExpression",
+            "title",
+            actions.enterField("AnonymousSlotExpression", "title", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "title"))
       }
       if (
@@ -9107,19 +9131,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.description ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.description.get,
-              actions.enterField("AnonymousSlotExpression", "description", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousSlotExpression",
-              "description",
-              actions.enterField("AnonymousSlotExpression", "description", c1),
-            )
+        val r = if (x.description ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.description.get,
+            actions.enterField("AnonymousSlotExpression", "description", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousSlotExpression",
+            "description",
+            actions.enterField("AnonymousSlotExpression", "description", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "description"))
       }
       if (
@@ -9195,19 +9218,18 @@ object MetaWalk {
       if (
         actions.enters("AnonymousSlotExpression", "pattern") && WalkActions.reaches(kinds, 0x2L, c1)
       ) {
-        val r =
-          if (x.pattern ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.pattern.get,
-              actions.enterField("AnonymousSlotExpression", "pattern", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousSlotExpression",
-              "pattern",
-              actions.enterField("AnonymousSlotExpression", "pattern", c1),
-            )
+        val r = if (x.pattern ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.pattern.get,
+            actions.enterField("AnonymousSlotExpression", "pattern", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousSlotExpression",
+            "pattern",
+            actions.enterField("AnonymousSlotExpression", "pattern", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "pattern"))
       }
       if (
@@ -9217,19 +9239,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.minimumLength ne None)
-            actions.value[Int](
-              MetaValueKinds.intValue,
-              x.minimumLength.get,
-              actions.enterField("AnonymousSlotExpression", "minimum_length", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousSlotExpression",
-              "minimum_length",
-              actions.enterField("AnonymousSlotExpression", "minimum_length", c1),
-            )
+        val r = if (x.minimumLength ne None) {
+          actions.value[Int](
+            MetaValueKinds.intValue,
+            x.minimumLength.get,
+            actions.enterField("AnonymousSlotExpression", "minimum_length", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousSlotExpression",
+            "minimum_length",
+            actions.enterField("AnonymousSlotExpression", "minimum_length", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "minimum_length"))
       }
       if (
@@ -9239,37 +9260,35 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.maximumLength ne None)
-            actions.value[Int](
-              MetaValueKinds.intValue,
-              x.maximumLength.get,
-              actions.enterField("AnonymousSlotExpression", "maximum_length", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousSlotExpression",
-              "maximum_length",
-              actions.enterField("AnonymousSlotExpression", "maximum_length", c1),
-            )
+        val r = if (x.maximumLength ne None) {
+          actions.value[Int](
+            MetaValueKinds.intValue,
+            x.maximumLength.get,
+            actions.enterField("AnonymousSlotExpression", "maximum_length", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousSlotExpression",
+            "maximum_length",
+            actions.enterField("AnonymousSlotExpression", "maximum_length", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "maximum_length"))
       }
       if (
         actions.enters("AnonymousSlotExpression", "rank") && WalkActions.reaches(kinds, 0x20L, c1)
       ) {
-        val r =
-          if (x.rank ne None)
-            actions.value[Int](
-              MetaValueKinds.intValue,
-              x.rank.get,
-              actions.enterField("AnonymousSlotExpression", "rank", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousSlotExpression",
-              "rank",
-              actions.enterField("AnonymousSlotExpression", "rank", c1),
-            )
+        val r = if (x.rank ne None) {
+          actions.value[Int](
+            MetaValueKinds.intValue,
+            x.rank.get,
+            actions.enterField("AnonymousSlotExpression", "rank", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousSlotExpression",
+            "rank",
+            actions.enterField("AnonymousSlotExpression", "rank", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "rank"))
       }
       if (
@@ -9366,19 +9385,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.createdBy ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.createdBy.get,
-              actions.enterField("AnonymousSlotExpression", "created_by", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousSlotExpression",
-              "created_by",
-              actions.enterField("AnonymousSlotExpression", "created_by", c1),
-            )
+        val r = if (x.createdBy ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.createdBy.get,
+            actions.enterField("AnonymousSlotExpression", "created_by", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousSlotExpression",
+            "created_by",
+            actions.enterField("AnonymousSlotExpression", "created_by", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "created_by"))
       }
       if (
@@ -9388,19 +9406,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.createdOn ne None)
-            actions.value[LinkmlDateTime](
-              MetaValueKinds.linkmlDateTimeValue,
-              x.createdOn.get,
-              actions.enterField("AnonymousSlotExpression", "created_on", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousSlotExpression",
-              "created_on",
-              actions.enterField("AnonymousSlotExpression", "created_on", c1),
-            )
+        val r = if (x.createdOn ne None) {
+          actions.value[LinkmlDateTime](
+            MetaValueKinds.linkmlDateTimeValue,
+            x.createdOn.get,
+            actions.enterField("AnonymousSlotExpression", "created_on", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousSlotExpression",
+            "created_on",
+            actions.enterField("AnonymousSlotExpression", "created_on", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "created_on"))
       }
       if (
@@ -9410,19 +9427,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.deprecated ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.deprecated.get,
-              actions.enterField("AnonymousSlotExpression", "deprecated", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousSlotExpression",
-              "deprecated",
-              actions.enterField("AnonymousSlotExpression", "deprecated", c1),
-            )
+        val r = if (x.deprecated ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.deprecated.get,
+            actions.enterField("AnonymousSlotExpression", "deprecated", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousSlotExpression",
+            "deprecated",
+            actions.enterField("AnonymousSlotExpression", "deprecated", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "deprecated"))
       }
       if (
@@ -9431,27 +9447,26 @@ object MetaWalk {
           "deprecated_element_has_exact_replacement",
         ) && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.deprecatedElementHasExactReplacement ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.deprecatedElementHasExactReplacement.get,
-              actions.enterField(
-                "AnonymousSlotExpression",
-                "deprecated_element_has_exact_replacement",
-                c1,
-              ),
-            )
-          else
-            actions.missing(
+        val r = if (x.deprecatedElementHasExactReplacement ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.deprecatedElementHasExactReplacement.get,
+            actions.enterField(
               "AnonymousSlotExpression",
               "deprecated_element_has_exact_replacement",
-              actions.enterField(
-                "AnonymousSlotExpression",
-                "deprecated_element_has_exact_replacement",
-                c1,
-              ),
-            )
+              c1,
+            ),
+          )
+        } else
+          actions.missing(
+            "AnonymousSlotExpression",
+            "deprecated_element_has_exact_replacement",
+            actions.enterField(
+              "AnonymousSlotExpression",
+              "deprecated_element_has_exact_replacement",
+              c1,
+            ),
+          )
         if (!actions.isEmpty(r))
           acc = actions.plus(acc, actions.fromField(r, "deprecated_element_has_exact_replacement"))
       }
@@ -9461,27 +9476,26 @@ object MetaWalk {
           "deprecated_element_has_possible_replacement",
         ) && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.deprecatedElementHasPossibleReplacement ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.deprecatedElementHasPossibleReplacement.get,
-              actions.enterField(
-                "AnonymousSlotExpression",
-                "deprecated_element_has_possible_replacement",
-                c1,
-              ),
-            )
-          else
-            actions.missing(
+        val r = if (x.deprecatedElementHasPossibleReplacement ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.deprecatedElementHasPossibleReplacement.get,
+            actions.enterField(
               "AnonymousSlotExpression",
               "deprecated_element_has_possible_replacement",
-              actions.enterField(
-                "AnonymousSlotExpression",
-                "deprecated_element_has_possible_replacement",
-                c1,
-              ),
-            )
+              c1,
+            ),
+          )
+        } else
+          actions.missing(
+            "AnonymousSlotExpression",
+            "deprecated_element_has_possible_replacement",
+            actions.enterField(
+              "AnonymousSlotExpression",
+              "deprecated_element_has_possible_replacement",
+              c1,
+            ),
+          )
         if (!actions.isEmpty(r))
           acc =
             actions.plus(acc, actions.fromField(r, "deprecated_element_has_possible_replacement"))
@@ -9517,19 +9531,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.fromSchema ne None)
-            actions.value[Uri](
-              MetaValueKinds.uriValue,
-              x.fromSchema.get,
-              actions.enterField("AnonymousSlotExpression", "from_schema", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousSlotExpression",
-              "from_schema",
-              actions.enterField("AnonymousSlotExpression", "from_schema", c1),
-            )
+        val r = if (x.fromSchema ne None) {
+          actions.value[Uri](
+            MetaValueKinds.uriValue,
+            x.fromSchema.get,
+            actions.enterField("AnonymousSlotExpression", "from_schema", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousSlotExpression",
+            "from_schema",
+            actions.enterField("AnonymousSlotExpression", "from_schema", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "from_schema"))
       }
       if (
@@ -9539,19 +9552,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.importedFrom ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.importedFrom.get,
-              actions.enterField("AnonymousSlotExpression", "imported_from", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousSlotExpression",
-              "imported_from",
-              actions.enterField("AnonymousSlotExpression", "imported_from", c1),
-            )
+        val r = if (x.importedFrom ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.importedFrom.get,
+            actions.enterField("AnonymousSlotExpression", "imported_from", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousSlotExpression",
+            "imported_from",
+            actions.enterField("AnonymousSlotExpression", "imported_from", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "imported_from"))
       }
       if (
@@ -9561,19 +9573,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.inLanguage ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.inLanguage.get,
-              actions.enterField("AnonymousSlotExpression", "in_language", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousSlotExpression",
-              "in_language",
-              actions.enterField("AnonymousSlotExpression", "in_language", c1),
-            )
+        val r = if (x.inLanguage ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.inLanguage.get,
+            actions.enterField("AnonymousSlotExpression", "in_language", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousSlotExpression",
+            "in_language",
+            actions.enterField("AnonymousSlotExpression", "in_language", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "in_language"))
       }
       if (
@@ -9596,19 +9607,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.lastUpdatedOn ne None)
-            actions.value[LinkmlDateTime](
-              MetaValueKinds.linkmlDateTimeValue,
-              x.lastUpdatedOn.get,
-              actions.enterField("AnonymousSlotExpression", "last_updated_on", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousSlotExpression",
-              "last_updated_on",
-              actions.enterField("AnonymousSlotExpression", "last_updated_on", c1),
-            )
+        val r = if (x.lastUpdatedOn ne None) {
+          actions.value[LinkmlDateTime](
+            MetaValueKinds.linkmlDateTimeValue,
+            x.lastUpdatedOn.get,
+            actions.enterField("AnonymousSlotExpression", "last_updated_on", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousSlotExpression",
+            "last_updated_on",
+            actions.enterField("AnonymousSlotExpression", "last_updated_on", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "last_updated_on"))
       }
       if (
@@ -9631,19 +9641,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.modifiedBy ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.modifiedBy.get,
-              actions.enterField("AnonymousSlotExpression", "modified_by", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousSlotExpression",
-              "modified_by",
-              actions.enterField("AnonymousSlotExpression", "modified_by", c1),
-            )
+        val r = if (x.modifiedBy ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.modifiedBy.get,
+            actions.enterField("AnonymousSlotExpression", "modified_by", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousSlotExpression",
+            "modified_by",
+            actions.enterField("AnonymousSlotExpression", "modified_by", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "modified_by"))
       }
       if (
@@ -9695,37 +9704,35 @@ object MetaWalk {
       if (
         actions.enters("AnonymousSlotExpression", "source") && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.source ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.source.get,
-              actions.enterField("AnonymousSlotExpression", "source", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousSlotExpression",
-              "source",
-              actions.enterField("AnonymousSlotExpression", "source", c1),
-            )
+        val r = if (x.source ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.source.get,
+            actions.enterField("AnonymousSlotExpression", "source", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousSlotExpression",
+            "source",
+            actions.enterField("AnonymousSlotExpression", "source", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "source"))
       }
       if (
         actions.enters("AnonymousSlotExpression", "status") && WalkActions.reaches(kinds, 0x2L, c1)
       ) {
-        val r =
-          if (x.status ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.status.get,
-              actions.enterField("AnonymousSlotExpression", "status", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousSlotExpression",
-              "status",
-              actions.enterField("AnonymousSlotExpression", "status", c1),
-            )
+        val r = if (x.status ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.status.get,
+            actions.enterField("AnonymousSlotExpression", "status", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousSlotExpression",
+            "status",
+            actions.enterField("AnonymousSlotExpression", "status", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "status"))
       }
       if (
@@ -9754,15 +9761,14 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.unit ne None)
-            walk(x.unit.get, actions.enterField("AnonymousSlotExpression", "unit", c1))
-          else
-            actions.missing(
-              "AnonymousSlotExpression",
-              "unit",
-              actions.enterField("AnonymousSlotExpression", "unit", c1),
-            )
+        val r = if (x.unit ne None) {
+          walk_CUnitOfMeasure(x.unit.get, actions.enterField("AnonymousSlotExpression", "unit", c1))
+        } else
+          actions.missing(
+            "AnonymousSlotExpression",
+            "unit",
+            actions.enterField("AnonymousSlotExpression", "unit", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "unit"))
       }
       if (
@@ -9772,15 +9778,17 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.allMembers ne None)
-            walk(x.allMembers.get, actions.enterField("AnonymousSlotExpression", "all_members", c1))
-          else
-            actions.missing(
-              "AnonymousSlotExpression",
-              "all_members",
-              actions.enterField("AnonymousSlotExpression", "all_members", c1),
-            )
+        val r = if (x.allMembers ne None) {
+          walk_CAnonymousSlotExpression(
+            x.allMembers.get,
+            actions.enterField("AnonymousSlotExpression", "all_members", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousSlotExpression",
+            "all_members",
+            actions.enterField("AnonymousSlotExpression", "all_members", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "all_members"))
       }
       if (
@@ -9803,15 +9811,17 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.array ne None)
-            walk(x.array.get, actions.enterField("AnonymousSlotExpression", "array", c1))
-          else
-            actions.missing(
-              "AnonymousSlotExpression",
-              "array",
-              actions.enterField("AnonymousSlotExpression", "array", c1),
-            )
+        val r = if (x.array ne None) {
+          walk_CArrayExpression(
+            x.array.get,
+            actions.enterField("AnonymousSlotExpression", "array", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousSlotExpression",
+            "array",
+            actions.enterField("AnonymousSlotExpression", "array", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "array"))
       }
       if (
@@ -9834,15 +9844,17 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.enumRange ne None)
-            walk(x.enumRange.get, actions.enterField("AnonymousSlotExpression", "enum_range", c1))
-          else
-            actions.missing(
-              "AnonymousSlotExpression",
-              "enum_range",
-              actions.enterField("AnonymousSlotExpression", "enum_range", c1),
-            )
+        val r = if (x.enumRange ne None) {
+          walk_CEnumExpressionImpl(
+            x.enumRange.get,
+            actions.enterField("AnonymousSlotExpression", "enum_range", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousSlotExpression",
+            "enum_range",
+            actions.enterField("AnonymousSlotExpression", "enum_range", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "enum_range"))
       }
       if (
@@ -9852,19 +9864,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.equalsExpression ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.equalsExpression.get,
-              actions.enterField("AnonymousSlotExpression", "equals_expression", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousSlotExpression",
-              "equals_expression",
-              actions.enterField("AnonymousSlotExpression", "equals_expression", c1),
-            )
+        val r = if (x.equalsExpression ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.equalsExpression.get,
+            actions.enterField("AnonymousSlotExpression", "equals_expression", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousSlotExpression",
+            "equals_expression",
+            actions.enterField("AnonymousSlotExpression", "equals_expression", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "equals_expression"))
       }
       if (
@@ -9874,19 +9885,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.equalsNumber ne None)
-            actions.value[Int](
-              MetaValueKinds.intValue,
-              x.equalsNumber.get,
-              actions.enterField("AnonymousSlotExpression", "equals_number", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousSlotExpression",
-              "equals_number",
-              actions.enterField("AnonymousSlotExpression", "equals_number", c1),
-            )
+        val r = if (x.equalsNumber ne None) {
+          actions.value[Int](
+            MetaValueKinds.intValue,
+            x.equalsNumber.get,
+            actions.enterField("AnonymousSlotExpression", "equals_number", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousSlotExpression",
+            "equals_number",
+            actions.enterField("AnonymousSlotExpression", "equals_number", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "equals_number"))
       }
       if (
@@ -9896,19 +9906,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.equalsString ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.equalsString.get,
-              actions.enterField("AnonymousSlotExpression", "equals_string", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousSlotExpression",
-              "equals_string",
-              actions.enterField("AnonymousSlotExpression", "equals_string", c1),
-            )
+        val r = if (x.equalsString ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.equalsString.get,
+            actions.enterField("AnonymousSlotExpression", "equals_string", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousSlotExpression",
+            "equals_string",
+            actions.enterField("AnonymousSlotExpression", "equals_string", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "equals_string"))
       }
       if (
@@ -9931,19 +9940,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.exactCardinality ne None)
-            actions.value[Int](
-              MetaValueKinds.intValue,
-              x.exactCardinality.get,
-              actions.enterField("AnonymousSlotExpression", "exact_cardinality", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousSlotExpression",
-              "exact_cardinality",
-              actions.enterField("AnonymousSlotExpression", "exact_cardinality", c1),
-            )
+        val r = if (x.exactCardinality ne None) {
+          actions.value[Int](
+            MetaValueKinds.intValue,
+            x.exactCardinality.get,
+            actions.enterField("AnonymousSlotExpression", "exact_cardinality", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousSlotExpression",
+            "exact_cardinality",
+            actions.enterField("AnonymousSlotExpression", "exact_cardinality", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "exact_cardinality"))
       }
       if (
@@ -9966,15 +9974,17 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.hasMember ne None)
-            walk(x.hasMember.get, actions.enterField("AnonymousSlotExpression", "has_member", c1))
-          else
-            actions.missing(
-              "AnonymousSlotExpression",
-              "has_member",
-              actions.enterField("AnonymousSlotExpression", "has_member", c1),
-            )
+        val r = if (x.hasMember ne None) {
+          walk_CAnonymousSlotExpression(
+            x.hasMember.get,
+            actions.enterField("AnonymousSlotExpression", "has_member", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousSlotExpression",
+            "has_member",
+            actions.enterField("AnonymousSlotExpression", "has_member", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "has_member"))
       }
       if (
@@ -9984,19 +9994,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.implicitPrefix ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.implicitPrefix.get,
-              actions.enterField("AnonymousSlotExpression", "implicit_prefix", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousSlotExpression",
-              "implicit_prefix",
-              actions.enterField("AnonymousSlotExpression", "implicit_prefix", c1),
-            )
+        val r = if (x.implicitPrefix ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.implicitPrefix.get,
+            actions.enterField("AnonymousSlotExpression", "implicit_prefix", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousSlotExpression",
+            "implicit_prefix",
+            actions.enterField("AnonymousSlotExpression", "implicit_prefix", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "implicit_prefix"))
       }
       if (
@@ -10019,19 +10028,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.maximumCardinality ne None)
-            actions.value[Int](
-              MetaValueKinds.intValue,
-              x.maximumCardinality.get,
-              actions.enterField("AnonymousSlotExpression", "maximum_cardinality", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousSlotExpression",
-              "maximum_cardinality",
-              actions.enterField("AnonymousSlotExpression", "maximum_cardinality", c1),
-            )
+        val r = if (x.maximumCardinality ne None) {
+          actions.value[Int](
+            MetaValueKinds.intValue,
+            x.maximumCardinality.get,
+            actions.enterField("AnonymousSlotExpression", "maximum_cardinality", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousSlotExpression",
+            "maximum_cardinality",
+            actions.enterField("AnonymousSlotExpression", "maximum_cardinality", c1),
+          )
         if (!actions.isEmpty(r))
           acc = actions.plus(acc, actions.fromField(r, "maximum_cardinality"))
       }
@@ -10042,19 +10050,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.maximumValue ne None)
-            actions.value[LinkmlAny](
-              MetaValueKinds.linkmlAnyValue,
-              x.maximumValue.get,
-              actions.enterField("AnonymousSlotExpression", "maximum_value", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousSlotExpression",
-              "maximum_value",
-              actions.enterField("AnonymousSlotExpression", "maximum_value", c1),
-            )
+        val r = if (x.maximumValue ne None) {
+          actions.value[LinkmlAny](
+            MetaValueKinds.linkmlAnyValue,
+            x.maximumValue.get,
+            actions.enterField("AnonymousSlotExpression", "maximum_value", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousSlotExpression",
+            "maximum_value",
+            actions.enterField("AnonymousSlotExpression", "maximum_value", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "maximum_value"))
       }
       if (
@@ -10064,19 +10071,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.minimumCardinality ne None)
-            actions.value[Int](
-              MetaValueKinds.intValue,
-              x.minimumCardinality.get,
-              actions.enterField("AnonymousSlotExpression", "minimum_cardinality", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousSlotExpression",
-              "minimum_cardinality",
-              actions.enterField("AnonymousSlotExpression", "minimum_cardinality", c1),
-            )
+        val r = if (x.minimumCardinality ne None) {
+          actions.value[Int](
+            MetaValueKinds.intValue,
+            x.minimumCardinality.get,
+            actions.enterField("AnonymousSlotExpression", "minimum_cardinality", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousSlotExpression",
+            "minimum_cardinality",
+            actions.enterField("AnonymousSlotExpression", "minimum_cardinality", c1),
+          )
         if (!actions.isEmpty(r))
           acc = actions.plus(acc, actions.fromField(r, "minimum_cardinality"))
       }
@@ -10087,19 +10093,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.minimumValue ne None)
-            actions.value[LinkmlAny](
-              MetaValueKinds.linkmlAnyValue,
-              x.minimumValue.get,
-              actions.enterField("AnonymousSlotExpression", "minimum_value", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousSlotExpression",
-              "minimum_value",
-              actions.enterField("AnonymousSlotExpression", "minimum_value", c1),
-            )
+        val r = if (x.minimumValue ne None) {
+          actions.value[LinkmlAny](
+            MetaValueKinds.linkmlAnyValue,
+            x.minimumValue.get,
+            actions.enterField("AnonymousSlotExpression", "minimum_value", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousSlotExpression",
+            "minimum_value",
+            actions.enterField("AnonymousSlotExpression", "minimum_value", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "minimum_value"))
       }
       if (
@@ -10109,19 +10114,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.range ne None)
-            actions.value[Reference[Element]](
-              MetaValueKinds.elementReference,
-              x.range.get,
-              actions.enterField("AnonymousSlotExpression", "range", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousSlotExpression",
-              "range",
-              actions.enterField("AnonymousSlotExpression", "range", c1),
-            )
+        val r = if (x.range ne None) {
+          actions.value[Reference[Element]](
+            MetaValueKinds.elementReference,
+            x.range.get,
+            actions.enterField("AnonymousSlotExpression", "range", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousSlotExpression",
+            "range",
+            actions.enterField("AnonymousSlotExpression", "range", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "range"))
       }
       if (
@@ -10131,18 +10135,17 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.rangeExpression ne None)
-            walk(
-              x.rangeExpression.get,
-              actions.enterField("AnonymousSlotExpression", "range_expression", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousSlotExpression",
-              "range_expression",
-              actions.enterField("AnonymousSlotExpression", "range_expression", c1),
-            )
+        val r = if (x.rangeExpression ne None) {
+          walk_CAnonymousClassExpression(
+            x.rangeExpression.get,
+            actions.enterField("AnonymousSlotExpression", "range_expression", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousSlotExpression",
+            "range_expression",
+            actions.enterField("AnonymousSlotExpression", "range_expression", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "range_expression"))
       }
       if (
@@ -10152,18 +10155,17 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.structuredPattern ne None)
-            walk(
-              x.structuredPattern.get,
-              actions.enterField("AnonymousSlotExpression", "structured_pattern", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousSlotExpression",
-              "structured_pattern",
-              actions.enterField("AnonymousSlotExpression", "structured_pattern", c1),
-            )
+        val r = if (x.structuredPattern ne None) {
+          walk_CPatternExpression(
+            x.structuredPattern.get,
+            actions.enterField("AnonymousSlotExpression", "structured_pattern", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousSlotExpression",
+            "structured_pattern",
+            actions.enterField("AnonymousSlotExpression", "structured_pattern", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "structured_pattern"))
       }
       if (
@@ -10173,19 +10175,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.valuePresence ne None)
-            actions.value[PresenceEnum](
-              MetaValueKinds.presenceEnumValue,
-              x.valuePresence.get,
-              actions.enterField("AnonymousSlotExpression", "value_presence", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousSlotExpression",
-              "value_presence",
-              actions.enterField("AnonymousSlotExpression", "value_presence", c1),
-            )
+        val r = if (x.valuePresence ne None) {
+          actions.value[PresenceEnum](
+            MetaValueKinds.presenceEnumValue,
+            x.valuePresence.get,
+            actions.enterField("AnonymousSlotExpression", "value_presence", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousSlotExpression",
+            "value_presence",
+            actions.enterField("AnonymousSlotExpression", "value_presence", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "value_presence"))
       }
       if (
@@ -10244,7 +10245,7 @@ object MetaWalk {
     }
   }
 
-  inline def fields[C, R](
+  inline def fields_CAnonymousTypeExpression[C, R](
       inline actions: WalkActions[C, R],
       inline kinds: Long,
       w: MetaWalk[C, R],
@@ -10254,26 +10255,25 @@ object MetaWalk {
     import w.*
     {
       val c1 = actions.enterObject(x, c)
-      var acc =
+      var acc: R =
         if (WalkActions.reaches(kinds, 0x2000000000L, c))
           actions.value[AnonymousTypeExpression](MetaValueKinds.anonymousTypeExpressionObject, x, c)
         else actions.empty
       if (
         actions.enters("AnonymousTypeExpression", "pattern") && WalkActions.reaches(kinds, 0x2L, c1)
       ) {
-        val r =
-          if (x.pattern ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.pattern.get,
-              actions.enterField("AnonymousTypeExpression", "pattern", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousTypeExpression",
-              "pattern",
-              actions.enterField("AnonymousTypeExpression", "pattern", c1),
-            )
+        val r = if (x.pattern ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.pattern.get,
+            actions.enterField("AnonymousTypeExpression", "pattern", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousTypeExpression",
+            "pattern",
+            actions.enterField("AnonymousTypeExpression", "pattern", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "pattern"))
       }
       if (
@@ -10283,19 +10283,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.minimumLength ne None)
-            actions.value[Int](
-              MetaValueKinds.intValue,
-              x.minimumLength.get,
-              actions.enterField("AnonymousTypeExpression", "minimum_length", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousTypeExpression",
-              "minimum_length",
-              actions.enterField("AnonymousTypeExpression", "minimum_length", c1),
-            )
+        val r = if (x.minimumLength ne None) {
+          actions.value[Int](
+            MetaValueKinds.intValue,
+            x.minimumLength.get,
+            actions.enterField("AnonymousTypeExpression", "minimum_length", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousTypeExpression",
+            "minimum_length",
+            actions.enterField("AnonymousTypeExpression", "minimum_length", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "minimum_length"))
       }
       if (
@@ -10305,19 +10304,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.maximumLength ne None)
-            actions.value[Int](
-              MetaValueKinds.intValue,
-              x.maximumLength.get,
-              actions.enterField("AnonymousTypeExpression", "maximum_length", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousTypeExpression",
-              "maximum_length",
-              actions.enterField("AnonymousTypeExpression", "maximum_length", c1),
-            )
+        val r = if (x.maximumLength ne None) {
+          actions.value[Int](
+            MetaValueKinds.intValue,
+            x.maximumLength.get,
+            actions.enterField("AnonymousTypeExpression", "maximum_length", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousTypeExpression",
+            "maximum_length",
+            actions.enterField("AnonymousTypeExpression", "maximum_length", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "maximum_length"))
       }
       if (
@@ -10327,15 +10325,14 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.unit ne None)
-            walk(x.unit.get, actions.enterField("AnonymousTypeExpression", "unit", c1))
-          else
-            actions.missing(
-              "AnonymousTypeExpression",
-              "unit",
-              actions.enterField("AnonymousTypeExpression", "unit", c1),
-            )
+        val r = if (x.unit ne None) {
+          walk_CUnitOfMeasure(x.unit.get, actions.enterField("AnonymousTypeExpression", "unit", c1))
+        } else
+          actions.missing(
+            "AnonymousTypeExpression",
+            "unit",
+            actions.enterField("AnonymousTypeExpression", "unit", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "unit"))
       }
       if (
@@ -10345,19 +10342,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.equalsNumber ne None)
-            actions.value[Int](
-              MetaValueKinds.intValue,
-              x.equalsNumber.get,
-              actions.enterField("AnonymousTypeExpression", "equals_number", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousTypeExpression",
-              "equals_number",
-              actions.enterField("AnonymousTypeExpression", "equals_number", c1),
-            )
+        val r = if (x.equalsNumber ne None) {
+          actions.value[Int](
+            MetaValueKinds.intValue,
+            x.equalsNumber.get,
+            actions.enterField("AnonymousTypeExpression", "equals_number", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousTypeExpression",
+            "equals_number",
+            actions.enterField("AnonymousTypeExpression", "equals_number", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "equals_number"))
       }
       if (
@@ -10367,19 +10363,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.equalsString ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.equalsString.get,
-              actions.enterField("AnonymousTypeExpression", "equals_string", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousTypeExpression",
-              "equals_string",
-              actions.enterField("AnonymousTypeExpression", "equals_string", c1),
-            )
+        val r = if (x.equalsString ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.equalsString.get,
+            actions.enterField("AnonymousTypeExpression", "equals_string", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousTypeExpression",
+            "equals_string",
+            actions.enterField("AnonymousTypeExpression", "equals_string", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "equals_string"))
       }
       if (
@@ -10402,19 +10397,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.implicitPrefix ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.implicitPrefix.get,
-              actions.enterField("AnonymousTypeExpression", "implicit_prefix", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousTypeExpression",
-              "implicit_prefix",
-              actions.enterField("AnonymousTypeExpression", "implicit_prefix", c1),
-            )
+        val r = if (x.implicitPrefix ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.implicitPrefix.get,
+            actions.enterField("AnonymousTypeExpression", "implicit_prefix", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousTypeExpression",
+            "implicit_prefix",
+            actions.enterField("AnonymousTypeExpression", "implicit_prefix", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "implicit_prefix"))
       }
       if (
@@ -10424,19 +10418,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.maximumValue ne None)
-            actions.value[LinkmlAny](
-              MetaValueKinds.linkmlAnyValue,
-              x.maximumValue.get,
-              actions.enterField("AnonymousTypeExpression", "maximum_value", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousTypeExpression",
-              "maximum_value",
-              actions.enterField("AnonymousTypeExpression", "maximum_value", c1),
-            )
+        val r = if (x.maximumValue ne None) {
+          actions.value[LinkmlAny](
+            MetaValueKinds.linkmlAnyValue,
+            x.maximumValue.get,
+            actions.enterField("AnonymousTypeExpression", "maximum_value", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousTypeExpression",
+            "maximum_value",
+            actions.enterField("AnonymousTypeExpression", "maximum_value", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "maximum_value"))
       }
       if (
@@ -10446,19 +10439,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.minimumValue ne None)
-            actions.value[LinkmlAny](
-              MetaValueKinds.linkmlAnyValue,
-              x.minimumValue.get,
-              actions.enterField("AnonymousTypeExpression", "minimum_value", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousTypeExpression",
-              "minimum_value",
-              actions.enterField("AnonymousTypeExpression", "minimum_value", c1),
-            )
+        val r = if (x.minimumValue ne None) {
+          actions.value[LinkmlAny](
+            MetaValueKinds.linkmlAnyValue,
+            x.minimumValue.get,
+            actions.enterField("AnonymousTypeExpression", "minimum_value", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousTypeExpression",
+            "minimum_value",
+            actions.enterField("AnonymousTypeExpression", "minimum_value", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "minimum_value"))
       }
       if (
@@ -10468,18 +10460,17 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.structuredPattern ne None)
-            walk(
-              x.structuredPattern.get,
-              actions.enterField("AnonymousTypeExpression", "structured_pattern", c1),
-            )
-          else
-            actions.missing(
-              "AnonymousTypeExpression",
-              "structured_pattern",
-              actions.enterField("AnonymousTypeExpression", "structured_pattern", c1),
-            )
+        val r = if (x.structuredPattern ne None) {
+          walk_CPatternExpression(
+            x.structuredPattern.get,
+            actions.enterField("AnonymousTypeExpression", "structured_pattern", c1),
+          )
+        } else
+          actions.missing(
+            "AnonymousTypeExpression",
+            "structured_pattern",
+            actions.enterField("AnonymousTypeExpression", "structured_pattern", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "structured_pattern"))
       }
       if (
@@ -10538,7 +10529,7 @@ object MetaWalk {
     }
   }
 
-  inline def fields[C, R](
+  inline def fields_CArrayExpression[C, R](
       inline actions: WalkActions[C, R],
       inline kinds: Long,
       w: MetaWalk[C, R],
@@ -10548,58 +10539,55 @@ object MetaWalk {
     import w.*
     {
       val c1 = actions.enterObject(x, c)
-      var acc =
+      var acc: R =
         if (WalkActions.reaches(kinds, 0x4000000000L, c))
           actions.value[ArrayExpression](MetaValueKinds.arrayExpressionObject, x, c)
         else actions.empty
       if (actions.enters("ArrayExpression", "title") && WalkActions.reaches(kinds, 0x4L, c1)) {
-        val r =
-          if (x.title ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.title.get,
-              actions.enterField("ArrayExpression", "title", c1),
-            )
-          else
-            actions.missing(
-              "ArrayExpression",
-              "title",
-              actions.enterField("ArrayExpression", "title", c1),
-            )
+        val r = if (x.title ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.title.get,
+            actions.enterField("ArrayExpression", "title", c1),
+          )
+        } else
+          actions.missing(
+            "ArrayExpression",
+            "title",
+            actions.enterField("ArrayExpression", "title", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "title"))
       }
       if (
         actions.enters("ArrayExpression", "description") && WalkActions.reaches(kinds, 0x4L, c1)
       ) {
-        val r =
-          if (x.description ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.description.get,
-              actions.enterField("ArrayExpression", "description", c1),
-            )
-          else
-            actions.missing(
-              "ArrayExpression",
-              "description",
-              actions.enterField("ArrayExpression", "description", c1),
-            )
+        val r = if (x.description ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.description.get,
+            actions.enterField("ArrayExpression", "description", c1),
+          )
+        } else
+          actions.missing(
+            "ArrayExpression",
+            "description",
+            actions.enterField("ArrayExpression", "description", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "description"))
       }
       if (actions.enters("ArrayExpression", "rank") && WalkActions.reaches(kinds, 0x20L, c1)) {
-        val r =
-          if (x.rank ne None)
-            actions.value[Int](
-              MetaValueKinds.intValue,
-              x.rank.get,
-              actions.enterField("ArrayExpression", "rank", c1),
-            )
-          else
-            actions.missing(
-              "ArrayExpression",
-              "rank",
-              actions.enterField("ArrayExpression", "rank", c1),
-            )
+        val r = if (x.rank ne None) {
+          actions.value[Int](
+            MetaValueKinds.intValue,
+            x.rank.get,
+            actions.enterField("ArrayExpression", "rank", c1),
+          )
+        } else
+          actions.missing(
+            "ArrayExpression",
+            "rank",
+            actions.enterField("ArrayExpression", "rank", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "rank"))
       }
       if (actions.enters("ArrayExpression", "aliases") && WalkActions.reaches(kinds, 0x4L, c1)) {
@@ -10662,53 +10650,50 @@ object MetaWalk {
       if (
         actions.enters("ArrayExpression", "created_by") && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.createdBy ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.createdBy.get,
-              actions.enterField("ArrayExpression", "created_by", c1),
-            )
-          else
-            actions.missing(
-              "ArrayExpression",
-              "created_by",
-              actions.enterField("ArrayExpression", "created_by", c1),
-            )
+        val r = if (x.createdBy ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.createdBy.get,
+            actions.enterField("ArrayExpression", "created_by", c1),
+          )
+        } else
+          actions.missing(
+            "ArrayExpression",
+            "created_by",
+            actions.enterField("ArrayExpression", "created_by", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "created_by"))
       }
       if (
         actions.enters("ArrayExpression", "created_on") && WalkActions.reaches(kinds, 0x40L, c1)
       ) {
-        val r =
-          if (x.createdOn ne None)
-            actions.value[LinkmlDateTime](
-              MetaValueKinds.linkmlDateTimeValue,
-              x.createdOn.get,
-              actions.enterField("ArrayExpression", "created_on", c1),
-            )
-          else
-            actions.missing(
-              "ArrayExpression",
-              "created_on",
-              actions.enterField("ArrayExpression", "created_on", c1),
-            )
+        val r = if (x.createdOn ne None) {
+          actions.value[LinkmlDateTime](
+            MetaValueKinds.linkmlDateTimeValue,
+            x.createdOn.get,
+            actions.enterField("ArrayExpression", "created_on", c1),
+          )
+        } else
+          actions.missing(
+            "ArrayExpression",
+            "created_on",
+            actions.enterField("ArrayExpression", "created_on", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "created_on"))
       }
       if (actions.enters("ArrayExpression", "deprecated") && WalkActions.reaches(kinds, 0x4L, c1)) {
-        val r =
-          if (x.deprecated ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.deprecated.get,
-              actions.enterField("ArrayExpression", "deprecated", c1),
-            )
-          else
-            actions.missing(
-              "ArrayExpression",
-              "deprecated",
-              actions.enterField("ArrayExpression", "deprecated", c1),
-            )
+        val r = if (x.deprecated ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.deprecated.get,
+            actions.enterField("ArrayExpression", "deprecated", c1),
+          )
+        } else
+          actions.missing(
+            "ArrayExpression",
+            "deprecated",
+            actions.enterField("ArrayExpression", "deprecated", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "deprecated"))
       }
       if (
@@ -10717,19 +10702,18 @@ object MetaWalk {
           "deprecated_element_has_exact_replacement",
         ) && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.deprecatedElementHasExactReplacement ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.deprecatedElementHasExactReplacement.get,
-              actions.enterField("ArrayExpression", "deprecated_element_has_exact_replacement", c1),
-            )
-          else
-            actions.missing(
-              "ArrayExpression",
-              "deprecated_element_has_exact_replacement",
-              actions.enterField("ArrayExpression", "deprecated_element_has_exact_replacement", c1),
-            )
+        val r = if (x.deprecatedElementHasExactReplacement ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.deprecatedElementHasExactReplacement.get,
+            actions.enterField("ArrayExpression", "deprecated_element_has_exact_replacement", c1),
+          )
+        } else
+          actions.missing(
+            "ArrayExpression",
+            "deprecated_element_has_exact_replacement",
+            actions.enterField("ArrayExpression", "deprecated_element_has_exact_replacement", c1),
+          )
         if (!actions.isEmpty(r))
           acc = actions.plus(acc, actions.fromField(r, "deprecated_element_has_exact_replacement"))
       }
@@ -10739,27 +10723,18 @@ object MetaWalk {
           "deprecated_element_has_possible_replacement",
         ) && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.deprecatedElementHasPossibleReplacement ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.deprecatedElementHasPossibleReplacement.get,
-              actions.enterField(
-                "ArrayExpression",
-                "deprecated_element_has_possible_replacement",
-                c1,
-              ),
-            )
-          else
-            actions.missing(
-              "ArrayExpression",
-              "deprecated_element_has_possible_replacement",
-              actions.enterField(
-                "ArrayExpression",
-                "deprecated_element_has_possible_replacement",
-                c1,
-              ),
-            )
+        val r = if (x.deprecatedElementHasPossibleReplacement ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.deprecatedElementHasPossibleReplacement.get,
+            actions.enterField("ArrayExpression", "deprecated_element_has_possible_replacement", c1),
+          )
+        } else
+          actions.missing(
+            "ArrayExpression",
+            "deprecated_element_has_possible_replacement",
+            actions.enterField("ArrayExpression", "deprecated_element_has_possible_replacement", c1),
+          )
         if (!actions.isEmpty(r))
           acc =
             actions.plus(acc, actions.fromField(r, "deprecated_element_has_possible_replacement"))
@@ -10786,55 +10761,52 @@ object MetaWalk {
       if (
         actions.enters("ArrayExpression", "from_schema") && WalkActions.reaches(kinds, 0x1L, c1)
       ) {
-        val r =
-          if (x.fromSchema ne None)
-            actions.value[Uri](
-              MetaValueKinds.uriValue,
-              x.fromSchema.get,
-              actions.enterField("ArrayExpression", "from_schema", c1),
-            )
-          else
-            actions.missing(
-              "ArrayExpression",
-              "from_schema",
-              actions.enterField("ArrayExpression", "from_schema", c1),
-            )
+        val r = if (x.fromSchema ne None) {
+          actions.value[Uri](
+            MetaValueKinds.uriValue,
+            x.fromSchema.get,
+            actions.enterField("ArrayExpression", "from_schema", c1),
+          )
+        } else
+          actions.missing(
+            "ArrayExpression",
+            "from_schema",
+            actions.enterField("ArrayExpression", "from_schema", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "from_schema"))
       }
       if (
         actions.enters("ArrayExpression", "imported_from") && WalkActions.reaches(kinds, 0x2L, c1)
       ) {
-        val r =
-          if (x.importedFrom ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.importedFrom.get,
-              actions.enterField("ArrayExpression", "imported_from", c1),
-            )
-          else
-            actions.missing(
-              "ArrayExpression",
-              "imported_from",
-              actions.enterField("ArrayExpression", "imported_from", c1),
-            )
+        val r = if (x.importedFrom ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.importedFrom.get,
+            actions.enterField("ArrayExpression", "imported_from", c1),
+          )
+        } else
+          actions.missing(
+            "ArrayExpression",
+            "imported_from",
+            actions.enterField("ArrayExpression", "imported_from", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "imported_from"))
       }
       if (
         actions.enters("ArrayExpression", "in_language") && WalkActions.reaches(kinds, 0x2L, c1)
       ) {
-        val r =
-          if (x.inLanguage ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.inLanguage.get,
-              actions.enterField("ArrayExpression", "in_language", c1),
-            )
-          else
-            actions.missing(
-              "ArrayExpression",
-              "in_language",
-              actions.enterField("ArrayExpression", "in_language", c1),
-            )
+        val r = if (x.inLanguage ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.inLanguage.get,
+            actions.enterField("ArrayExpression", "in_language", c1),
+          )
+        } else
+          actions.missing(
+            "ArrayExpression",
+            "in_language",
+            actions.enterField("ArrayExpression", "in_language", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "in_language"))
       }
       if (actions.enters("ArrayExpression", "keywords") && WalkActions.reaches(kinds, 0x4L, c1)) {
@@ -10849,19 +10821,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.lastUpdatedOn ne None)
-            actions.value[LinkmlDateTime](
-              MetaValueKinds.linkmlDateTimeValue,
-              x.lastUpdatedOn.get,
-              actions.enterField("ArrayExpression", "last_updated_on", c1),
-            )
-          else
-            actions.missing(
-              "ArrayExpression",
-              "last_updated_on",
-              actions.enterField("ArrayExpression", "last_updated_on", c1),
-            )
+        val r = if (x.lastUpdatedOn ne None) {
+          actions.value[LinkmlDateTime](
+            MetaValueKinds.linkmlDateTimeValue,
+            x.lastUpdatedOn.get,
+            actions.enterField("ArrayExpression", "last_updated_on", c1),
+          )
+        } else
+          actions.missing(
+            "ArrayExpression",
+            "last_updated_on",
+            actions.enterField("ArrayExpression", "last_updated_on", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "last_updated_on"))
       }
       if (actions.enters("ArrayExpression", "mappings") && WalkActions.reaches(kinds, 0x10L, c1)) {
@@ -10871,19 +10842,18 @@ object MetaWalk {
       if (
         actions.enters("ArrayExpression", "modified_by") && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.modifiedBy ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.modifiedBy.get,
-              actions.enterField("ArrayExpression", "modified_by", c1),
-            )
-          else
-            actions.missing(
-              "ArrayExpression",
-              "modified_by",
-              actions.enterField("ArrayExpression", "modified_by", c1),
-            )
+        val r = if (x.modifiedBy ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.modifiedBy.get,
+            actions.enterField("ArrayExpression", "modified_by", c1),
+          )
+        } else
+          actions.missing(
+            "ArrayExpression",
+            "modified_by",
+            actions.enterField("ArrayExpression", "modified_by", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "modified_by"))
       }
       if (
@@ -10921,35 +10891,33 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "see_also"))
       }
       if (actions.enters("ArrayExpression", "source") && WalkActions.reaches(kinds, 0x10L, c1)) {
-        val r =
-          if (x.source ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.source.get,
-              actions.enterField("ArrayExpression", "source", c1),
-            )
-          else
-            actions.missing(
-              "ArrayExpression",
-              "source",
-              actions.enterField("ArrayExpression", "source", c1),
-            )
+        val r = if (x.source ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.source.get,
+            actions.enterField("ArrayExpression", "source", c1),
+          )
+        } else
+          actions.missing(
+            "ArrayExpression",
+            "source",
+            actions.enterField("ArrayExpression", "source", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "source"))
       }
       if (actions.enters("ArrayExpression", "status") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.status ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.status.get,
-              actions.enterField("ArrayExpression", "status", c1),
-            )
-          else
-            actions.missing(
-              "ArrayExpression",
-              "status",
-              actions.enterField("ArrayExpression", "status", c1),
-            )
+        val r = if (x.status ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.status.get,
+            actions.enterField("ArrayExpression", "status", c1),
+          )
+        } else
+          actions.missing(
+            "ArrayExpression",
+            "status",
+            actions.enterField("ArrayExpression", "status", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "status"))
       }
       if (
@@ -11022,19 +10990,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.exactNumberDimensions ne None)
-            actions.value[Int](
-              MetaValueKinds.intValue,
-              x.exactNumberDimensions.get,
-              actions.enterField("ArrayExpression", "exact_number_dimensions", c1),
-            )
-          else
-            actions.missing(
-              "ArrayExpression",
-              "exact_number_dimensions",
-              actions.enterField("ArrayExpression", "exact_number_dimensions", c1),
-            )
+        val r = if (x.exactNumberDimensions ne None) {
+          actions.value[Int](
+            MetaValueKinds.intValue,
+            x.exactNumberDimensions.get,
+            actions.enterField("ArrayExpression", "exact_number_dimensions", c1),
+          )
+        } else
+          actions.missing(
+            "ArrayExpression",
+            "exact_number_dimensions",
+            actions.enterField("ArrayExpression", "exact_number_dimensions", c1),
+          )
         if (!actions.isEmpty(r))
           acc = actions.plus(acc, actions.fromField(r, "exact_number_dimensions"))
       }
@@ -11045,19 +11012,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.maximumNumberDimensions ne None)
-            actions.value[LinkmlAny](
-              MetaValueKinds.linkmlAnyValue,
-              x.maximumNumberDimensions.get,
-              actions.enterField("ArrayExpression", "maximum_number_dimensions", c1),
-            )
-          else
-            actions.missing(
-              "ArrayExpression",
-              "maximum_number_dimensions",
-              actions.enterField("ArrayExpression", "maximum_number_dimensions", c1),
-            )
+        val r = if (x.maximumNumberDimensions ne None) {
+          actions.value[LinkmlAny](
+            MetaValueKinds.linkmlAnyValue,
+            x.maximumNumberDimensions.get,
+            actions.enterField("ArrayExpression", "maximum_number_dimensions", c1),
+          )
+        } else
+          actions.missing(
+            "ArrayExpression",
+            "maximum_number_dimensions",
+            actions.enterField("ArrayExpression", "maximum_number_dimensions", c1),
+          )
         if (!actions.isEmpty(r))
           acc = actions.plus(acc, actions.fromField(r, "maximum_number_dimensions"))
       }
@@ -11068,19 +11034,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.minimumNumberDimensions ne None)
-            actions.value[Int](
-              MetaValueKinds.intValue,
-              x.minimumNumberDimensions.get,
-              actions.enterField("ArrayExpression", "minimum_number_dimensions", c1),
-            )
-          else
-            actions.missing(
-              "ArrayExpression",
-              "minimum_number_dimensions",
-              actions.enterField("ArrayExpression", "minimum_number_dimensions", c1),
-            )
+        val r = if (x.minimumNumberDimensions ne None) {
+          actions.value[Int](
+            MetaValueKinds.intValue,
+            x.minimumNumberDimensions.get,
+            actions.enterField("ArrayExpression", "minimum_number_dimensions", c1),
+          )
+        } else
+          actions.missing(
+            "ArrayExpression",
+            "minimum_number_dimensions",
+            actions.enterField("ArrayExpression", "minimum_number_dimensions", c1),
+          )
         if (!actions.isEmpty(r))
           acc = actions.plus(acc, actions.fromField(r, "minimum_number_dimensions"))
       }
@@ -11088,7 +11053,7 @@ object MetaWalk {
     }
   }
 
-  inline def fields[C, R](
+  inline def fields_CClassRule[C, R](
       inline actions: WalkActions[C, R],
       inline kinds: Long,
       w: MetaWalk[C, R],
@@ -11098,46 +11063,43 @@ object MetaWalk {
     import w.*
     {
       val c1 = actions.enterObject(x, c)
-      var acc =
+      var acc: R =
         if (WalkActions.reaches(kinds, 0x8000000000L, c))
           actions.value[ClassRule](MetaValueKinds.classRuleObject, x, c)
         else actions.empty
       if (actions.enters("ClassRule", "title") && WalkActions.reaches(kinds, 0x4L, c1)) {
-        val r =
-          if (x.title ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.title.get,
-              actions.enterField("ClassRule", "title", c1),
-            )
-          else actions.missing("ClassRule", "title", actions.enterField("ClassRule", "title", c1))
+        val r = if (x.title ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.title.get,
+            actions.enterField("ClassRule", "title", c1),
+          )
+        } else actions.missing("ClassRule", "title", actions.enterField("ClassRule", "title", c1))
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "title"))
       }
       if (actions.enters("ClassRule", "description") && WalkActions.reaches(kinds, 0x4L, c1)) {
-        val r =
-          if (x.description ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.description.get,
-              actions.enterField("ClassRule", "description", c1),
-            )
-          else
-            actions.missing(
-              "ClassRule",
-              "description",
-              actions.enterField("ClassRule", "description", c1),
-            )
+        val r = if (x.description ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.description.get,
+            actions.enterField("ClassRule", "description", c1),
+          )
+        } else
+          actions.missing(
+            "ClassRule",
+            "description",
+            actions.enterField("ClassRule", "description", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "description"))
       }
       if (actions.enters("ClassRule", "rank") && WalkActions.reaches(kinds, 0x20L, c1)) {
-        val r =
-          if (x.rank ne None)
-            actions.value[Int](
-              MetaValueKinds.intValue,
-              x.rank.get,
-              actions.enterField("ClassRule", "rank", c1),
-            )
-          else actions.missing("ClassRule", "rank", actions.enterField("ClassRule", "rank", c1))
+        val r = if (x.rank ne None) {
+          actions.value[Int](
+            MetaValueKinds.intValue,
+            x.rank.get,
+            actions.enterField("ClassRule", "rank", c1),
+          )
+        } else actions.missing("ClassRule", "rank", actions.enterField("ClassRule", "rank", c1))
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "rank"))
       }
       if (actions.enters("ClassRule", "aliases") && WalkActions.reaches(kinds, 0x4L, c1)) {
@@ -11181,51 +11143,48 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "contributors"))
       }
       if (actions.enters("ClassRule", "created_by") && WalkActions.reaches(kinds, 0x10L, c1)) {
-        val r =
-          if (x.createdBy ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.createdBy.get,
-              actions.enterField("ClassRule", "created_by", c1),
-            )
-          else
-            actions.missing(
-              "ClassRule",
-              "created_by",
-              actions.enterField("ClassRule", "created_by", c1),
-            )
+        val r = if (x.createdBy ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.createdBy.get,
+            actions.enterField("ClassRule", "created_by", c1),
+          )
+        } else
+          actions.missing(
+            "ClassRule",
+            "created_by",
+            actions.enterField("ClassRule", "created_by", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "created_by"))
       }
       if (actions.enters("ClassRule", "created_on") && WalkActions.reaches(kinds, 0x40L, c1)) {
-        val r =
-          if (x.createdOn ne None)
-            actions.value[LinkmlDateTime](
-              MetaValueKinds.linkmlDateTimeValue,
-              x.createdOn.get,
-              actions.enterField("ClassRule", "created_on", c1),
-            )
-          else
-            actions.missing(
-              "ClassRule",
-              "created_on",
-              actions.enterField("ClassRule", "created_on", c1),
-            )
+        val r = if (x.createdOn ne None) {
+          actions.value[LinkmlDateTime](
+            MetaValueKinds.linkmlDateTimeValue,
+            x.createdOn.get,
+            actions.enterField("ClassRule", "created_on", c1),
+          )
+        } else
+          actions.missing(
+            "ClassRule",
+            "created_on",
+            actions.enterField("ClassRule", "created_on", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "created_on"))
       }
       if (actions.enters("ClassRule", "deprecated") && WalkActions.reaches(kinds, 0x4L, c1)) {
-        val r =
-          if (x.deprecated ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.deprecated.get,
-              actions.enterField("ClassRule", "deprecated", c1),
-            )
-          else
-            actions.missing(
-              "ClassRule",
-              "deprecated",
-              actions.enterField("ClassRule", "deprecated", c1),
-            )
+        val r = if (x.deprecated ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.deprecated.get,
+            actions.enterField("ClassRule", "deprecated", c1),
+          )
+        } else
+          actions.missing(
+            "ClassRule",
+            "deprecated",
+            actions.enterField("ClassRule", "deprecated", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "deprecated"))
       }
       if (
@@ -11234,19 +11193,18 @@ object MetaWalk {
           "deprecated_element_has_exact_replacement",
         ) && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.deprecatedElementHasExactReplacement ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.deprecatedElementHasExactReplacement.get,
-              actions.enterField("ClassRule", "deprecated_element_has_exact_replacement", c1),
-            )
-          else
-            actions.missing(
-              "ClassRule",
-              "deprecated_element_has_exact_replacement",
-              actions.enterField("ClassRule", "deprecated_element_has_exact_replacement", c1),
-            )
+        val r = if (x.deprecatedElementHasExactReplacement ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.deprecatedElementHasExactReplacement.get,
+            actions.enterField("ClassRule", "deprecated_element_has_exact_replacement", c1),
+          )
+        } else
+          actions.missing(
+            "ClassRule",
+            "deprecated_element_has_exact_replacement",
+            actions.enterField("ClassRule", "deprecated_element_has_exact_replacement", c1),
+          )
         if (!actions.isEmpty(r))
           acc = actions.plus(acc, actions.fromField(r, "deprecated_element_has_exact_replacement"))
       }
@@ -11256,19 +11214,18 @@ object MetaWalk {
           "deprecated_element_has_possible_replacement",
         ) && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.deprecatedElementHasPossibleReplacement ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.deprecatedElementHasPossibleReplacement.get,
-              actions.enterField("ClassRule", "deprecated_element_has_possible_replacement", c1),
-            )
-          else
-            actions.missing(
-              "ClassRule",
-              "deprecated_element_has_possible_replacement",
-              actions.enterField("ClassRule", "deprecated_element_has_possible_replacement", c1),
-            )
+        val r = if (x.deprecatedElementHasPossibleReplacement ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.deprecatedElementHasPossibleReplacement.get,
+            actions.enterField("ClassRule", "deprecated_element_has_possible_replacement", c1),
+          )
+        } else
+          actions.missing(
+            "ClassRule",
+            "deprecated_element_has_possible_replacement",
+            actions.enterField("ClassRule", "deprecated_element_has_possible_replacement", c1),
+          )
         if (!actions.isEmpty(r))
           acc =
             actions.plus(acc, actions.fromField(r, "deprecated_element_has_possible_replacement"))
@@ -11285,51 +11242,48 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "examples"))
       }
       if (actions.enters("ClassRule", "from_schema") && WalkActions.reaches(kinds, 0x1L, c1)) {
-        val r =
-          if (x.fromSchema ne None)
-            actions.value[Uri](
-              MetaValueKinds.uriValue,
-              x.fromSchema.get,
-              actions.enterField("ClassRule", "from_schema", c1),
-            )
-          else
-            actions.missing(
-              "ClassRule",
-              "from_schema",
-              actions.enterField("ClassRule", "from_schema", c1),
-            )
+        val r = if (x.fromSchema ne None) {
+          actions.value[Uri](
+            MetaValueKinds.uriValue,
+            x.fromSchema.get,
+            actions.enterField("ClassRule", "from_schema", c1),
+          )
+        } else
+          actions.missing(
+            "ClassRule",
+            "from_schema",
+            actions.enterField("ClassRule", "from_schema", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "from_schema"))
       }
       if (actions.enters("ClassRule", "imported_from") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.importedFrom ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.importedFrom.get,
-              actions.enterField("ClassRule", "imported_from", c1),
-            )
-          else
-            actions.missing(
-              "ClassRule",
-              "imported_from",
-              actions.enterField("ClassRule", "imported_from", c1),
-            )
+        val r = if (x.importedFrom ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.importedFrom.get,
+            actions.enterField("ClassRule", "imported_from", c1),
+          )
+        } else
+          actions.missing(
+            "ClassRule",
+            "imported_from",
+            actions.enterField("ClassRule", "imported_from", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "imported_from"))
       }
       if (actions.enters("ClassRule", "in_language") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.inLanguage ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.inLanguage.get,
-              actions.enterField("ClassRule", "in_language", c1),
-            )
-          else
-            actions.missing(
-              "ClassRule",
-              "in_language",
-              actions.enterField("ClassRule", "in_language", c1),
-            )
+        val r = if (x.inLanguage ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.inLanguage.get,
+            actions.enterField("ClassRule", "in_language", c1),
+          )
+        } else
+          actions.missing(
+            "ClassRule",
+            "in_language",
+            actions.enterField("ClassRule", "in_language", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "in_language"))
       }
       if (actions.enters("ClassRule", "keywords") && WalkActions.reaches(kinds, 0x4L, c1)) {
@@ -11337,19 +11291,18 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "keywords"))
       }
       if (actions.enters("ClassRule", "last_updated_on") && WalkActions.reaches(kinds, 0x40L, c1)) {
-        val r =
-          if (x.lastUpdatedOn ne None)
-            actions.value[LinkmlDateTime](
-              MetaValueKinds.linkmlDateTimeValue,
-              x.lastUpdatedOn.get,
-              actions.enterField("ClassRule", "last_updated_on", c1),
-            )
-          else
-            actions.missing(
-              "ClassRule",
-              "last_updated_on",
-              actions.enterField("ClassRule", "last_updated_on", c1),
-            )
+        val r = if (x.lastUpdatedOn ne None) {
+          actions.value[LinkmlDateTime](
+            MetaValueKinds.linkmlDateTimeValue,
+            x.lastUpdatedOn.get,
+            actions.enterField("ClassRule", "last_updated_on", c1),
+          )
+        } else
+          actions.missing(
+            "ClassRule",
+            "last_updated_on",
+            actions.enterField("ClassRule", "last_updated_on", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "last_updated_on"))
       }
       if (actions.enters("ClassRule", "mappings") && WalkActions.reaches(kinds, 0x10L, c1)) {
@@ -11357,19 +11310,18 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "mappings"))
       }
       if (actions.enters("ClassRule", "modified_by") && WalkActions.reaches(kinds, 0x10L, c1)) {
-        val r =
-          if (x.modifiedBy ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.modifiedBy.get,
-              actions.enterField("ClassRule", "modified_by", c1),
-            )
-          else
-            actions.missing(
-              "ClassRule",
-              "modified_by",
-              actions.enterField("ClassRule", "modified_by", c1),
-            )
+        val r = if (x.modifiedBy ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.modifiedBy.get,
+            actions.enterField("ClassRule", "modified_by", c1),
+          )
+        } else
+          actions.missing(
+            "ClassRule",
+            "modified_by",
+            actions.enterField("ClassRule", "modified_by", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "modified_by"))
       }
       if (actions.enters("ClassRule", "narrow_mappings") && WalkActions.reaches(kinds, 0x10L, c1)) {
@@ -11397,25 +11349,23 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "see_also"))
       }
       if (actions.enters("ClassRule", "source") && WalkActions.reaches(kinds, 0x10L, c1)) {
-        val r =
-          if (x.source ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.source.get,
-              actions.enterField("ClassRule", "source", c1),
-            )
-          else actions.missing("ClassRule", "source", actions.enterField("ClassRule", "source", c1))
+        val r = if (x.source ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.source.get,
+            actions.enterField("ClassRule", "source", c1),
+          )
+        } else actions.missing("ClassRule", "source", actions.enterField("ClassRule", "source", c1))
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "source"))
       }
       if (actions.enters("ClassRule", "status") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.status ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.status.get,
-              actions.enterField("ClassRule", "status", c1),
-            )
-          else actions.missing("ClassRule", "status", actions.enterField("ClassRule", "status", c1))
+        val r = if (x.status ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.status.get,
+            actions.enterField("ClassRule", "status", c1),
+          )
+        } else actions.missing("ClassRule", "status", actions.enterField("ClassRule", "status", c1))
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "status"))
       }
       if (
@@ -11442,15 +11392,17 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.preconditions ne None)
-            walk(x.preconditions.get, actions.enterField("ClassRule", "preconditions", c1))
-          else
-            actions.missing(
-              "ClassRule",
-              "preconditions",
-              actions.enterField("ClassRule", "preconditions", c1),
-            )
+        val r = if (x.preconditions ne None) {
+          walk_CAnonymousClassExpression(
+            x.preconditions.get,
+            actions.enterField("ClassRule", "preconditions", c1),
+          )
+        } else
+          actions.missing(
+            "ClassRule",
+            "preconditions",
+            actions.enterField("ClassRule", "preconditions", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "preconditions"))
       }
       if (
@@ -11460,15 +11412,17 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.postconditions ne None)
-            walk(x.postconditions.get, actions.enterField("ClassRule", "postconditions", c1))
-          else
-            actions.missing(
-              "ClassRule",
-              "postconditions",
-              actions.enterField("ClassRule", "postconditions", c1),
-            )
+        val r = if (x.postconditions ne None) {
+          walk_CAnonymousClassExpression(
+            x.postconditions.get,
+            actions.enterField("ClassRule", "postconditions", c1),
+          )
+        } else
+          actions.missing(
+            "ClassRule",
+            "postconditions",
+            actions.enterField("ClassRule", "postconditions", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "postconditions"))
       }
       if (
@@ -11478,15 +11432,17 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.elseconditions ne None)
-            walk(x.elseconditions.get, actions.enterField("ClassRule", "elseconditions", c1))
-          else
-            actions.missing(
-              "ClassRule",
-              "elseconditions",
-              actions.enterField("ClassRule", "elseconditions", c1),
-            )
+        val r = if (x.elseconditions ne None) {
+          walk_CAnonymousClassExpression(
+            x.elseconditions.get,
+            actions.enterField("ClassRule", "elseconditions", c1),
+          )
+        } else
+          actions.missing(
+            "ClassRule",
+            "elseconditions",
+            actions.enterField("ClassRule", "elseconditions", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "elseconditions"))
       }
       if (
@@ -11539,7 +11495,7 @@ object MetaWalk {
     }
   }
 
-  inline def fields[C, R](
+  inline def fields_CDimensionExpression[C, R](
       inline actions: WalkActions[C, R],
       inline kinds: Long,
       w: MetaWalk[C, R],
@@ -11549,74 +11505,70 @@ object MetaWalk {
     import w.*
     {
       val c1 = actions.enterObject(x, c)
-      var acc =
+      var acc: R =
         if (WalkActions.reaches(kinds, 0x10000000000L, c))
           actions.value[DimensionExpression](MetaValueKinds.dimensionExpressionObject, x, c)
         else actions.empty
       if (actions.enters("DimensionExpression", "title") && WalkActions.reaches(kinds, 0x4L, c1)) {
-        val r =
-          if (x.title ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.title.get,
-              actions.enterField("DimensionExpression", "title", c1),
-            )
-          else
-            actions.missing(
-              "DimensionExpression",
-              "title",
-              actions.enterField("DimensionExpression", "title", c1),
-            )
+        val r = if (x.title ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.title.get,
+            actions.enterField("DimensionExpression", "title", c1),
+          )
+        } else
+          actions.missing(
+            "DimensionExpression",
+            "title",
+            actions.enterField("DimensionExpression", "title", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "title"))
       }
       if (
         actions.enters("DimensionExpression", "description") && WalkActions.reaches(kinds, 0x4L, c1)
       ) {
-        val r =
-          if (x.description ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.description.get,
-              actions.enterField("DimensionExpression", "description", c1),
-            )
-          else
-            actions.missing(
-              "DimensionExpression",
-              "description",
-              actions.enterField("DimensionExpression", "description", c1),
-            )
+        val r = if (x.description ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.description.get,
+            actions.enterField("DimensionExpression", "description", c1),
+          )
+        } else
+          actions.missing(
+            "DimensionExpression",
+            "description",
+            actions.enterField("DimensionExpression", "description", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "description"))
       }
       if (actions.enters("DimensionExpression", "alias") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.alias ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.alias.get,
-              actions.enterField("DimensionExpression", "alias", c1),
-            )
-          else
-            actions.missing(
-              "DimensionExpression",
-              "alias",
-              actions.enterField("DimensionExpression", "alias", c1),
-            )
+        val r = if (x.alias ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.alias.get,
+            actions.enterField("DimensionExpression", "alias", c1),
+          )
+        } else
+          actions.missing(
+            "DimensionExpression",
+            "alias",
+            actions.enterField("DimensionExpression", "alias", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "alias"))
       }
       if (actions.enters("DimensionExpression", "rank") && WalkActions.reaches(kinds, 0x20L, c1)) {
-        val r =
-          if (x.rank ne None)
-            actions.value[Int](
-              MetaValueKinds.intValue,
-              x.rank.get,
-              actions.enterField("DimensionExpression", "rank", c1),
-            )
-          else
-            actions.missing(
-              "DimensionExpression",
-              "rank",
-              actions.enterField("DimensionExpression", "rank", c1),
-            )
+        val r = if (x.rank ne None) {
+          actions.value[Int](
+            MetaValueKinds.intValue,
+            x.rank.get,
+            actions.enterField("DimensionExpression", "rank", c1),
+          )
+        } else
+          actions.missing(
+            "DimensionExpression",
+            "rank",
+            actions.enterField("DimensionExpression", "rank", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "rank"))
       }
       if (
@@ -11699,55 +11651,52 @@ object MetaWalk {
       if (
         actions.enters("DimensionExpression", "created_by") && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.createdBy ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.createdBy.get,
-              actions.enterField("DimensionExpression", "created_by", c1),
-            )
-          else
-            actions.missing(
-              "DimensionExpression",
-              "created_by",
-              actions.enterField("DimensionExpression", "created_by", c1),
-            )
+        val r = if (x.createdBy ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.createdBy.get,
+            actions.enterField("DimensionExpression", "created_by", c1),
+          )
+        } else
+          actions.missing(
+            "DimensionExpression",
+            "created_by",
+            actions.enterField("DimensionExpression", "created_by", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "created_by"))
       }
       if (
         actions.enters("DimensionExpression", "created_on") && WalkActions.reaches(kinds, 0x40L, c1)
       ) {
-        val r =
-          if (x.createdOn ne None)
-            actions.value[LinkmlDateTime](
-              MetaValueKinds.linkmlDateTimeValue,
-              x.createdOn.get,
-              actions.enterField("DimensionExpression", "created_on", c1),
-            )
-          else
-            actions.missing(
-              "DimensionExpression",
-              "created_on",
-              actions.enterField("DimensionExpression", "created_on", c1),
-            )
+        val r = if (x.createdOn ne None) {
+          actions.value[LinkmlDateTime](
+            MetaValueKinds.linkmlDateTimeValue,
+            x.createdOn.get,
+            actions.enterField("DimensionExpression", "created_on", c1),
+          )
+        } else
+          actions.missing(
+            "DimensionExpression",
+            "created_on",
+            actions.enterField("DimensionExpression", "created_on", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "created_on"))
       }
       if (
         actions.enters("DimensionExpression", "deprecated") && WalkActions.reaches(kinds, 0x4L, c1)
       ) {
-        val r =
-          if (x.deprecated ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.deprecated.get,
-              actions.enterField("DimensionExpression", "deprecated", c1),
-            )
-          else
-            actions.missing(
-              "DimensionExpression",
-              "deprecated",
-              actions.enterField("DimensionExpression", "deprecated", c1),
-            )
+        val r = if (x.deprecated ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.deprecated.get,
+            actions.enterField("DimensionExpression", "deprecated", c1),
+          )
+        } else
+          actions.missing(
+            "DimensionExpression",
+            "deprecated",
+            actions.enterField("DimensionExpression", "deprecated", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "deprecated"))
       }
       if (
@@ -11756,27 +11705,26 @@ object MetaWalk {
           "deprecated_element_has_exact_replacement",
         ) && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.deprecatedElementHasExactReplacement ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.deprecatedElementHasExactReplacement.get,
-              actions.enterField(
-                "DimensionExpression",
-                "deprecated_element_has_exact_replacement",
-                c1,
-              ),
-            )
-          else
-            actions.missing(
+        val r = if (x.deprecatedElementHasExactReplacement ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.deprecatedElementHasExactReplacement.get,
+            actions.enterField(
               "DimensionExpression",
               "deprecated_element_has_exact_replacement",
-              actions.enterField(
-                "DimensionExpression",
-                "deprecated_element_has_exact_replacement",
-                c1,
-              ),
-            )
+              c1,
+            ),
+          )
+        } else
+          actions.missing(
+            "DimensionExpression",
+            "deprecated_element_has_exact_replacement",
+            actions.enterField(
+              "DimensionExpression",
+              "deprecated_element_has_exact_replacement",
+              c1,
+            ),
+          )
         if (!actions.isEmpty(r))
           acc = actions.plus(acc, actions.fromField(r, "deprecated_element_has_exact_replacement"))
       }
@@ -11786,27 +11734,26 @@ object MetaWalk {
           "deprecated_element_has_possible_replacement",
         ) && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.deprecatedElementHasPossibleReplacement ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.deprecatedElementHasPossibleReplacement.get,
-              actions.enterField(
-                "DimensionExpression",
-                "deprecated_element_has_possible_replacement",
-                c1,
-              ),
-            )
-          else
-            actions.missing(
+        val r = if (x.deprecatedElementHasPossibleReplacement ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.deprecatedElementHasPossibleReplacement.get,
+            actions.enterField(
               "DimensionExpression",
               "deprecated_element_has_possible_replacement",
-              actions.enterField(
-                "DimensionExpression",
-                "deprecated_element_has_possible_replacement",
-                c1,
-              ),
-            )
+              c1,
+            ),
+          )
+        } else
+          actions.missing(
+            "DimensionExpression",
+            "deprecated_element_has_possible_replacement",
+            actions.enterField(
+              "DimensionExpression",
+              "deprecated_element_has_possible_replacement",
+              c1,
+            ),
+          )
         if (!actions.isEmpty(r))
           acc =
             actions.plus(acc, actions.fromField(r, "deprecated_element_has_possible_replacement"))
@@ -11838,19 +11785,18 @@ object MetaWalk {
       if (
         actions.enters("DimensionExpression", "from_schema") && WalkActions.reaches(kinds, 0x1L, c1)
       ) {
-        val r =
-          if (x.fromSchema ne None)
-            actions.value[Uri](
-              MetaValueKinds.uriValue,
-              x.fromSchema.get,
-              actions.enterField("DimensionExpression", "from_schema", c1),
-            )
-          else
-            actions.missing(
-              "DimensionExpression",
-              "from_schema",
-              actions.enterField("DimensionExpression", "from_schema", c1),
-            )
+        val r = if (x.fromSchema ne None) {
+          actions.value[Uri](
+            MetaValueKinds.uriValue,
+            x.fromSchema.get,
+            actions.enterField("DimensionExpression", "from_schema", c1),
+          )
+        } else
+          actions.missing(
+            "DimensionExpression",
+            "from_schema",
+            actions.enterField("DimensionExpression", "from_schema", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "from_schema"))
       }
       if (
@@ -11860,37 +11806,35 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.importedFrom ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.importedFrom.get,
-              actions.enterField("DimensionExpression", "imported_from", c1),
-            )
-          else
-            actions.missing(
-              "DimensionExpression",
-              "imported_from",
-              actions.enterField("DimensionExpression", "imported_from", c1),
-            )
+        val r = if (x.importedFrom ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.importedFrom.get,
+            actions.enterField("DimensionExpression", "imported_from", c1),
+          )
+        } else
+          actions.missing(
+            "DimensionExpression",
+            "imported_from",
+            actions.enterField("DimensionExpression", "imported_from", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "imported_from"))
       }
       if (
         actions.enters("DimensionExpression", "in_language") && WalkActions.reaches(kinds, 0x2L, c1)
       ) {
-        val r =
-          if (x.inLanguage ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.inLanguage.get,
-              actions.enterField("DimensionExpression", "in_language", c1),
-            )
-          else
-            actions.missing(
-              "DimensionExpression",
-              "in_language",
-              actions.enterField("DimensionExpression", "in_language", c1),
-            )
+        val r = if (x.inLanguage ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.inLanguage.get,
+            actions.enterField("DimensionExpression", "in_language", c1),
+          )
+        } else
+          actions.missing(
+            "DimensionExpression",
+            "in_language",
+            actions.enterField("DimensionExpression", "in_language", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "in_language"))
       }
       if (
@@ -11909,19 +11853,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.lastUpdatedOn ne None)
-            actions.value[LinkmlDateTime](
-              MetaValueKinds.linkmlDateTimeValue,
-              x.lastUpdatedOn.get,
-              actions.enterField("DimensionExpression", "last_updated_on", c1),
-            )
-          else
-            actions.missing(
-              "DimensionExpression",
-              "last_updated_on",
-              actions.enterField("DimensionExpression", "last_updated_on", c1),
-            )
+        val r = if (x.lastUpdatedOn ne None) {
+          actions.value[LinkmlDateTime](
+            MetaValueKinds.linkmlDateTimeValue,
+            x.lastUpdatedOn.get,
+            actions.enterField("DimensionExpression", "last_updated_on", c1),
+          )
+        } else
+          actions.missing(
+            "DimensionExpression",
+            "last_updated_on",
+            actions.enterField("DimensionExpression", "last_updated_on", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "last_updated_on"))
       }
       if (
@@ -11938,19 +11881,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.modifiedBy ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.modifiedBy.get,
-              actions.enterField("DimensionExpression", "modified_by", c1),
-            )
-          else
-            actions.missing(
-              "DimensionExpression",
-              "modified_by",
-              actions.enterField("DimensionExpression", "modified_by", c1),
-            )
+        val r = if (x.modifiedBy ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.modifiedBy.get,
+            actions.enterField("DimensionExpression", "modified_by", c1),
+          )
+        } else
+          actions.missing(
+            "DimensionExpression",
+            "modified_by",
+            actions.enterField("DimensionExpression", "modified_by", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "modified_by"))
       }
       if (
@@ -11994,35 +11936,33 @@ object MetaWalk {
       if (
         actions.enters("DimensionExpression", "source") && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.source ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.source.get,
-              actions.enterField("DimensionExpression", "source", c1),
-            )
-          else
-            actions.missing(
-              "DimensionExpression",
-              "source",
-              actions.enterField("DimensionExpression", "source", c1),
-            )
+        val r = if (x.source ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.source.get,
+            actions.enterField("DimensionExpression", "source", c1),
+          )
+        } else
+          actions.missing(
+            "DimensionExpression",
+            "source",
+            actions.enterField("DimensionExpression", "source", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "source"))
       }
       if (actions.enters("DimensionExpression", "status") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.status ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.status.get,
-              actions.enterField("DimensionExpression", "status", c1),
-            )
-          else
-            actions.missing(
-              "DimensionExpression",
-              "status",
-              actions.enterField("DimensionExpression", "status", c1),
-            )
+        val r = if (x.status ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.status.get,
+            actions.enterField("DimensionExpression", "status", c1),
+          )
+        } else
+          actions.missing(
+            "DimensionExpression",
+            "status",
+            actions.enterField("DimensionExpression", "status", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "status"))
       }
       if (
@@ -12062,19 +12002,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.exactCardinality ne None)
-            actions.value[Int](
-              MetaValueKinds.intValue,
-              x.exactCardinality.get,
-              actions.enterField("DimensionExpression", "exact_cardinality", c1),
-            )
-          else
-            actions.missing(
-              "DimensionExpression",
-              "exact_cardinality",
-              actions.enterField("DimensionExpression", "exact_cardinality", c1),
-            )
+        val r = if (x.exactCardinality ne None) {
+          actions.value[Int](
+            MetaValueKinds.intValue,
+            x.exactCardinality.get,
+            actions.enterField("DimensionExpression", "exact_cardinality", c1),
+          )
+        } else
+          actions.missing(
+            "DimensionExpression",
+            "exact_cardinality",
+            actions.enterField("DimensionExpression", "exact_cardinality", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "exact_cardinality"))
       }
       if (
@@ -12106,19 +12045,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.maximumCardinality ne None)
-            actions.value[Int](
-              MetaValueKinds.intValue,
-              x.maximumCardinality.get,
-              actions.enterField("DimensionExpression", "maximum_cardinality", c1),
-            )
-          else
-            actions.missing(
-              "DimensionExpression",
-              "maximum_cardinality",
-              actions.enterField("DimensionExpression", "maximum_cardinality", c1),
-            )
+        val r = if (x.maximumCardinality ne None) {
+          actions.value[Int](
+            MetaValueKinds.intValue,
+            x.maximumCardinality.get,
+            actions.enterField("DimensionExpression", "maximum_cardinality", c1),
+          )
+        } else
+          actions.missing(
+            "DimensionExpression",
+            "maximum_cardinality",
+            actions.enterField("DimensionExpression", "maximum_cardinality", c1),
+          )
         if (!actions.isEmpty(r))
           acc = actions.plus(acc, actions.fromField(r, "maximum_cardinality"))
       }
@@ -12129,19 +12067,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.minimumCardinality ne None)
-            actions.value[Int](
-              MetaValueKinds.intValue,
-              x.minimumCardinality.get,
-              actions.enterField("DimensionExpression", "minimum_cardinality", c1),
-            )
-          else
-            actions.missing(
-              "DimensionExpression",
-              "minimum_cardinality",
-              actions.enterField("DimensionExpression", "minimum_cardinality", c1),
-            )
+        val r = if (x.minimumCardinality ne None) {
+          actions.value[Int](
+            MetaValueKinds.intValue,
+            x.minimumCardinality.get,
+            actions.enterField("DimensionExpression", "minimum_cardinality", c1),
+          )
+        } else
+          actions.missing(
+            "DimensionExpression",
+            "minimum_cardinality",
+            actions.enterField("DimensionExpression", "minimum_cardinality", c1),
+          )
         if (!actions.isEmpty(r))
           acc = actions.plus(acc, actions.fromField(r, "minimum_cardinality"))
       }
@@ -12149,7 +12086,7 @@ object MetaWalk {
     }
   }
 
-  inline def fields[C, R](
+  inline def fields_CEnumBinding[C, R](
       inline actions: WalkActions[C, R],
       inline kinds: Long,
       w: MetaWalk[C, R],
@@ -12159,47 +12096,44 @@ object MetaWalk {
     import w.*
     {
       val c1 = actions.enterObject(x, c)
-      var acc =
+      var acc: R =
         if (WalkActions.reaches(kinds, 0x20000000000L, c))
           actions.value[EnumBinding](MetaValueKinds.enumBindingObject, x, c)
         else actions.empty
       if (actions.enters("EnumBinding", "title") && WalkActions.reaches(kinds, 0x4L, c1)) {
-        val r =
-          if (x.title ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.title.get,
-              actions.enterField("EnumBinding", "title", c1),
-            )
-          else
-            actions.missing("EnumBinding", "title", actions.enterField("EnumBinding", "title", c1))
+        val r = if (x.title ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.title.get,
+            actions.enterField("EnumBinding", "title", c1),
+          )
+        } else
+          actions.missing("EnumBinding", "title", actions.enterField("EnumBinding", "title", c1))
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "title"))
       }
       if (actions.enters("EnumBinding", "description") && WalkActions.reaches(kinds, 0x4L, c1)) {
-        val r =
-          if (x.description ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.description.get,
-              actions.enterField("EnumBinding", "description", c1),
-            )
-          else
-            actions.missing(
-              "EnumBinding",
-              "description",
-              actions.enterField("EnumBinding", "description", c1),
-            )
+        val r = if (x.description ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.description.get,
+            actions.enterField("EnumBinding", "description", c1),
+          )
+        } else
+          actions.missing(
+            "EnumBinding",
+            "description",
+            actions.enterField("EnumBinding", "description", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "description"))
       }
       if (actions.enters("EnumBinding", "rank") && WalkActions.reaches(kinds, 0x20L, c1)) {
-        val r =
-          if (x.rank ne None)
-            actions.value[Int](
-              MetaValueKinds.intValue,
-              x.rank.get,
-              actions.enterField("EnumBinding", "rank", c1),
-            )
-          else actions.missing("EnumBinding", "rank", actions.enterField("EnumBinding", "rank", c1))
+        val r = if (x.rank ne None) {
+          actions.value[Int](
+            MetaValueKinds.intValue,
+            x.rank.get,
+            actions.enterField("EnumBinding", "rank", c1),
+          )
+        } else actions.missing("EnumBinding", "rank", actions.enterField("EnumBinding", "rank", c1))
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "rank"))
       }
       if (actions.enters("EnumBinding", "aliases") && WalkActions.reaches(kinds, 0x4L, c1)) {
@@ -12251,51 +12185,48 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "contributors"))
       }
       if (actions.enters("EnumBinding", "created_by") && WalkActions.reaches(kinds, 0x10L, c1)) {
-        val r =
-          if (x.createdBy ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.createdBy.get,
-              actions.enterField("EnumBinding", "created_by", c1),
-            )
-          else
-            actions.missing(
-              "EnumBinding",
-              "created_by",
-              actions.enterField("EnumBinding", "created_by", c1),
-            )
+        val r = if (x.createdBy ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.createdBy.get,
+            actions.enterField("EnumBinding", "created_by", c1),
+          )
+        } else
+          actions.missing(
+            "EnumBinding",
+            "created_by",
+            actions.enterField("EnumBinding", "created_by", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "created_by"))
       }
       if (actions.enters("EnumBinding", "created_on") && WalkActions.reaches(kinds, 0x40L, c1)) {
-        val r =
-          if (x.createdOn ne None)
-            actions.value[LinkmlDateTime](
-              MetaValueKinds.linkmlDateTimeValue,
-              x.createdOn.get,
-              actions.enterField("EnumBinding", "created_on", c1),
-            )
-          else
-            actions.missing(
-              "EnumBinding",
-              "created_on",
-              actions.enterField("EnumBinding", "created_on", c1),
-            )
+        val r = if (x.createdOn ne None) {
+          actions.value[LinkmlDateTime](
+            MetaValueKinds.linkmlDateTimeValue,
+            x.createdOn.get,
+            actions.enterField("EnumBinding", "created_on", c1),
+          )
+        } else
+          actions.missing(
+            "EnumBinding",
+            "created_on",
+            actions.enterField("EnumBinding", "created_on", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "created_on"))
       }
       if (actions.enters("EnumBinding", "deprecated") && WalkActions.reaches(kinds, 0x4L, c1)) {
-        val r =
-          if (x.deprecated ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.deprecated.get,
-              actions.enterField("EnumBinding", "deprecated", c1),
-            )
-          else
-            actions.missing(
-              "EnumBinding",
-              "deprecated",
-              actions.enterField("EnumBinding", "deprecated", c1),
-            )
+        val r = if (x.deprecated ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.deprecated.get,
+            actions.enterField("EnumBinding", "deprecated", c1),
+          )
+        } else
+          actions.missing(
+            "EnumBinding",
+            "deprecated",
+            actions.enterField("EnumBinding", "deprecated", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "deprecated"))
       }
       if (
@@ -12304,19 +12235,18 @@ object MetaWalk {
           "deprecated_element_has_exact_replacement",
         ) && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.deprecatedElementHasExactReplacement ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.deprecatedElementHasExactReplacement.get,
-              actions.enterField("EnumBinding", "deprecated_element_has_exact_replacement", c1),
-            )
-          else
-            actions.missing(
-              "EnumBinding",
-              "deprecated_element_has_exact_replacement",
-              actions.enterField("EnumBinding", "deprecated_element_has_exact_replacement", c1),
-            )
+        val r = if (x.deprecatedElementHasExactReplacement ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.deprecatedElementHasExactReplacement.get,
+            actions.enterField("EnumBinding", "deprecated_element_has_exact_replacement", c1),
+          )
+        } else
+          actions.missing(
+            "EnumBinding",
+            "deprecated_element_has_exact_replacement",
+            actions.enterField("EnumBinding", "deprecated_element_has_exact_replacement", c1),
+          )
         if (!actions.isEmpty(r))
           acc = actions.plus(acc, actions.fromField(r, "deprecated_element_has_exact_replacement"))
       }
@@ -12326,19 +12256,18 @@ object MetaWalk {
           "deprecated_element_has_possible_replacement",
         ) && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.deprecatedElementHasPossibleReplacement ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.deprecatedElementHasPossibleReplacement.get,
-              actions.enterField("EnumBinding", "deprecated_element_has_possible_replacement", c1),
-            )
-          else
-            actions.missing(
-              "EnumBinding",
-              "deprecated_element_has_possible_replacement",
-              actions.enterField("EnumBinding", "deprecated_element_has_possible_replacement", c1),
-            )
+        val r = if (x.deprecatedElementHasPossibleReplacement ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.deprecatedElementHasPossibleReplacement.get,
+            actions.enterField("EnumBinding", "deprecated_element_has_possible_replacement", c1),
+          )
+        } else
+          actions.missing(
+            "EnumBinding",
+            "deprecated_element_has_possible_replacement",
+            actions.enterField("EnumBinding", "deprecated_element_has_possible_replacement", c1),
+          )
         if (!actions.isEmpty(r))
           acc =
             actions.plus(acc, actions.fromField(r, "deprecated_element_has_possible_replacement"))
@@ -12359,51 +12288,48 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "examples"))
       }
       if (actions.enters("EnumBinding", "from_schema") && WalkActions.reaches(kinds, 0x1L, c1)) {
-        val r =
-          if (x.fromSchema ne None)
-            actions.value[Uri](
-              MetaValueKinds.uriValue,
-              x.fromSchema.get,
-              actions.enterField("EnumBinding", "from_schema", c1),
-            )
-          else
-            actions.missing(
-              "EnumBinding",
-              "from_schema",
-              actions.enterField("EnumBinding", "from_schema", c1),
-            )
+        val r = if (x.fromSchema ne None) {
+          actions.value[Uri](
+            MetaValueKinds.uriValue,
+            x.fromSchema.get,
+            actions.enterField("EnumBinding", "from_schema", c1),
+          )
+        } else
+          actions.missing(
+            "EnumBinding",
+            "from_schema",
+            actions.enterField("EnumBinding", "from_schema", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "from_schema"))
       }
       if (actions.enters("EnumBinding", "imported_from") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.importedFrom ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.importedFrom.get,
-              actions.enterField("EnumBinding", "imported_from", c1),
-            )
-          else
-            actions.missing(
-              "EnumBinding",
-              "imported_from",
-              actions.enterField("EnumBinding", "imported_from", c1),
-            )
+        val r = if (x.importedFrom ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.importedFrom.get,
+            actions.enterField("EnumBinding", "imported_from", c1),
+          )
+        } else
+          actions.missing(
+            "EnumBinding",
+            "imported_from",
+            actions.enterField("EnumBinding", "imported_from", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "imported_from"))
       }
       if (actions.enters("EnumBinding", "in_language") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.inLanguage ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.inLanguage.get,
-              actions.enterField("EnumBinding", "in_language", c1),
-            )
-          else
-            actions.missing(
-              "EnumBinding",
-              "in_language",
-              actions.enterField("EnumBinding", "in_language", c1),
-            )
+        val r = if (x.inLanguage ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.inLanguage.get,
+            actions.enterField("EnumBinding", "in_language", c1),
+          )
+        } else
+          actions.missing(
+            "EnumBinding",
+            "in_language",
+            actions.enterField("EnumBinding", "in_language", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "in_language"))
       }
       if (actions.enters("EnumBinding", "keywords") && WalkActions.reaches(kinds, 0x4L, c1)) {
@@ -12413,19 +12339,18 @@ object MetaWalk {
       if (
         actions.enters("EnumBinding", "last_updated_on") && WalkActions.reaches(kinds, 0x40L, c1)
       ) {
-        val r =
-          if (x.lastUpdatedOn ne None)
-            actions.value[LinkmlDateTime](
-              MetaValueKinds.linkmlDateTimeValue,
-              x.lastUpdatedOn.get,
-              actions.enterField("EnumBinding", "last_updated_on", c1),
-            )
-          else
-            actions.missing(
-              "EnumBinding",
-              "last_updated_on",
-              actions.enterField("EnumBinding", "last_updated_on", c1),
-            )
+        val r = if (x.lastUpdatedOn ne None) {
+          actions.value[LinkmlDateTime](
+            MetaValueKinds.linkmlDateTimeValue,
+            x.lastUpdatedOn.get,
+            actions.enterField("EnumBinding", "last_updated_on", c1),
+          )
+        } else
+          actions.missing(
+            "EnumBinding",
+            "last_updated_on",
+            actions.enterField("EnumBinding", "last_updated_on", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "last_updated_on"))
       }
       if (actions.enters("EnumBinding", "mappings") && WalkActions.reaches(kinds, 0x10L, c1)) {
@@ -12433,19 +12358,18 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "mappings"))
       }
       if (actions.enters("EnumBinding", "modified_by") && WalkActions.reaches(kinds, 0x10L, c1)) {
-        val r =
-          if (x.modifiedBy ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.modifiedBy.get,
-              actions.enterField("EnumBinding", "modified_by", c1),
-            )
-          else
-            actions.missing(
-              "EnumBinding",
-              "modified_by",
-              actions.enterField("EnumBinding", "modified_by", c1),
-            )
+        val r = if (x.modifiedBy ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.modifiedBy.get,
+            actions.enterField("EnumBinding", "modified_by", c1),
+          )
+        } else
+          actions.missing(
+            "EnumBinding",
+            "modified_by",
+            actions.enterField("EnumBinding", "modified_by", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "modified_by"))
       }
       if (
@@ -12475,35 +12399,25 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "see_also"))
       }
       if (actions.enters("EnumBinding", "source") && WalkActions.reaches(kinds, 0x10L, c1)) {
-        val r =
-          if (x.source ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.source.get,
-              actions.enterField("EnumBinding", "source", c1),
-            )
-          else
-            actions.missing(
-              "EnumBinding",
-              "source",
-              actions.enterField("EnumBinding", "source", c1),
-            )
+        val r = if (x.source ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.source.get,
+            actions.enterField("EnumBinding", "source", c1),
+          )
+        } else
+          actions.missing("EnumBinding", "source", actions.enterField("EnumBinding", "source", c1))
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "source"))
       }
       if (actions.enters("EnumBinding", "status") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.status ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.status.get,
-              actions.enterField("EnumBinding", "status", c1),
-            )
-          else
-            actions.missing(
-              "EnumBinding",
-              "status",
-              actions.enterField("EnumBinding", "status", c1),
-            )
+        val r = if (x.status ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.status.get,
+            actions.enterField("EnumBinding", "status", c1),
+          )
+        } else
+          actions.missing("EnumBinding", "status", actions.enterField("EnumBinding", "status", c1))
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "status"))
       }
       if (
@@ -12551,47 +12465,44 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "in_subset"))
       }
       if (actions.enters("EnumBinding", "range") && WalkActions.reaches(kinds, 0x10000L, c1)) {
-        val r =
-          if (x.range ne None)
-            actions.value[Reference[EnumDefinition]](
-              MetaValueKinds.enumDefinitionReference,
-              x.range.get,
-              actions.enterField("EnumBinding", "range", c1),
-            )
-          else
-            actions.missing("EnumBinding", "range", actions.enterField("EnumBinding", "range", c1))
+        val r = if (x.range ne None) {
+          actions.value[Reference[EnumDefinition]](
+            MetaValueKinds.enumDefinitionReference,
+            x.range.get,
+            actions.enterField("EnumBinding", "range", c1),
+          )
+        } else
+          actions.missing("EnumBinding", "range", actions.enterField("EnumBinding", "range", c1))
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "range"))
       }
       if (actions.enters("EnumBinding", "pv_formula") && WalkActions.reaches(kinds, 0x20000L, c1)) {
-        val r =
-          if (x.pvFormula ne None)
-            actions.value[PvFormulaOptions](
-              MetaValueKinds.pvFormulaOptionsValue,
-              x.pvFormula.get,
-              actions.enterField("EnumBinding", "pv_formula", c1),
-            )
-          else
-            actions.missing(
-              "EnumBinding",
-              "pv_formula",
-              actions.enterField("EnumBinding", "pv_formula", c1),
-            )
+        val r = if (x.pvFormula ne None) {
+          actions.value[PvFormulaOptions](
+            MetaValueKinds.pvFormulaOptionsValue,
+            x.pvFormula.get,
+            actions.enterField("EnumBinding", "pv_formula", c1),
+          )
+        } else
+          actions.missing(
+            "EnumBinding",
+            "pv_formula",
+            actions.enterField("EnumBinding", "pv_formula", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "pv_formula"))
       }
       if (actions.enters("EnumBinding", "binds_value_of") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.bindsValueOf ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.bindsValueOf.get,
-              actions.enterField("EnumBinding", "binds_value_of", c1),
-            )
-          else
-            actions.missing(
-              "EnumBinding",
-              "binds_value_of",
-              actions.enterField("EnumBinding", "binds_value_of", c1),
-            )
+        val r = if (x.bindsValueOf ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.bindsValueOf.get,
+            actions.enterField("EnumBinding", "binds_value_of", c1),
+          )
+        } else
+          actions.missing(
+            "EnumBinding",
+            "binds_value_of",
+            actions.enterField("EnumBinding", "binds_value_of", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "binds_value_of"))
       }
       if (
@@ -12601,26 +12512,25 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.obligationLevel ne None)
-            actions.value[ObligationLevelEnum](
-              MetaValueKinds.obligationLevelEnumValue,
-              x.obligationLevel.get,
-              actions.enterField("EnumBinding", "obligation_level", c1),
-            )
-          else
-            actions.missing(
-              "EnumBinding",
-              "obligation_level",
-              actions.enterField("EnumBinding", "obligation_level", c1),
-            )
+        val r = if (x.obligationLevel ne None) {
+          actions.value[ObligationLevelEnum](
+            MetaValueKinds.obligationLevelEnumValue,
+            x.obligationLevel.get,
+            actions.enterField("EnumBinding", "obligation_level", c1),
+          )
+        } else
+          actions.missing(
+            "EnumBinding",
+            "obligation_level",
+            actions.enterField("EnumBinding", "obligation_level", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "obligation_level"))
       }
       acc
     }
   }
 
-  inline def fields[C, R](
+  inline def fields_CEnumExpressionImpl[C, R](
       inline actions: WalkActions[C, R],
       inline kinds: Long,
       w: MetaWalk[C, R],
@@ -12630,60 +12540,57 @@ object MetaWalk {
     import w.*
     {
       val c1 = actions.enterObject(x, c)
-      var acc =
+      var acc: R =
         if (WalkActions.reaches(kinds, 0x40000000000L, c))
           actions.value[EnumExpressionImpl](MetaValueKinds.enumExpressionImplObject, x, c)
         else actions.empty
       if (actions.enters("EnumExpression", "code_set") && WalkActions.reaches(kinds, 0x10L, c1)) {
-        val r =
-          if (x.codeSet ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.codeSet.get,
-              actions.enterField("EnumExpression", "code_set", c1),
-            )
-          else
-            actions.missing(
-              "EnumExpression",
-              "code_set",
-              actions.enterField("EnumExpression", "code_set", c1),
-            )
+        val r = if (x.codeSet ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.codeSet.get,
+            actions.enterField("EnumExpression", "code_set", c1),
+          )
+        } else
+          actions.missing(
+            "EnumExpression",
+            "code_set",
+            actions.enterField("EnumExpression", "code_set", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "code_set"))
       }
       if (
         actions.enters("EnumExpression", "code_set_tag") && WalkActions.reaches(kinds, 0x2L, c1)
       ) {
-        val r =
-          if (x.codeSetTag ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.codeSetTag.get,
-              actions.enterField("EnumExpression", "code_set_tag", c1),
-            )
-          else
-            actions.missing(
-              "EnumExpression",
-              "code_set_tag",
-              actions.enterField("EnumExpression", "code_set_tag", c1),
-            )
+        val r = if (x.codeSetTag ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.codeSetTag.get,
+            actions.enterField("EnumExpression", "code_set_tag", c1),
+          )
+        } else
+          actions.missing(
+            "EnumExpression",
+            "code_set_tag",
+            actions.enterField("EnumExpression", "code_set_tag", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "code_set_tag"))
       }
       if (
         actions.enters("EnumExpression", "code_set_version") && WalkActions.reaches(kinds, 0x2L, c1)
       ) {
-        val r =
-          if (x.codeSetVersion ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.codeSetVersion.get,
-              actions.enterField("EnumExpression", "code_set_version", c1),
-            )
-          else
-            actions.missing(
-              "EnumExpression",
-              "code_set_version",
-              actions.enterField("EnumExpression", "code_set_version", c1),
-            )
+        val r = if (x.codeSetVersion ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.codeSetVersion.get,
+            actions.enterField("EnumExpression", "code_set_version", c1),
+          )
+        } else
+          actions.missing(
+            "EnumExpression",
+            "code_set_version",
+            actions.enterField("EnumExpression", "code_set_version", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "code_set_version"))
       }
       if (
@@ -12728,15 +12635,17 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.reachableFrom ne None)
-            walk(x.reachableFrom.get, actions.enterField("EnumExpression", "reachable_from", c1))
-          else
-            actions.missing(
-              "EnumExpression",
-              "reachable_from",
-              actions.enterField("EnumExpression", "reachable_from", c1),
-            )
+        val r = if (x.reachableFrom ne None) {
+          walk_CReachabilityQuery(
+            x.reachableFrom.get,
+            actions.enterField("EnumExpression", "reachable_from", c1),
+          )
+        } else
+          actions.missing(
+            "EnumExpression",
+            "reachable_from",
+            actions.enterField("EnumExpression", "reachable_from", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "reachable_from"))
       }
       if (
@@ -12759,40 +12668,38 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.matches ne None)
-            walk(x.matches.get, actions.enterField("EnumExpression", "matches", c1))
-          else
-            actions.missing(
-              "EnumExpression",
-              "matches",
-              actions.enterField("EnumExpression", "matches", c1),
-            )
+        val r = if (x.matches ne None) {
+          walk_CMatchQuery(x.matches.get, actions.enterField("EnumExpression", "matches", c1))
+        } else
+          actions.missing(
+            "EnumExpression",
+            "matches",
+            actions.enterField("EnumExpression", "matches", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "matches"))
       }
       if (
         actions.enters("EnumExpression", "pv_formula") && WalkActions.reaches(kinds, 0x20000L, c1)
       ) {
-        val r =
-          if (x.pvFormula ne None)
-            actions.value[PvFormulaOptions](
-              MetaValueKinds.pvFormulaOptionsValue,
-              x.pvFormula.get,
-              actions.enterField("EnumExpression", "pv_formula", c1),
-            )
-          else
-            actions.missing(
-              "EnumExpression",
-              "pv_formula",
-              actions.enterField("EnumExpression", "pv_formula", c1),
-            )
+        val r = if (x.pvFormula ne None) {
+          actions.value[PvFormulaOptions](
+            MetaValueKinds.pvFormulaOptionsValue,
+            x.pvFormula.get,
+            actions.enterField("EnumExpression", "pv_formula", c1),
+          )
+        } else
+          actions.missing(
+            "EnumExpression",
+            "pv_formula",
+            actions.enterField("EnumExpression", "pv_formula", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "pv_formula"))
       }
       acc
     }
   }
 
-  inline def fields[C, R](
+  inline def fields_CExample[C, R](
       inline actions: WalkActions[C, R],
       inline kinds: Long,
       w: MetaWalk[C, R],
@@ -12802,53 +12709,50 @@ object MetaWalk {
     import w.*
     {
       val c1 = actions.enterObject(x, c)
-      var acc =
+      var acc: R =
         if (WalkActions.reaches(kinds, 0x80000000000L, c))
           actions.value[Example](MetaValueKinds.exampleObject, x, c)
         else actions.empty
       if (actions.enters("Example", "value") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.value ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.value.get,
-              actions.enterField("Example", "value", c1),
-            )
-          else actions.missing("Example", "value", actions.enterField("Example", "value", c1))
+        val r = if (x.value ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.value.get,
+            actions.enterField("Example", "value", c1),
+          )
+        } else actions.missing("Example", "value", actions.enterField("Example", "value", c1))
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "value"))
       }
       if (actions.enters("Example", "description") && WalkActions.reaches(kinds, 0x4L, c1)) {
-        val r =
-          if (x.valueDescription ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.valueDescription.get,
-              actions.enterField("Example", "description", c1),
-            )
-          else
-            actions.missing(
-              "Example",
-              "description",
-              actions.enterField("Example", "description", c1),
-            )
+        val r = if (x.valueDescription ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.valueDescription.get,
+            actions.enterField("Example", "description", c1),
+          )
+        } else
+          actions.missing(
+            "Example",
+            "description",
+            actions.enterField("Example", "description", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "description"))
       }
       if (actions.enters("Example", "object") && WalkActions.reaches(kinds, 0x800L, c1)) {
-        val r =
-          if (x.valueObject ne None)
-            actions.value[LinkmlAny](
-              MetaValueKinds.linkmlAnyValue,
-              x.valueObject.get,
-              actions.enterField("Example", "object", c1),
-            )
-          else actions.missing("Example", "object", actions.enterField("Example", "object", c1))
+        val r = if (x.valueObject ne None) {
+          actions.value[LinkmlAny](
+            MetaValueKinds.linkmlAnyValue,
+            x.valueObject.get,
+            actions.enterField("Example", "object", c1),
+          )
+        } else actions.missing("Example", "object", actions.enterField("Example", "object", c1))
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "object"))
       }
       acc
     }
   }
 
-  inline def fields[C, R](
+  inline def fields_CExtensionImpl[C, R](
       inline actions: WalkActions[C, R],
       inline kinds: Long,
       w: MetaWalk[C, R],
@@ -12858,7 +12762,7 @@ object MetaWalk {
     import w.*
     {
       val c1 = actions.enterObject(x, c)
-      var acc =
+      var acc: R =
         if (WalkActions.reaches(kinds, 0x100000000000L, c))
           actions.value[ExtensionImpl](MetaValueKinds.extensionImplObject, x, c)
         else actions.empty
@@ -12889,7 +12793,7 @@ object MetaWalk {
     }
   }
 
-  inline def fields[C, R](
+  inline def fields_CExtraSlotsExpression[C, R](
       inline actions: WalkActions[C, R],
       inline kinds: Long,
       w: MetaWalk[C, R],
@@ -12899,7 +12803,7 @@ object MetaWalk {
     import w.*
     {
       val c1 = actions.enterObject(x, c)
-      var acc =
+      var acc: R =
         if (WalkActions.reaches(kinds, 0x200000000000L, c))
           actions.value[ExtraSlotsExpression](MetaValueKinds.extraSlotsExpressionObject, x, c)
         else actions.empty
@@ -12910,43 +12814,41 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.rangeExpression ne None)
-            walk(
-              x.rangeExpression.get,
-              actions.enterField("ExtraSlotsExpression", "range_expression", c1),
-            )
-          else
-            actions.missing(
-              "ExtraSlotsExpression",
-              "range_expression",
-              actions.enterField("ExtraSlotsExpression", "range_expression", c1),
-            )
+        val r = if (x.rangeExpression ne None) {
+          walk_CAnonymousSlotExpression(
+            x.rangeExpression.get,
+            actions.enterField("ExtraSlotsExpression", "range_expression", c1),
+          )
+        } else
+          actions.missing(
+            "ExtraSlotsExpression",
+            "range_expression",
+            actions.enterField("ExtraSlotsExpression", "range_expression", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "range_expression"))
       }
       if (
         actions.enters("ExtraSlotsExpression", "allowed") && WalkActions.reaches(kinds, 0x80L, c1)
       ) {
-        val r =
-          if (x.allowed ne None)
-            actions.value[Boolean](
-              MetaValueKinds.booleanValue,
-              x.allowed.get,
-              actions.enterField("ExtraSlotsExpression", "allowed", c1),
-            )
-          else
-            actions.missing(
-              "ExtraSlotsExpression",
-              "allowed",
-              actions.enterField("ExtraSlotsExpression", "allowed", c1),
-            )
+        val r = if (x.allowed ne None) {
+          actions.value[Boolean](
+            MetaValueKinds.booleanValue,
+            x.allowed.get,
+            actions.enterField("ExtraSlotsExpression", "allowed", c1),
+          )
+        } else
+          actions.missing(
+            "ExtraSlotsExpression",
+            "allowed",
+            actions.enterField("ExtraSlotsExpression", "allowed", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "allowed"))
       }
       acc
     }
   }
 
-  inline def fields[C, R](
+  inline def fields_CFunctionDefinition[C, R](
       inline actions: WalkActions[C, R],
       inline kinds: Long,
       w: MetaWalk[C, R],
@@ -12956,7 +12858,7 @@ object MetaWalk {
     import w.*
     {
       val c1 = actions.enterObject(x, c)
-      var acc =
+      var acc: R =
         if (WalkActions.reaches(kinds, 0x400000000000L, c))
           actions.value[FunctionDefinition](MetaValueKinds.functionDefinitionObject, x, c)
         else actions.empty
@@ -12969,53 +12871,50 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "name"))
       }
       if (actions.enters("FunctionDefinition", "title") && WalkActions.reaches(kinds, 0x4L, c1)) {
-        val r =
-          if (x.title ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.title.get,
-              actions.enterField("FunctionDefinition", "title", c1),
-            )
-          else
-            actions.missing(
-              "FunctionDefinition",
-              "title",
-              actions.enterField("FunctionDefinition", "title", c1),
-            )
+        val r = if (x.title ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.title.get,
+            actions.enterField("FunctionDefinition", "title", c1),
+          )
+        } else
+          actions.missing(
+            "FunctionDefinition",
+            "title",
+            actions.enterField("FunctionDefinition", "title", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "title"))
       }
       if (
         actions.enters("FunctionDefinition", "description") && WalkActions.reaches(kinds, 0x4L, c1)
       ) {
-        val r =
-          if (x.description ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.description.get,
-              actions.enterField("FunctionDefinition", "description", c1),
-            )
-          else
-            actions.missing(
-              "FunctionDefinition",
-              "description",
-              actions.enterField("FunctionDefinition", "description", c1),
-            )
+        val r = if (x.description ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.description.get,
+            actions.enterField("FunctionDefinition", "description", c1),
+          )
+        } else
+          actions.missing(
+            "FunctionDefinition",
+            "description",
+            actions.enterField("FunctionDefinition", "description", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "description"))
       }
       if (actions.enters("FunctionDefinition", "rank") && WalkActions.reaches(kinds, 0x20L, c1)) {
-        val r =
-          if (x.rank ne None)
-            actions.value[Int](
-              MetaValueKinds.intValue,
-              x.rank.get,
-              actions.enterField("FunctionDefinition", "rank", c1),
-            )
-          else
-            actions.missing(
-              "FunctionDefinition",
-              "rank",
-              actions.enterField("FunctionDefinition", "rank", c1),
-            )
+        val r = if (x.rank ne None) {
+          actions.value[Int](
+            MetaValueKinds.intValue,
+            x.rank.get,
+            actions.enterField("FunctionDefinition", "rank", c1),
+          )
+        } else
+          actions.missing(
+            "FunctionDefinition",
+            "rank",
+            actions.enterField("FunctionDefinition", "rank", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "rank"))
       }
       if (actions.enters("FunctionDefinition", "aliases") && WalkActions.reaches(kinds, 0x4L, c1)) {
@@ -13081,19 +12980,18 @@ object MetaWalk {
       if (
         actions.enters("FunctionDefinition", "conforms_to") && WalkActions.reaches(kinds, 0x2L, c1)
       ) {
-        val r =
-          if (x.conformsTo ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.conformsTo.get,
-              actions.enterField("FunctionDefinition", "conforms_to", c1),
-            )
-          else
-            actions.missing(
-              "FunctionDefinition",
-              "conforms_to",
-              actions.enterField("FunctionDefinition", "conforms_to", c1),
-            )
+        val r = if (x.conformsTo ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.conformsTo.get,
+            actions.enterField("FunctionDefinition", "conforms_to", c1),
+          )
+        } else
+          actions.missing(
+            "FunctionDefinition",
+            "conforms_to",
+            actions.enterField("FunctionDefinition", "conforms_to", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "conforms_to"))
       }
       if (
@@ -13112,37 +13010,35 @@ object MetaWalk {
       if (
         actions.enters("FunctionDefinition", "created_by") && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.createdBy ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.createdBy.get,
-              actions.enterField("FunctionDefinition", "created_by", c1),
-            )
-          else
-            actions.missing(
-              "FunctionDefinition",
-              "created_by",
-              actions.enterField("FunctionDefinition", "created_by", c1),
-            )
+        val r = if (x.createdBy ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.createdBy.get,
+            actions.enterField("FunctionDefinition", "created_by", c1),
+          )
+        } else
+          actions.missing(
+            "FunctionDefinition",
+            "created_by",
+            actions.enterField("FunctionDefinition", "created_by", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "created_by"))
       }
       if (
         actions.enters("FunctionDefinition", "created_on") && WalkActions.reaches(kinds, 0x40L, c1)
       ) {
-        val r =
-          if (x.createdOn ne None)
-            actions.value[LinkmlDateTime](
-              MetaValueKinds.linkmlDateTimeValue,
-              x.createdOn.get,
-              actions.enterField("FunctionDefinition", "created_on", c1),
-            )
-          else
-            actions.missing(
-              "FunctionDefinition",
-              "created_on",
-              actions.enterField("FunctionDefinition", "created_on", c1),
-            )
+        val r = if (x.createdOn ne None) {
+          actions.value[LinkmlDateTime](
+            MetaValueKinds.linkmlDateTimeValue,
+            x.createdOn.get,
+            actions.enterField("FunctionDefinition", "created_on", c1),
+          )
+        } else
+          actions.missing(
+            "FunctionDefinition",
+            "created_on",
+            actions.enterField("FunctionDefinition", "created_on", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "created_on"))
       }
       if (
@@ -13152,37 +13048,35 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.definitionUri ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.definitionUri.get,
-              actions.enterField("FunctionDefinition", "definition_uri", c1),
-            )
-          else
-            actions.missing(
-              "FunctionDefinition",
-              "definition_uri",
-              actions.enterField("FunctionDefinition", "definition_uri", c1),
-            )
+        val r = if (x.definitionUri ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.definitionUri.get,
+            actions.enterField("FunctionDefinition", "definition_uri", c1),
+          )
+        } else
+          actions.missing(
+            "FunctionDefinition",
+            "definition_uri",
+            actions.enterField("FunctionDefinition", "definition_uri", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "definition_uri"))
       }
       if (
         actions.enters("FunctionDefinition", "deprecated") && WalkActions.reaches(kinds, 0x4L, c1)
       ) {
-        val r =
-          if (x.deprecated ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.deprecated.get,
-              actions.enterField("FunctionDefinition", "deprecated", c1),
-            )
-          else
-            actions.missing(
-              "FunctionDefinition",
-              "deprecated",
-              actions.enterField("FunctionDefinition", "deprecated", c1),
-            )
+        val r = if (x.deprecated ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.deprecated.get,
+            actions.enterField("FunctionDefinition", "deprecated", c1),
+          )
+        } else
+          actions.missing(
+            "FunctionDefinition",
+            "deprecated",
+            actions.enterField("FunctionDefinition", "deprecated", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "deprecated"))
       }
       if (
@@ -13191,27 +13085,18 @@ object MetaWalk {
           "deprecated_element_has_exact_replacement",
         ) && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.deprecatedElementHasExactReplacement ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.deprecatedElementHasExactReplacement.get,
-              actions.enterField(
-                "FunctionDefinition",
-                "deprecated_element_has_exact_replacement",
-                c1,
-              ),
-            )
-          else
-            actions.missing(
-              "FunctionDefinition",
-              "deprecated_element_has_exact_replacement",
-              actions.enterField(
-                "FunctionDefinition",
-                "deprecated_element_has_exact_replacement",
-                c1,
-              ),
-            )
+        val r = if (x.deprecatedElementHasExactReplacement ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.deprecatedElementHasExactReplacement.get,
+            actions.enterField("FunctionDefinition", "deprecated_element_has_exact_replacement", c1),
+          )
+        } else
+          actions.missing(
+            "FunctionDefinition",
+            "deprecated_element_has_exact_replacement",
+            actions.enterField("FunctionDefinition", "deprecated_element_has_exact_replacement", c1),
+          )
         if (!actions.isEmpty(r))
           acc = actions.plus(acc, actions.fromField(r, "deprecated_element_has_exact_replacement"))
       }
@@ -13221,27 +13106,26 @@ object MetaWalk {
           "deprecated_element_has_possible_replacement",
         ) && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.deprecatedElementHasPossibleReplacement ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.deprecatedElementHasPossibleReplacement.get,
-              actions.enterField(
-                "FunctionDefinition",
-                "deprecated_element_has_possible_replacement",
-                c1,
-              ),
-            )
-          else
-            actions.missing(
+        val r = if (x.deprecatedElementHasPossibleReplacement ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.deprecatedElementHasPossibleReplacement.get,
+            actions.enterField(
               "FunctionDefinition",
               "deprecated_element_has_possible_replacement",
-              actions.enterField(
-                "FunctionDefinition",
-                "deprecated_element_has_possible_replacement",
-                c1,
-              ),
-            )
+              c1,
+            ),
+          )
+        } else
+          actions.missing(
+            "FunctionDefinition",
+            "deprecated_element_has_possible_replacement",
+            actions.enterField(
+              "FunctionDefinition",
+              "deprecated_element_has_possible_replacement",
+              c1,
+            ),
+          )
         if (!actions.isEmpty(r))
           acc =
             actions.plus(acc, actions.fromField(r, "deprecated_element_has_possible_replacement"))
@@ -13272,19 +13156,18 @@ object MetaWalk {
       if (
         actions.enters("FunctionDefinition", "from_schema") && WalkActions.reaches(kinds, 0x1L, c1)
       ) {
-        val r =
-          if (x.fromSchema ne None)
-            actions.value[Uri](
-              MetaValueKinds.uriValue,
-              x.fromSchema.get,
-              actions.enterField("FunctionDefinition", "from_schema", c1),
-            )
-          else
-            actions.missing(
-              "FunctionDefinition",
-              "from_schema",
-              actions.enterField("FunctionDefinition", "from_schema", c1),
-            )
+        val r = if (x.fromSchema ne None) {
+          actions.value[Uri](
+            MetaValueKinds.uriValue,
+            x.fromSchema.get,
+            actions.enterField("FunctionDefinition", "from_schema", c1),
+          )
+        } else
+          actions.missing(
+            "FunctionDefinition",
+            "from_schema",
+            actions.enterField("FunctionDefinition", "from_schema", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "from_schema"))
       }
       if (
@@ -13303,37 +13186,35 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.importedFrom ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.importedFrom.get,
-              actions.enterField("FunctionDefinition", "imported_from", c1),
-            )
-          else
-            actions.missing(
-              "FunctionDefinition",
-              "imported_from",
-              actions.enterField("FunctionDefinition", "imported_from", c1),
-            )
+        val r = if (x.importedFrom ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.importedFrom.get,
+            actions.enterField("FunctionDefinition", "imported_from", c1),
+          )
+        } else
+          actions.missing(
+            "FunctionDefinition",
+            "imported_from",
+            actions.enterField("FunctionDefinition", "imported_from", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "imported_from"))
       }
       if (
         actions.enters("FunctionDefinition", "in_language") && WalkActions.reaches(kinds, 0x2L, c1)
       ) {
-        val r =
-          if (x.inLanguage ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.inLanguage.get,
-              actions.enterField("FunctionDefinition", "in_language", c1),
-            )
-          else
-            actions.missing(
-              "FunctionDefinition",
-              "in_language",
-              actions.enterField("FunctionDefinition", "in_language", c1),
-            )
+        val r = if (x.inLanguage ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.inLanguage.get,
+            actions.enterField("FunctionDefinition", "in_language", c1),
+          )
+        } else
+          actions.missing(
+            "FunctionDefinition",
+            "in_language",
+            actions.enterField("FunctionDefinition", "in_language", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "in_language"))
       }
       if (
@@ -13363,19 +13244,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.lastUpdatedOn ne None)
-            actions.value[LinkmlDateTime](
-              MetaValueKinds.linkmlDateTimeValue,
-              x.lastUpdatedOn.get,
-              actions.enterField("FunctionDefinition", "last_updated_on", c1),
-            )
-          else
-            actions.missing(
-              "FunctionDefinition",
-              "last_updated_on",
-              actions.enterField("FunctionDefinition", "last_updated_on", c1),
-            )
+        val r = if (x.lastUpdatedOn ne None) {
+          actions.value[LinkmlDateTime](
+            MetaValueKinds.linkmlDateTimeValue,
+            x.lastUpdatedOn.get,
+            actions.enterField("FunctionDefinition", "last_updated_on", c1),
+          )
+        } else
+          actions.missing(
+            "FunctionDefinition",
+            "last_updated_on",
+            actions.enterField("FunctionDefinition", "last_updated_on", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "last_updated_on"))
       }
       if (
@@ -13401,19 +13281,18 @@ object MetaWalk {
       if (
         actions.enters("FunctionDefinition", "modified_by") && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.modifiedBy ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.modifiedBy.get,
-              actions.enterField("FunctionDefinition", "modified_by", c1),
-            )
-          else
-            actions.missing(
-              "FunctionDefinition",
-              "modified_by",
-              actions.enterField("FunctionDefinition", "modified_by", c1),
-            )
+        val r = if (x.modifiedBy ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.modifiedBy.get,
+            actions.enterField("FunctionDefinition", "modified_by", c1),
+          )
+        } else
+          actions.missing(
+            "FunctionDefinition",
+            "modified_by",
+            actions.enterField("FunctionDefinition", "modified_by", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "modified_by"))
       }
       if (
@@ -13454,35 +13333,33 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "see_also"))
       }
       if (actions.enters("FunctionDefinition", "source") && WalkActions.reaches(kinds, 0x10L, c1)) {
-        val r =
-          if (x.source ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.source.get,
-              actions.enterField("FunctionDefinition", "source", c1),
-            )
-          else
-            actions.missing(
-              "FunctionDefinition",
-              "source",
-              actions.enterField("FunctionDefinition", "source", c1),
-            )
+        val r = if (x.source ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.source.get,
+            actions.enterField("FunctionDefinition", "source", c1),
+          )
+        } else
+          actions.missing(
+            "FunctionDefinition",
+            "source",
+            actions.enterField("FunctionDefinition", "source", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "source"))
       }
       if (actions.enters("FunctionDefinition", "status") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.status ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.status.get,
-              actions.enterField("FunctionDefinition", "status", c1),
-            )
-          else
-            actions.missing(
-              "FunctionDefinition",
-              "status",
-              actions.enterField("FunctionDefinition", "status", c1),
-            )
+        val r = if (x.status ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.status.get,
+            actions.enterField("FunctionDefinition", "status", c1),
+          )
+        } else
+          actions.missing(
+            "FunctionDefinition",
+            "status",
+            actions.enterField("FunctionDefinition", "status", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "status"))
       }
       if (
@@ -13569,44 +13446,42 @@ object MetaWalk {
       if (
         actions.enters("FunctionDefinition", "parameters") && WalkActions.reaches(kinds, 0x200L, c1)
       ) {
-        val r =
-          if (x.parameters ne None)
-            actions.value[Reference[ClassDefinition]](
-              MetaValueKinds.classDefinitionReference,
-              x.parameters.get,
-              actions.enterField("FunctionDefinition", "parameters", c1),
-            )
-          else
-            actions.missing(
-              "FunctionDefinition",
-              "parameters",
-              actions.enterField("FunctionDefinition", "parameters", c1),
-            )
+        val r = if (x.parameters ne None) {
+          actions.value[Reference[ClassDefinition]](
+            MetaValueKinds.classDefinitionReference,
+            x.parameters.get,
+            actions.enterField("FunctionDefinition", "parameters", c1),
+          )
+        } else
+          actions.missing(
+            "FunctionDefinition",
+            "parameters",
+            actions.enterField("FunctionDefinition", "parameters", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "parameters"))
       }
       if (
         actions.enters("FunctionDefinition", "returns") && WalkActions.reaches(kinds, 0x1000L, c1)
       ) {
-        val r =
-          if (x.returns ne None)
-            actions.value[Reference[Element]](
-              MetaValueKinds.elementReference,
-              x.returns.get,
-              actions.enterField("FunctionDefinition", "returns", c1),
-            )
-          else
-            actions.missing(
-              "FunctionDefinition",
-              "returns",
-              actions.enterField("FunctionDefinition", "returns", c1),
-            )
+        val r = if (x.returns ne None) {
+          actions.value[Reference[Element]](
+            MetaValueKinds.elementReference,
+            x.returns.get,
+            actions.enterField("FunctionDefinition", "returns", c1),
+          )
+        } else
+          actions.missing(
+            "FunctionDefinition",
+            "returns",
+            actions.enterField("FunctionDefinition", "returns", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "returns"))
       }
       acc
     }
   }
 
-  inline def fields[C, R](
+  inline def fields_CImportExpression[C, R](
       inline actions: WalkActions[C, R],
       inline kinds: Long,
       w: MetaWalk[C, R],
@@ -13616,58 +13491,55 @@ object MetaWalk {
     import w.*
     {
       val c1 = actions.enterObject(x, c)
-      var acc =
+      var acc: R =
         if (WalkActions.reaches(kinds, 0x800000000000L, c))
           actions.value[ImportExpression](MetaValueKinds.importExpressionObject, x, c)
         else actions.empty
       if (actions.enters("ImportExpression", "title") && WalkActions.reaches(kinds, 0x4L, c1)) {
-        val r =
-          if (x.title ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.title.get,
-              actions.enterField("ImportExpression", "title", c1),
-            )
-          else
-            actions.missing(
-              "ImportExpression",
-              "title",
-              actions.enterField("ImportExpression", "title", c1),
-            )
+        val r = if (x.title ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.title.get,
+            actions.enterField("ImportExpression", "title", c1),
+          )
+        } else
+          actions.missing(
+            "ImportExpression",
+            "title",
+            actions.enterField("ImportExpression", "title", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "title"))
       }
       if (
         actions.enters("ImportExpression", "description") && WalkActions.reaches(kinds, 0x4L, c1)
       ) {
-        val r =
-          if (x.description ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.description.get,
-              actions.enterField("ImportExpression", "description", c1),
-            )
-          else
-            actions.missing(
-              "ImportExpression",
-              "description",
-              actions.enterField("ImportExpression", "description", c1),
-            )
+        val r = if (x.description ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.description.get,
+            actions.enterField("ImportExpression", "description", c1),
+          )
+        } else
+          actions.missing(
+            "ImportExpression",
+            "description",
+            actions.enterField("ImportExpression", "description", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "description"))
       }
       if (actions.enters("ImportExpression", "rank") && WalkActions.reaches(kinds, 0x20L, c1)) {
-        val r =
-          if (x.rank ne None)
-            actions.value[Int](
-              MetaValueKinds.intValue,
-              x.rank.get,
-              actions.enterField("ImportExpression", "rank", c1),
-            )
-          else
-            actions.missing(
-              "ImportExpression",
-              "rank",
-              actions.enterField("ImportExpression", "rank", c1),
-            )
+        val r = if (x.rank ne None) {
+          actions.value[Int](
+            MetaValueKinds.intValue,
+            x.rank.get,
+            actions.enterField("ImportExpression", "rank", c1),
+          )
+        } else
+          actions.missing(
+            "ImportExpression",
+            "rank",
+            actions.enterField("ImportExpression", "rank", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "rank"))
       }
       if (actions.enters("ImportExpression", "aliases") && WalkActions.reaches(kinds, 0x4L, c1)) {
@@ -13738,55 +13610,52 @@ object MetaWalk {
       if (
         actions.enters("ImportExpression", "created_by") && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.createdBy ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.createdBy.get,
-              actions.enterField("ImportExpression", "created_by", c1),
-            )
-          else
-            actions.missing(
-              "ImportExpression",
-              "created_by",
-              actions.enterField("ImportExpression", "created_by", c1),
-            )
+        val r = if (x.createdBy ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.createdBy.get,
+            actions.enterField("ImportExpression", "created_by", c1),
+          )
+        } else
+          actions.missing(
+            "ImportExpression",
+            "created_by",
+            actions.enterField("ImportExpression", "created_by", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "created_by"))
       }
       if (
         actions.enters("ImportExpression", "created_on") && WalkActions.reaches(kinds, 0x40L, c1)
       ) {
-        val r =
-          if (x.createdOn ne None)
-            actions.value[LinkmlDateTime](
-              MetaValueKinds.linkmlDateTimeValue,
-              x.createdOn.get,
-              actions.enterField("ImportExpression", "created_on", c1),
-            )
-          else
-            actions.missing(
-              "ImportExpression",
-              "created_on",
-              actions.enterField("ImportExpression", "created_on", c1),
-            )
+        val r = if (x.createdOn ne None) {
+          actions.value[LinkmlDateTime](
+            MetaValueKinds.linkmlDateTimeValue,
+            x.createdOn.get,
+            actions.enterField("ImportExpression", "created_on", c1),
+          )
+        } else
+          actions.missing(
+            "ImportExpression",
+            "created_on",
+            actions.enterField("ImportExpression", "created_on", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "created_on"))
       }
       if (
         actions.enters("ImportExpression", "deprecated") && WalkActions.reaches(kinds, 0x4L, c1)
       ) {
-        val r =
-          if (x.deprecated ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.deprecated.get,
-              actions.enterField("ImportExpression", "deprecated", c1),
-            )
-          else
-            actions.missing(
-              "ImportExpression",
-              "deprecated",
-              actions.enterField("ImportExpression", "deprecated", c1),
-            )
+        val r = if (x.deprecated ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.deprecated.get,
+            actions.enterField("ImportExpression", "deprecated", c1),
+          )
+        } else
+          actions.missing(
+            "ImportExpression",
+            "deprecated",
+            actions.enterField("ImportExpression", "deprecated", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "deprecated"))
       }
       if (
@@ -13795,19 +13664,18 @@ object MetaWalk {
           "deprecated_element_has_exact_replacement",
         ) && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.deprecatedElementHasExactReplacement ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.deprecatedElementHasExactReplacement.get,
-              actions.enterField("ImportExpression", "deprecated_element_has_exact_replacement", c1),
-            )
-          else
-            actions.missing(
-              "ImportExpression",
-              "deprecated_element_has_exact_replacement",
-              actions.enterField("ImportExpression", "deprecated_element_has_exact_replacement", c1),
-            )
+        val r = if (x.deprecatedElementHasExactReplacement ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.deprecatedElementHasExactReplacement.get,
+            actions.enterField("ImportExpression", "deprecated_element_has_exact_replacement", c1),
+          )
+        } else
+          actions.missing(
+            "ImportExpression",
+            "deprecated_element_has_exact_replacement",
+            actions.enterField("ImportExpression", "deprecated_element_has_exact_replacement", c1),
+          )
         if (!actions.isEmpty(r))
           acc = actions.plus(acc, actions.fromField(r, "deprecated_element_has_exact_replacement"))
       }
@@ -13817,27 +13685,26 @@ object MetaWalk {
           "deprecated_element_has_possible_replacement",
         ) && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.deprecatedElementHasPossibleReplacement ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.deprecatedElementHasPossibleReplacement.get,
-              actions.enterField(
-                "ImportExpression",
-                "deprecated_element_has_possible_replacement",
-                c1,
-              ),
-            )
-          else
-            actions.missing(
+        val r = if (x.deprecatedElementHasPossibleReplacement ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.deprecatedElementHasPossibleReplacement.get,
+            actions.enterField(
               "ImportExpression",
               "deprecated_element_has_possible_replacement",
-              actions.enterField(
-                "ImportExpression",
-                "deprecated_element_has_possible_replacement",
-                c1,
-              ),
-            )
+              c1,
+            ),
+          )
+        } else
+          actions.missing(
+            "ImportExpression",
+            "deprecated_element_has_possible_replacement",
+            actions.enterField(
+              "ImportExpression",
+              "deprecated_element_has_possible_replacement",
+              c1,
+            ),
+          )
         if (!actions.isEmpty(r))
           acc =
             actions.plus(acc, actions.fromField(r, "deprecated_element_has_possible_replacement"))
@@ -13868,55 +13735,52 @@ object MetaWalk {
       if (
         actions.enters("ImportExpression", "from_schema") && WalkActions.reaches(kinds, 0x1L, c1)
       ) {
-        val r =
-          if (x.fromSchema ne None)
-            actions.value[Uri](
-              MetaValueKinds.uriValue,
-              x.fromSchema.get,
-              actions.enterField("ImportExpression", "from_schema", c1),
-            )
-          else
-            actions.missing(
-              "ImportExpression",
-              "from_schema",
-              actions.enterField("ImportExpression", "from_schema", c1),
-            )
+        val r = if (x.fromSchema ne None) {
+          actions.value[Uri](
+            MetaValueKinds.uriValue,
+            x.fromSchema.get,
+            actions.enterField("ImportExpression", "from_schema", c1),
+          )
+        } else
+          actions.missing(
+            "ImportExpression",
+            "from_schema",
+            actions.enterField("ImportExpression", "from_schema", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "from_schema"))
       }
       if (
         actions.enters("ImportExpression", "imported_from") && WalkActions.reaches(kinds, 0x2L, c1)
       ) {
-        val r =
-          if (x.importedFrom ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.importedFrom.get,
-              actions.enterField("ImportExpression", "imported_from", c1),
-            )
-          else
-            actions.missing(
-              "ImportExpression",
-              "imported_from",
-              actions.enterField("ImportExpression", "imported_from", c1),
-            )
+        val r = if (x.importedFrom ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.importedFrom.get,
+            actions.enterField("ImportExpression", "imported_from", c1),
+          )
+        } else
+          actions.missing(
+            "ImportExpression",
+            "imported_from",
+            actions.enterField("ImportExpression", "imported_from", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "imported_from"))
       }
       if (
         actions.enters("ImportExpression", "in_language") && WalkActions.reaches(kinds, 0x2L, c1)
       ) {
-        val r =
-          if (x.inLanguage ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.inLanguage.get,
-              actions.enterField("ImportExpression", "in_language", c1),
-            )
-          else
-            actions.missing(
-              "ImportExpression",
-              "in_language",
-              actions.enterField("ImportExpression", "in_language", c1),
-            )
+        val r = if (x.inLanguage ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.inLanguage.get,
+            actions.enterField("ImportExpression", "in_language", c1),
+          )
+        } else
+          actions.missing(
+            "ImportExpression",
+            "in_language",
+            actions.enterField("ImportExpression", "in_language", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "in_language"))
       }
       if (actions.enters("ImportExpression", "keywords") && WalkActions.reaches(kinds, 0x4L, c1)) {
@@ -13931,19 +13795,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.lastUpdatedOn ne None)
-            actions.value[LinkmlDateTime](
-              MetaValueKinds.linkmlDateTimeValue,
-              x.lastUpdatedOn.get,
-              actions.enterField("ImportExpression", "last_updated_on", c1),
-            )
-          else
-            actions.missing(
-              "ImportExpression",
-              "last_updated_on",
-              actions.enterField("ImportExpression", "last_updated_on", c1),
-            )
+        val r = if (x.lastUpdatedOn ne None) {
+          actions.value[LinkmlDateTime](
+            MetaValueKinds.linkmlDateTimeValue,
+            x.lastUpdatedOn.get,
+            actions.enterField("ImportExpression", "last_updated_on", c1),
+          )
+        } else
+          actions.missing(
+            "ImportExpression",
+            "last_updated_on",
+            actions.enterField("ImportExpression", "last_updated_on", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "last_updated_on"))
       }
       if (actions.enters("ImportExpression", "mappings") && WalkActions.reaches(kinds, 0x10L, c1)) {
@@ -13954,19 +13817,18 @@ object MetaWalk {
       if (
         actions.enters("ImportExpression", "modified_by") && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.modifiedBy ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.modifiedBy.get,
-              actions.enterField("ImportExpression", "modified_by", c1),
-            )
-          else
-            actions.missing(
-              "ImportExpression",
-              "modified_by",
-              actions.enterField("ImportExpression", "modified_by", c1),
-            )
+        val r = if (x.modifiedBy ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.modifiedBy.get,
+            actions.enterField("ImportExpression", "modified_by", c1),
+          )
+        } else
+          actions.missing(
+            "ImportExpression",
+            "modified_by",
+            actions.enterField("ImportExpression", "modified_by", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "modified_by"))
       }
       if (
@@ -14004,35 +13866,33 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "see_also"))
       }
       if (actions.enters("ImportExpression", "source") && WalkActions.reaches(kinds, 0x10L, c1)) {
-        val r =
-          if (x.source ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.source.get,
-              actions.enterField("ImportExpression", "source", c1),
-            )
-          else
-            actions.missing(
-              "ImportExpression",
-              "source",
-              actions.enterField("ImportExpression", "source", c1),
-            )
+        val r = if (x.source ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.source.get,
+            actions.enterField("ImportExpression", "source", c1),
+          )
+        } else
+          actions.missing(
+            "ImportExpression",
+            "source",
+            actions.enterField("ImportExpression", "source", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "source"))
       }
       if (actions.enters("ImportExpression", "status") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.status ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.status.get,
-              actions.enterField("ImportExpression", "status", c1),
-            )
-          else
-            actions.missing(
-              "ImportExpression",
-              "status",
-              actions.enterField("ImportExpression", "status", c1),
-            )
+        val r = if (x.status ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.status.get,
+            actions.enterField("ImportExpression", "status", c1),
+          )
+        } else
+          actions.missing(
+            "ImportExpression",
+            "status",
+            actions.enterField("ImportExpression", "status", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "status"))
       }
       if (
@@ -14088,19 +13948,18 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "in_subset"))
       }
       if (actions.enters("ImportExpression", "import_as") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.importAs ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.importAs.get,
-              actions.enterField("ImportExpression", "import_as", c1),
-            )
-          else
-            actions.missing(
-              "ImportExpression",
-              "import_as",
-              actions.enterField("ImportExpression", "import_as", c1),
-            )
+        val r = if (x.importAs ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.importAs.get,
+            actions.enterField("ImportExpression", "import_as", c1),
+          )
+        } else
+          actions.missing(
+            "ImportExpression",
+            "import_as",
+            actions.enterField("ImportExpression", "import_as", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "import_as"))
       }
       if (
@@ -14128,7 +13987,7 @@ object MetaWalk {
     }
   }
 
-  inline def fields[C, R](
+  inline def fields_CLocalName[C, R](
       inline actions: WalkActions[C, R],
       inline kinds: Long,
       w: MetaWalk[C, R],
@@ -14138,7 +13997,7 @@ object MetaWalk {
     import w.*
     {
       val c1 = actions.enterObject(x, c)
-      var acc =
+      var acc: R =
         if (WalkActions.reaches(kinds, 0x1000000000000L, c))
           actions.value[LocalName](MetaValueKinds.localNameObject, x, c)
         else actions.empty
@@ -14164,7 +14023,7 @@ object MetaWalk {
     }
   }
 
-  inline def fields[C, R](
+  inline def fields_CMatchQuery[C, R](
       inline actions: WalkActions[C, R],
       inline kinds: Long,
       w: MetaWalk[C, R],
@@ -14174,51 +14033,49 @@ object MetaWalk {
     import w.*
     {
       val c1 = actions.enterObject(x, c)
-      var acc =
+      var acc: R =
         if (WalkActions.reaches(kinds, 0x2000000000000L, c))
           actions.value[MatchQuery](MetaValueKinds.matchQueryObject, x, c)
         else actions.empty
       if (
         actions.enters("MatchQuery", "identifier_pattern") && WalkActions.reaches(kinds, 0x2L, c1)
       ) {
-        val r =
-          if (x.identifierPattern ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.identifierPattern.get,
-              actions.enterField("MatchQuery", "identifier_pattern", c1),
-            )
-          else
-            actions.missing(
-              "MatchQuery",
-              "identifier_pattern",
-              actions.enterField("MatchQuery", "identifier_pattern", c1),
-            )
+        val r = if (x.identifierPattern ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.identifierPattern.get,
+            actions.enterField("MatchQuery", "identifier_pattern", c1),
+          )
+        } else
+          actions.missing(
+            "MatchQuery",
+            "identifier_pattern",
+            actions.enterField("MatchQuery", "identifier_pattern", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "identifier_pattern"))
       }
       if (
         actions.enters("MatchQuery", "source_ontology") && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.sourceOntology ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.sourceOntology.get,
-              actions.enterField("MatchQuery", "source_ontology", c1),
-            )
-          else
-            actions.missing(
-              "MatchQuery",
-              "source_ontology",
-              actions.enterField("MatchQuery", "source_ontology", c1),
-            )
+        val r = if (x.sourceOntology ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.sourceOntology.get,
+            actions.enterField("MatchQuery", "source_ontology", c1),
+          )
+        } else
+          actions.missing(
+            "MatchQuery",
+            "source_ontology",
+            actions.enterField("MatchQuery", "source_ontology", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "source_ontology"))
       }
       acc
     }
   }
 
-  inline def fields[C, R](
+  inline def fields_CPathExpression[C, R](
       inline actions: WalkActions[C, R],
       inline kinds: Long,
       w: MetaWalk[C, R],
@@ -14228,56 +14085,53 @@ object MetaWalk {
     import w.*
     {
       val c1 = actions.enterObject(x, c)
-      var acc =
+      var acc: R =
         if (WalkActions.reaches(kinds, 0x4000000000000L, c))
           actions.value[PathExpression](MetaValueKinds.pathExpressionObject, x, c)
         else actions.empty
       if (actions.enters("PathExpression", "title") && WalkActions.reaches(kinds, 0x4L, c1)) {
-        val r =
-          if (x.title ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.title.get,
-              actions.enterField("PathExpression", "title", c1),
-            )
-          else
-            actions.missing(
-              "PathExpression",
-              "title",
-              actions.enterField("PathExpression", "title", c1),
-            )
+        val r = if (x.title ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.title.get,
+            actions.enterField("PathExpression", "title", c1),
+          )
+        } else
+          actions.missing(
+            "PathExpression",
+            "title",
+            actions.enterField("PathExpression", "title", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "title"))
       }
       if (actions.enters("PathExpression", "description") && WalkActions.reaches(kinds, 0x4L, c1)) {
-        val r =
-          if (x.description ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.description.get,
-              actions.enterField("PathExpression", "description", c1),
-            )
-          else
-            actions.missing(
-              "PathExpression",
-              "description",
-              actions.enterField("PathExpression", "description", c1),
-            )
+        val r = if (x.description ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.description.get,
+            actions.enterField("PathExpression", "description", c1),
+          )
+        } else
+          actions.missing(
+            "PathExpression",
+            "description",
+            actions.enterField("PathExpression", "description", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "description"))
       }
       if (actions.enters("PathExpression", "rank") && WalkActions.reaches(kinds, 0x20L, c1)) {
-        val r =
-          if (x.rank ne None)
-            actions.value[Int](
-              MetaValueKinds.intValue,
-              x.rank.get,
-              actions.enterField("PathExpression", "rank", c1),
-            )
-          else
-            actions.missing(
-              "PathExpression",
-              "rank",
-              actions.enterField("PathExpression", "rank", c1),
-            )
+        val r = if (x.rank ne None) {
+          actions.value[Int](
+            MetaValueKinds.intValue,
+            x.rank.get,
+            actions.enterField("PathExpression", "rank", c1),
+          )
+        } else
+          actions.missing(
+            "PathExpression",
+            "rank",
+            actions.enterField("PathExpression", "rank", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "rank"))
       }
       if (actions.enters("PathExpression", "aliases") && WalkActions.reaches(kinds, 0x4L, c1)) {
@@ -14335,51 +14189,48 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "contributors"))
       }
       if (actions.enters("PathExpression", "created_by") && WalkActions.reaches(kinds, 0x10L, c1)) {
-        val r =
-          if (x.createdBy ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.createdBy.get,
-              actions.enterField("PathExpression", "created_by", c1),
-            )
-          else
-            actions.missing(
-              "PathExpression",
-              "created_by",
-              actions.enterField("PathExpression", "created_by", c1),
-            )
+        val r = if (x.createdBy ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.createdBy.get,
+            actions.enterField("PathExpression", "created_by", c1),
+          )
+        } else
+          actions.missing(
+            "PathExpression",
+            "created_by",
+            actions.enterField("PathExpression", "created_by", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "created_by"))
       }
       if (actions.enters("PathExpression", "created_on") && WalkActions.reaches(kinds, 0x40L, c1)) {
-        val r =
-          if (x.createdOn ne None)
-            actions.value[LinkmlDateTime](
-              MetaValueKinds.linkmlDateTimeValue,
-              x.createdOn.get,
-              actions.enterField("PathExpression", "created_on", c1),
-            )
-          else
-            actions.missing(
-              "PathExpression",
-              "created_on",
-              actions.enterField("PathExpression", "created_on", c1),
-            )
+        val r = if (x.createdOn ne None) {
+          actions.value[LinkmlDateTime](
+            MetaValueKinds.linkmlDateTimeValue,
+            x.createdOn.get,
+            actions.enterField("PathExpression", "created_on", c1),
+          )
+        } else
+          actions.missing(
+            "PathExpression",
+            "created_on",
+            actions.enterField("PathExpression", "created_on", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "created_on"))
       }
       if (actions.enters("PathExpression", "deprecated") && WalkActions.reaches(kinds, 0x4L, c1)) {
-        val r =
-          if (x.deprecated ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.deprecated.get,
-              actions.enterField("PathExpression", "deprecated", c1),
-            )
-          else
-            actions.missing(
-              "PathExpression",
-              "deprecated",
-              actions.enterField("PathExpression", "deprecated", c1),
-            )
+        val r = if (x.deprecated ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.deprecated.get,
+            actions.enterField("PathExpression", "deprecated", c1),
+          )
+        } else
+          actions.missing(
+            "PathExpression",
+            "deprecated",
+            actions.enterField("PathExpression", "deprecated", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "deprecated"))
       }
       if (
@@ -14388,19 +14239,18 @@ object MetaWalk {
           "deprecated_element_has_exact_replacement",
         ) && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.deprecatedElementHasExactReplacement ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.deprecatedElementHasExactReplacement.get,
-              actions.enterField("PathExpression", "deprecated_element_has_exact_replacement", c1),
-            )
-          else
-            actions.missing(
-              "PathExpression",
-              "deprecated_element_has_exact_replacement",
-              actions.enterField("PathExpression", "deprecated_element_has_exact_replacement", c1),
-            )
+        val r = if (x.deprecatedElementHasExactReplacement ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.deprecatedElementHasExactReplacement.get,
+            actions.enterField("PathExpression", "deprecated_element_has_exact_replacement", c1),
+          )
+        } else
+          actions.missing(
+            "PathExpression",
+            "deprecated_element_has_exact_replacement",
+            actions.enterField("PathExpression", "deprecated_element_has_exact_replacement", c1),
+          )
         if (!actions.isEmpty(r))
           acc = actions.plus(acc, actions.fromField(r, "deprecated_element_has_exact_replacement"))
       }
@@ -14410,27 +14260,18 @@ object MetaWalk {
           "deprecated_element_has_possible_replacement",
         ) && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.deprecatedElementHasPossibleReplacement ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.deprecatedElementHasPossibleReplacement.get,
-              actions.enterField(
-                "PathExpression",
-                "deprecated_element_has_possible_replacement",
-                c1,
-              ),
-            )
-          else
-            actions.missing(
-              "PathExpression",
-              "deprecated_element_has_possible_replacement",
-              actions.enterField(
-                "PathExpression",
-                "deprecated_element_has_possible_replacement",
-                c1,
-              ),
-            )
+        val r = if (x.deprecatedElementHasPossibleReplacement ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.deprecatedElementHasPossibleReplacement.get,
+            actions.enterField("PathExpression", "deprecated_element_has_possible_replacement", c1),
+          )
+        } else
+          actions.missing(
+            "PathExpression",
+            "deprecated_element_has_possible_replacement",
+            actions.enterField("PathExpression", "deprecated_element_has_possible_replacement", c1),
+          )
         if (!actions.isEmpty(r))
           acc =
             actions.plus(acc, actions.fromField(r, "deprecated_element_has_possible_replacement"))
@@ -14455,53 +14296,50 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "examples"))
       }
       if (actions.enters("PathExpression", "from_schema") && WalkActions.reaches(kinds, 0x1L, c1)) {
-        val r =
-          if (x.fromSchema ne None)
-            actions.value[Uri](
-              MetaValueKinds.uriValue,
-              x.fromSchema.get,
-              actions.enterField("PathExpression", "from_schema", c1),
-            )
-          else
-            actions.missing(
-              "PathExpression",
-              "from_schema",
-              actions.enterField("PathExpression", "from_schema", c1),
-            )
+        val r = if (x.fromSchema ne None) {
+          actions.value[Uri](
+            MetaValueKinds.uriValue,
+            x.fromSchema.get,
+            actions.enterField("PathExpression", "from_schema", c1),
+          )
+        } else
+          actions.missing(
+            "PathExpression",
+            "from_schema",
+            actions.enterField("PathExpression", "from_schema", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "from_schema"))
       }
       if (
         actions.enters("PathExpression", "imported_from") && WalkActions.reaches(kinds, 0x2L, c1)
       ) {
-        val r =
-          if (x.importedFrom ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.importedFrom.get,
-              actions.enterField("PathExpression", "imported_from", c1),
-            )
-          else
-            actions.missing(
-              "PathExpression",
-              "imported_from",
-              actions.enterField("PathExpression", "imported_from", c1),
-            )
+        val r = if (x.importedFrom ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.importedFrom.get,
+            actions.enterField("PathExpression", "imported_from", c1),
+          )
+        } else
+          actions.missing(
+            "PathExpression",
+            "imported_from",
+            actions.enterField("PathExpression", "imported_from", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "imported_from"))
       }
       if (actions.enters("PathExpression", "in_language") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.inLanguage ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.inLanguage.get,
-              actions.enterField("PathExpression", "in_language", c1),
-            )
-          else
-            actions.missing(
-              "PathExpression",
-              "in_language",
-              actions.enterField("PathExpression", "in_language", c1),
-            )
+        val r = if (x.inLanguage ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.inLanguage.get,
+            actions.enterField("PathExpression", "in_language", c1),
+          )
+        } else
+          actions.missing(
+            "PathExpression",
+            "in_language",
+            actions.enterField("PathExpression", "in_language", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "in_language"))
       }
       if (actions.enters("PathExpression", "keywords") && WalkActions.reaches(kinds, 0x4L, c1)) {
@@ -14512,19 +14350,18 @@ object MetaWalk {
       if (
         actions.enters("PathExpression", "last_updated_on") && WalkActions.reaches(kinds, 0x40L, c1)
       ) {
-        val r =
-          if (x.lastUpdatedOn ne None)
-            actions.value[LinkmlDateTime](
-              MetaValueKinds.linkmlDateTimeValue,
-              x.lastUpdatedOn.get,
-              actions.enterField("PathExpression", "last_updated_on", c1),
-            )
-          else
-            actions.missing(
-              "PathExpression",
-              "last_updated_on",
-              actions.enterField("PathExpression", "last_updated_on", c1),
-            )
+        val r = if (x.lastUpdatedOn ne None) {
+          actions.value[LinkmlDateTime](
+            MetaValueKinds.linkmlDateTimeValue,
+            x.lastUpdatedOn.get,
+            actions.enterField("PathExpression", "last_updated_on", c1),
+          )
+        } else
+          actions.missing(
+            "PathExpression",
+            "last_updated_on",
+            actions.enterField("PathExpression", "last_updated_on", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "last_updated_on"))
       }
       if (actions.enters("PathExpression", "mappings") && WalkActions.reaches(kinds, 0x10L, c1)) {
@@ -14534,19 +14371,18 @@ object MetaWalk {
       if (
         actions.enters("PathExpression", "modified_by") && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.modifiedBy ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.modifiedBy.get,
-              actions.enterField("PathExpression", "modified_by", c1),
-            )
-          else
-            actions.missing(
-              "PathExpression",
-              "modified_by",
-              actions.enterField("PathExpression", "modified_by", c1),
-            )
+        val r = if (x.modifiedBy ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.modifiedBy.get,
+            actions.enterField("PathExpression", "modified_by", c1),
+          )
+        } else
+          actions.missing(
+            "PathExpression",
+            "modified_by",
+            actions.enterField("PathExpression", "modified_by", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "modified_by"))
       }
       if (
@@ -14580,35 +14416,33 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "see_also"))
       }
       if (actions.enters("PathExpression", "source") && WalkActions.reaches(kinds, 0x10L, c1)) {
-        val r =
-          if (x.source ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.source.get,
-              actions.enterField("PathExpression", "source", c1),
-            )
-          else
-            actions.missing(
-              "PathExpression",
-              "source",
-              actions.enterField("PathExpression", "source", c1),
-            )
+        val r = if (x.source ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.source.get,
+            actions.enterField("PathExpression", "source", c1),
+          )
+        } else
+          actions.missing(
+            "PathExpression",
+            "source",
+            actions.enterField("PathExpression", "source", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "source"))
       }
       if (actions.enters("PathExpression", "status") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.status ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.status.get,
-              actions.enterField("PathExpression", "status", c1),
-            )
-          else
-            actions.missing(
-              "PathExpression",
-              "status",
-              actions.enterField("PathExpression", "status", c1),
-            )
+        val r = if (x.status ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.status.get,
+            actions.enterField("PathExpression", "status", c1),
+          )
+        } else
+          actions.missing(
+            "PathExpression",
+            "status",
+            actions.enterField("PathExpression", "status", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "status"))
       }
       if (
@@ -14662,18 +14496,17 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.rangeExpression ne None)
-            walk(
-              x.rangeExpression.get,
-              actions.enterField("PathExpression", "range_expression", c1),
-            )
-          else
-            actions.missing(
-              "PathExpression",
-              "range_expression",
-              actions.enterField("PathExpression", "range_expression", c1),
-            )
+        val r = if (x.rangeExpression ne None) {
+          walk_CAnonymousClassExpression(
+            x.rangeExpression.get,
+            actions.enterField("PathExpression", "range_expression", c1),
+          )
+        } else
+          actions.missing(
+            "PathExpression",
+            "range_expression",
+            actions.enterField("PathExpression", "range_expression", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "range_expression"))
       }
       if (
@@ -14726,15 +14559,17 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.followedBy ne None)
-            walk(x.followedBy.get, actions.enterField("PathExpression", "followed_by", c1))
-          else
-            actions.missing(
-              "PathExpression",
-              "followed_by",
-              actions.enterField("PathExpression", "followed_by", c1),
-            )
+        val r = if (x.followedBy ne None) {
+          walk_CPathExpression(
+            x.followedBy.get,
+            actions.enterField("PathExpression", "followed_by", c1),
+          )
+        } else
+          actions.missing(
+            "PathExpression",
+            "followed_by",
+            actions.enterField("PathExpression", "followed_by", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "followed_by"))
       }
       if (actions.enters("PathExpression", "reversed") && WalkActions.reaches(kinds, 0x80L, c1)) {
@@ -14746,26 +14581,25 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "reversed"))
       }
       if (actions.enters("PathExpression", "traverse") && WalkActions.reaches(kinds, 0x400L, c1)) {
-        val r =
-          if (x.traverse ne None)
-            actions.value[Reference[SlotDefinition]](
-              MetaValueKinds.slotDefinitionReference,
-              x.traverse.get,
-              actions.enterField("PathExpression", "traverse", c1),
-            )
-          else
-            actions.missing(
-              "PathExpression",
-              "traverse",
-              actions.enterField("PathExpression", "traverse", c1),
-            )
+        val r = if (x.traverse ne None) {
+          actions.value[Reference[SlotDefinition]](
+            MetaValueKinds.slotDefinitionReference,
+            x.traverse.get,
+            actions.enterField("PathExpression", "traverse", c1),
+          )
+        } else
+          actions.missing(
+            "PathExpression",
+            "traverse",
+            actions.enterField("PathExpression", "traverse", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "traverse"))
       }
       acc
     }
   }
 
-  inline def fields[C, R](
+  inline def fields_CPatternExpression[C, R](
       inline actions: WalkActions[C, R],
       inline kinds: Long,
       w: MetaWalk[C, R],
@@ -14775,58 +14609,55 @@ object MetaWalk {
     import w.*
     {
       val c1 = actions.enterObject(x, c)
-      var acc =
+      var acc: R =
         if (WalkActions.reaches(kinds, 0x8000000000000L, c))
           actions.value[PatternExpression](MetaValueKinds.patternExpressionObject, x, c)
         else actions.empty
       if (actions.enters("PatternExpression", "title") && WalkActions.reaches(kinds, 0x4L, c1)) {
-        val r =
-          if (x.title ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.title.get,
-              actions.enterField("PatternExpression", "title", c1),
-            )
-          else
-            actions.missing(
-              "PatternExpression",
-              "title",
-              actions.enterField("PatternExpression", "title", c1),
-            )
+        val r = if (x.title ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.title.get,
+            actions.enterField("PatternExpression", "title", c1),
+          )
+        } else
+          actions.missing(
+            "PatternExpression",
+            "title",
+            actions.enterField("PatternExpression", "title", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "title"))
       }
       if (
         actions.enters("PatternExpression", "description") && WalkActions.reaches(kinds, 0x4L, c1)
       ) {
-        val r =
-          if (x.description ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.description.get,
-              actions.enterField("PatternExpression", "description", c1),
-            )
-          else
-            actions.missing(
-              "PatternExpression",
-              "description",
-              actions.enterField("PatternExpression", "description", c1),
-            )
+        val r = if (x.description ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.description.get,
+            actions.enterField("PatternExpression", "description", c1),
+          )
+        } else
+          actions.missing(
+            "PatternExpression",
+            "description",
+            actions.enterField("PatternExpression", "description", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "description"))
       }
       if (actions.enters("PatternExpression", "rank") && WalkActions.reaches(kinds, 0x20L, c1)) {
-        val r =
-          if (x.rank ne None)
-            actions.value[Int](
-              MetaValueKinds.intValue,
-              x.rank.get,
-              actions.enterField("PatternExpression", "rank", c1),
-            )
-          else
-            actions.missing(
-              "PatternExpression",
-              "rank",
-              actions.enterField("PatternExpression", "rank", c1),
-            )
+        val r = if (x.rank ne None) {
+          actions.value[Int](
+            MetaValueKinds.intValue,
+            x.rank.get,
+            actions.enterField("PatternExpression", "rank", c1),
+          )
+        } else
+          actions.missing(
+            "PatternExpression",
+            "rank",
+            actions.enterField("PatternExpression", "rank", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "rank"))
       }
       if (actions.enters("PatternExpression", "aliases") && WalkActions.reaches(kinds, 0x4L, c1)) {
@@ -14897,55 +14728,52 @@ object MetaWalk {
       if (
         actions.enters("PatternExpression", "created_by") && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.createdBy ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.createdBy.get,
-              actions.enterField("PatternExpression", "created_by", c1),
-            )
-          else
-            actions.missing(
-              "PatternExpression",
-              "created_by",
-              actions.enterField("PatternExpression", "created_by", c1),
-            )
+        val r = if (x.createdBy ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.createdBy.get,
+            actions.enterField("PatternExpression", "created_by", c1),
+          )
+        } else
+          actions.missing(
+            "PatternExpression",
+            "created_by",
+            actions.enterField("PatternExpression", "created_by", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "created_by"))
       }
       if (
         actions.enters("PatternExpression", "created_on") && WalkActions.reaches(kinds, 0x40L, c1)
       ) {
-        val r =
-          if (x.createdOn ne None)
-            actions.value[LinkmlDateTime](
-              MetaValueKinds.linkmlDateTimeValue,
-              x.createdOn.get,
-              actions.enterField("PatternExpression", "created_on", c1),
-            )
-          else
-            actions.missing(
-              "PatternExpression",
-              "created_on",
-              actions.enterField("PatternExpression", "created_on", c1),
-            )
+        val r = if (x.createdOn ne None) {
+          actions.value[LinkmlDateTime](
+            MetaValueKinds.linkmlDateTimeValue,
+            x.createdOn.get,
+            actions.enterField("PatternExpression", "created_on", c1),
+          )
+        } else
+          actions.missing(
+            "PatternExpression",
+            "created_on",
+            actions.enterField("PatternExpression", "created_on", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "created_on"))
       }
       if (
         actions.enters("PatternExpression", "deprecated") && WalkActions.reaches(kinds, 0x4L, c1)
       ) {
-        val r =
-          if (x.deprecated ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.deprecated.get,
-              actions.enterField("PatternExpression", "deprecated", c1),
-            )
-          else
-            actions.missing(
-              "PatternExpression",
-              "deprecated",
-              actions.enterField("PatternExpression", "deprecated", c1),
-            )
+        val r = if (x.deprecated ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.deprecated.get,
+            actions.enterField("PatternExpression", "deprecated", c1),
+          )
+        } else
+          actions.missing(
+            "PatternExpression",
+            "deprecated",
+            actions.enterField("PatternExpression", "deprecated", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "deprecated"))
       }
       if (
@@ -14954,27 +14782,18 @@ object MetaWalk {
           "deprecated_element_has_exact_replacement",
         ) && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.deprecatedElementHasExactReplacement ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.deprecatedElementHasExactReplacement.get,
-              actions.enterField(
-                "PatternExpression",
-                "deprecated_element_has_exact_replacement",
-                c1,
-              ),
-            )
-          else
-            actions.missing(
-              "PatternExpression",
-              "deprecated_element_has_exact_replacement",
-              actions.enterField(
-                "PatternExpression",
-                "deprecated_element_has_exact_replacement",
-                c1,
-              ),
-            )
+        val r = if (x.deprecatedElementHasExactReplacement ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.deprecatedElementHasExactReplacement.get,
+            actions.enterField("PatternExpression", "deprecated_element_has_exact_replacement", c1),
+          )
+        } else
+          actions.missing(
+            "PatternExpression",
+            "deprecated_element_has_exact_replacement",
+            actions.enterField("PatternExpression", "deprecated_element_has_exact_replacement", c1),
+          )
         if (!actions.isEmpty(r))
           acc = actions.plus(acc, actions.fromField(r, "deprecated_element_has_exact_replacement"))
       }
@@ -14984,27 +14803,26 @@ object MetaWalk {
           "deprecated_element_has_possible_replacement",
         ) && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.deprecatedElementHasPossibleReplacement ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.deprecatedElementHasPossibleReplacement.get,
-              actions.enterField(
-                "PatternExpression",
-                "deprecated_element_has_possible_replacement",
-                c1,
-              ),
-            )
-          else
-            actions.missing(
+        val r = if (x.deprecatedElementHasPossibleReplacement ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.deprecatedElementHasPossibleReplacement.get,
+            actions.enterField(
               "PatternExpression",
               "deprecated_element_has_possible_replacement",
-              actions.enterField(
-                "PatternExpression",
-                "deprecated_element_has_possible_replacement",
-                c1,
-              ),
-            )
+              c1,
+            ),
+          )
+        } else
+          actions.missing(
+            "PatternExpression",
+            "deprecated_element_has_possible_replacement",
+            actions.enterField(
+              "PatternExpression",
+              "deprecated_element_has_possible_replacement",
+              c1,
+            ),
+          )
         if (!actions.isEmpty(r))
           acc =
             actions.plus(acc, actions.fromField(r, "deprecated_element_has_possible_replacement"))
@@ -15035,55 +14853,52 @@ object MetaWalk {
       if (
         actions.enters("PatternExpression", "from_schema") && WalkActions.reaches(kinds, 0x1L, c1)
       ) {
-        val r =
-          if (x.fromSchema ne None)
-            actions.value[Uri](
-              MetaValueKinds.uriValue,
-              x.fromSchema.get,
-              actions.enterField("PatternExpression", "from_schema", c1),
-            )
-          else
-            actions.missing(
-              "PatternExpression",
-              "from_schema",
-              actions.enterField("PatternExpression", "from_schema", c1),
-            )
+        val r = if (x.fromSchema ne None) {
+          actions.value[Uri](
+            MetaValueKinds.uriValue,
+            x.fromSchema.get,
+            actions.enterField("PatternExpression", "from_schema", c1),
+          )
+        } else
+          actions.missing(
+            "PatternExpression",
+            "from_schema",
+            actions.enterField("PatternExpression", "from_schema", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "from_schema"))
       }
       if (
         actions.enters("PatternExpression", "imported_from") && WalkActions.reaches(kinds, 0x2L, c1)
       ) {
-        val r =
-          if (x.importedFrom ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.importedFrom.get,
-              actions.enterField("PatternExpression", "imported_from", c1),
-            )
-          else
-            actions.missing(
-              "PatternExpression",
-              "imported_from",
-              actions.enterField("PatternExpression", "imported_from", c1),
-            )
+        val r = if (x.importedFrom ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.importedFrom.get,
+            actions.enterField("PatternExpression", "imported_from", c1),
+          )
+        } else
+          actions.missing(
+            "PatternExpression",
+            "imported_from",
+            actions.enterField("PatternExpression", "imported_from", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "imported_from"))
       }
       if (
         actions.enters("PatternExpression", "in_language") && WalkActions.reaches(kinds, 0x2L, c1)
       ) {
-        val r =
-          if (x.inLanguage ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.inLanguage.get,
-              actions.enterField("PatternExpression", "in_language", c1),
-            )
-          else
-            actions.missing(
-              "PatternExpression",
-              "in_language",
-              actions.enterField("PatternExpression", "in_language", c1),
-            )
+        val r = if (x.inLanguage ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.inLanguage.get,
+            actions.enterField("PatternExpression", "in_language", c1),
+          )
+        } else
+          actions.missing(
+            "PatternExpression",
+            "in_language",
+            actions.enterField("PatternExpression", "in_language", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "in_language"))
       }
       if (actions.enters("PatternExpression", "keywords") && WalkActions.reaches(kinds, 0x4L, c1)) {
@@ -15098,19 +14913,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.lastUpdatedOn ne None)
-            actions.value[LinkmlDateTime](
-              MetaValueKinds.linkmlDateTimeValue,
-              x.lastUpdatedOn.get,
-              actions.enterField("PatternExpression", "last_updated_on", c1),
-            )
-          else
-            actions.missing(
-              "PatternExpression",
-              "last_updated_on",
-              actions.enterField("PatternExpression", "last_updated_on", c1),
-            )
+        val r = if (x.lastUpdatedOn ne None) {
+          actions.value[LinkmlDateTime](
+            MetaValueKinds.linkmlDateTimeValue,
+            x.lastUpdatedOn.get,
+            actions.enterField("PatternExpression", "last_updated_on", c1),
+          )
+        } else
+          actions.missing(
+            "PatternExpression",
+            "last_updated_on",
+            actions.enterField("PatternExpression", "last_updated_on", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "last_updated_on"))
       }
       if (
@@ -15123,19 +14937,18 @@ object MetaWalk {
       if (
         actions.enters("PatternExpression", "modified_by") && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.modifiedBy ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.modifiedBy.get,
-              actions.enterField("PatternExpression", "modified_by", c1),
-            )
-          else
-            actions.missing(
-              "PatternExpression",
-              "modified_by",
-              actions.enterField("PatternExpression", "modified_by", c1),
-            )
+        val r = if (x.modifiedBy ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.modifiedBy.get,
+            actions.enterField("PatternExpression", "modified_by", c1),
+          )
+        } else
+          actions.missing(
+            "PatternExpression",
+            "modified_by",
+            actions.enterField("PatternExpression", "modified_by", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "modified_by"))
       }
       if (
@@ -15176,35 +14989,33 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "see_also"))
       }
       if (actions.enters("PatternExpression", "source") && WalkActions.reaches(kinds, 0x10L, c1)) {
-        val r =
-          if (x.source ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.source.get,
-              actions.enterField("PatternExpression", "source", c1),
-            )
-          else
-            actions.missing(
-              "PatternExpression",
-              "source",
-              actions.enterField("PatternExpression", "source", c1),
-            )
+        val r = if (x.source ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.source.get,
+            actions.enterField("PatternExpression", "source", c1),
+          )
+        } else
+          actions.missing(
+            "PatternExpression",
+            "source",
+            actions.enterField("PatternExpression", "source", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "source"))
       }
       if (actions.enters("PatternExpression", "status") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.status ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.status.get,
-              actions.enterField("PatternExpression", "status", c1),
-            )
-          else
-            actions.missing(
-              "PatternExpression",
-              "status",
-              actions.enterField("PatternExpression", "status", c1),
-            )
+        val r = if (x.status ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.status.get,
+            actions.enterField("PatternExpression", "status", c1),
+          )
+        } else
+          actions.missing(
+            "PatternExpression",
+            "status",
+            actions.enterField("PatternExpression", "status", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "status"))
       }
       if (
@@ -15284,26 +15095,25 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "partial_match"))
       }
       if (actions.enters("PatternExpression", "syntax") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.syntax ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.syntax.get,
-              actions.enterField("PatternExpression", "syntax", c1),
-            )
-          else
-            actions.missing(
-              "PatternExpression",
-              "syntax",
-              actions.enterField("PatternExpression", "syntax", c1),
-            )
+        val r = if (x.syntax ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.syntax.get,
+            actions.enterField("PatternExpression", "syntax", c1),
+          )
+        } else
+          actions.missing(
+            "PatternExpression",
+            "syntax",
+            actions.enterField("PatternExpression", "syntax", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "syntax"))
       }
       acc
     }
   }
 
-  inline def fields[C, R](
+  inline def fields_CReachabilityQuery[C, R](
       inline actions: WalkActions[C, R],
       inline kinds: Long,
       w: MetaWalk[C, R],
@@ -15313,7 +15123,7 @@ object MetaWalk {
     import w.*
     {
       val c1 = actions.enterObject(x, c)
-      var acc =
+      var acc: R =
         if (WalkActions.reaches(kinds, 0x10000000000000L, c))
           actions.value[ReachabilityQuery](MetaValueKinds.reachabilityQueryObject, x, c)
         else actions.empty
@@ -15366,19 +15176,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.sourceOntology ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.sourceOntology.get,
-              actions.enterField("ReachabilityQuery", "source_ontology", c1),
-            )
-          else
-            actions.missing(
-              "ReachabilityQuery",
-              "source_ontology",
-              actions.enterField("ReachabilityQuery", "source_ontology", c1),
-            )
+        val r = if (x.sourceOntology ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.sourceOntology.get,
+            actions.enterField("ReachabilityQuery", "source_ontology", c1),
+          )
+        } else
+          actions.missing(
+            "ReachabilityQuery",
+            "source_ontology",
+            actions.enterField("ReachabilityQuery", "source_ontology", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "source_ontology"))
       }
       if (
@@ -15395,7 +15204,7 @@ object MetaWalk {
     }
   }
 
-  inline def fields[C, R](
+  inline def fields_CSetting[C, R](
       inline actions: WalkActions[C, R],
       inline kinds: Long,
       w: MetaWalk[C, R],
@@ -15405,7 +15214,7 @@ object MetaWalk {
     import w.*
     {
       val c1 = actions.enterObject(x, c)
-      var acc =
+      var acc: R =
         if (WalkActions.reaches(kinds, 0x20000000000000L, c))
           actions.value[Setting](MetaValueKinds.settingObject, x, c)
         else actions.empty
@@ -15429,7 +15238,7 @@ object MetaWalk {
     }
   }
 
-  inline def fields[C, R](
+  inline def fields_CStructuredAlias[C, R](
       inline actions: WalkActions[C, R],
       inline kinds: Long,
       w: MetaWalk[C, R],
@@ -15439,58 +15248,55 @@ object MetaWalk {
     import w.*
     {
       val c1 = actions.enterObject(x, c)
-      var acc =
+      var acc: R =
         if (WalkActions.reaches(kinds, 0x40000000000000L, c))
           actions.value[StructuredAlias](MetaValueKinds.structuredAliasObject, x, c)
         else actions.empty
       if (actions.enters("StructuredAlias", "title") && WalkActions.reaches(kinds, 0x4L, c1)) {
-        val r =
-          if (x.title ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.title.get,
-              actions.enterField("StructuredAlias", "title", c1),
-            )
-          else
-            actions.missing(
-              "StructuredAlias",
-              "title",
-              actions.enterField("StructuredAlias", "title", c1),
-            )
+        val r = if (x.title ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.title.get,
+            actions.enterField("StructuredAlias", "title", c1),
+          )
+        } else
+          actions.missing(
+            "StructuredAlias",
+            "title",
+            actions.enterField("StructuredAlias", "title", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "title"))
       }
       if (
         actions.enters("StructuredAlias", "description") && WalkActions.reaches(kinds, 0x4L, c1)
       ) {
-        val r =
-          if (x.description ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.description.get,
-              actions.enterField("StructuredAlias", "description", c1),
-            )
-          else
-            actions.missing(
-              "StructuredAlias",
-              "description",
-              actions.enterField("StructuredAlias", "description", c1),
-            )
+        val r = if (x.description ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.description.get,
+            actions.enterField("StructuredAlias", "description", c1),
+          )
+        } else
+          actions.missing(
+            "StructuredAlias",
+            "description",
+            actions.enterField("StructuredAlias", "description", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "description"))
       }
       if (actions.enters("StructuredAlias", "rank") && WalkActions.reaches(kinds, 0x20L, c1)) {
-        val r =
-          if (x.rank ne None)
-            actions.value[Int](
-              MetaValueKinds.intValue,
-              x.rank.get,
-              actions.enterField("StructuredAlias", "rank", c1),
-            )
-          else
-            actions.missing(
-              "StructuredAlias",
-              "rank",
-              actions.enterField("StructuredAlias", "rank", c1),
-            )
+        val r = if (x.rank ne None) {
+          actions.value[Int](
+            MetaValueKinds.intValue,
+            x.rank.get,
+            actions.enterField("StructuredAlias", "rank", c1),
+          )
+        } else
+          actions.missing(
+            "StructuredAlias",
+            "rank",
+            actions.enterField("StructuredAlias", "rank", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "rank"))
       }
       if (actions.enters("StructuredAlias", "aliases") && WalkActions.reaches(kinds, 0x4L, c1)) {
@@ -15553,53 +15359,50 @@ object MetaWalk {
       if (
         actions.enters("StructuredAlias", "created_by") && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.createdBy ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.createdBy.get,
-              actions.enterField("StructuredAlias", "created_by", c1),
-            )
-          else
-            actions.missing(
-              "StructuredAlias",
-              "created_by",
-              actions.enterField("StructuredAlias", "created_by", c1),
-            )
+        val r = if (x.createdBy ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.createdBy.get,
+            actions.enterField("StructuredAlias", "created_by", c1),
+          )
+        } else
+          actions.missing(
+            "StructuredAlias",
+            "created_by",
+            actions.enterField("StructuredAlias", "created_by", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "created_by"))
       }
       if (
         actions.enters("StructuredAlias", "created_on") && WalkActions.reaches(kinds, 0x40L, c1)
       ) {
-        val r =
-          if (x.createdOn ne None)
-            actions.value[LinkmlDateTime](
-              MetaValueKinds.linkmlDateTimeValue,
-              x.createdOn.get,
-              actions.enterField("StructuredAlias", "created_on", c1),
-            )
-          else
-            actions.missing(
-              "StructuredAlias",
-              "created_on",
-              actions.enterField("StructuredAlias", "created_on", c1),
-            )
+        val r = if (x.createdOn ne None) {
+          actions.value[LinkmlDateTime](
+            MetaValueKinds.linkmlDateTimeValue,
+            x.createdOn.get,
+            actions.enterField("StructuredAlias", "created_on", c1),
+          )
+        } else
+          actions.missing(
+            "StructuredAlias",
+            "created_on",
+            actions.enterField("StructuredAlias", "created_on", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "created_on"))
       }
       if (actions.enters("StructuredAlias", "deprecated") && WalkActions.reaches(kinds, 0x4L, c1)) {
-        val r =
-          if (x.deprecated ne None)
-            actions.value[LocalizedText](
-              MetaValueKinds.localizedTextValue,
-              x.deprecated.get,
-              actions.enterField("StructuredAlias", "deprecated", c1),
-            )
-          else
-            actions.missing(
-              "StructuredAlias",
-              "deprecated",
-              actions.enterField("StructuredAlias", "deprecated", c1),
-            )
+        val r = if (x.deprecated ne None) {
+          actions.value[LocalizedText](
+            MetaValueKinds.localizedTextValue,
+            x.deprecated.get,
+            actions.enterField("StructuredAlias", "deprecated", c1),
+          )
+        } else
+          actions.missing(
+            "StructuredAlias",
+            "deprecated",
+            actions.enterField("StructuredAlias", "deprecated", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "deprecated"))
       }
       if (
@@ -15608,19 +15411,18 @@ object MetaWalk {
           "deprecated_element_has_exact_replacement",
         ) && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.deprecatedElementHasExactReplacement ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.deprecatedElementHasExactReplacement.get,
-              actions.enterField("StructuredAlias", "deprecated_element_has_exact_replacement", c1),
-            )
-          else
-            actions.missing(
-              "StructuredAlias",
-              "deprecated_element_has_exact_replacement",
-              actions.enterField("StructuredAlias", "deprecated_element_has_exact_replacement", c1),
-            )
+        val r = if (x.deprecatedElementHasExactReplacement ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.deprecatedElementHasExactReplacement.get,
+            actions.enterField("StructuredAlias", "deprecated_element_has_exact_replacement", c1),
+          )
+        } else
+          actions.missing(
+            "StructuredAlias",
+            "deprecated_element_has_exact_replacement",
+            actions.enterField("StructuredAlias", "deprecated_element_has_exact_replacement", c1),
+          )
         if (!actions.isEmpty(r))
           acc = actions.plus(acc, actions.fromField(r, "deprecated_element_has_exact_replacement"))
       }
@@ -15630,27 +15432,18 @@ object MetaWalk {
           "deprecated_element_has_possible_replacement",
         ) && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.deprecatedElementHasPossibleReplacement ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.deprecatedElementHasPossibleReplacement.get,
-              actions.enterField(
-                "StructuredAlias",
-                "deprecated_element_has_possible_replacement",
-                c1,
-              ),
-            )
-          else
-            actions.missing(
-              "StructuredAlias",
-              "deprecated_element_has_possible_replacement",
-              actions.enterField(
-                "StructuredAlias",
-                "deprecated_element_has_possible_replacement",
-                c1,
-              ),
-            )
+        val r = if (x.deprecatedElementHasPossibleReplacement ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.deprecatedElementHasPossibleReplacement.get,
+            actions.enterField("StructuredAlias", "deprecated_element_has_possible_replacement", c1),
+          )
+        } else
+          actions.missing(
+            "StructuredAlias",
+            "deprecated_element_has_possible_replacement",
+            actions.enterField("StructuredAlias", "deprecated_element_has_possible_replacement", c1),
+          )
         if (!actions.isEmpty(r))
           acc =
             actions.plus(acc, actions.fromField(r, "deprecated_element_has_possible_replacement"))
@@ -15677,55 +15470,52 @@ object MetaWalk {
       if (
         actions.enters("StructuredAlias", "from_schema") && WalkActions.reaches(kinds, 0x1L, c1)
       ) {
-        val r =
-          if (x.fromSchema ne None)
-            actions.value[Uri](
-              MetaValueKinds.uriValue,
-              x.fromSchema.get,
-              actions.enterField("StructuredAlias", "from_schema", c1),
-            )
-          else
-            actions.missing(
-              "StructuredAlias",
-              "from_schema",
-              actions.enterField("StructuredAlias", "from_schema", c1),
-            )
+        val r = if (x.fromSchema ne None) {
+          actions.value[Uri](
+            MetaValueKinds.uriValue,
+            x.fromSchema.get,
+            actions.enterField("StructuredAlias", "from_schema", c1),
+          )
+        } else
+          actions.missing(
+            "StructuredAlias",
+            "from_schema",
+            actions.enterField("StructuredAlias", "from_schema", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "from_schema"))
       }
       if (
         actions.enters("StructuredAlias", "imported_from") && WalkActions.reaches(kinds, 0x2L, c1)
       ) {
-        val r =
-          if (x.importedFrom ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.importedFrom.get,
-              actions.enterField("StructuredAlias", "imported_from", c1),
-            )
-          else
-            actions.missing(
-              "StructuredAlias",
-              "imported_from",
-              actions.enterField("StructuredAlias", "imported_from", c1),
-            )
+        val r = if (x.importedFrom ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.importedFrom.get,
+            actions.enterField("StructuredAlias", "imported_from", c1),
+          )
+        } else
+          actions.missing(
+            "StructuredAlias",
+            "imported_from",
+            actions.enterField("StructuredAlias", "imported_from", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "imported_from"))
       }
       if (
         actions.enters("StructuredAlias", "in_language") && WalkActions.reaches(kinds, 0x2L, c1)
       ) {
-        val r =
-          if (x.inLanguage ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.inLanguage.get,
-              actions.enterField("StructuredAlias", "in_language", c1),
-            )
-          else
-            actions.missing(
-              "StructuredAlias",
-              "in_language",
-              actions.enterField("StructuredAlias", "in_language", c1),
-            )
+        val r = if (x.inLanguage ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.inLanguage.get,
+            actions.enterField("StructuredAlias", "in_language", c1),
+          )
+        } else
+          actions.missing(
+            "StructuredAlias",
+            "in_language",
+            actions.enterField("StructuredAlias", "in_language", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "in_language"))
       }
       if (actions.enters("StructuredAlias", "keywords") && WalkActions.reaches(kinds, 0x4L, c1)) {
@@ -15740,19 +15530,18 @@ object MetaWalk {
           c1,
         )
       ) {
-        val r =
-          if (x.lastUpdatedOn ne None)
-            actions.value[LinkmlDateTime](
-              MetaValueKinds.linkmlDateTimeValue,
-              x.lastUpdatedOn.get,
-              actions.enterField("StructuredAlias", "last_updated_on", c1),
-            )
-          else
-            actions.missing(
-              "StructuredAlias",
-              "last_updated_on",
-              actions.enterField("StructuredAlias", "last_updated_on", c1),
-            )
+        val r = if (x.lastUpdatedOn ne None) {
+          actions.value[LinkmlDateTime](
+            MetaValueKinds.linkmlDateTimeValue,
+            x.lastUpdatedOn.get,
+            actions.enterField("StructuredAlias", "last_updated_on", c1),
+          )
+        } else
+          actions.missing(
+            "StructuredAlias",
+            "last_updated_on",
+            actions.enterField("StructuredAlias", "last_updated_on", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "last_updated_on"))
       }
       if (actions.enters("StructuredAlias", "mappings") && WalkActions.reaches(kinds, 0x10L, c1)) {
@@ -15762,19 +15551,18 @@ object MetaWalk {
       if (
         actions.enters("StructuredAlias", "modified_by") && WalkActions.reaches(kinds, 0x10L, c1)
       ) {
-        val r =
-          if (x.modifiedBy ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.modifiedBy.get,
-              actions.enterField("StructuredAlias", "modified_by", c1),
-            )
-          else
-            actions.missing(
-              "StructuredAlias",
-              "modified_by",
-              actions.enterField("StructuredAlias", "modified_by", c1),
-            )
+        val r = if (x.modifiedBy ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.modifiedBy.get,
+            actions.enterField("StructuredAlias", "modified_by", c1),
+          )
+        } else
+          actions.missing(
+            "StructuredAlias",
+            "modified_by",
+            actions.enterField("StructuredAlias", "modified_by", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "modified_by"))
       }
       if (
@@ -15812,35 +15600,33 @@ object MetaWalk {
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "see_also"))
       }
       if (actions.enters("StructuredAlias", "source") && WalkActions.reaches(kinds, 0x10L, c1)) {
-        val r =
-          if (x.source ne None)
-            actions.value[UriOrCurie](
-              MetaValueKinds.uriOrCurieValue,
-              x.source.get,
-              actions.enterField("StructuredAlias", "source", c1),
-            )
-          else
-            actions.missing(
-              "StructuredAlias",
-              "source",
-              actions.enterField("StructuredAlias", "source", c1),
-            )
+        val r = if (x.source ne None) {
+          actions.value[UriOrCurie](
+            MetaValueKinds.uriOrCurieValue,
+            x.source.get,
+            actions.enterField("StructuredAlias", "source", c1),
+          )
+        } else
+          actions.missing(
+            "StructuredAlias",
+            "source",
+            actions.enterField("StructuredAlias", "source", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "source"))
       }
       if (actions.enters("StructuredAlias", "status") && WalkActions.reaches(kinds, 0x2L, c1)) {
-        val r =
-          if (x.status ne None)
-            actions.value[String](
-              MetaValueKinds.stringValue,
-              x.status.get,
-              actions.enterField("StructuredAlias", "status", c1),
-            )
-          else
-            actions.missing(
-              "StructuredAlias",
-              "status",
-              actions.enterField("StructuredAlias", "status", c1),
-            )
+        val r = if (x.status ne None) {
+          actions.value[String](
+            MetaValueKinds.stringValue,
+            x.status.get,
+            actions.enterField("StructuredAlias", "status", c1),
+          )
+        } else
+          actions.missing(
+            "StructuredAlias",
+            "status",
+            actions.enterField("StructuredAlias", "status", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "status"))
       }
       if (
@@ -15900,19 +15686,18 @@ object MetaWalk {
       if (
         actions.enters("StructuredAlias", "predicate") && WalkActions.reaches(kinds, 0x100000L, c1)
       ) {
-        val r =
-          if (x.aliasPredicate ne None)
-            actions.value[AliasPredicateEnum](
-              MetaValueKinds.aliasPredicateEnumValue,
-              x.aliasPredicate.get,
-              actions.enterField("StructuredAlias", "predicate", c1),
-            )
-          else
-            actions.missing(
-              "StructuredAlias",
-              "predicate",
-              actions.enterField("StructuredAlias", "predicate", c1),
-            )
+        val r = if (x.aliasPredicate ne None) {
+          actions.value[AliasPredicateEnum](
+            MetaValueKinds.aliasPredicateEnumValue,
+            x.aliasPredicate.get,
+            actions.enterField("StructuredAlias", "predicate", c1),
+          )
+        } else
+          actions.missing(
+            "StructuredAlias",
+            "predicate",
+            actions.enterField("StructuredAlias", "predicate", c1),
+          )
         if (!actions.isEmpty(r)) acc = actions.plus(acc, actions.fromField(r, "predicate"))
       }
       if (

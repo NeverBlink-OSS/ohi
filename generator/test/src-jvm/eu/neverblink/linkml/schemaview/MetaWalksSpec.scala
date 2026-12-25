@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.schemaview
 
+import eu.neverblink.linkml.generator.scaladerive.GenerateMetaWalks
 import eu.neverblink.linkml.metamodel.*
 import eu.neverblink.linkml.nav.{Hit, MetaPathCollectors, PathCollector}
 import eu.neverblink.linkml.runtime.Reference
@@ -17,7 +18,7 @@ import scala.util.Try
   * tests. Each is compared with
   *   - a walk with the actions in its generated code: [[MetaReferenceCollectors]],
   *     [[MetaValidators]] and [[MetaPathCollectors]],
-  *   - [[MetaWalk]] with the actions copied in at compile time, from [[SplicedWalks]].
+  *   - [[MetaWalk]] with the actions copied in at compile time, from [[InlineWalks]].
   *
   * `PathCollector` is also compared with a [[MetaVisitor]] that runs lambdas.
   */
@@ -75,18 +76,18 @@ class MetaWalksSpec extends AnyWordSpec, Matchers {
     out.toSeq
   }
 
-  /** Collects what [[SplicedWalks]] finds in `t`. */
-  private def spliced[T](t: T)(
-      walk: (T, SplicedWalks.References) => Unit,
+  /** Collects what [[InlineWalks]] finds in `t`. */
+  private def inlined[T](t: T)(
+      walk: (T, InlineWalks.References) => Unit,
   )(using sv: SchemaView): Seq[TaggedReference] = {
     val out = mutable.ArrayBuffer.empty[TaggedReference]
-    walk(t, new SplicedWalks.References(out, sv))
+    walk(t, new InlineWalks.References(out, sv))
     out.toSeq
   }
 
-  private def splicedPaths(s: SchemaDefinition): Seq[Hit] = {
+  private def inlinePaths(s: SchemaDefinition): Seq[Hit] = {
     val out = mutable.ArrayBuffer.empty[Hit]
-    SplicedWalks.paths.walk(s, new SplicedWalks.Paths("", out))
+    InlineWalks.paths.walk(s, new InlineWalks.Paths("", out))
     out.toSeq
   }
 
@@ -111,10 +112,10 @@ class MetaWalksSpec extends AnyWordSpec, Matchers {
     out.toSeq
   }
 
-  private def splicedResult(
+  private def inlineResult(
       s: SchemaDefinition,
   )(using sv: SchemaView, vc: ValidatorContext): ValidatorResult =
-    SplicedWalks.validator.walk(s, new SplicedWalks.Validation(sv, vc))
+    InlineWalks.validator.walk(s, new InlineWalks.Validation(sv, vc))
 
   private val schemaHeader =
     """id: https://example.org/broken
@@ -166,8 +167,22 @@ class MetaWalksSpec extends AnyWordSpec, Matchers {
       |""".stripMargin
 
   "The generated walks" should {
-    "find schemas to check" in {
-      sources.size should be > 50
+    "find schemas to check that load" in {
+      // The tests below are cancelled for the schemas that don't
+      sources.count((_, load) => Try(load()).isSuccess) should be > 50
+    }
+
+    "be up to date with the generator" in {
+      val root = sys.env.get("MILL_WORKSPACE_ROOT").map(os.Path(_)).filter(os.exists)
+        .getOrElse(cancel("MILL_WORKSPACE_ROOT is not set"))
+      // The committed files are formatted, which changes white space, trailing commas and the line
+      // breaks of comments
+      def tokens(code: String): String = code.filterNot(c => c.isWhitespace || c == ',' || c == '*')
+      GenerateMetaWalks.generated().foreach { (path, content) =>
+        withClue(s"$path is out of date. See GenerateMetaWalks for how to write it again: ") {
+          (tokens(os.read(root / path)) == tokens(content)) shouldBe true
+        }
+      }
     }
 
     "find the same problems as the macros in a broken schema" in {
@@ -183,11 +198,11 @@ class MetaWalksSpec extends AnyWordSpec, Matchers {
       result.undeclaredPrefixes should not be empty
       result.invalidDefaultRanges should not be empty
       result shouldBe macroValidator.validate(schema)
-      splicedResult(schema) shouldBe result
+      inlineResult(schema) shouldBe result
       val found = paths(MetaPathCollectors.schemaPaths, schema)
       found should not be empty
       found shouldBe paths(macroPaths, schema)
-      splicedPaths(schema) shouldBe found
+      inlinePaths(schema) shouldBe found
       lambdaPaths(schema) shouldBe found
     }
 
@@ -205,14 +220,14 @@ class MetaWalksSpec extends AnyWordSpec, Matchers {
             ValidatorContext(defaultRange, schema.id, sv.getPrefixes(schema))
           val result = MetaValidators.schemaValidator.validate(schema)
           result shouldBe macroValidator.validate(schema)
-          splicedResult(schema) shouldBe result
+          inlineResult(schema) shouldBe result
           problems += result.unknownReferences.size + result.invalidRanges.size +
             result.invalidDefaultRanges.size + result.invalidUriOrCuries.size +
             result.undeclaredPrefixes.size + result.unexpandedCuries.size +
             result.unwritableUris.size
           val found = paths(MetaPathCollectors.schemaPaths, schema)
           found shouldBe paths(macroPaths, schema)
-          splicedPaths(schema) shouldBe found
+          inlinePaths(schema) shouldBe found
           lambdaPaths(schema) shouldBe found
           hits += found.size
 
@@ -221,35 +236,35 @@ class MetaWalksSpec extends AnyWordSpec, Matchers {
           for (slot <- slots) {
             val refs = collected(MetaReferenceCollectors.slotRefs, slot)
             refs shouldBe collected(macroSlotRefs, slot)
-            spliced(slot)(SplicedWalks.references.walk(_, _)) shouldBe refs
+            inlined(slot)(InlineWalks.references.walk(_, _)) shouldBe refs
             references += refs.size
             checked += 1
           }
           for (c <- schema.classes.values) {
             collected(MetaReferenceCollectors.underivedClassRefs, c) shouldBe
               collected(macroUnderivedClassRefs, c)
-            spliced(c)(SplicedWalks.underivedClassReferences) shouldBe
+            inlined(c)(InlineWalks.underivedClassReferences) shouldBe
               collected(macroUnderivedClassRefs, c)
             collected(MetaReferenceCollectors.derivedClassRefs, c) shouldBe
               collected(macroDerivedClassRefs, c)
-            spliced(c)(SplicedWalks.derivedClassReferences) shouldBe
+            inlined(c)(InlineWalks.derivedClassReferences) shouldBe
               collected(macroDerivedClassRefs, c)
             checked += 1
           }
           for (t <- schema.types.values) {
             collected(MetaReferenceCollectors.typeRefs, t) shouldBe collected(macroTypeRefs, t)
-            spliced(t)(SplicedWalks.references.walk(_, _)) shouldBe collected(macroTypeRefs, t)
+            inlined(t)(InlineWalks.references.walk(_, _)) shouldBe collected(macroTypeRefs, t)
             checked += 1
           }
           for (e <- schema.enums.values) {
             collected(MetaReferenceCollectors.enumRefs, e) shouldBe collected(macroEnumRefs, e)
-            spliced(e)(SplicedWalks.references.walk(_, _)) shouldBe collected(macroEnumRefs, e)
+            inlined(e)(InlineWalks.references.walk(_, _)) shouldBe collected(macroEnumRefs, e)
             checked += 1
           }
           for (f <- schema.functions.values) {
             collected(MetaReferenceCollectors.functionRefs, f) shouldBe
               collected(macroFunctionRefs, f)
-            spliced(f)(SplicedWalks.references.walk(_, _)) shouldBe collected(macroFunctionRefs, f)
+            inlined(f)(InlineWalks.references.walk(_, _)) shouldBe collected(macroFunctionRefs, f)
             checked += 1
           }
         }
