@@ -36,6 +36,9 @@ rust/tests/snippets.rs linguist-generated
 generator/npm/*.d.ts linguist-generated
 generator/npm/snippets.test.mjs linguist-generated
 
+# YAML codecs of the metamodel, written by GenerateMetaCodecs in the generator tests
+generator/test/src-jvm/eu/neverblink/linkml/metamodel/MetaCodecs.scala linguist-generated
+
 # ohi SDKs: the data classes are generated, the clients are hand-written
 ohi/python/src/ohi/generated.py linguist-generated
 ohi/rust/src/model.rs linguist-generated
