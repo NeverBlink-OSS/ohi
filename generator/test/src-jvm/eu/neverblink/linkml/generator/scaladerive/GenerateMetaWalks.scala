@@ -32,6 +32,7 @@ object GenerateMetaWalks {
     ),
     "generator/test/src-jvm/eu/neverblink/linkml/nav" ->
       Seq(PathCollectorDerivation(Seq(("schemaPaths", "SchemaDefinition")))),
+    "generator/test/src-jvm/eu/neverblink/linkml/metamodel" -> Seq(ModelWalkDerivation),
   )
 
   def main(args: Array[String]): Unit = {

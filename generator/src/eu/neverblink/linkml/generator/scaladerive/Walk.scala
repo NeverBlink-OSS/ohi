@@ -75,9 +75,16 @@ trait WalkRules {
     * does nothing with values of type `v`. Whether it returns None must depend only on `v`:
     * [[Walk]] calls it with placeholder arguments to decide which fields to leave out.
     *
-    * Called for every value type except case classes.
+    * Called for every value type except case classes. For an interface, None means that the walk
+    * goes into the value, by matching on its case class.
     */
   def leaf(v: ValueType, x: String, env: Env): Option[String]
+
+  /** Returns the code for `x`, a `c`, to run before the walk goes into its fields: a statement or
+    * an expression as for [[leaf]]. Returns None to do nothing. As with [[leaf]], whether it
+    * returns None must not depend on `env`.
+    */
+  def visit(c: ClassDef, x: String, env: Env): Option[String] = None
 
   /** Returns the fields of `c` that the walk goes into. */
   def fields(c: ClassDef): Seq[Field] = c.fields
@@ -85,6 +92,9 @@ trait WalkRules {
   /** Returns the parameters for the fields of `x`, a `c`. */
   @scala.annotation.nowarn("msg=unused explicit parameter")
   def enterClass(c: ClassDef, x: String, env: Env): Env = env
+
+  /** Returns a condition for going into the field `f` of a `c`, or None to always go into it. */
+  def condition(c: ClassDef, f: Field, env: Env): Option[String] = None
 
   /** Returns the parameters for the value of the field `f` of a `c`. */
   @scala.annotation.nowarn("msg=unused explicit parameter")
@@ -104,7 +114,13 @@ trait WalkRules {
     * As with [[leaf]], whether it returns None must not depend on `env`.
     */
   def whenNone(c: ClassDef, f: Field, env: Env): Option[String] = None
+
+  /** The name of the method for values of type `t`. */
+  private[scaladerive] def methodName(t: Ty): String = s"${prefix}_${t.key}"
 }
+
+/** A method that [[Walk]] writes for values of type `tpe`. `body` is its Scala code. */
+private[scaladerive] final case class WalkMethod(name: String, tpe: Ty, body: String)
 
 /** The Scala expressions of the parameters of a walk, by name. */
 type Env = Map[String, String]
@@ -112,9 +128,10 @@ type Env = Map[String, String]
 /** Writes the methods of a walk that follows [[WalkRules]]: one method for each type the walk goes
   * into, written the first time it is needed.
   *
-  * The walk skips the parts of a value where [[WalkRules.leaf]] and [[WalkRules.whenNone]] return
-  * None at every depth, such as a list of strings when the rules handle only references. It doesn't
-  * go into values of an interface type: they reach [[WalkRules.leaf]] like scalars.
+  * The walk skips the parts of a value where [[WalkRules.leaf]], [[WalkRules.visit]] and
+  * [[WalkRules.whenNone]] return None at every depth, such as a list of strings when the rules
+  * handle only references. In a value of an interface type, it finds only the case classes of the
+  * model.
   *
   * Experimental, like the rest of [[ScalaDeriveGenerator]], and not used yet.
   */
@@ -127,15 +144,19 @@ final class Walk(model: ScalaModel, rules: WalkRules) {
 
   // --- Which values the walk goes into ---
 
+  /** For each class, the case classes that implement it, including its own. */
+  private val implementations: Map[String, Seq[String]] =
+    model.classes.map { c =>
+      c.name -> model.classes.filter(d => d.name == c.name || d.ancestors.contains(c.name))
+        .flatMap(_.implName)
+    }.toMap
+
   /** The case classes whose values contain, at some depth, a value that the rules handle. */
   private val relevantClasses: Set[String] = {
     val found = mutable.HashSet.empty[String]
-    def holds(c: ClassDef): Boolean = fields(c).exists { f =>
+    def holds(c: ClassDef): Boolean = visit(c, "x", start).isDefined || fields(c).exists { f =>
       (f.wrapper == Wrapper.Optional && whenNone(c, f, start).isDefined) ||
-      f.valueType.dealiased.match {
-        case ValueType.Impl(n) => found.contains(n)
-        case v => leaf(v, "x", start).isDefined
-      }
+      relevantIn(f.valueType.dealiased, found)
     }
     val classes = model.classes.filter(_.implName.isDefined)
     var changed = true
@@ -152,10 +173,18 @@ final class Walk(model: ScalaModel, rules: WalkRules) {
     found.toSet
   }
 
-  private def relevant(v: ValueType): Boolean = v match {
-    case ValueType.Impl(n) => relevantClasses.contains(n)
-    case v => leaf(v, "x", start).isDefined
-  }
+  private def relevant(v: ValueType): Boolean = relevantIn(v, relevantClasses)
+
+  /** Returns true if the rules handle something in values of type `v`, given the case classes where
+    * they do.
+    */
+  private def relevantIn(v: ValueType, relevantClasses: collection.Set[String]): Boolean =
+    v match {
+      case ValueType.Impl(n) => relevantClasses.contains(n)
+      case v if leaf(v, "x", start).isDefined => true
+      case ValueType.Interface(n) => implementations(n).exists(relevantClasses.contains)
+      case _ => false
+    }
 
   private def relevantField(c: ClassDef, f: Field): Boolean =
     relevant(f.valueType.dealiased) ||
@@ -171,7 +200,7 @@ final class Walk(model: ScalaModel, rules: WalkRules) {
   private def method(t: Ty): String = names.getOrElseUpdate(
     t, {
       pending.enqueue(t)
-      s"${prefix}_${t.key}"
+      methodName(t)
     },
   )
 
@@ -184,6 +213,8 @@ final class Walk(model: ScalaModel, rules: WalkRules) {
   private def code(t: Ty, x: String, env: Env): Option[String] = t match {
     case Ty.One(ValueType.Impl(n)) =>
       if (relevantClasses.contains(n)) Some(call(method(t), x, env)) else None
+    case Ty.One(v @ ValueType.Interface(_)) =>
+      leaf(v, x, env).orElse(Option.when(relevant(v))(call(method(t), x, env)))
     case Ty.One(v) => leaf(v, x, env)
     case Ty.Opt(v) =>
       if (!relevant(v)) None
@@ -197,7 +228,7 @@ final class Walk(model: ScalaModel, rules: WalkRules) {
   }
 
   private def isSimple(v: ValueType): Boolean = v match {
-    case ValueType.Impl(_) => false
+    case ValueType.Impl(_) | ValueType.Interface(_) => false
     case _ => true
   }
 
@@ -243,11 +274,17 @@ final class Walk(model: ScalaModel, rules: WalkRules) {
 
   private def stepEnv(step: Step, env: Env): Env = if (tracksSteps) enterStep(step, env) else env
 
-  private def emit(t: Ty): Unit = {
-    val name = names(t)
-    out.append(header(name, t.scalaType)).append('\n')
+  private def body(t: Ty): String = {
+    val out = new java.lang.StringBuilder
     t match {
       case Ty.One(ValueType.Impl(n)) => out.append(classBody(model.classByImpl(n), Set.empty))
+      case Ty.One(ValueType.Interface(n)) =>
+        out.append("    x match {\n")
+        implementations(n).filter(relevantClasses.contains).foreach { impl =>
+          val inner = code(Ty.One(ValueType.Impl(impl)), "e", start).get
+          out.append(s"      case e: $impl => $inner\n")
+        }
+        out.append(s"      case _ => $emptyValue\n    }\n")
       case Ty.Opt(v) =>
         val inner = code(Ty.One(v), "x.get", start).get
         out.append(s"    if (x ne None) $inner${if (effect) "" else s" else $emptyValue"}\n")
@@ -280,7 +317,7 @@ final class Walk(model: ScalaModel, rules: WalkRules) {
         if (!effect) out.append(s"${ind}acc\n    }\n")
       case Ty.One(_) => throw IllegalStateException(s"No method for ${t.scalaType}")
     }
-    out.append('\n')
+    out.toString
   }
 
   /** Returns the body that walks the fields of `x`, a `c`, except those with the YAML keys in
@@ -291,7 +328,9 @@ final class Walk(model: ScalaModel, rules: WalkRules) {
     sb.append("  {\n")
     val (binds, env) = bind(enterClass(c, "x", start), start, "1", "    ")
     sb.append(binds)
-    if (!effect) sb.append(s"    var acc = $emptyValue\n")
+    val own = visit(c, "x", start)
+    if (effect) own.foreach(code => sb.append(s"    $code\n"))
+    else sb.append(s"    var acc = ${own.getOrElse(emptyValue)}\n")
     fields(c).filter(f => !skipped.contains(f.key) && relevantField(c, f)).foreach { f =>
       val x = s"x.${f.scalaName}"
       val step = Step.Field(f.key)
@@ -303,6 +342,7 @@ final class Walk(model: ScalaModel, rules: WalkRules) {
           s"if ($x ne None) ${some.getOrElse(emptyValue)} else $none"
         case _ => code(t, x, fieldEnv).get
       }
+      condition(c, f, env).foreach(cond => sb.append(s"    if ($cond)\n"))
       sb.append(part(fieldCode, step, "    "))
     }
     if (!effect) sb.append("    acc\n")
@@ -334,7 +374,25 @@ final class Walk(model: ScalaModel, rules: WalkRules) {
 
   /** Returns the code of all methods. Call it after [[root]] for every root. */
   def methods(): String = {
-    while (pending.nonEmpty) emit(pending.dequeue())
+    drain().foreach(m =>
+      out.append(header(m.name, m.tpe.scalaType)).append('\n').append(m.body).append('\n'),
+    )
     out.toString
+  }
+
+  /** Returns a method for each case class the walk goes into, and the methods that these call. */
+  private[scaladerive] def allMethods(): Seq[WalkMethod] = {
+    model.classes.flatMap(_.implName).filter(relevantClasses.contains)
+      .foreach(n => method(Ty.One(ValueType.Impl(n))))
+    drain()
+  }
+
+  private def drain(): Seq[WalkMethod] = {
+    val done = mutable.ArrayBuffer.empty[WalkMethod]
+    while (pending.nonEmpty) {
+      val t = pending.dequeue()
+      done += WalkMethod(names(t), t, body(t))
+    }
+    done.toSeq
   }
 }

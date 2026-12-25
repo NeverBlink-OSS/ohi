@@ -13,7 +13,9 @@ import dotty.tools.dotc.reporting.{AbstractReporter, Diagnostic}
   *     `MacroValidator.derived` (`macro-schemaview`), and the generated `MetaReferenceCollectors`
   *     and `MetaValidators` (`gen-schemaview`),
   *   - the `PathCollector.derived[SchemaDefinition]` macro of the tests (`macro-paths`), and the
-  *     generated `MetaPathCollectors` (`gen-paths`).
+  *     generated `MetaPathCollectors` (`gen-paths`),
+  *   - all of these walks as actions for the generated `MetaWalk` (`spliced`), and `MetaWalk`
+  *     itself with its lambda visitor (`walk`).
   *
   * Compiled with `-Wunused:all`, but not `-Xcheck-macros`.
   *
@@ -69,6 +71,11 @@ object WalkCompileBench {
       "macro-paths" -> Seq("MacroPaths.scala" -> macroPaths),
       "gen-paths" ->
         Seq(source("generator/test/src-jvm/eu/neverblink/linkml/nav/MetaPathCollectors.scala")),
+      "spliced" ->
+        Seq(source("generator/test/src-jvm/eu/neverblink/linkml/schemaview/SplicedWalks.scala")),
+      "walk" -> Seq("MetaValueKinds.scala", "MetaWalk.scala", "MetaVisitor.scala").map { f =>
+        source(s"generator/test/src-jvm/eu/neverblink/linkml/metamodel/$f")
+      },
     )
     os.write.over(csv, "variant,median_ms,min_ms,class_files,class_bytes,tasty_bytes\n")
     val only = sys.props.get("variants").map(_.split(',').toSet)

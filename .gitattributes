@@ -51,6 +51,14 @@ ohi/java/src/eu/neverblink/ohi/sdk/Publications.java linguist-generated=false
 ohi/java/src/eu/neverblink/ohi/sdk/VersionTag.java linguist-generated=false
 ohi/java/src/eu/neverblink/ohi/sdk/package-info.java linguist-generated=false
 
+# Walks over the metamodel, written by GenerateMetaWalks in the generator tests
+generator/test/src-jvm/eu/neverblink/linkml/metamodel/MetaValueKinds.scala linguist-generated
+generator/test/src-jvm/eu/neverblink/linkml/metamodel/MetaVisitor.scala linguist-generated
+generator/test/src-jvm/eu/neverblink/linkml/metamodel/MetaWalk.scala linguist-generated
+generator/test/src-jvm/eu/neverblink/linkml/nav/MetaPathCollectors.scala linguist-generated
+generator/test/src-jvm/eu/neverblink/linkml/schemaview/MetaReferenceCollectors.scala linguist-generated
+generator/test/src-jvm/eu/neverblink/linkml/schemaview/MetaValidators.scala linguist-generated
+
 # Docs site: the metamodel pages, and the data of the converter pages (from generator/optionsgen)
 website/src/content/docs/metamodel/** linguist-generated
 website/src/generated/*.json linguist-generated
