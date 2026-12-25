@@ -1,7 +1,7 @@
 # Import maps
 
 > [!IMPORTANT]
-> ## This page has moved to [linkml.ohi.dev/docs/import-maps/](https://linkml.ohi.dev/docs/import-maps/)
+> ## This page has moved to [linkml.ohi.dev/docs/guides/import-maps/](https://linkml.ohi.dev/docs/guides/import-maps/)
 >
 > The LinkML docs are now published at [linkml.ohi.dev/docs](https://linkml.ohi.dev/docs/), and this file is no longer updated.
-> The page's source is [`website/src/content/docs/import-maps.md`](../website/src/content/docs/import-maps.md).
+> The page's source is [`website/src/content/docs/guides/import-maps.md`](../website/src/content/docs/guides/import-maps.md).

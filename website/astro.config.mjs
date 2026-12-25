@@ -15,9 +15,10 @@ import starlightLlmsTxt from 'starlight-llms-txt';
 const repoUrl = 'https://github.com/NeverBlink-OSS/ohi';
 
 const sidebar = [
-  { label: 'Overview', link: '/' },
-  { label: 'Schemas', items: ['validation', 'curies', 'import-maps', 'slot-usage-inheritance', 'property-graphs'] },
-  { label: 'Using ohi LinkML', items: ['python-bindings', 'rust-bindings', 'chaining', 'verifying-downloads'] },
+  { label: 'Welcome', link: '/' },
+  { label: 'Getting started', items: ['getting-started/install', 'getting-started/first-steps', 'getting-started/cli-reference', 'getting-started/verifying-downloads', 'faq'] },
+  { label: 'Guides', items: ['guides/validation', 'guides/validating-data', 'guides/validating-in-ci', 'guides/import-maps', 'guides/using-ohi-dev-ontologies', 'guides/chaining', 'guides/property-graphs', 'guides/switching-from-linkml-python'] },
+  { label: 'Schemas', items: ['curies', 'slot-usage-inheritance'] },
   {
     label: 'Generators',
     items: [
@@ -36,6 +37,8 @@ const sidebar = [
     label: 'Reference',
     items: [
       'implementation-differences',
+      'python-bindings',
+      'rust-bindings',
       // Only shown in full on the metamodel pages, see src/routeData.ts
       {
         label: 'Metamodel reference',
@@ -126,6 +129,11 @@ export default defineConfig({
     '/typescript/': '/docs/generators/typescript/',
     '/docs/': '/docs/generators/docs/',
     '/ossie-mapping/': '/docs/generators/ossie/',
+    '/verifying-downloads/': '/docs/getting-started/verifying-downloads/',
+    '/validation/': '/docs/guides/validation/',
+    '/import-maps/': '/docs/guides/import-maps/',
+    '/chaining/': '/docs/guides/chaining/',
+    '/property-graphs/': '/docs/guides/property-graphs/',
   },
   integrations: [
     playgroundAssets,

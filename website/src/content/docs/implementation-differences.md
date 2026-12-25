@@ -88,7 +88,7 @@ Imports are easier to write in ohi LinkML: file extensions are optional and inte
 | A CURIE import, such as `ex:core` | Expanded with the prefixes of all schemas loaded so far; when two schemas declare `ex` differently, the result depends on the load order | Expanded with the prefixes of the schema that contains the import |
 | Two files with the same `id` and different content | Both loaded | Import error that names both files |
 
-Both support import maps, which load an import from another location (see [Import maps](/docs/import-maps/)). They differ in a few ways:
+Both support import maps, which load an import from another location (see [Import maps](/docs/guides/import-maps/)). They differ in a few ways:
 
 | Case | LinkML-Python 1.12.1 | ohi LinkML |
 |------|----------------------|--------------|
