@@ -14,8 +14,11 @@ jsonSchema, err := schema.JsonSchema(nil)
 shacl, err := schema.Shacl(&linkml.ShaclGeneratorOptions{Open: linkml.Ptr(true)})
 ```
 
-The package uses cgo, and finds the library with pkg-config. See
-<https://linkml.ohi.dev/docs/go-bindings/> for how to set that up, and for more about the API.
+The package includes the library for Linux (glibc), macOS and Windows on x86-64 and ARM64, so you
+don't need a C compiler. To link to an installed library with cgo instead, use the build tag
+`ohi_linkml_cgo`.
+
+See <https://linkml.ohi.dev/docs/go-bindings/> for more.
 
 ## License
 

@@ -33,7 +33,7 @@ The build tool is [mill](https://mill-build.org/). The repository includes the `
 | Python 3        | Tests of the Python bindings                               |
 | Rust and cargo  | Tests of the Rust bindings                                 |
 | Go 1.24+        | Tests of the generated Go and of the Go bindings           |
-| pkg-config      | Tests of the Go bindings                                   |
+| pkg-config      | Tests of the Go bindings with cgo                          |
 
 In IntelliJ, [import the project as BSP](https://mill-build.org/mill/cli/installation-ide.html#_intellij).
 
@@ -186,6 +186,7 @@ The Scala Native modules are hidden from `./mill`, because the toolchain is slow
 ./mill-native nativelib.native.pythonTest   # the shared library and the Python bindings
 ./mill-native nativelib.native.rustTest     # the Rust bindings
 ./mill-native nativelib.native.goTest       # the Go bindings
+./mill-native nativelib.native.goCgoTest    # the Go bindings, linked with cgo
 ```
 
 Use it in CI too, rather than setting `LINKML_NATIVE` yourself.

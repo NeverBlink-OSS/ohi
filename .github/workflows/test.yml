@@ -311,6 +311,7 @@ jobs:
       - name: Test the Go bindings
         run: |
           ./mill-native nativelib.native.goTest
+          ./mill-native nativelib.native.goCgoTest
           test -z "$(gofmt -l go | tee /dev/stderr)"
 
       # Builds the release archive, then compiles and runs C programs against the unpacked copy.

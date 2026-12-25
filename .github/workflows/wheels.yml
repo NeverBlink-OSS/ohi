@@ -169,6 +169,16 @@ jobs:
           fi
           "$MILL_NATIVE" nativelib.native.rustTest
 
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go/go.mod
+          cache: false
+
+      - name: Test the Go Bindings
+        run: |
+          "$MILL_NATIVE" nativelib.native.goTest
+
       - name: Upload Shared Library
         uses: actions/upload-artifact@v7
         with:

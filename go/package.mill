@@ -1,0 +1,46 @@
+package build.go
+
+import mill.*
+import millbuild.*
+
+/** The Go bindings, the package `linkml`. `nativelib.native.goTest` runs their tests against the
+  * library built here.
+  */
+object `package` extends Module {
+
+  private def files = Task.Source(moduleDir)
+
+  /** The files of the released module. */
+  def moduleFiles = Task {
+    os.list(files().path)
+      .filter(f => Set("go", "mod", "sum", "md")(f.ext) && !f.last.endsWith("_test.go"))
+      .map(PathRef(_))
+  }
+
+  def testFiles = Task {
+    os.list(files().path).filter(_.last.endsWith("_test.go")).map(PathRef(_))
+  }
+
+  /** Lay out the module of a release, like `./mill go.module <folder>`. The folder must have the
+    * release archives of the library, `ohi-linkml-lib-<platform>`, for all platforms. Relative paths
+    * are relative to the repository root. Prints the folder of the module.
+    */
+  def module(@mainargs.arg(positional = true) archives: String) = Task.Command {
+    val folder = PackageFiles.argumentPath(archives, build.moduleDir)
+    val found = os.list(folder)
+      .filter(f => f.last.startsWith("ohi-linkml-lib-") && Set("gz", "zip").contains(f.ext))
+    val missing = GoModule.platforms.filterNot(p => found.exists(_.last.startsWith(s"ohi-linkml-lib-$p.")))
+    if missing.nonEmpty then
+      Task.fail(s"No library archives in $folder for ${missing.mkString(", ")}")
+    val module = Task.dest / "linkml"
+    GoModule.layOut(
+      module,
+      moduleFiles().map(_.path),
+      build.license().path,
+      found,
+      Task.dest / "archives",
+    )
+    println(module)
+    PathRef(module)
+  }
+}

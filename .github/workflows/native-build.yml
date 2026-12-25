@@ -9,6 +9,7 @@ on:
     paths: &paths
       - 'nativelib/**'
       - 'python/**'
+      - 'go/**'
       - 'build.mill'
       - 'mill-build/**'
       - '.github/workflows/native-build.yml'

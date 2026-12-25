@@ -7,22 +7,36 @@ The Go package `linkml` calls the same native library as the [Python bindings](/
 
 To generate Go code from a schema, see the [Go generator](/docs/generators/go/) instead.
 
-## Linking to the library
+## The library
 
-The package uses cgo, so building your program needs a C compiler, pkg-config and the ohi LinkML library. Download `ohi-linkml-lib-<platform>` from the [releases](https://github.com/NeverBlink-OSS/ohi/releases) and unpack it. Then set `PKG_CONFIG_PATH` to the unpacked folder, which has `ohi-linkml.pc`:
+The package includes the library for these platforms, so building your program doesn't need a C compiler. `CGO_ENABLED=0` and compiling for another platform work too.
+
+| OS                          | Architectures        |
+|-----------------------------|----------------------|
+| Linux (glibc 2.28 or later) | x86-64, ARM64        |
+| macOS 13 or later           | Apple silicon, Intel |
+| Windows                     | x86-64, ARM64        |
+
+On Linux, your program always needs glibc, even with `CGO_ENABLED=0`. It doesn't start on Alpine or in an image without a C library, such as `scratch`.
+
+The library makes your program 4 to 7 MB larger. On the first call, the package writes it to `ohi-linkml` in the [user's cache directory](https://pkg.go.dev/os#UserCacheDir), with a folder for each version. Later runs use the same file, after checking its SHA-256. If the package can't write there, such as for a user without a home directory, it writes a temporary file on every run.
+
+To use another library, such as one you built yourself, set `LINKML_SCALA_LIB` to the library file or its directory. It must be of the same release as the package. The first call fails if their versions of the C API differ.
+
+### Linking with cgo
+
+With the build tag `ohi_linkml_cgo`, the package links to an installed library instead. Use this if your program can't write or load files at run time, or if you install the library with your system. It needs a C compiler and pkg-config:
+
+1. Download `ohi-linkml-lib-<platform>` from the [releases](https://github.com/NeverBlink-OSS/ohi/releases) and unpack it.
+2. Set `PKG_CONFIG_PATH` to the unpacked folder, which has `ohi-linkml.pc`.
+3. Build with the tag:
 
 ```shell
 export PKG_CONFIG_PATH=$PWD/libohi-linkml-<version>-<platform>
-go build
+CGO_LDFLAGS="-Wl,-rpath,$PKG_CONFIG_PATH/lib" go build -tags ohi_linkml_cgo
 ```
 
-Your program loads the library when it starts, so the system must be able to find it. One way is to give the linker its folder:
-
-```shell
-CGO_LDFLAGS="-Wl,-rpath,$PKG_CONFIG_PATH/lib" go build
-```
-
-Use the library of the same release as the package. The first call fails if their versions of the C API differ.
+Your program then loads the library when it starts, from the folder given with `-rpath`. Leave that out if the library is in a folder that your system searches.
 
 ## Usage
 
@@ -85,10 +99,10 @@ All functions and methods can be called from several goroutines at once. The cal
 
 ## Building it yourself
 
-You need JDK 17+, clang, Go and pkg-config. Then:
+You need JDK 17+, clang and Go. Then:
 
 ```shell
 ./mill-native nativelib.native.goTest
 ```
 
-That builds the library and runs the tests in `go/` against it.
+That builds the library and runs the tests in `go/` against it. `nativelib.native.goCgoTest` does the same with cgo, and also needs pkg-config.

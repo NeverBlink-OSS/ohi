@@ -1,3 +1,5 @@
+//go:build ohi_linkml_cgo
+
 package linkml
 
 /*

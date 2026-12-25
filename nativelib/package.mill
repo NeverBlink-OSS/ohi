@@ -290,23 +290,51 @@ object `package` extends Module, NativeOptional {
 
     // Go bindings
 
-    /** Run the Go binding's tests in `go/` against the release archive built here, which cgo finds
-      * with pkg-config. Needs Go, a C compiler and pkg-config.
+    /** Run the Go binding's tests in `go/` on a module as it is released, but with only the library
+      * built here. Needs Go.
       */
     def goTest(args: String*) = Task.Command(exclusive = true) {
-      val prefix = NativeLibArchive.unpack(libraryArchive().path, Task.dest / "unpacked")
-      os.call(
-        // The directory is not part of the key of Go's test cache, so don't use that cache
-        Seq("go", "test", "-count=1") ++ args :+ "./...",
-        cwd = build.moduleDir / "go",
-        env = Task.env ++ Map(
-          "CGO_ENABLED" -> "1",
-          "CGO_LDFLAGS" -> s"-Wl,-rpath,${prefix / "lib"}",
-          "PKG_CONFIG_PATH" -> prefix.toString,
-        ),
-        stdout = os.Inherit,
-        stderr = os.Inherit,
+      val module = Task.dest / "linkml"
+      val files = build.go.moduleFiles() ++ build.go.testFiles()
+      GoModule.layOut(
+        module,
+        files.map(_.path),
+        build.license().path,
+        Seq(libraryArchive().path),
+        Task.dest / "archives",
       )
+      // Without cgo, as when Go compiles for another platform
+      val env = Map(
+        "CGO_ENABLED" -> "0",
+        "LINKML_SCALA_LIB" -> null,
+        "LINKML_SCALA_REPO" -> build.moduleDir.toString,
+      )
+      runGo(module, Seq("vet", "."), Task.env ++ env)
+      runGo(module, Seq("test", "-count=1", ".") ++ args, Task.env ++ env)
+    }
+
+    /** Run the Go binding's tests in `go/` in a build with cgo, against the release archive built
+      * here: linked to the library with pkg-config, then loading it. Needs Go, a C compiler and
+      * pkg-config.
+      */
+    def goCgoTest(args: String*) = Task.Command(exclusive = true) {
+      val prefix = NativeLibArchive.unpack(libraryArchive().path, Task.dest / "unpacked")
+      val env = Task.env ++ Map(
+        "CGO_ENABLED" -> "1",
+        "CGO_LDFLAGS" -> s"-Wl,-rpath,${prefix / "lib"}",
+        "LINKML_SCALA_LIB" -> (prefix / "lib").toString,
+        "PKG_CONFIG_PATH" -> prefix.toString,
+      )
+      runGo(build.go.moduleDir, Seq("test", "-tags", "ohi_linkml_cgo", "-count=1", ".") ++ args, env)
+      // Without the tag, purego calls C in another way if the program uses cgo
+      runGo(build.go.moduleDir, Seq("test", "-count=1", ".") ++ args, env)
+    }
+
+    /** Runs a `go` command. Tests need `-count=1`, because the key of Go's test cache doesn't have
+      * the library and the files of this repository.
+      */
+    private def runGo(module: os.Path, args: Seq[String], env: Map[String, String]): Unit = {
+      os.call("go" +: args, cwd = module, env = env, stdout = os.Inherit, stderr = os.Inherit)
       ()
     }
 

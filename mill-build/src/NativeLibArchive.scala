@@ -105,6 +105,14 @@ object NativeLibArchive {
     }
   }
 
+  /** The shared library in an archive unpacked into `prefix`. */
+  def library(prefix: os.Path): os.Path = {
+    // bin/ for the Windows DLL, see `pack`
+    val folders = Seq(prefix / "bin", prefix / "lib").filter(os.isDir)
+    folders.flatMap(os.list(_)).find(f => Set("so", "dylib", "dll").contains(f.ext))
+      .getOrElse(sys.error(s"No shared library (.so, .dylib or .dll) in $prefix"))
+  }
+
   /** Check that an archive unpacked into `prefix` is usable from C on this platform: compile each
     * C program of `programs` against it, as a C user would, then run it in the folder given with
     * it. Builds in `work`. Needs cc, or cl on Windows (with the MSVC environment set up).
@@ -114,11 +122,7 @@ object NativeLibArchive {
     if !os.isDir(include) then sys.error(s"$prefix has no include folder")
     val windows = scala.util.Properties.isWin
     val runtimeDir = prefix / (if windows then "bin" else "lib")
-    val libraries = if os.isDir(runtimeDir) then {
-      os.list(runtimeDir).filter(f => Set("so", "dylib", "dll").contains(f.ext))
-    } else Seq.empty
-    if libraries.isEmpty then sys.error(s"No shared library (.so, .dylib or .dll) in $runtimeDir")
-    println(s"Found ${libraries.head.last}")
+    println(s"Found ${library(prefix).last}")
     os.makeDir.all(work)
 
     for (source, cwd) <- programs do {
