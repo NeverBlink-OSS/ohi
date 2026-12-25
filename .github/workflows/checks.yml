@@ -37,6 +37,7 @@ jobs:
           ./mill --no-server __.js.__.checkFormat
           ./mill-native __.native.__.checkFormat
           ./mill --no-server agents.__.checkFormat
+          ./mill --no-server javabridge.__.checkFormat
 
   scalafix-lint:
     name: Scalafix lint
@@ -57,4 +58,5 @@ jobs:
         run: |
           ./mill --no-server __.jvm.__.fix --check
           ./mill --no-server generator.js.fix --check + schemaview.js.__.fix --check
+          ./mill --no-server javabridge.__.fix --check
           ./mill-native schemaview.native.__.fix --check + nativelib.native.fix --check

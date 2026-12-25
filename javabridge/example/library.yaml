@@ -1,0 +1,83 @@
+id: https://example.org/library
+name: library
+description: A small library catalogue, to try the Java bridge on.
+prefixes:
+  linkml: https://w3id.org/linkml/
+  ex: https://example.org/library/
+default_prefix: ex
+default_range: string
+imports:
+  - linkml:types
+
+classes:
+  Library:
+    tree_root: true
+    attributes:
+      name:
+        required: true
+      books:
+        range: Book
+        multivalued: true
+        inlined: true
+      loans:
+        description: What is lent out, of any kind.
+        range: Loan
+        multivalued: true
+        inlined_as_list: true
+      contacts:
+        description: Phone numbers by department.
+        range: Contact
+        multivalued: true
+        inlined: true
+
+  Book:
+    attributes:
+      isbn:
+        identifier: true
+      title:
+        range: langstring
+        required: true
+      pages:
+        range: integer
+      genre:
+        range: Genre
+      published:
+        range: date
+      sequel_of:
+        range: Book
+      tags:
+        multivalued: true
+
+  Contact:
+    attributes:
+      department:
+        key: true
+      phone:
+        required: true
+
+  Loan:
+    abstract: true
+    attributes:
+      borrower:
+        required: true
+
+  BookLoan:
+    is_a: Loan
+    attributes:
+      book:
+        range: Book
+        required: true
+
+  RoomLoan:
+    is_a: Loan
+    attributes:
+      hours:
+        range: integer
+        required: true
+
+enums:
+  Genre:
+    permissible_values:
+      fiction:
+      non-fiction:
+      history:

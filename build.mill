@@ -49,7 +49,8 @@ object `package` extends Module {
     def lint: Seq[String] = {
       val platforms =
         Seq("__.jvm.__", "__.js.__") ++ Option.when(NativeOptional.nativeEnabled)("__.native.__")
-      val scala = (platforms :+ "agents.__").flatMap(p => Seq(s"$p.fix", s"$p.reformat"))
+      val scala = (platforms ++ Seq("agents.__", "javabridge.__"))
+        .flatMap(p => Seq(s"$p.fix", s"$p.reformat"))
       alias((scala :+ "yamllint.run" :+ "checkLinguistGenerated")*)
     }
 

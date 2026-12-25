@@ -1,0 +1,102 @@
+package build.javabridge
+
+import com.goyeau.mill.scalafix.ScalafixModule
+import mill.*
+import mill.contrib.jmh.JmhModule
+import mill.scalalib.*
+import mill.scalalib.scalafmt.ScalafmtModule
+import millbuild.*
+
+/** An experiment: builders and wrappers that make the Scala classes of a LinkML schema easier to use
+  * from Java. See `javabridge/README.md`.
+  */
+object `package` extends Module {
+
+  trait BridgeModule extends ScalaModule, RunnerJdk {
+    def scalaVersion = Version.scala
+    def warnings = Seq("-Wunused:all")
+    def scalacOptions = Seq("-release", "17") ++ warnings
+
+    /** The same JDK as in `CommonBuildModule`. */
+    def jvmVersion: T[String] = Task.Input(Task.env.getOrElse("LINKML_JDK", "17"))
+  }
+
+  /** A module with Scala code to format and lint, and not only generated code. */
+  trait LintedModule extends BridgeModule, ScalafmtModule, ScalafixModule
+
+  /** The base class and the conversions that the generated code uses. */
+  object runtime extends LintedModule {
+    override def javacOptions = Seq("--release", "17", "-Xlint:all", "-Werror")
+    def moduleDeps = Seq(build.runtime.jvm, build.yaml.jvm)
+  }
+
+  /** Generates the bridge of a schema, with `JavaBridgeDerivation`. */
+  object gen extends LintedModule {
+    def moduleDeps = Seq(build.generator.jvm)
+  }
+
+  /** The bridges of the LinkML metamodel, of the generator options and of the schemas in
+    * `example`, with tests in Java.
+    */
+  object example extends BridgeModule {
+    // The generated files import the whole runtime, even if they don't use it
+    override def warnings = Seq.empty
+
+    def moduleDeps = Seq(runtime, build.generator.jvm)
+
+    def schemas = Task.Sources("library.yaml", "types.yaml")
+
+    override def generatedSources = Task {
+      val bridges = schemas().map(s => (s.path.toString, s"example.${s.path.baseName}", true)) ++ Seq(
+        (build.metamodel.modelSchema(), build.metamodel.modelPackage, false),
+        (build.generator.options.modelSchema(), build.generator.options.modelPackage, false),
+      )
+      for (schema, pkg, withClasses) <- bridges do {
+        val out = Task.dest / pkg
+        os.makeDir(out)
+        gen.runner().run(Seq(schema, pkg, withClasses.toString, out.toString))
+      }
+      Seq(PathRef(Task.dest))
+    }
+
+    object test extends ScalaTests, TestModule.Junit5 {
+      override def javacOptions = Seq("--release", "17", "-Xlint:all,-processing", "-Werror")
+      override def mvnDeps = Seq(mvn"org.junit.jupiter:junit-jupiter:6.1.3")
+
+      /** Aligns the JUnit Platform launcher that Mill adds with the engine. */
+      override def bomMvnDeps = Seq(mvn"org.junit:junit-bom:5.14.5")
+    }
+  }
+
+  /** Compares the bridge with plain Scala, and with converting the values by hand in Java. Run with
+    * `./mill javabridge.bench.runJmh`.
+    */
+  object bench extends LintedModule, JmhModule {
+    def moduleDeps = Seq(example)
+    def jmhCoreVersion = "1.37"
+
+    /** The same JDK as in the `benchmark` module. */
+    override def jvmVersion = Task("temurin:25")
+  }
+
+  /** The bridge of every model of the test model catalogue, with a check for each class. */
+  object catalog extends Module {
+    object gen extends LintedModule {
+      def moduleDeps = Seq(build.generator.jvm, build.tests.jvm)
+    }
+
+    /** The generated classes and checks. Not part of `test`, as they have unused imports. */
+    object models extends BridgeModule {
+      override def warnings = Seq.empty
+      def moduleDeps = Seq(runtime)
+      override def generatedSources = Task {
+        gen.runner().run(Seq(Task.dest.toString))
+        Seq(PathRef(Task.dest))
+      }
+    }
+
+    object test extends LintedModule, CommonTestModule {
+      def moduleDeps = Seq(models)
+    }
+  }
+}

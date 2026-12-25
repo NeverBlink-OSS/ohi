@@ -185,6 +185,8 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
         },
         ancestors = classView.ancestorsWithSelf.iterator.filterNot(_ eq classView)
           .map(className).toSeq.distinct,
+        parents = parentNames(classView),
+        isTrait = isTrait(classView),
         designator = typeDesignatorParts(classView, options).mapFast { (key, members) =>
           M.Designator(key, members.map(m => (m.impl, m.values)))
         },
@@ -414,8 +416,6 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
           field
         }
         val caseClassOnly = isCaseClassOnly(classView, options)
-        val shouldBeTrait =
-          cls.mixin || classView.uriStr == "https://w3id.org/linkml/EnumExpression"
         val isSlotDefinitionClass = classView.uriStr == "https://w3id.org/linkml/SlotDefinition"
         val name = className(classView)
         Some(
@@ -423,11 +423,11 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
             name,
             options.`package`,
             scalaFields,
-            (cls.isA ++ cls.mixins).map(ref => className(sv.classes(ref.value))).toSeq,
+            parentNames(classView),
             interfaceFields.result(),
             !classView.isConcrete,
             caseClassOnly,
-            shouldBeTrait,
+            isTrait(classView),
             isSlotDefinitionClass,
             makeInferredFields(classView, options),
             inferMethods,
@@ -440,6 +440,14 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
       }
     }
   }
+
+  /** Whether the interface of a class is a trait. Otherwise it is an abstract class. */
+  private def isTrait(classView: ClassView): Boolean =
+    classView.cls.mixin || classView.uriStr == "https://w3id.org/linkml/EnumExpression"
+
+  /** The names of the interfaces that a class extends: its `is_a` parent and its mixins. */
+  private def parentNames(classView: ClassView): Seq[String] =
+    (classView.cls.isA ++ classView.cls.mixins).map(ref => className(sv.classes(ref.value))).toSeq
 
   /** Generate Scala counterparts of regular (static) LinkML enums.
     * @return

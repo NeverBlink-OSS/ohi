@@ -247,6 +247,10 @@ object ScalaModel {
     *   the fields that an `equals_expression` computes, in order
     * @param ancestors
     *   the names of the classes it inherits from, at any depth, by `is_a` or as mixins
+    * @param parents
+    *   the names of the interfaces it extends directly, the `is_a` parent first
+    * @param isTrait
+    *   whether its interface is a trait, as for a mixin, and not an abstract class
     * @param designator
     *   the `@typeDesignator` annotation of the interface, if it has one
     */
@@ -258,6 +262,8 @@ object ScalaModel {
       extraSlotsAllowed: Boolean,
       inferred: Seq[Inferred],
       ancestors: Seq[String],
+      parents: Seq[String],
+      isTrait: Boolean,
       designator: Option[Designator],
   ) {
 
