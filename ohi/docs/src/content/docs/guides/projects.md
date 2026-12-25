@@ -134,5 +134,5 @@ Import paths start from the schema containing them. A schema in `models/` would 
 `../.ohi/w3c/dcat/3/dcat.linkml` for the default download folder.
 
 A downloaded schema may import dependencies using other paths or URLs. If ohi LinkML cannot
-find one, use an [import map](https://linkml.ohi.dev/docs/import-maps/) to point that import to
+find one, use an [import map](https://linkml.ohi.dev/docs/guides/import-maps/) to point that import to
 the downloaded file.

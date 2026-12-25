@@ -184,7 +184,7 @@ export const TARGETS: Target[] = [
   {
     id: "lint",
     label: "Lint",
-    docs: "validation/",
+    docs: "guides/validation/",
     lang: "json",
     view: "report",
     options: [

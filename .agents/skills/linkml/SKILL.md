@@ -182,7 +182,7 @@ Options before `to` go to the importer, the rest to the generator. Use this when
 other format, not the schema. When the schema will be kept or edited, import it to a file and
 finish it first. If `ohi` rejects the command as too many input files, it is too old: run the two
 steps, or offer an upgrade. What to check in the result is in
-[Chaining converters](https://linkml.ohi.dev/docs/chaining/): both steps can lose information, and
+[Chaining converters](https://linkml.ohi.dev/docs/guides/chaining/): both steps can lose information, and
 SHACL shapes from an ontology are usually too strict without `--open`.
 
 Many published ontologies are already on [ohi.dev](https://ohi.dev) as `linkml-yaml`, ready to

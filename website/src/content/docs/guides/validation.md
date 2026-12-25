@@ -48,4 +48,4 @@ The libraries return the same problems:
 
 Both give the same report as `--format json`.
 
-To load imported schemas from somewhere else while validating, see [Import maps](/docs/import-maps/).
+To load imported schemas from somewhere else while validating, see [Import maps](/docs/guides/import-maps/).

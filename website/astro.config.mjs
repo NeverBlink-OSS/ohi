@@ -17,8 +17,8 @@ const repoUrl = 'https://github.com/NeverBlink-OSS/ohi';
 const sidebar = [
   { label: 'Welcome', link: '/' },
   { label: 'Getting started', items: ['getting-started/install', 'getting-started/first-steps', 'getting-started/cli-reference', 'getting-started/verifying-downloads', 'faq'] },
-  { label: 'Schemas', items: ['validation', 'curies', 'import-maps', 'slot-usage-inheritance', 'property-graphs'] },
-  { label: 'Using ohi LinkML', items: ['python-bindings', 'rust-bindings', 'chaining'] },
+  { label: 'Guides', items: ['guides/validation', 'guides/import-maps', 'guides/chaining', 'guides/property-graphs'] },
+  { label: 'Schemas', items: ['curies', 'slot-usage-inheritance'] },
   {
     label: 'Generators',
     items: [
@@ -37,6 +37,8 @@ const sidebar = [
     label: 'Reference',
     items: [
       'implementation-differences',
+      'python-bindings',
+      'rust-bindings',
       // Only shown in full on the metamodel pages, see src/routeData.ts
       {
         label: 'Metamodel reference',
@@ -128,6 +130,10 @@ export default defineConfig({
     '/docs/': '/docs/generators/docs/',
     '/ossie-mapping/': '/docs/generators/ossie/',
     '/verifying-downloads/': '/docs/getting-started/verifying-downloads/',
+    '/validation/': '/docs/guides/validation/',
+    '/import-maps/': '/docs/guides/import-maps/',
+    '/chaining/': '/docs/guides/chaining/',
+    '/property-graphs/': '/docs/guides/property-graphs/',
   },
   integrations: [
     playgroundAssets,

@@ -53,7 +53,7 @@ schema = ohi_linkml.load_file(
 schema = ohi_linkml.load_file("model.yaml", import_map="imports.json")
 ```
 
-See [Import maps](https://linkml.ohi.dev/docs/import-maps/).
+See [Import maps](https://linkml.ohi.dev/docs/guides/import-maps/).
 
 ## Supported platforms
 
