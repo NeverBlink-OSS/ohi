@@ -24,11 +24,11 @@ with ohi_linkml.load_file("model.yaml") as schema:
 
 Generators available on a `Schema`: `json_schema()`, `shacl()`, `shacl_with_warnings()`, `rdfs()`, `jsonld_context()`,
 `jsonld_context_with_warnings()`, `linkml()`,
-`frictionless()`, `graphql()`, `typescript()`, `pydantic()`, `java()`, `kotlin()`, `rust()`, `er_diagram()`, `docs()`, `okf()`, `translation()`,
+`frictionless()`, `graphql()`, `typescript()`, `pydantic()`, `java()`, `kotlin()`, `go()`, `rust()`, `er_diagram()`, `docs()`, `okf()`, `translation()`,
 `ossie()`, `neo4j_ontology()`, `neo4j_ontology_with_warnings()`, `owl()`, `scala()` and `stats()`,
 plus `lint()` for validation. For how to use the classes
-`pydantic()`, `java()`, `kotlin()` and `rust()` generate, see the
-[Pydantic](https://linkml.ohi.dev/docs/generators/pydantic/), [Java](https://linkml.ohi.dev/docs/generators/java/), [Kotlin](https://linkml.ohi.dev/docs/generators/kotlin/) and [Rust](https://linkml.ohi.dev/docs/generators/rust/) guides.
+`pydantic()`, `java()`, `kotlin()`, `go()` and `rust()` generate, see the
+[Pydantic](https://linkml.ohi.dev/docs/generators/pydantic/), [Java](https://linkml.ohi.dev/docs/generators/java/), [Kotlin](https://linkml.ohi.dev/docs/generators/kotlin/), [Go](https://linkml.ohi.dev/docs/generators/go/) and [Rust](https://linkml.ohi.dev/docs/generators/rust/) guides.
 
 Going the other way, `ohi_linkml.load_ossie()` reads an Apache Ossie (incubating) ontology, `ohi_linkml.load_neo4j_ontology()` a Neo4j Ontology Graph Specification model, `ohi_linkml.load_owl()` an OWL ontology in Turtle or N-Triples, and `ohi_linkml.load_shacl()` SHACL shapes in Turtle or N-Triples. Each returns a `Schema`, the same as `load_file()`, and `schema.serialize()` writes it as LinkML. What could not be imported is in `schema.not_imported`: as lines in `"warnings"`, and as an `ImportReport` with one entry for each thing in `"report"`. The older `from_ossie()` and `from_owl()`, which return the schema as text, are deprecated.
 

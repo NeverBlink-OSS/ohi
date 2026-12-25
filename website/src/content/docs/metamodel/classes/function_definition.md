@@ -13,7 +13,7 @@ head:
 A named function over the elements of a schema. Its parameters are the slots of one class. The return value is a class, a type or an enum.
 
 - **Canonical name:** `FunctionDefinition`
-- **Names in code:** `FunctionDefinition` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL)
+- **Names in code:** `FunctionDefinition` (Scala, TypeScript, Python, Java, Kotlin, Go, Rust, GraphQL)
 - **URI:** `fno:Function` (`https://w3id.org/function/ontology#Function`)
 - **Parent:** [element](../element/)
 - **See also:** [`https://fno.io/spec/`](https://fno.io/spec/)

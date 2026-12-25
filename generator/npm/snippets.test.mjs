@@ -78,6 +78,15 @@ import { LinkML } from "@neverblink/linkml";
   if (!output) throw new Error("from_shacl gave nothing");
 }
 
+// go
+{
+  const yaml = readFileSync("prov-o.linkml.yaml", "utf8");
+  const { view, report } = LinkML.loadFromString(yaml, {});
+  if (!view) throw new Error(JSON.stringify(report));
+  const output = view.go({ package: "prov" });
+  if (!output) throw new Error("go gave nothing");
+}
+
 // graphql
 {
   const yaml = readFileSync("prov-o.linkml.yaml", "utf8");

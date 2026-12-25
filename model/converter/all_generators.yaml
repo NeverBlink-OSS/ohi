@@ -19,6 +19,7 @@ imports:
   - generator/pydantic
   - generator/java
   - generator/kotlin
+  - generator/go
   - generator/rust
   - generator/er-diagram
   - generator/docs

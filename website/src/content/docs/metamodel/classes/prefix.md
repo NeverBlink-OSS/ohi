@@ -13,7 +13,7 @@ head:
 prefix URI tuple
 
 - **Canonical name:** `Prefix`
-- **Names in code:** `Prefix` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL)
+- **Names in code:** `Prefix` (Scala, TypeScript, Python, Java, Kotlin, Go, Rust, GraphQL)
 - **URI:** `linkml:Prefix` (`https://w3id.org/linkml/Prefix`)
 - **Subsets:** [SpecificationSubset](../../subsets/specification_subset/), [BasicSubset](../../subsets/basic_subset/)
 

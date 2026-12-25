@@ -14,7 +14,7 @@ head:
 
 DEPRECATED -- rdfs:subClassOf to be emitted in OWL generation
 
-- **Names in code:** `subclassOf` (Scala, Java, Kotlin), `subclass_of` (TypeScript, Python, Rust, GraphQL)
+- **Names in code:** `subclassOf` (Scala, Java, Kotlin), `subclass_of` (TypeScript, Python, Rust, GraphQL), `SubclassOf` (Go)
 - **URI:** `linkml:subclass_of` (`https://w3id.org/linkml/subclass_of`)
 - **Range:** [uriorcurie](../../types/uriorcurie/)
 - **Cardinality:** 0..1

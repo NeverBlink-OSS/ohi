@@ -12,6 +12,7 @@ import eu.neverblink.linkml.generator.JsonDocumentGenerator
 import eu.neverblink.linkml.generator.docs.DocsRenamer
 import eu.neverblink.linkml.generator.erdiagram.ErDiagramRenamer
 import eu.neverblink.linkml.generator.frictionless.FrictionlessRenamer
+import eu.neverblink.linkml.generator.go.GoRenamer
 import eu.neverblink.linkml.generator.graphql.GraphQlRenamer
 import eu.neverblink.linkml.generator.jsonschema.JsonRenamer
 import eu.neverblink.linkml.generator.neo4j.Neo4jRenamer
@@ -86,6 +87,7 @@ object TranslationGenerator {
     "pydantic" -> (sv => PydanticRenamer(using sv)),
     "java" -> (sv => JavaRenamer(using sv)),
     "kotlin" -> (sv => KotlinRenamer(using sv)),
+    "go" -> (sv => GoRenamer(using sv)),
     "rust" -> (sv => RustRenamer(using sv)),
     "docs" -> (sv => DocsRenamer(using sv)),
   )

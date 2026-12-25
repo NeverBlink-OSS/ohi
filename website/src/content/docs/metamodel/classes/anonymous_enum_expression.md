@@ -13,7 +13,7 @@ head:
 An enum_expression that is not named
 
 - **Canonical name:** `AnonymousEnumExpression`
-- **Names in code:** `AnonymousEnumExpression` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL)
+- **Names in code:** `AnonymousEnumExpression` (Scala, TypeScript, Python, Java, Kotlin, Go, Rust, GraphQL)
 - **URI:** `linkml:AnonymousEnumExpression` (`https://w3id.org/linkml/AnonymousEnumExpression`)
 - **Mixins:** [enum_expression](../enum_expression/)
 

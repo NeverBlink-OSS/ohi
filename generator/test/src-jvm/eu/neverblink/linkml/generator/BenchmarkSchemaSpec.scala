@@ -17,6 +17,7 @@ import eu.neverblink.linkml.generator.jsonschema.JsonSchemaGenerator
 import eu.neverblink.linkml.generator.linkml.LinkMlGenerator
 import eu.neverblink.linkml.generator.ossie.{OssieGenerator, OssieSchema}
 import eu.neverblink.linkml.generator.rdfs.RdfsGenerator
+import eu.neverblink.linkml.generator.go.{GoGenerator, GoRenamer}
 import eu.neverblink.linkml.generator.kotlin.{KotlinGenerator, KotlinRenamer}
 import eu.neverblink.linkml.generator.rust.{RustGenerator, RustRenamer}
 import eu.neverblink.linkml.generator.scala.ScalaGenerator
@@ -259,6 +260,15 @@ class BenchmarkSchemaSpec extends AnyWordSpec, Matchers {
             classes.toSet[String].diff(declared) shouldBe empty
           }
 
+          "Go output has a type for each class" in {
+            skip.get((name, "go")).foreach(cancel(_))
+            val code = GoGenerator(using sv).generate()
+            val declared = goTypePattern.findAllMatchIn(code).map(_.group(1)).toSet
+            val classes =
+              sv.classes.values.filterNot(_.isAny).map(GoRenamer(using sv).className).toSet
+            classes.toSet[String].diff(declared) shouldBe empty
+          }
+
           "validate" in {
             skip.get((name, "validation")).foreach(cancel(_))
             sv.validationProblems.map(_.infer().message) shouldBe empty
@@ -279,6 +289,8 @@ object BenchmarkSchemaSpec {
   private val structPattern = """pub struct (\w+) \{""".r
 
   private val kotlinClassPattern = """(?:class|interface) (\w+)""".r
+
+  private val goTypePattern = """type (\w+) (?:struct|interface)""".r
 
   private val repoRoot: os.Path =
     Option(System.getenv("MILL_WORKSPACE_ROOT")).map(os.Path(_)).getOrElse(os.pwd)
@@ -316,6 +328,11 @@ object BenchmarkSchemaSpec {
         "same JSON key"),
     "tc57cim" -> "kotlin" ->
       "The slots `DER Function` and `DERFunction` of EndDeviceGroup are both `derFunction`",
+    "iso27001" -> "go" ->
+      ("The slots `review_date` and `ManagementReview_review_date` of ManagementReview have the " +
+        "same JSON key"),
+    "tc57cim" -> "go" ->
+      "The slots `DER Function` and `DERFunction` of EndDeviceGroup are both `DerFunction`",
     "d3fend" -> "validation" -> "LNK-209: Time -> time renaming clash",
     "iso27001" -> "validation" -> "LNK-209: Vendored linkml:types?",
     "nmdc_microbiome" -> "validation" -> "LNK-208, LNK-209: '%'-named PV",

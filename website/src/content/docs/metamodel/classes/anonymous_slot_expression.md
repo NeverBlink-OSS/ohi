@@ -13,7 +13,7 @@ head:
 A slot expression that is not a top-level named slot/attribute definition. Used for nesting.
 
 - **Canonical name:** `AnonymousSlotExpression`
-- **Names in code:** `AnonymousSlotExpression` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL)
+- **Names in code:** `AnonymousSlotExpression` (Scala, TypeScript, Python, Java, Kotlin, Go, Rust, GraphQL)
 - **URI:** `linkml:AnonymousSlotExpression` (`https://w3id.org/linkml/AnonymousSlotExpression`)
 - **Parent:** [anonymous_expression](../anonymous_expression/)
 - **Mixins:** [slot_expression](../slot_expression/)

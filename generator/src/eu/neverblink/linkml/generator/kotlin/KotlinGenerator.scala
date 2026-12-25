@@ -1,9 +1,9 @@
 package eu.neverblink.linkml.generator.kotlin
 
-import java.util.Locale
 import eu.neverblink.linkml.generator.CharDocumentGenerator
 import eu.neverblink.linkml.generator.options.{KotlinDateType, KotlinGeneratorOptions}
 import eu.neverblink.linkml.generator.util.{
+  DataDefinitions,
   DataName,
   TargetName,
   DocLines,
@@ -41,7 +41,7 @@ final class KotlinGenerator(using sv: SchemaView)
 
   def generate(options: KotlinGeneratorOptions = KotlinGeneratorOptions()): String = {
     options.`package`.foreachFast(PackageName.check(_, PackageName.Language.Kotlin))
-    val ctx = Context(definitions(options), className)(using options)
+    val ctx = Context(DataDefinitions(options.pruning), className)(using options)
     checkNames(ctx)
     val out = Code()
     ctx.defs.classes.foreach { cls =>
@@ -49,7 +49,7 @@ final class KotlinGenerator(using sv: SchemaView)
       if hasDataClass(cls, ctx) then writeDataClass(cls, out, ctx)
     }
     ctx.defs.enums.foreach(writeEnum(_, out)(using options))
-    ctx.defs.document.foreachFast((root, name) => writeDocument(root, name, out, ctx))
+    ctx.defs.document.foreachFast(writeDocument(_, documentTypeName, out, ctx))
     ctx.dicts.foreach((spec, name) => writeDict(spec, name, out, ctx))
     ctx.patterns.foreach { (pattern, name) =>
       out.line(0, s"private val $name = Regex(${kotlinString(pattern)})")
@@ -67,39 +67,17 @@ final class KotlinGenerator(using sv: SchemaView)
 
   /** The package of the generated classes: the option, or the schema's name. */
   def packageName(options: KotlinGeneratorOptions): String =
-    options.`package`.getOrElseFast {
-      val name =
-        sv.root.name.toLowerCase(Locale.ROOT).filter(c => Case.isAlphaLower(c) || Case.isNumeric(c))
-      if name.isEmpty || !Case.isAlphaLower(name.head) || KotlinRenamer.keywords(name) then "model"
-      else name
-    }
+    options.`package`.getOrElseFast(PackageName.ofSchema(sv, PackageName.Language.Kotlin))
 
   /** The serializer of the whole document as Kotlin code, if there is a tree root. */
   def rootSerializer(options: KotlinGeneratorOptions = KotlinGeneratorOptions()): Option[String] = {
-    val defs = definitions(options)
-    defs.document.map(_._2).orElse {
+    val defs = DataDefinitions(options.pruning)
+    defs.document.map(_ => documentTypeName: String).orElse {
       options.pruning.treeRootClass.filter(r => defs.classes.exists(_.name == r.name)).map { r =>
         val optional = r.treeRootInlineType(None) == InlineType.optional
         s"serializer<${className(r)}${if optional then "?" else ""}>()"
       }
     }
-  }
-
-  private def definitions(options: KotlinGeneratorOptions): Definitions = {
-    val query =
-      sv.withTypeDesignatorMembers(options.pruning.derivedQuery(true, true), true, true)
-    val classes = sv.sortedClasses.filter(c => !c.isAny && query.reachable(c))
-    val enums = sv.enums.values.filter(ev => query.reachable(ev) && definesEnum(ev))
-      .toVector.sortBy(ev => sv.elementOrder(ev._enum))
-    val root = options.pruning.treeRootClass
-      .filter(r => classes.exists(_.name == r.name))
-      .filter { r =>
-        r.treeRootInlineType(None) match {
-          case InlineType.list | InlineType.dict(_) => true
-          case _ => false
-        }
-      }
-    Definitions(classes, enums, root.map(r => (r, documentTypeName)))
   }
 
   /** Fails if two declarations have the same name. */
@@ -118,8 +96,8 @@ final class KotlinGenerator(using sv: SchemaView)
       if hasDataClass(cls, ctx) then claim(dataClassName(cls, ctx), s"class '${cls.name}'")
     }
     ctx.defs.enums.foreach(ev => claim(enumName(ev), s"enum '${ev.name}'"))
-    ctx.defs.document.foreachFast((root, name) =>
-      claim(name, s"the document type of tree root '${root.name}'"),
+    ctx.defs.document.foreachFast(root =>
+      claim(documentTypeName, s"the document type of tree root '${root.name}'"),
     )
   }
 
@@ -619,17 +597,7 @@ final class KotlinGenerator(using sv: SchemaView)
 }
 
 object KotlinGenerator {
-
-  /** Whether the file defines an enum for [[ev]]. An enum without permissible values is a `String`
-    * instead.
-    */
-  def definesEnum(ev: EnumView): Boolean = ev._enum.permissibleValues.nonEmpty
-
-  private final case class Definitions(
-      classes: Seq[ClassView],
-      enums: Seq[EnumView],
-      document: Option[(ClassView, String)],
-  )
+  export DataDefinitions.definesEnum
 
   /** A dict of objects of a class, by the JSON key of their key slot.
     *
@@ -672,7 +640,7 @@ object KotlinGenerator {
   }
 
   /** Mutable state of one generator run. */
-  private final case class Context(defs: Definitions, nameOf: ClassView => TargetName)(using
+  private final case class Context(defs: DataDefinitions, nameOf: ClassView => TargetName)(using
       val options: KotlinGeneratorOptions,
   ) {
     val generated: Set[ClassName] = defs.classes.map(_.name).toSet

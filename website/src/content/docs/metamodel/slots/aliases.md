@@ -13,6 +13,7 @@ head:
 Alternate names/labels for the element. These do not alter the semantics of the schema, but may be useful to support search and alignment.
 
 - **Other names:** synonyms, alternate names, alternative labels, designations
+- **Names in code:** `aliases` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL), `Aliases` (Go)
 - **URI:** `skos:altLabel` (`http://www.w3.org/2004/02/skos/core#altLabel`)
 - **Range:** [langstring](../../types/langstring/)
 - **Cardinality:** 0..*

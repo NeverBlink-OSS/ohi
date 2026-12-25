@@ -60,6 +60,15 @@ object LinkMlCGenerators {
   def fromOwl(document: CString, options: CString, error: Ptr[CString]): CString =
     LinkMlCApi.imported(document, options, error, LinkMlNativeApi.fromOwl)
 
+  /** Generate Go structs for the schema's JSON data, in one file. They need Go 1.24 or later and
+    * only the standard library. Load data with `json.Unmarshal(data, &x)` and dump it with
+    * `json.Marshal(x)`. Options: `date_type`, `metadata_language`, `package`, `pruning_mode`,
+    * `tree_root`.
+    */
+  @exported("linkml_go")
+  def go(handle: CLongLong, options: CString, error: Ptr[CString]): CString =
+    LinkMlCApi.document(handle, options, error, LinkMlNativeApi.go)
+
   /** Generate a GraphQL schema: types, interfaces, scalars and enums, but no queries. Options:
     * `metadata_language`, `pruning_mode`, `tree_root`.
     */

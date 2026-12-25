@@ -13,6 +13,7 @@ head:
 a textual description of the element's purpose and use
 
 - **Other names:** definition
+- **Names in code:** `description` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL), `Description` (Go)
 - **URI:** `skos:definition` (`http://www.w3.org/2004/02/skos/core#definition`)
 - **Range:** [langstring](../../types/langstring/)
 - **Cardinality:** 0..1

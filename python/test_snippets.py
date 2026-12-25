@@ -106,6 +106,13 @@ class DocSnippetsTest(unittest.TestCase):
             output = schema.serialize()
         self.assertTrue(output)
 
+    def test_go(self) -> None:
+        import ohi_linkml
+
+        with ohi_linkml.load_file("prov-o.linkml.yaml") as schema:
+            output = schema.go(package="prov")
+        self.assertTrue(output)
+
     def test_graphql(self) -> None:
         import ohi_linkml
 

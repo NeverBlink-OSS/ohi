@@ -13,6 +13,7 @@ head:
 A related resource from which the element is derived.
 
 - **Other names:** origin, derived from
+- **Names in code:** `source` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL), `Source` (Go)
 - **URI:** `dcterms:source` (`http://purl.org/dc/terms/source`)
 - **Range:** [uriorcurie](../../types/uriorcurie/)
 - **Cardinality:** 0..1

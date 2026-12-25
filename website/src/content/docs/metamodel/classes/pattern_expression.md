@@ -13,7 +13,7 @@ head:
 a regular expression pattern used to evaluate conformance of a string
 
 - **Canonical name:** `PatternExpression`
-- **Names in code:** `PatternExpression` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL)
+- **Names in code:** `PatternExpression` (Scala, TypeScript, Python, Java, Kotlin, Go, Rust, GraphQL)
 - **URI:** `linkml:PatternExpression` (`https://w3id.org/linkml/PatternExpression`)
 - **Mixins:** [extensible](../extensible/), [annotatable](../annotatable/), [common_metadata](../common_metadata/)
 

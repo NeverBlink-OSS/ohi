@@ -166,12 +166,25 @@ export const TARGETS: Target[] = [
     call: (_, v, o) => v.kotlin(converterOptions(o)),
   },
   {
+    id: "go",
+    label: "Go",
+    docs: "generators/go/",
+    lang: "go",
+    options: [
+      { key: "package", type: "text", label: "Package", title: "Without it, the schema's name" },
+      { key: "pruning_mode", type: "select", label: "Pruning", choices: ["tree_root", "schema", "skip"], default: "skip" },
+      TREE_ROOT,
+      { key: "date_type", type: "select", label: "Dates", choices: ["string", "time"], default: "string" },
+    ],
+    call: (_, v, o) => v.go(converterOptions(o)),
+  },
+  {
     id: "translation",
     label: "Key translations",
     docs: "generators/translation/",
     lang: "json",
     options: [
-      { key: "target", "type": "select", label: "Target name form", choices: ["base", "uri", "scala", "graphql", "frictionless", "ossie", "erdiagram", "json", "typescript", "pydantic", "java", "kotlin", "rust", "docs"], default: "base" },
+      { key: "target", "type": "select", label: "Target name form", choices: ["base", "uri", "scala", "graphql", "frictionless", "ossie", "erdiagram", "json", "typescript", "pydantic", "java", "kotlin", "go", "rust", "docs"], default: "base" },
       {
         key: "derived_attributes",
         type: "checkbox",

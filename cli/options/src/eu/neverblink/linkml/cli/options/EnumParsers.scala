@@ -38,6 +38,14 @@ object EnumParsers {
     ),
   )
 
+  given ArgParser[GoDateType] = parser(
+    "go date type",
+    Seq(
+      GoDateType._String -> Seq("string"),
+      GoDateType.Time -> Seq("time"),
+    ),
+  )
+
   given ArgParser[JavaStyle] = parser(
     "java style",
     Seq(

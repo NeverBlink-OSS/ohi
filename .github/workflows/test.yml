@@ -59,6 +59,13 @@ jobs:
         with:
           node-version: 22
 
+      # Compiles the generated Go. This is the oldest version that it supports.
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: '1.24'
+          cache: false
+
       - name: Restore the okf CLI
         id: okf-cache
         uses: actions/cache/restore@v6

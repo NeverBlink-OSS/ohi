@@ -14,7 +14,7 @@ A rule that applies to instances of a class
 
 - **Canonical name:** `ClassRule`
 - **Other names:** if rule
-- **Names in code:** `ClassRule` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL)
+- **Names in code:** `ClassRule` (Scala, TypeScript, Python, Java, Kotlin, Go, Rust, GraphQL)
 - **URI:** `linkml:ClassRule` (`https://w3id.org/linkml/ClassRule`)
 - **Parent:** [class_level_rule](../class_level_rule/)
 - **Mixins:** [extensible](../extensible/), [annotatable](../annotatable/), [common_metadata](../common_metadata/)

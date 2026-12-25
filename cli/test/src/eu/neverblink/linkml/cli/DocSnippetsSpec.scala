@@ -186,6 +186,24 @@ class DocSnippetsSpec extends AnyWordSpec {
     }
   }
 
+  "the go examples" should {
+    "run on the command line" in {
+      ohiLinkml("to go --package prov --to prov_o.go prov-o.linkml.yaml")
+    }
+    "run in Scala" in {
+      import eu.neverblink.linkml.generator.options.GoGeneratorOptions
+      import eu.neverblink.linkml.generator.go.GoGenerator
+      import eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}
+
+      val loaded = SchemaView.loadSchemaViewFromUri("prov-o.linkml.yaml")
+      given SchemaView = SchemaIssues.orThrow(loaded)
+      val output = GoGenerator().serialize(
+        GoGeneratorOptions(`package` = Some("prov")),
+      )
+      assert(output.nonEmpty)
+    }
+  }
+
   "the graphql examples" should {
     "run on the command line" in {
       ohiLinkml("to graphql --pruning-mode schema --to prov-o.graphql prov-o.linkml.yaml")

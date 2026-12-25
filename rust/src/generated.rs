@@ -16,6 +16,8 @@ pub use crate::options::File;
 pub use crate::options::FrictionlessGeneratorOptions;
 pub use crate::options::GeneratedDocument;
 pub use crate::options::GeneratorWarning;
+pub use crate::options::GoDateType;
+pub use crate::options::GoGeneratorOptions;
 pub use crate::options::GraphQlGeneratorOptions;
 pub use crate::options::JavaGeneratorOptions;
 pub use crate::options::JavaStyle;
@@ -78,6 +80,13 @@ impl Schema {
         options: &FrictionlessGeneratorOptions,
     ) -> Result<BTreeMap<String, String>> {
         self.json("linkml_frictionless", options)
+    }
+
+    /// Generate Go structs for the schema's JSON data, in one file. They need Go 1.24 or later and
+    /// only the standard library. Load data with `json.Unmarshal(data, &x)` and dump it with
+    /// `json.Marshal(x)`.
+    pub fn go(&self, options: &GoGeneratorOptions) -> Result<String> {
+        self.document("linkml_go", options)
     }
 
     /// Generate a GraphQL schema: types, interfaces, scalars and enums, but no queries.

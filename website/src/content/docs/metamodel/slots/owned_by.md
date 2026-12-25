@@ -13,7 +13,7 @@ head:
 agent that owns or is the steward of the element
 
 - **Other names:** steward, owner
-- **Names in code:** `ownedBy` (Scala, Java, Kotlin), `owned_by` (TypeScript, Python, Rust, GraphQL)
+- **Names in code:** `ownedBy` (Scala, Java, Kotlin), `owned_by` (TypeScript, Python, Rust, GraphQL), `OwnedBy` (Go)
 - **URI:** `linkml:owned_by` (`https://w3id.org/linkml/owned_by`)
 - **Range:** [uriorcurie](../../types/uriorcurie/)
 - **Cardinality:** 0..1

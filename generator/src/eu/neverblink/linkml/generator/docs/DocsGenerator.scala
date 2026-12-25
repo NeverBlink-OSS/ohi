@@ -7,6 +7,7 @@ import eu.neverblink.linkml.generator.options.{
   DocsSlotLayout,
 }
 import eu.neverblink.linkml.generator.CharDocumentGenerator
+import eu.neverblink.linkml.generator.go.{GoGenerator, GoRenamer}
 import eu.neverblink.linkml.generator.graphql.GraphQlRenamer
 import eu.neverblink.linkml.generator.kotlin.{KotlinGenerator, KotlinRenamer}
 import eu.neverblink.linkml.generator.pydantic.{PydanticGenerator, PydanticRenamer}
@@ -1521,6 +1522,7 @@ object DocsGenerator {
     CodeTarget("Python", PydanticRenamer(), PydanticGenerator.definesEnum),
     CodeTarget("Java", JavaRenamer(), JavaGenerator.definesEnum),
     CodeTarget("Kotlin", KotlinRenamer(), KotlinGenerator.definesEnum),
+    CodeTarget("Go", GoRenamer(), GoGenerator.definesEnum),
     CodeTarget("Rust", RustRenamer(), RustGenerator.definesEnum),
     CodeTarget("GraphQL", GraphQlRenamer(), _ => true),
   )

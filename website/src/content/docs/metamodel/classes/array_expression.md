@@ -13,7 +13,7 @@ head:
 defines the dimensions of an array
 
 - **Canonical name:** `ArrayExpression`
-- **Names in code:** `ArrayExpression` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL)
+- **Names in code:** `ArrayExpression` (Scala, TypeScript, Python, Java, Kotlin, Go, Rust, GraphQL)
 - **URI:** `linkml:ArrayExpression` (`https://w3id.org/linkml/ArrayExpression`)
 - **Mixins:** [extensible](../extensible/), [annotatable](../annotatable/), [common_metadata](../common_metadata/)
 

@@ -1,0 +1,51 @@
+id: https://linkml.ohi.dev/model/converter/generator/go
+name: go-generator
+prefixes:
+  converter: https://linkml.ohi.dev/model/converter#
+default_prefix: converter
+imports:
+  - ../shared
+
+enums:
+  GoDateType:
+    description: The Go type for `datetime` values.
+    permissible_values:
+      string:
+        description: >-
+          `string`, with the text from the data, unchecked.
+      time:
+        description: >-
+          `time.Time`. Loading fails for a `datetime` without an offset. `date` and `time` values
+          stay strings, because Go has no types for them.
+
+classes:
+  GoGeneratorOptions:
+    description: Options of the Go generator.
+    mixins: [PruningOptions, MetadataLanguageOptions]
+    slot_usage:
+      pruning_mode:
+        ifabsent: PruningMode(skip)
+        description: >-
+          The classes and enums in the output. Each class always comes with its ancestors, and a
+          designated union with its members.
+    attributes:
+      package:
+        examples:
+          - value: prov
+        range: string
+        description: >-
+          The package of the generated code. If unset, the schema's name in lower case is used.
+      date_type:
+        range: GoDateType
+        required: true
+        ifabsent: GoDateType(string)
+        description: The Go type for `datetime` values.
+
+functions:
+  go:
+    description: >-
+      Generate Go structs for the schema's JSON data, in one file. They need Go 1.24 or later and
+      only the standard library. Load data with `json.Unmarshal(data, &x)` and dump it with
+      `json.Marshal(x)`.
+    parameters: GoGeneratorOptions
+    returns: string

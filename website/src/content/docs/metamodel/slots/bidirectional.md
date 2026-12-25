@@ -13,6 +13,7 @@ head:
 in addition to preconditions entailing postconditions, the postconditions entail the preconditions
 
 - **Other names:** iff, if and only if
+- **Names in code:** `bidirectional` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL), `Bidirectional` (Go)
 - **URI:** `linkml:bidirectional` (`https://w3id.org/linkml/bidirectional`)
 - **Range:** [boolean](../../types/boolean/)
 - **Cardinality:** 0..1

@@ -22,6 +22,7 @@ DOCUMENT_FUNCTIONS = (
     "linkml_docs",
     "linkml_er_diagram",
     "linkml_frictionless",
+    "linkml_go",
     "linkml_graphql",
     "linkml_java",
     "linkml_json_schema",
@@ -161,6 +162,38 @@ class Generators:
             metadata_language=metadata_language,
             pruning_mode=pruning_mode,
             skip_classes_without_identifier=skip_classes_without_identifier,
+            tree_root=tree_root,
+        )
+
+    def go(
+        self,
+        *,
+        date_type: Literal["string", "time"] = "string",
+        metadata_language: str = "en",
+        package: str | None = None,
+        pruning_mode: Literal["tree_root", "schema", "skip"] = "skip",
+        tree_root: str | None = None,
+    ) -> str:
+        """Generate Go structs for the schema's JSON data, in one file. They need Go 1.24 or
+        later and only the standard library. Load data with `json.Unmarshal(data, &x)` and dump
+        it with `json.Marshal(x)`.
+
+        :param date_type: The Go type for `datetime` values.
+        :param metadata_language: The language of the titles and descriptions in the output, for
+            schemas with text in more than one language.
+        :param package: The package of the generated code. If unset, the schema's name in lower
+            case is used.
+        :param pruning_mode: The classes and enums in the output. Each class always comes with
+            its ancestors, and a designated union with its members.
+        :param tree_root: The class to use as the tree root, instead of the class with
+            `tree_root: true` in the schema. Only for the `tree_root` pruning mode.
+        """
+        return self._document(
+            "linkml_go",
+            date_type=date_type,
+            metadata_language=metadata_language,
+            package=package,
+            pruning_mode=pruning_mode,
             tree_root=tree_root,
         )
 
@@ -670,9 +703,9 @@ class Generators:
             output.
         :param target: The framework of the names in the dictionaries. One of `base`, `uri`,
             `scala`, `graphql`, `frictionless`, `neo4j`, `ossie`, `erdiagram`, `json`,
-            `typescript`, `pydantic`, `java`, `kotlin`, `rust` or `docs`. For a programming
-            language, these are the names in the code, such as the Java constant `IN_ACTIVE` for
-            the value `in-active`. The names in the data are those of `json`.
+            `typescript`, `pydantic`, `java`, `kotlin`, `go`, `rust` or `docs`. For a
+            programming language, these are the names in the code, such as the Java constant
+            `IN_ACTIVE` for the value `in-active`. The names in the data are those of `json`.
         """
         return self._document(
             "linkml_translation",

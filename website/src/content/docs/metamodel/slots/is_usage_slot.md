@@ -14,7 +14,7 @@ head:
 
 True means that this slot was defined in a slot_usage situation
 
-- **Names in code:** `isUsageSlot` (Scala, Java, Kotlin), `is_usage_slot` (TypeScript, Python, Rust, GraphQL)
+- **Names in code:** `isUsageSlot` (Scala, Java, Kotlin), `is_usage_slot` (TypeScript, Python, Rust, GraphQL), `IsUsageSlot` (Go)
 - **URI:** `linkml:is_usage_slot` (`https://w3id.org/linkml/is_usage_slot`)
 - **Range:** [boolean](../../types/boolean/)
 - **Cardinality:** 0..1

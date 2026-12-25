@@ -13,6 +13,7 @@ head:
 A list of terms from different schemas or terminology systems that have comparable meaning. These may include terms that are precisely equivalent, broader or narrower in meaning, or otherwise semantically related but not equivalent from a strict ontological perspective.
 
 - **Other names:** xrefs, identifiers, alternate identifiers, alternate ids
+- **Names in code:** `mappings` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL), `Mappings` (Go)
 - **URI:** `skos:mappingRelation` (`http://www.w3.org/2004/02/skos/core#mappingRelation`)
 - **Range:** [uriorcurie](../../types/uriorcurie/)
 - **Cardinality:** 0..*

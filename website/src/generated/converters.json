@@ -749,6 +749,119 @@
       "classes": []
     },
     {
+      "name": "go",
+      "kind": "generator",
+      "page": "generators/go",
+      "playground": "https://linkml.ohi.dev/playground/?ohi=w3c/prov-o@2013&target=go",
+      "description": "Generate Go structs for the schema's JSON data, in one file. They need Go 1.24 or later and only the standard library. Load data with `json.Unmarshal(data, &x)` and dump it with `json.Marshal(x)`.",
+      "snippets": [
+        {
+          "sdk": "Cli",
+          "label": "CLI",
+          "lang": "shell",
+          "code": "ohi get w3c/prov-o\nohi linkml to go --package prov --to prov_o.go prov-o.linkml.yaml"
+        },
+        {
+          "sdk": "Python",
+          "label": "Python",
+          "lang": "python",
+          "code": "import ohi_linkml\n\nwith ohi_linkml.load_file(\"prov-o.linkml.yaml\") as schema:\n    output = schema.go(package=\"prov\")"
+        },
+        {
+          "sdk": "JavaScript",
+          "label": "JavaScript",
+          "lang": "js",
+          "code": "import { readFileSync } from \"node:fs\";\nimport { LinkML } from \"@neverblink/linkml\";\n\nconst yaml = readFileSync(\"prov-o.linkml.yaml\", \"utf8\");\nconst { view, report } = LinkML.loadFromString(yaml, {});\nif (!view) throw new Error(JSON.stringify(report));\nconst output = view.go({ package: \"prov\" });"
+        },
+        {
+          "sdk": "Rust",
+          "label": "Rust",
+          "lang": "rust",
+          "code": "use ohi_linkml::{load_file, GoGeneratorOptions};\n\nlet schema = load_file(\"prov-o.linkml.yaml\", &Default::default())?;\nlet output = schema.go(&GoGeneratorOptions {\n    package: Some(\"prov\".to_owned()),\n    ..Default::default()\n})?;"
+        },
+        {
+          "sdk": "C",
+          "label": "C",
+          "lang": "c",
+          "code": "#include <stddef.h>\n#include \"ohi_linkml.h\"\n\nchar *report = NULL, *error = NULL;\nlong long schema =\n    linkml_load_file(\"prov-o.linkml.yaml\", NULL, &report, &error);\nchar *output = linkml_go(schema, \"{\\\"package\\\": \\\"prov\\\"}\", &error);\nlinkml_free(output);\nlinkml_free(report);\nlinkml_free(error);\nlinkml_close(schema);"
+        },
+        {
+          "sdk": "Scala",
+          "label": "Scala",
+          "lang": "scala",
+          "code": "import eu.neverblink.linkml.generator.options.GoGeneratorOptions\nimport eu.neverblink.linkml.generator.go.GoGenerator\nimport eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}\n\nval loaded = SchemaView.loadSchemaViewFromUri(\"prov-o.linkml.yaml\")\ngiven SchemaView = SchemaIssues.orThrow(loaded)\nval output = GoGenerator().serialize(\n  GoGeneratorOptions(`package` = Some(\"prov\")),\n)"
+        }
+      ],
+      "options": [
+        {
+          "name": "date_type",
+          "type": {
+            "kind": "enum",
+            "name": "GoDateType",
+            "collection": null
+          },
+          "required": false,
+          "default": "string",
+          "description": "The Go type for `datetime` values.",
+          "cli": "--date-type",
+          "scala": "dateType"
+        },
+        {
+          "name": "metadata_language",
+          "type": {
+            "kind": "type",
+            "name": "string",
+            "collection": null
+          },
+          "required": false,
+          "default": "en",
+          "description": "The language of the titles and descriptions in the output, for schemas with text in more than one language.",
+          "cli": "--metadata-language",
+          "scala": "metadataLanguage"
+        },
+        {
+          "name": "package",
+          "type": {
+            "kind": "type",
+            "name": "string",
+            "collection": null
+          },
+          "required": false,
+          "default": null,
+          "description": "The package of the generated code. If unset, the schema's name in lower case is used.",
+          "cli": "--package",
+          "scala": "`package`"
+        },
+        {
+          "name": "pruning_mode",
+          "type": {
+            "kind": "enum",
+            "name": "PruningMode",
+            "collection": null
+          },
+          "required": false,
+          "default": "skip",
+          "description": "The classes and enums in the output. Each class always comes with its ancestors, and a designated union with its members.",
+          "cli": "--pruning-mode",
+          "scala": "pruningMode"
+        },
+        {
+          "name": "tree_root",
+          "type": {
+            "kind": "type",
+            "name": "string",
+            "collection": null
+          },
+          "required": false,
+          "default": null,
+          "description": "The class to use as the tree root, instead of the class with `tree_root: true` in the schema. Only for the `tree_root` pruning mode.",
+          "cli": "--tree-root",
+          "scala": "treeRoot"
+        }
+      ],
+      "classes": []
+    },
+    {
       "name": "graphql",
       "kind": "generator",
       "page": "generators/graphql",
@@ -2558,7 +2671,7 @@
           },
           "required": false,
           "default": "base",
-          "description": "The framework of the names in the dictionaries. One of `base`, `uri`, `scala`, `graphql`, `frictionless`, `neo4j`, `ossie`, `erdiagram`, `json`, `typescript`, `pydantic`, `java`, `kotlin`, `rust` or `docs`. For a programming language, these are the names in the code, such as the Java constant `IN_ACTIVE` for the value `in-active`. The names in the data are those of `json`.",
+          "description": "The framework of the names in the dictionaries. One of `base`, `uri`, `scala`, `graphql`, `frictionless`, `neo4j`, `ossie`, `erdiagram`, `json`, `typescript`, `pydantic`, `java`, `kotlin`, `go`, `rust` or `docs`. For a programming language, these are the names in the code, such as the Java constant `IN_ACTIVE` for the value `in-active`. The names in the data are those of `json`.",
           "cli": "--target",
           "scala": "target"
         }
@@ -3138,6 +3251,19 @@
         {
           "name": "table",
           "description": "A table, with a column for the name, range, cardinality and description."
+        }
+      ]
+    },
+    "GoDateType": {
+      "description": "The Go type for `datetime` values.",
+      "values": [
+        {
+          "name": "string",
+          "description": "`string`, with the text from the data, unchecked."
+        },
+        {
+          "name": "time",
+          "description": "`time.Time`. Loading fails for a `datetime` without an offset. `date` and `time` values stay strings, because Go has no types for them."
         }
       ]
     },

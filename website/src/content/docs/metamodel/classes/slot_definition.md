@@ -14,7 +14,7 @@ an element that describes how instances are related to other instances
 
 - **Canonical name:** `SlotDefinition`
 - **Other names:** slot, field, property, attribute, column, variable
-- **Names in code:** `SlotDefinition` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL)
+- **Names in code:** `SlotDefinition` (Scala, TypeScript, Python, Java, Kotlin, Go, Rust, GraphQL)
 - **URI:** `linkml:SlotDefinition` (`https://w3id.org/linkml/SlotDefinition`)
 - **Parent:** [definition](../definition/)
 - **Mixins:** [slot_expression](../slot_expression/)

@@ -14,7 +14,7 @@ an attributed description
 
 - **Canonical name:** `AltDescription`
 - **Other names:** structured description
-- **Names in code:** `AltDescription` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL)
+- **Names in code:** `AltDescription` (Scala, TypeScript, Python, Java, Kotlin, Go, Rust, GraphQL)
 - **URI:** `linkml:AltDescription` (`https://w3id.org/linkml/AltDescription`)
 - **Subsets:** [BasicSubset](../../subsets/basic_subset/)
 

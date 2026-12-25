@@ -13,7 +13,7 @@ head:
 text of an attributed description
 
 - **Name in data:** `description`
-- **Names in code:** `altDescriptionText` (Scala), `description` (TypeScript, Python, Java, Kotlin), `alt_description_text` (Rust, GraphQL)
+- **Names in code:** `altDescriptionText` (Scala), `description` (TypeScript, Python, Java, Kotlin), `Description` (Go), `alt_description_text` (Rust, GraphQL)
 - **URI:** `linkml:alt_description_text` (`https://w3id.org/linkml/alt_description_text`)
 - **Range:** [langstring](../../types/langstring/)
 - **Cardinality:** 1

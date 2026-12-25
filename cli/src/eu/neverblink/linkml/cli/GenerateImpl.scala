@@ -22,6 +22,7 @@ import eu.neverblink.linkml.generator.WarningGenerator
 import eu.neverblink.linkml.generator.rdfs.RdfsGenerator
 import eu.neverblink.linkml.generator.scala.ScalaGenerator
 import eu.neverblink.linkml.generator.kotlin.KotlinGenerator
+import eu.neverblink.linkml.generator.go.GoGenerator
 import eu.neverblink.linkml.generator.pydantic.PydanticGenerator
 import eu.neverblink.linkml.generator.shacl.ShaclGenerator
 import eu.neverblink.linkml.generator.stats.StatsGenerator
@@ -388,6 +389,33 @@ object Kotlin extends StreamGenerate[KotlinOptions] {
       SchemaView,
   ): Unit =
     KotlinGenerator().writeTo(
+      out,
+      options.generator.toOptions,
+    )
+}
+
+// Go
+
+@HelpMessage(
+  "Generate Go structs, in one file\n" +
+    "The structs load and dump the same JSON as the generated JSON Schema describes, with only " +
+    "the standard library: load data with json.Unmarshal(data, &x), dump it with json.Marshal(x).",
+)
+@ArgsName("<input-file>")
+final case class GoOptions(
+    @Recurse
+    common: GenerateOptions,
+    @Recurse
+    generator: GoCliOptions = GoCliOptions(),
+) extends HasGenerateOptions
+
+object Go extends StreamGenerate[GoOptions] {
+  override protected def generatorName: String = "go"
+
+  override protected[cli] def generate(options: GoOptions, out: OutputStream)(using
+      SchemaView,
+  ): Unit =
+    GoGenerator().writeTo(
       out,
       options.generator.toOptions,
     )

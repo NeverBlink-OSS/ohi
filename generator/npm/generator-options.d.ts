@@ -105,6 +105,29 @@ export interface GeneratorWarning {
   places: string[];
 }
 
+/** Options of the Go generator. */
+export interface GoGeneratorOptions {
+  /**
+   * The Go type for `datetime` values.
+   * @defaultValue "string"
+   */
+  date_type?: GoDateType;
+  /**
+   * The language of the titles and descriptions in the output, for schemas with text in more than one language.
+   * @defaultValue "en"
+   */
+  metadata_language?: string;
+  /** The package of the generated code. If unset, the schema's name in lower case is used. */
+  package?: string;
+  /**
+   * The classes and enums in the output. Each class always comes with its ancestors, and a designated union with its members.
+   * @defaultValue "skip"
+   */
+  pruning_mode?: PruningMode;
+  /** The class to use as the tree root, instead of the class with `tree_root: true` in the schema. Only for the `tree_root` pruning mode. */
+  tree_root?: string;
+}
+
 /** Options of the GraphQL generator. */
 export interface GraphQlGeneratorOptions {
   /**
@@ -579,7 +602,7 @@ export interface TranslationGeneratorOptions {
    */
   indentation_step?: number;
   /**
-   * The framework of the names in the dictionaries. One of `base`, `uri`, `scala`, `graphql`, `frictionless`, `neo4j`, `ossie`, `erdiagram`, `json`, `typescript`, `pydantic`, `java`, `kotlin`, `rust` or `docs`. For a programming language, these are the names in the code, such as the Java constant `IN_ACTIVE` for the value `in-active`. The names in the data are those of `json`.
+   * The framework of the names in the dictionaries. One of `base`, `uri`, `scala`, `graphql`, `frictionless`, `neo4j`, `ossie`, `erdiagram`, `json`, `typescript`, `pydantic`, `java`, `kotlin`, `go`, `rust` or `docs`. For a programming language, these are the names in the code, such as the Java constant `IN_ACTIVE` for the value `in-active`. The names in the data are those of `json`.
    * @defaultValue "base"
    */
   target?: string;
@@ -636,6 +659,11 @@ export type DocsSlotLayout =
   | "list"
   | "grouped"
   | "table";
+
+/** The Go type for `datetime` values. */
+export type GoDateType =
+  | "string"
+  | "time";
 
 /** The kind of Java classes to generate. */
 export type JavaStyle =
@@ -718,6 +746,9 @@ export interface GeneratorFunctions {
 
   /** Generate a Frictionless Data Package. Every class becomes a CSV table, described by its own Table Schema, and references between classes become foreign keys between the tables. The files are a `datapackage.json` plus one `schemas/<table>.json` per table. */
   frictionless(params?: FrictionlessGeneratorOptions): Files;
+
+  /** Generate Go structs for the schema's JSON data, in one file. They need Go 1.24 or later and only the standard library. Load data with `json.Unmarshal(data, &x)` and dump it with `json.Marshal(x)`. */
+  go(params?: GoGeneratorOptions): string;
 
   /** Generate a GraphQL schema: types, interfaces, scalars and enums, but no queries. */
   graphql(params?: GraphQlGeneratorOptions): string;

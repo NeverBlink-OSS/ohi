@@ -13,7 +13,7 @@ head:
 IRI (URI) of the class that provides a semantic interpretation of the slot in a linked data context. The IRI may come from any namespace and may be shared between schemas.
 
 - **Other names:** public ID
-- **Names in code:** `slotUri` (Scala, Java, Kotlin), `slot_uri` (TypeScript, Python, Rust, GraphQL)
+- **Names in code:** `slotUri` (Scala, Java, Kotlin), `slot_uri` (TypeScript, Python, Rust, GraphQL), `SlotUri` (Go)
 - **URI:** `linkml:slot_uri` (`https://w3id.org/linkml/slot_uri`)
 - **Range:** [uriorcurie](../../types/uriorcurie/)
 - **Cardinality:** 0..1

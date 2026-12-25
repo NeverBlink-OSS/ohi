@@ -14,6 +14,7 @@ head:
 
 the "owner" of the slot. It is the class if it appears in the slots list, otherwise the declaring slot
 
+- **Names in code:** `owner` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL), `Owner` (Go)
 - **URI:** `linkml:owner` (`https://w3id.org/linkml/owner`)
 - **Range:** [definition](../../classes/definition/)
 - **Cardinality:** 0..1

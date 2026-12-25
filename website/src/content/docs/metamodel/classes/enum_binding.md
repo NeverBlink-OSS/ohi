@@ -13,7 +13,7 @@ head:
 A binding of a slot or a class to a permissible value from an enumeration.
 
 - **Canonical name:** `EnumBinding`
-- **Names in code:** `EnumBinding` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL)
+- **Names in code:** `EnumBinding` (Scala, TypeScript, Python, Java, Kotlin, Go, Rust, GraphQL)
 - **URI:** `linkml:EnumBinding` (`https://w3id.org/linkml/EnumBinding`)
 - **Mixins:** [extensible](../extensible/), [annotatable](../annotatable/), [common_metadata](../common_metadata/)
 - **Subsets:** [SpecificationSubset](../../subsets/specification_subset/)

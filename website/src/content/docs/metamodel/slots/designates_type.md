@@ -13,7 +13,7 @@ head:
 True means that the key slot(s) is used to determine the instantiation (types) relation between objects and a ClassDefinition
 
 - **Other names:** type designator
-- **Names in code:** `designatesType` (Scala, Java, Kotlin), `designates_type` (TypeScript, Python, Rust, GraphQL)
+- **Names in code:** `designatesType` (Scala, Java, Kotlin), `designates_type` (TypeScript, Python, Rust, GraphQL), `DesignatesType` (Go)
 - **URI:** `linkml:designates_type` (`https://w3id.org/linkml/designates_type`)
 - **Range:** [boolean](../../types/boolean/)
 - **Cardinality:** 0..1

@@ -15,7 +15,7 @@ beyond the slots/attributes defined for that class.
 See `extra_slots` for usage examples.
 
 - **Canonical name:** `ExtraSlotsExpression`
-- **Names in code:** `ExtraSlotsExpression` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL)
+- **Names in code:** `ExtraSlotsExpression` (Scala, TypeScript, Python, Java, Kotlin, Go, Rust, GraphQL)
 - **URI:** `linkml:ExtraSlotsExpression` (`https://w3id.org/linkml/ExtraSlotsExpression`)
 - **Mixins:** [expression](../expression/)
 

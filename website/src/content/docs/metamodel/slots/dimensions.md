@@ -13,6 +13,7 @@ head:
 definitions of each axis in the array
 
 - **Other names:** axes
+- **Names in code:** `dimensions` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL), `Dimensions` (Go)
 - **URI:** `linkml:dimensions` (`https://w3id.org/linkml/dimensions`)
 - **Range:** [dimension_expression](../../classes/dimension_expression/)
 - **Cardinality:** 0..*

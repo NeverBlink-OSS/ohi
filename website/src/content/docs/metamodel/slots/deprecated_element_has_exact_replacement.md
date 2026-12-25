@@ -13,7 +13,7 @@ head:
 When an element is deprecated, it can be automatically replaced by this uri or curie
 
 - **Title:** deprecated element has exact replacement
-- **Names in code:** `deprecatedElementHasExactReplacement` (Scala, Java, Kotlin), `deprecated_element_has_exact_replacement` (TypeScript, Python, Rust, GraphQL)
+- **Names in code:** `deprecatedElementHasExactReplacement` (Scala, Java, Kotlin), `deprecated_element_has_exact_replacement` (TypeScript, Python, Rust, GraphQL), `DeprecatedElementHasExactReplacement` (Go)
 - **URI:** `linkml:deprecated_element_has_exact_replacement` (`https://w3id.org/linkml/deprecated_element_has_exact_replacement`)
 - **Range:** [uriorcurie](../../types/uriorcurie/)
 - **Cardinality:** 0..1

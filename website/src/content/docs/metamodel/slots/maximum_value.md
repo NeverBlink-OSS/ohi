@@ -13,7 +13,7 @@ head:
 For ordinal ranges, the value must be equal to or lower than this
 
 - **Other names:** high value
-- **Names in code:** `maximumValue` (Scala, Java, Kotlin), `maximum_value` (TypeScript, Python, Rust, GraphQL)
+- **Names in code:** `maximumValue` (Scala, Java, Kotlin), `maximum_value` (TypeScript, Python, Rust, GraphQL), `MaximumValue` (Go)
 - **URI:** `linkml:maximum_value` (`https://w3id.org/linkml/maximum_value`)
 - **Range:** Any
 - **Cardinality:** 0..1

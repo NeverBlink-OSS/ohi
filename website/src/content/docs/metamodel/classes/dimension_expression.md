@@ -13,7 +13,7 @@ head:
 defines one of the dimensions of an array
 
 - **Canonical name:** `DimensionExpression`
-- **Names in code:** `DimensionExpression` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL)
+- **Names in code:** `DimensionExpression` (Scala, TypeScript, Python, Java, Kotlin, Go, Rust, GraphQL)
 - **URI:** `linkml:DimensionExpression` (`https://w3id.org/linkml/DimensionExpression`)
 - **Mixins:** [extensible](../extensible/), [annotatable](../annotatable/), [common_metadata](../common_metadata/)
 

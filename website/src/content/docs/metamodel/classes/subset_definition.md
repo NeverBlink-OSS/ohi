@@ -13,7 +13,7 @@ head:
 an element that can be used to group other metamodel elements
 
 - **Canonical name:** `SubsetDefinition`
-- **Names in code:** `SubsetDefinition` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL)
+- **Names in code:** `SubsetDefinition` (Scala, TypeScript, Python, Java, Kotlin, Go, Rust, GraphQL)
 - **URI:** `linkml:SubsetDefinition` (`https://w3id.org/linkml/SubsetDefinition`)
 - **Parent:** [element](../element/)
 - **Subsets:** [SpecificationSubset](../../subsets/specification_subset/), [BasicSubset](../../subsets/basic_subset/)

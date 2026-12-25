@@ -27,6 +27,7 @@ class AppSpec extends AnyWordSpec, Matchers {
     ("linkml to typescript", TypeScript, "Generate TypeScript types"),
     ("linkml to pydantic", Pydantic, "Generate Python classes based on pydantic"),
     ("linkml to kotlin", Kotlin, "Generate Kotlin data classes"),
+    ("linkml to go", Go, "Generate Go structs"),
     ("linkml to java", Java, "Generate Java classes"),
     ("linkml to rust", Rust, "Generate a Rust crate"),
     ("linkml to ossie", Ossie, "Generate an Apache Ossie ontology"),

@@ -13,7 +13,7 @@ head:
 a tag/value pair used to add non-model information to an entry
 
 - **Canonical name:** `Extension`
-- **Names in code:** `Extension` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL)
+- **Names in code:** `Extension` (Scala, TypeScript, Python, Java, Kotlin, Go, Rust, GraphQL)
 - **URI:** `linkml:Extension` (`https://w3id.org/linkml/Extension`)
 - **Children:** [annotation](../annotation/)
 - **Defined in:** `extensions`

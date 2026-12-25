@@ -13,6 +13,7 @@ head:
 status of the element
 
 - **Other names:** workflow status
+- **Names in code:** `status` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL), `Status` (Go)
 - **URI:** `linkml:status` (`https://w3id.org/linkml/status`)
 - **Range:** [string](../../types/string/)
 - **Cardinality:** 0..1

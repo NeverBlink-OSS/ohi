@@ -310,7 +310,7 @@ pub mod slots {
     pub type crate_name = String;
     pub type datatype = String;
     pub type datatypes = Vec<DatatypeMapping>;
-    pub type date_type = KotlinDateType;
+    pub type date_type = GoDateType;
     pub type declare_classes = bool;
     pub type default_prefix = String;
     pub type derived_attributes = bool;
@@ -434,6 +434,27 @@ impl core::fmt::Display for DocsSlotLayout {
             DocsSlotLayout::List => f.write_str("list"),
             DocsSlotLayout::Grouped => f.write_str("grouped"),
             DocsSlotLayout::Table => f.write_str("table"),
+        }
+    }
+}
+
+/// The Go type for `datetime` values.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Serialize, Deserialize)]
+pub enum GoDateType {
+    /// `string`, with the text from the data, unchecked.
+    #[serde(rename = "string")]
+    String,
+    /// `time.Time`. Loading fails for a `datetime` without an offset. `date` and `time` values stay strings, because Go has no types for them.
+    #[serde(rename = "time")]
+    Time,
+}
+
+impl core::fmt::Display for GoDateType {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            GoDateType::String => f.write_str("string"),
+            GoDateType::Time => f.write_str("time"),
         }
     }
 }
@@ -1161,6 +1182,62 @@ impl GeneratorWarning {
     }
 }
 
+/// Options of the Go generator.
+#[derive(Debug, Clone, PartialEq)]
+#[derive(Serialize, Deserialize)]
+pub struct GoGeneratorOptions {
+    /// The Go type for `datetime` values.
+    #[serde(default = "GoGeneratorOptions::default_date_type")]
+    pub date_type: GoDateType,
+    /// The language of the titles and descriptions in the output, for schemas with text in more than one language.
+    #[serde(default = "GoGeneratorOptions::default_metadata_language")]
+    pub metadata_language: String,
+    /// The package of the generated code. If unset, the schema's name in lower case is used.
+    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub package: Option<String>,
+    /// The classes and enums in the output. Each class always comes with its ancestors, and a designated union with its members.
+    #[serde(default = "GoGeneratorOptions::default_pruning_mode")]
+    pub pruning_mode: PruningMode,
+    /// The class to use as the tree root, instead of the class with `tree_root: true` in the schema. Only for the `tree_root` pruning mode.
+    #[serde(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tree_root: Option<String>
+}
+
+impl GoGeneratorOptions {
+    /// A `GoGeneratorOptions` with the given required fields, and the optional ones set to `None`.
+    pub fn new(date_type: GoDateType, metadata_language: String, pruning_mode: PruningMode) -> Self {
+        GoGeneratorOptions { date_type, metadata_language, package: None, pruning_mode, tree_root: None }
+    }
+}
+
+impl GoGeneratorOptions {
+    fn default_date_type() -> GoDateType {
+        GoDateType::String
+    }
+
+    fn default_metadata_language() -> String {
+        "en".to_owned()
+    }
+
+    fn default_pruning_mode() -> PruningMode {
+        PruningMode::Skip
+    }
+}
+
+impl Default for GoGeneratorOptions {
+    fn default() -> Self {
+        GoGeneratorOptions {
+            date_type: GoDateType::String,
+            metadata_language: "en".to_owned(),
+            package: None,
+            pruning_mode: PruningMode::Skip,
+            tree_root: None,
+        }
+    }
+}
+
 /// Options of the GraphQL generator.
 #[derive(Debug, Clone, PartialEq)]
 #[derive(Serialize, Deserialize)]
@@ -1639,6 +1716,7 @@ impl Default for MetadataLanguageOptions {
 pub enum MetadataLanguageOptionsOrSubtype {
     DocsGeneratorOptions(DocsGeneratorOptions),
     FrictionlessGeneratorOptions(FrictionlessGeneratorOptions),
+    GoGeneratorOptions(GoGeneratorOptions),
     GraphQlGeneratorOptions(GraphQlGeneratorOptions),
     JavaGeneratorOptions(JavaGeneratorOptions),
     JsonSchemaGeneratorOptions(JsonSchemaGeneratorOptions),
@@ -1659,6 +1737,11 @@ impl From<DocsGeneratorOptions> for MetadataLanguageOptionsOrSubtype {
 impl From<FrictionlessGeneratorOptions> for MetadataLanguageOptionsOrSubtype {
     fn from(x: FrictionlessGeneratorOptions) -> Self {
         Self::FrictionlessGeneratorOptions(x)
+    }
+}
+impl From<GoGeneratorOptions> for MetadataLanguageOptionsOrSubtype {
+    fn from(x: GoGeneratorOptions) -> Self {
+        Self::GoGeneratorOptions(x)
     }
 }
 impl From<GraphQlGeneratorOptions> for MetadataLanguageOptionsOrSubtype {
@@ -2413,6 +2496,7 @@ pub enum PruningOptionsOrSubtype {
     DocsGeneratorOptions(DocsGeneratorOptions),
     ErDiagramGeneratorOptions(ErDiagramGeneratorOptions),
     FrictionlessGeneratorOptions(FrictionlessGeneratorOptions),
+    GoGeneratorOptions(GoGeneratorOptions),
     GraphQlGeneratorOptions(GraphQlGeneratorOptions),
     JavaGeneratorOptions(JavaGeneratorOptions),
     KotlinGeneratorOptions(KotlinGeneratorOptions),
@@ -2437,6 +2521,11 @@ impl From<ErDiagramGeneratorOptions> for PruningOptionsOrSubtype {
 impl From<FrictionlessGeneratorOptions> for PruningOptionsOrSubtype {
     fn from(x: FrictionlessGeneratorOptions) -> Self {
         Self::FrictionlessGeneratorOptions(x)
+    }
+}
+impl From<GoGeneratorOptions> for PruningOptionsOrSubtype {
+    fn from(x: GoGeneratorOptions) -> Self {
+        Self::GoGeneratorOptions(x)
     }
 }
 impl From<GraphQlGeneratorOptions> for PruningOptionsOrSubtype {
@@ -3108,7 +3197,7 @@ pub struct TranslationGeneratorOptions {
     /// The number of spaces for each level of indentation in the output.
     #[serde(default = "TranslationGeneratorOptions::default_indentation_step")]
     pub indentation_step: i64,
-    /// The framework of the names in the dictionaries. One of `base`, `uri`, `scala`, `graphql`, `frictionless`, `neo4j`, `ossie`, `erdiagram`, `json`, `typescript`, `pydantic`, `java`, `kotlin`, `rust` or `docs`. For a programming language, these are the names in the code, such as the Java constant `IN_ACTIVE` for the value `in-active`. The names in the data are those of `json`.
+    /// The framework of the names in the dictionaries. One of `base`, `uri`, `scala`, `graphql`, `frictionless`, `neo4j`, `ossie`, `erdiagram`, `json`, `typescript`, `pydantic`, `java`, `kotlin`, `go`, `rust` or `docs`. For a programming language, these are the names in the code, such as the Java constant `IN_ACTIVE` for the value `in-active`. The names in the data are those of `json`.
     #[serde(default = "TranslationGeneratorOptions::default_target")]
     pub target: String
 }

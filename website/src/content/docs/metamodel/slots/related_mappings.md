@@ -13,7 +13,7 @@ head:
 A list of terms from different schemas or terminology systems that have related meaning.
 
 - **Title:** related mappings
-- **Names in code:** `relatedMappings` (Scala, Java, Kotlin), `related_mappings` (TypeScript, Python, Rust, GraphQL)
+- **Names in code:** `relatedMappings` (Scala, Java, Kotlin), `related_mappings` (TypeScript, Python, Rust, GraphQL), `RelatedMappings` (Go)
 - **URI:** `skos:relatedMatch` (`http://www.w3.org/2004/02/skos/core#relatedMatch`)
 - **Range:** [uriorcurie](../../types/uriorcurie/)
 - **Cardinality:** 0..*

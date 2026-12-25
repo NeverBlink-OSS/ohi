@@ -62,27 +62,41 @@ class RenamesFuzzingSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyChecks
     s"Renamer for $renamerName" should {
       def renamer(using SchemaView) = TranslationGenerator.resolveRenames(renamerName)
 
-      // Python names can't start with a digit, so they get a prefix: `field_2nd` and `v2nd`
+      // Python and Go names can't start with a digit, so they get a prefix: `field_2nd` and `v2nd`
+      // in Python, and `X2nd` in Go
       def withPrefix(prefix: String, name: String): String =
-        if renamerName == "pydantic" && name.head.isDigit then Case.base(prefix + name) else name
+        if !name.head.isDigit then name
+        else
+          renamerName match {
+            case "pydantic" => Case.base(prefix + name)
+            case "go" => Case.base("x" + name)
+            case _ => name
+          }
+
+      // Python class names keep the digit. Go constants start with the name of their enum.
+      def typeNamed(name: String): String = withPrefix("", name)
+      def valueNamed(name: String): String =
+        if renamerName != "go" then withPrefix("v", name)
+        else if name.head.isDigit then "enum" + name
+        else "enum_" + name
 
       "handle base names" when {
         "classes" in {
           forAll(baseNameGen) { name =>
             given sv: SchemaView = schemaWithNames(className = name)
-            Case.base(renamer.className(sv.classes(ClassName(name)))) shouldBe name
+            Case.base(renamer.className(sv.classes(ClassName(name)))) shouldBe typeNamed(name)
           }
         }
         "types" in {
           forAll(baseNameGen) { name =>
             given sv: SchemaView = schemaWithNames(typeName = name)
-            Case.base(renamer.typeName(sv.types(TypeName(name)))) shouldBe name
+            Case.base(renamer.typeName(sv.types(TypeName(name)))) shouldBe typeNamed(name)
           }
         }
         "enums" in {
           forAll(baseNameGen) { name =>
             given sv: SchemaView = schemaWithNames(enumName = name)
-            Case.base(renamer.enumName(sv.enums(EnumName(name)))) shouldBe name
+            Case.base(renamer.enumName(sv.enums(EnumName(name)))) shouldBe typeNamed(name)
           }
         }
         "slot" in {
@@ -109,7 +123,7 @@ class RenamesFuzzingSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyChecks
             val enumView = sv.enums("Enum")
             Case.base(
               renamer.permissibleValueName(enumView, enumView.derivedValues.head.pv),
-            ) shouldBe withPrefix("v", name)
+            ) shouldBe valueNamed(name)
           }
         }
       }
@@ -119,21 +133,23 @@ class RenamesFuzzingSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyChecks
           forAll(baseNameGen) { nonBase =>
             val name = Case.base(nonBase)
             given sv: SchemaView = schemaWithNames(className = name)
-            Case.base(renamer.className(sv.classes(ClassName(name: String)))) shouldBe name
+            Case.base(renamer.className(sv.classes(ClassName(name: String)))) shouldBe typeNamed(
+              name,
+            )
           }
         }
         "types" in {
           forAll(baseNameGen) { nonBase =>
             val name = Case.base(nonBase)
             given sv: SchemaView = schemaWithNames(typeName = name)
-            Case.base(renamer.typeName(sv.types(TypeName(name: String)))) shouldBe name
+            Case.base(renamer.typeName(sv.types(TypeName(name: String)))) shouldBe typeNamed(name)
           }
         }
         "enums" in {
           forAll(baseNameGen) { nonBase =>
             val name = Case.base(nonBase)
             given sv: SchemaView = schemaWithNames(enumName = name)
-            Case.base(renamer.enumName(sv.enums(EnumName(name: String)))) shouldBe name
+            Case.base(renamer.enumName(sv.enums(EnumName(name: String)))) shouldBe typeNamed(name)
           }
         }
         "slot" in {
@@ -162,7 +178,7 @@ class RenamesFuzzingSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyChecks
             val enumView = sv.enums("Enum")
             Case.base(
               renamer.permissibleValueName(enumView, enumView.derivedValues.head.pv),
-            ) shouldBe withPrefix("v", name)
+            ) shouldBe valueNamed(name)
           }
         }
       }

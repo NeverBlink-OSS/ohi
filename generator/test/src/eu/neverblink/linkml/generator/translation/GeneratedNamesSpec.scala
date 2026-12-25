@@ -3,6 +3,7 @@ package eu.neverblink.linkml.generator.translation
 import eu.neverblink.linkml.generator.docs.DocsGenerator
 import eu.neverblink.linkml.generator.erdiagram.ErDiagramGenerator
 import eu.neverblink.linkml.generator.frictionless.FrictionlessGenerator
+import eu.neverblink.linkml.generator.go.GoGenerator
 import eu.neverblink.linkml.generator.graphql.GraphQlGenerator
 import eu.neverblink.linkml.generator.javagen.JavaGenerator
 import eu.neverblink.linkml.generator.jsonschema.JsonSchemaGenerator
@@ -123,6 +124,17 @@ object GeneratedNamesSpec {
         ),
       hasEnum = KotlinGenerator.definesEnum,
       hasValues = KotlinGenerator.definesEnum,
+    ),
+    "go" -> Output(
+      sv =>
+        names(
+          GoGenerator(using sv).generate(GoGeneratorOptions(pruningMode = Skip)),
+          """^type (\w+) """,
+          """^\t(\w+) .*`json:""",
+          """^\t(\w+) +\w+ = """",
+        ),
+      hasEnum = GoGenerator.definesEnum,
+      hasValues = GoGenerator.definesEnum,
     ),
     "pydantic" -> Output(
       sv =>

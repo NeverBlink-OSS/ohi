@@ -19,7 +19,7 @@ Possible values:
   forbid all additional data (default)
 - `range_expression: ...`  - allow additional data if it matches the slot expression (see examples)
 
-- **Names in code:** `extraSlots` (Scala, Java, Kotlin), `extra_slots` (TypeScript, Python, Rust, GraphQL)
+- **Names in code:** `extraSlots` (Scala, Java, Kotlin), `extra_slots` (TypeScript, Python, Rust, GraphQL), `ExtraSlots` (Go)
 - **URI:** `linkml:extra_slots` (`https://w3id.org/linkml/extra_slots`)
 - **Range:** [extra_slots_expression](../../classes/extra_slots_expression/)
 - **Cardinality:** 0..1

@@ -13,7 +13,7 @@ head:
 The relationship between an element and its alias.
 
 - **Name in data:** `predicate`
-- **Names in code:** `aliasPredicate` (Scala), `predicate` (TypeScript, Python, Java, Kotlin), `alias_predicate` (Rust, GraphQL)
+- **Names in code:** `aliasPredicate` (Scala), `predicate` (TypeScript, Python, Java, Kotlin), `Predicate` (Go), `alias_predicate` (Rust, GraphQL)
 - **URI:** `rdf:predicate` (`http://www.w3.org/1999/02/22-rdf-syntax-ns#predicate`)
 - **Range:** [alias_predicate_enum](../../enums/alias_predicate_enum/)
 - **Cardinality:** 0..1

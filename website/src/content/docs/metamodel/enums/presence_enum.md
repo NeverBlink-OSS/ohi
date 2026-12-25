@@ -13,7 +13,7 @@ head:
 enumeration of conditions by which a slot value should be set
 
 - **Canonical name:** `PresenceEnum`
-- **Names in code:** `PresenceEnum` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL)
+- **Names in code:** `PresenceEnum` (Scala, TypeScript, Python, Java, Kotlin, Go, Rust, GraphQL)
 - **URI:** `linkml:PresenceEnum` (`https://w3id.org/linkml/PresenceEnum`)
 - **See also:** [`https://github.com/orgs/linkml/discussions/3813`](https://github.com/orgs/linkml/discussions/3813)
 

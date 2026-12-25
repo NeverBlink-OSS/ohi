@@ -13,6 +13,7 @@ head:
 A concise human-readable display label for the element. The title should mirror the name, and should use ordinary textual punctuation.
 
 - **Other names:** long name
+- **Names in code:** `title` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL), `Title` (Go)
 - **URI:** `dcterms:title` (`http://purl.org/dc/terms/title`)
 - **Range:** [langstring](../../types/langstring/)
 - **Cardinality:** 0..1

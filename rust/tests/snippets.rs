@@ -131,6 +131,20 @@ mod examples {
     }
 
     #[test]
+    fn go() -> Result<(), Box<dyn std::error::Error>> {
+        in_examples();
+        use ohi_linkml::{load_file, GoGeneratorOptions};
+
+        let schema = load_file("prov-o.linkml.yaml", &Default::default())?;
+        let output = schema.go(&GoGeneratorOptions {
+            package: Some("prov".to_owned()),
+            ..Default::default()
+        })?;
+        assert!(!output.is_empty());
+        Ok(())
+    }
+
+    #[test]
     fn graphql() -> Result<(), Box<dyn std::error::Error>> {
         in_examples();
         use ohi_linkml::{load_file, GraphQlGeneratorOptions, PruningMode};

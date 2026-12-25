@@ -13,7 +13,7 @@ head:
 type to coerce to
 
 - **Name in data:** `type`
-- **Names in code:** `mappedType` (Scala), `type` (TypeScript, Python, Java, Kotlin), `mapped_type` (Rust, GraphQL)
+- **Names in code:** `mappedType` (Scala), `type` (TypeScript, Python, Java, Kotlin), `Type` (Go), `mapped_type` (Rust, GraphQL)
 - **URI:** `linkml:mapped_type` (`https://w3id.org/linkml/mapped_type`)
 - **Range:** [type_definition](../../classes/type_definition/)
 - **Cardinality:** 0..1

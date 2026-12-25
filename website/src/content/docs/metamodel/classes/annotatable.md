@@ -13,7 +13,7 @@ head:
 mixin for classes that support annotations
 
 - **Canonical name:** `Annotatable`
-- **Names in code:** `Annotatable` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL)
+- **Names in code:** `Annotatable` (Scala, TypeScript, Python, Java, Kotlin, Go, Rust, GraphQL)
 - **URI:** `linkml:Annotatable` (`https://w3id.org/linkml/Annotatable`)
 - **Mixin:** yes, so other classes can add its slots with `mixins`
 - **Mixed into:** [permissible_value](../permissible_value/), [unique_key](../unique_key/), [type_mapping](../type_mapping/), [annotation](../annotation/), [anonymous_expression](../anonymous_expression/), [array_expression](../array_expression/), [class_rule](../class_rule/), [dimension_expression](../dimension_expression/), [element](../element/), [enum_binding](../enum_binding/), [import_expression](../import_expression/), [path_expression](../path_expression/), [pattern_expression](../pattern_expression/), [structured_alias](../structured_alias/)

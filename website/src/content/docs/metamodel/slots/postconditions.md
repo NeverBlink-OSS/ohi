@@ -13,6 +13,7 @@ head:
 an expression that must hold for an instance of the class, if the preconditions hold
 
 - **Other names:** then, head, consequents
+- **Names in code:** `postconditions` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL), `Postconditions` (Go)
 - **URI:** `linkml:postconditions` (`https://w3id.org/linkml/postconditions`)
 - **Range:** [anonymous_class_expression](../../classes/anonymous_class_expression/)
 - **Cardinality:** 0..1

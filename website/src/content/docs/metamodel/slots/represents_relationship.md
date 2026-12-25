@@ -13,7 +13,7 @@ head:
 true if this class represents a relationship rather than an entity
 
 - **Other names:** is_reified
-- **Names in code:** `representsRelationship` (Scala, Java, Kotlin), `represents_relationship` (TypeScript, Python, Rust, GraphQL)
+- **Names in code:** `representsRelationship` (Scala, Java, Kotlin), `represents_relationship` (TypeScript, Python, Rust, GraphQL), `RepresentsRelationship` (Go)
 - **URI:** `linkml:represents_relationship` (`https://w3id.org/linkml/represents_relationship`)
 - **Range:** [boolean](../../types/boolean/)
 - **Cardinality:** 0..1

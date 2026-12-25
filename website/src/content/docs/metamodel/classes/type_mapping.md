@@ -13,7 +13,7 @@ head:
 Represents how a slot or type can be serialized to a format.
 
 - **Canonical name:** `TypeMapping`
-- **Names in code:** `TypeMapping` (Scala, TypeScript, Python, Java, Kotlin, Rust, GraphQL)
+- **Names in code:** `TypeMapping` (Scala, TypeScript, Python, Java, Kotlin, Go, Rust, GraphQL)
 - **URI:** `linkml:TypeMapping` (`https://w3id.org/linkml/TypeMapping`)
 - **Mixins:** [extensible](../extensible/), [annotatable](../annotatable/), [common_metadata](../common_metadata/)
 - **Subsets:** [SpecificationSubset](../../subsets/specification_subset/)

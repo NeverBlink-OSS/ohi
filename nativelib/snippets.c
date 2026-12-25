@@ -171,6 +171,18 @@ static void from_shacl(void) {
     free(document);
 }
 
+static void go(void) {
+    char *report = NULL, *error = NULL;
+    long long schema =
+        linkml_load_file("prov-o.linkml.yaml", NULL, &report, &error);
+    char *output = linkml_go(schema, "{\"package\": \"prov\"}", &error);
+    check("go", output, error);
+    linkml_free(output);
+    linkml_free(report);
+    linkml_free(error);
+    linkml_close(schema);
+}
+
 static void graphql(void) {
     char *report = NULL, *error = NULL;
     long long schema =
@@ -484,6 +496,7 @@ int main(void) {
     from_ossie();
     from_owl();
     from_shacl();
+    go();
     graphql();
     java();
     json_schema();

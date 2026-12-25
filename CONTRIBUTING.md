@@ -32,6 +32,7 @@ The build tool is [mill](https://mill-build.org/). The repository includes the `
 | Node 24 and npm | The docs sites, playground and npm package.                |
 | Python 3        | Tests of the Python bindings                               |
 | Rust and cargo  | Tests of the Rust bindings                                 |
+| Go 1.24+        | Tests of the generated Go                                  |
 
 In IntelliJ, [import the project as BSP](https://mill-build.org/mill/cli/installation-ide.html#_intellij).
 
