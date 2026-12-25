@@ -26,13 +26,13 @@
 
 ohi helps you find, download and manage ontologies. **ohi LinkML** helps you write, check and convert
 [LinkML](https://linkml.ohi.dev/) schemas. Both ship as one native binary for Linux, macOS and Windows,
-with libraries for Python, JavaScript/TypeScript, Rust, C/C++ and the JVM.
+with libraries for Python, JavaScript/TypeScript, Rust, C/C++, .NET and the JVM.
 
 - 📚 **1000+ ontologies** in one catalog at [ohi.dev](https://ohi.dev)
 - 🔄 **Many formats:** OWL, RDFS, SHACL, LinkML, Apache Ossie and Neo4j ontology models
 - 🧩 **Dependencies included:** ohi downloads the ontologies your ontology builds on
 - 🛠️ **LinkML converters** to JSON Schema, SHACL, OWL, RDFS, JSON-LD, Pydantic, TypeScript, Java, C#, Scala, Rust, GraphQL, Frictionless, Markdown, Mermaid, Apache Ossie and Neo4j, and from OWL, Apache Ossie and Neo4j
-- 📦 **Libraries** for [Python, JavaScript/TypeScript, Java and other JVM languages, Rust, and C/C++](#libraries)
+- 📦 **Libraries** for [Python, JavaScript/TypeScript, Java and other JVM languages, Rust, .NET, and C/C++](#libraries)
 - 🤖 **Ready for AI agents:** a [plugin](.agents/README.md) for Claude Code and Codex, plus [llms.txt](https://ohi.dev/llms.txt)
 - ⚡ **60–180x faster** than LinkML-Python ([benchmarks](https://linkml.ohi.dev/docs/benchmarks/))
 - 🆓 **Free and open source** under the Apache 2.0 license
@@ -127,7 +127,7 @@ It tells you exactly what is wrong with your schema, and where:
 
 ![LinkML schema validation in the CLI](./website/src/assets/validate.gif)
 
-- **Runs everywhere.** Native binaries, the JVM, Node.js, the browser (no install – try the [playground](https://linkml.ohi.dev/playground/)), Python, and C, C++ or Rust.
+- **Runs everywhere.** Native binaries, the JVM, Node.js, the browser (no install – try the [playground](https://linkml.ohi.dev/playground/)), Python, and C, C++, Rust or .NET.
 - **Fast.** [60–180x faster](https://linkml.ohi.dev/docs/benchmarks/) than LinkML-Python, even on very large schemas.
 - **Consistent.** Every generator is tested against the same [set of LinkML models](https://github.com/NeverBlink-OSS/ohi/tree/main/tests/resources/models).
 
@@ -143,6 +143,7 @@ Run `ohi linkml --help` for the full list of generators and importers, or read
 | JVM (Scala, Java, Kotlin) | [Maven Central](https://central.sonatype.com/namespace/eu.neverblink.linkml), [Javadoc](https://javadoc.io/doc/eu.neverblink.linkml/generator_3/latest/index.html) | [`eu.neverblink.ohi:ohi-sdk`](https://ohi.dev/docs/reference/sdks/): [Maven Central](https://central.sonatype.com/artifact/eu.neverblink.ohi/ohi-sdk), [Javadoc](https://javadoc.io/doc/eu.neverblink.ohi/ohi-sdk/latest/index.html) |
 | C, C++ | [Shared library](https://linkml.ohi.dev/docs/python-bindings/#how-it-works) from [Releases](https://github.com/NeverBlink-OSS/ohi/releases/latest) | – |
 | Rust | [`neverblink-linkml`](https://linkml.ohi.dev/docs/rust-bindings/) | [`ohi-sdk`](https://ohi.dev/docs/reference/sdks/) |
+| .NET (C#, F#) | [`NeverBlink.LinkML`](https://linkml.ohi.dev/docs/dotnet-bindings/) | – |
 
 ## Community integrations
 

@@ -179,7 +179,7 @@ jobs:
           # metamodel pages of the docs
           models=$(./mill --no-server --ticker false resolve '__:LinkMlModelModule' | tr . /)
           paths=($models generator/npm ohi cli/ohi cli/options website/src/generated \
-            python/test_snippets.py cli/test/src/eu/neverblink/linkml/cli/DocSnippetsSpec.scala \
+            python/test_snippets.py dotnet/test/SnippetTests.cs cli/test/src/eu/neverblink/linkml/cli/DocSnippetsSpec.scala \
             website/src/content/docs/metamodel)
           if [ -n "$(git status --porcelain -- "${paths[@]}")" ]; then
             git status --short -- "${paths[@]}"
@@ -223,7 +223,7 @@ jobs:
         run: ./mill-native -j 0 __.native.__.testForked
 
   nativelib:
-    name: Shared library, Python and Rust bindings
+    name: Shared library, Python, Rust and .NET bindings
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -262,6 +262,7 @@ jobs:
         run: |
           ./mill-native nativelib.bindings
           git diff --exit-code -- python/ohi_linkml/_generated.py rust/src/generated.rs rust/src/options.rs \
+            dotnet/src/Generators.cs dotnet/src/Options.cs \
             nativelib/src/eu/neverblink/linkml/nativelib/LinkMlCGenerators.scala \
             || (echo "generated bindings are stale – run ./mill-native nativelib.bindings and commit the result"; exit 1)
 
@@ -299,6 +300,14 @@ jobs:
           cargo fmt --manifest-path rust/Cargo.toml --check
           library=$(./mill-native showPath nativelib.native.sharedLibrary)
           LINKML_SCALA_LIB="$library" cargo clippy --manifest-path rust/Cargo.toml --locked --all-targets -- -D warnings
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build the NuGet package and test the .NET bindings in it
+        run: ./mill-native nativelib.native.dotnetPackageTest
 
       # Builds the release archive, then compiles and runs C programs against the unpacked copy.
       - name: Check that the release archive works from C

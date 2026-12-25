@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+    <!-- The sources, or with TestedVersion the package that Mill packed -->
+    <ProjectReference Condition="'$(TestedVersion)' == ''" Include="../src/NeverBlink.LinkML.csproj" />
+    <PackageReference Condition="'$(TestedVersion)' != ''" Include="NeverBlink.LinkML" Version="$(TestedVersion)" />
+  </ItemGroup>
+</Project>

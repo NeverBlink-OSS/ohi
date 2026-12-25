@@ -120,7 +120,8 @@ jobs:
       - name: Setup the manylinux Toolchain
         if: matrix.container
         run: |
-          dnf install -y -q clang
+          # libicu is for .NET
+          dnf install -y -q clang libicu
           echo "/opt/python/cp310-cp310/bin" >> "$GITHUB_PATH"
 
       # The runners have Rust, the manylinux containers do not.
@@ -168,6 +169,15 @@ jobs:
             PATH="$(dirname "$(command -v cl)"):$PATH"
           fi
           "$MILL_NATIVE" nativelib.native.rustTest
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build the NuGet Package and Test the .NET Bindings in It
+        run: |
+          "$MILL_NATIVE" nativelib.native.dotnetPackageTest
 
       - name: Upload Shared Library
         uses: actions/upload-artifact@v7

@@ -1,6 +1,7 @@
 package eu.neverblink.linkml.optionsgen
 
 import eu.neverblink.linkml.generator.SchemaImporter
+import eu.neverblink.linkml.generator.csharp.CSharpRenamer
 import eu.neverblink.linkml.generator.rust.RustRenamer
 import eu.neverblink.linkml.schemaview.EnumAttributeView
 
@@ -12,6 +13,7 @@ enum Sdk(val label: String, val lang: String) {
   case Python extends Sdk("Python", "python")
   case JavaScript extends Sdk("JavaScript", "js")
   case Rust extends Sdk("Rust", "rust")
+  case CSharp extends Sdk("C#", "csharp")
   case C extends Sdk("C", "c")
   case Scala extends Sdk("Scala", "scala")
 }
@@ -84,6 +86,7 @@ object Snippets {
         python(function, examples),
         javaScript(function, examples),
         rust(function, examples),
+        csharp(function, examples),
         c(function, examples),
         scala(function, examples, schema),
       )
@@ -134,6 +137,7 @@ object Snippets {
     pythonGenerate(function, examples, source),
     javaScriptGenerate(function, examples, source),
     rustGenerate(function, examples, source),
+    csharpGenerate(function, examples, source),
     cGenerate(function, examples, source),
     scalaGenerate(function, examples, source, schema),
   )
@@ -516,6 +520,70 @@ object Snippets {
         }
     }
     if f.required then v else s"Some($v)"
+  }
+
+  // C#
+
+  private val csharpUsings = Seq(s"using ${CSharpBindingsGen.namespace};")
+
+  /** The examples as properties of an options record, such as `Open = true`. */
+  private def csharpOptions(examples: Examples): Seq[String] =
+    examples.map((f, value) =>
+      s"${CSharpRenamer(using f.attribute.slotView.sv).slotName(f.attribute.slotView)} = " +
+        csharpValue(f, value),
+    )
+
+  private def csharpValue(f: OptionField, value: String): String = f.attribute match {
+    case EnumAttributeView(_, _, ev) =>
+      val renamer = CSharpRenamer(using ev.sv)
+      val pv = ev.derivedValues.find(_.pv.text == value)
+        .getOrElse(sys.error(s"Option ${f.name}: no value $value in ${ev.name}"))
+      s"${renamer.enumName(ev)}.${renamer.permissibleValueName(ev, pv.pv)}"
+    case _ => jsonValue(f, value)
+  }
+
+  /** A call as a statement. The last argument is an object with the `properties`, if there are any.
+    * They are on lines of their own if the call is too long.
+    */
+  private def csharpCall(start: String, args: Seq[String], properties: Seq[String]): String = {
+    val options = Option.when(properties.nonEmpty)(properties.mkString("new() { ", ", ", " }"))
+    val line = Code.call(start, args ++ options, ");", "    ", trailing = false)
+    if properties.isEmpty || line.linesIterator.forall(_.length <= Code.maxLine) then line
+    else
+      s"$start${args.map(_ + ", ").mkString}new()\n{\n" +
+        s"${properties.map(p => s"    $p,\n").mkString}});"
+  }
+
+  /** The code that loads the schema as `schema`. */
+  private def csharpLoad(source: Source): String = source match {
+    case None => s"""using var schema = Schema.LoadFile("$generatorInput");"""
+    case Some(importer, examples) =>
+      csharpCall(
+        s"using var schema = Schema.${CSharpBindingsGen.methodName(importer)}(",
+        Seq(s"""File.ReadAllText("${input(importer)}")"""),
+        csharpOptions(byStep(examples)._1),
+      )
+  }
+
+  private def csharp(function: ConverterFunction, examples: Examples): Snippet = {
+    val serialize =
+      csharpCall("var output = schema.Serialize(", Nil, csharpOptions(byStep(examples)._2))
+    val load = csharpLoad(Some((function, examples)))
+    Snippet(Sdk.CSharp, csharpUsings, s"$load\n$serialize", "output")
+  }
+
+  private def csharpGenerate(
+      function: ConverterFunction,
+      examples: Examples,
+      source: Source,
+  ): Snippet = {
+    val result = resultName(function)
+    val call = csharpCall(
+      s"var $result = schema.${CSharpBindingsGen.methodName(function)}(",
+      Nil,
+      csharpOptions(examples),
+    )
+    Snippet(Sdk.CSharp, csharpUsings, s"${csharpLoad(source)}\n$call", result)
   }
 
   // C

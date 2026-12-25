@@ -5,7 +5,7 @@ description: Guides for ohi LinkML, a LinkML implementation for the JVM, browser
 
 [ohi LinkML](https://github.com/NeverBlink-OSS/ohi) is a cross-platform implementation of [LinkML](https://linkml.io/).
 It validates LinkML schemas and generates JSON Schema, SHACL, OWL, Pydantic, TypeScript and more from them.
-It runs as a native command-line tool, on the JVM, in Node.js and the browser, and from Python, C, C++ and Rust.
+It runs as a native command-line tool, on the JVM, in Node.js and the browser, and from Python, C, C++, Rust and .NET.
 
 To try it without installing anything, open the [playground](https://linkml.ohi.dev/playground/).
 To install the CLI, see the [install guide](https://ohi.dev/docs/getting-started/install/). For the libraries, see the [README](https://github.com/NeverBlink-OSS/ohi/blob/main/README.md#libraries).
@@ -22,6 +22,7 @@ To install the CLI, see the [install guide](https://ohi.dev/docs/getting-started
 
 - [Python bindings](/docs/python-bindings/): the Python package, and the C ABI for C and C++.
 - [Rust bindings](/docs/rust-bindings/): the Rust crate.
+- [.NET bindings](/docs/dotnet-bindings/): the NuGet package.
 - [Chaining converters](/docs/chaining/): importing a document and generating another format from it in one step.
 - [Verifying downloads](/docs/verifying-downloads/): checking checksums and build provenance of releases.
 

@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+
+    <PackageId>NeverBlink.LinkML</PackageId>
+    <!-- Set by `./mill dotnet.pack` -->
+    <Version>0.0.0</Version>
+    <Title>ohi LinkML</Title>
+    <Description>Load and lint LinkML schemas, and generate JSON Schema, SHACL, OWL, C#, TypeScript, Pydantic and more from them.</Description>
+    <Authors>NeverBlink</Authors>
+    <PackageTags>linkml;schema;json-schema;shacl;owl;rdf;ontology;codegen</PackageTags>
+    <PackageProjectUrl>https://linkml.ohi.dev/docs/dotnet-bindings/</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/NeverBlink-OSS/ohi</RepositoryUrl>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <IncludeSymbols>true</IncludeSymbols>
+    <!-- The package is built from a copy, whose paths are not in the repository -->
+    <EmbedAllSources>true</EmbedAllSources>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="../README.md" Pack="true" PackagePath="/" />
+    <!-- A folder for each platform with the shared library, such as linux-x64/native/ -->
+    <None Condition="'$(NativeLibraries)' != ''" Include="$(NativeLibraries)/**" Pack="true" PackagePath="runtimes/" />
+  </ItemGroup>
+</Project>

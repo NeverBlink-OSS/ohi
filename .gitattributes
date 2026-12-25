@@ -33,6 +33,9 @@ python/test_snippets.py linguist-generated
 rust/src/generated.rs linguist-generated
 rust/src/options.rs linguist-generated
 rust/tests/snippets.rs linguist-generated
+dotnet/src/Generators.cs linguist-generated
+dotnet/src/Options.cs linguist-generated
+dotnet/test/SnippetTests.cs linguist-generated
 generator/npm/*.d.ts linguist-generated
 generator/npm/snippets.test.mjs linguist-generated
 

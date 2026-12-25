@@ -838,7 +838,7 @@ object CSharpGenerator {
   /** The text for a doc comment. Characters that XML doesn't allow, and those that end a line in C#
     * but not in the schema's text, become spaces.
     */
-  private def xmlText(text: String): String =
+  def xmlText(text: String): String =
     text.flatMap {
       case '&' => "&amp;"
       case '<' => "&lt;"

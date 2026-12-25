@@ -32,7 +32,7 @@ The build tool is [mill](https://mill-build.org/). The repository includes the `
 | Node 24 and npm | The docs sites, playground and npm package.                |
 | Python 3        | Tests of the Python bindings                               |
 | Rust and cargo  | Tests of the Rust bindings                                 |
-| .NET SDK 10     | Tests of the generated C#                                  |
+| .NET SDK 10     | Tests of the generated C# and the .NET bindings            |
 
 In IntelliJ, [import the project as BSP](https://mill-build.org/mill/cli/installation-ide.html#_intellij).
 
@@ -130,9 +130,9 @@ Some source files are generated and committed. CI regenerates them and fails if 
 | `tests.conformance`                                    | the conformance suite's model.yaml |
 | `ohi.model.*`, `cli.ohi.*`, `ohi/python/src/ohi/generated*.py`, `ohi/typescript/src/generated*.ts`, the generated classes in `ohi/java/src/` | `model/ohi/`, `model/ohi/v2/`, `model/ohi/cli/` |
 | Agent skill references in `.agents/skills/linkml/`     | the metamodel, four LinkML docs pages and `tests/resources/models/`, see [.agents/README.md](.agents/README.md#maintenance) |
-| `rust/tests/snippets.rs`, `nativelib/snippets.c`, the tests of the examples on the generator pages | `model/converter/all_converters.yaml` |
+| `rust/tests/snippets.rs`, `dotnet/test/SnippetTests.cs`, `nativelib/snippets.c`, the tests of the examples on the generator pages | `model/converter/all_converters.yaml` |
 | `ui/src/linkml.d.ts`                                   | `LinkMlJsApi.scala`, with `./mill ui.types` |
-| `python/ohi_linkml/_generated.py`, `rust/src/generated.rs`, `rust/src/options.rs`, `LinkMlCGenerators.scala` | `model/converter/all_converters.yaml`, with `./mill-native nativelib.bindings` |
+| `python/ohi_linkml/_generated.py`, `rust/src/generated.rs`, `rust/src/options.rs`, `dotnet/src/Generators.cs`, `dotnet/src/Options.cs`, `LinkMlCGenerators.scala` | `model/converter/all_converters.yaml`, with `./mill-native nativelib.bindings` |
 
 The model classes are committed because generating them needs the CLI, which depends on them. So `regenerate` only works when the committed classes compile. If they don't, revert them with `git checkout -- <module>/src` and regenerate again.
 
@@ -171,7 +171,7 @@ Generated files are marked `linguist-generated` in [`.gitattributes`](.gitattrib
 
 ### Scala Native
 
-The library is published for the JVM, Scala.js and Scala Native. The shared library, and with it the [Python](https://linkml.ohi.dev/docs/python-bindings/) and [Rust](https://linkml.ohi.dev/docs/rust-bindings/) bindings, are built with Scala Native.
+The library is published for the JVM, Scala.js and Scala Native. The shared library, and with it the [Python](https://linkml.ohi.dev/docs/python-bindings/), [Rust](https://linkml.ohi.dev/docs/rust-bindings/) and [.NET](https://linkml.ohi.dev/docs/dotnet-bindings/) bindings, are built with Scala Native.
 
 The Scala Native modules are hidden from `./mill`, because the toolchain is slow to load. Run them with `./mill-native` (`mill-native.bat` on Windows), which:
 
@@ -184,6 +184,7 @@ The Scala Native modules are hidden from `./mill`, because the toolchain is slow
 ./mill-native schemaview.native.compile     # one module
 ./mill-native nativelib.native.pythonTest   # the shared library and the Python bindings
 ./mill-native nativelib.native.rustTest     # the Rust bindings
+./mill-native nativelib.native.dotnetTest   # the .NET bindings
 ```
 
 Use it in CI too, rather than setting `LINKML_NATIVE` yourself.

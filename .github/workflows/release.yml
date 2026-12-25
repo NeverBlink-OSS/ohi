@@ -364,6 +364,53 @@ jobs:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
         run: cargo publish --allow-dirty --manifest-path "$RUNNER_TEMP/linkml-rust/neverblink-linkml/Cargo.toml"
 
+  nuget-publish-linkml:
+    name: Publish LinkML .NET bindings
+    # Off until the NUGET_USER repo variable is set to the nuget.org user of the trusted publisher
+    if: vars.NUGET_USER != ''
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # NuGet trusted publishing
+    steps:
+      - uses: actions/checkout@v7
+      - name: Download dependencies
+        uses: ./.github/actions/mill-deps
+        with:
+          key: test
+          save: 'false'
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Download shared libraries
+        uses: actions/download-artifact@v8
+        with:
+          pattern: linkml-nativelib-*
+          path: nativelib-builds
+      - name: Package
+        id: pack
+        run: |
+          builds=()
+          for platform in macos-arm64 macos-x86_64 linux-x86_64 linux-arm64 \
+                          windows-x86_64 windows-arm64; do
+            builds+=("$platform=nativelib-builds/linkml-nativelib-$platform")
+          done
+          packages=$(./mill --no-server showPath dotnet.pack "${GITHUB_REF_NAME#v}" "${builds[@]}")
+          echo "path=$packages" >> "$GITHUB_OUTPUT"
+      - uses: NuGet/login@v1
+        id: login
+        with:
+          user: ${{ vars.NUGET_USER }}
+      # Also pushes the symbols, which are next to the package
+      - name: Publish package
+        env:
+          API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+          PACKAGES: ${{ steps.pack.outputs.path }}
+        run: >-
+          dotnet nuget push "$PACKAGES/*.nupkg" --api-key "$API_KEY"
+          --source https://api.nuget.org/v3/index.json --skip-duplicate
+
   clawhub-publish:
     name: Publish skills to ClawHub
     # Off until the CLAWHUB_OWNER repo variable is set to the ClawHub publisher handle. ClawHub has
