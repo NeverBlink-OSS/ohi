@@ -114,4 +114,4 @@ java -jar ohi.jar version
 
 Each release publishes a `SHA256SUMS` file and a signed build provenance attestation, so you can
 check that a download came from our release workflow. The installers check the checksum for you.
-To check a manual download, see [Verifying downloads](/docs/verifying-downloads/).
+To check a manual download, see [Verifying downloads](/docs/getting-started/verifying-downloads/).

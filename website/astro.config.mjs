@@ -16,9 +16,9 @@ const repoUrl = 'https://github.com/NeverBlink-OSS/ohi';
 
 const sidebar = [
   { label: 'Welcome', link: '/' },
-  { label: 'Getting started', items: ['getting-started/install', 'getting-started/first-steps'] },
+  { label: 'Getting started', items: ['getting-started/install', 'getting-started/first-steps', 'getting-started/verifying-downloads'] },
   { label: 'Schemas', items: ['validation', 'curies', 'import-maps', 'slot-usage-inheritance', 'property-graphs'] },
-  { label: 'Using ohi LinkML', items: ['python-bindings', 'rust-bindings', 'chaining', 'verifying-downloads'] },
+  { label: 'Using ohi LinkML', items: ['python-bindings', 'rust-bindings', 'chaining'] },
   {
     label: 'Generators',
     items: [
@@ -127,6 +127,7 @@ export default defineConfig({
     '/typescript/': '/docs/generators/typescript/',
     '/docs/': '/docs/generators/docs/',
     '/ossie-mapping/': '/docs/generators/ossie/',
+    '/verifying-downloads/': '/docs/getting-started/verifying-downloads/',
   },
   integrations: [
     playgroundAssets,
