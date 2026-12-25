@@ -17,7 +17,7 @@ const repoUrl = 'https://github.com/NeverBlink-OSS/ohi';
 const sidebar = [
   { label: 'Welcome', link: '/' },
   { label: 'Getting started', items: ['getting-started/install', 'getting-started/first-steps', 'getting-started/cli-reference', 'getting-started/verifying-downloads', 'faq'] },
-  { label: 'Guides', items: ['guides/validation', 'guides/validating-data', 'guides/validating-in-ci', 'guides/import-maps', 'guides/chaining', 'guides/property-graphs', 'guides/switching-from-linkml-python'] },
+  { label: 'Guides', items: ['guides/validation', 'guides/validating-data', 'guides/validating-in-ci', 'guides/import-maps', 'guides/using-ohi-dev-ontologies', 'guides/chaining', 'guides/property-graphs', 'guides/switching-from-linkml-python'] },
   { label: 'Schemas', items: ['curies', 'slot-usage-inheritance'] },
   {
     label: 'Generators',
