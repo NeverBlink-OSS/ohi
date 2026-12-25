@@ -84,7 +84,7 @@ chmod +x ohi-linux-x86_64
 For v0.17.2 and older, use `--repo NeverBlink-OSS/linkml-scala` instead.
 
 Full verification procedure, including checksums and the Maven and npm channels:
-[Verifying downloads](https://linkml.ohi.dev/docs/verifying-downloads/).
+[Verifying downloads](https://linkml.ohi.dev/docs/getting-started/verifying-downloads/).
 
 ## Option 5 — no install at all
 
