@@ -61,7 +61,7 @@ The first three take `infer_messages=True`, which fills in each issue's human-re
 They also take `import_map=`, which maps an import to the location to load it from, such as
 `{"https://example.org/units/": "deps/units/"}`, or is the path of a JSON file with such an object.
 For `load_file` a location is a path, and for `load_string` and `load_path` it is a key of the
-`imports` map. See [Import maps](/docs/import-maps/).
+`imports` map. See [Import maps](/docs/guides/import-maps/).
 
 Fatal problems raise `SchemaLoadError`, which carries the report as `.report`. Errors and warnings do
 not: a schema can load and still have things to say about it.
@@ -216,7 +216,7 @@ char *shacl = linkml_shacl(handle, NULL, &err);               /* defaults */
 char *open  = linkml_shacl(handle, "{\"open\":true}", &err);  /* one option */
 ```
 
-The options of `linkml_load_file` and `linkml_load_string` take `infer_messages` and `import_map` (see [Import maps](/docs/import-maps/)):
+The options of `linkml_load_file` and `linkml_load_string` take `infer_messages` and `import_map` (see [Import maps](/docs/guides/import-maps/)):
 
 ```c
 long long h = linkml_load_file("model.yaml",

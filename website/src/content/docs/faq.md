@@ -99,7 +99,7 @@ write a schema, check it and generate other formats from it, or turn an ontology
 
 Run `ohi linkml validate schema.yaml`. It lists every problem it finds, each marked as fatal, error
 or warning. The command fails if the schema has a fatal problem or an error. Add `--strict` to fail
-on warnings too. See [Validating schemas](/docs/validation/).
+on warnings too. See [Validating schemas](/docs/guides/validation/).
 
 ### How do I generate code from a LinkML schema?
 
@@ -147,7 +147,7 @@ partly supported. Run `ohi linkml validate` on your schema to find any problems.
 Use an import map: a JSON file that says where to load each import from, such as
 `{"https://example.org/units/": "deps/units/"}`. Pass it with `--import-map`, for example
 `ohi linkml validate --import-map imports.json schema.yaml`. You don't need to change the schema.
-See [Import maps](/docs/import-maps/).
+See [Import maps](/docs/guides/import-maps/).
 
 ### How do I check my LinkML schemas in CI?
 

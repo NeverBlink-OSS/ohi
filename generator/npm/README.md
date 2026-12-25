@@ -63,7 +63,7 @@ Both take an optional fourth argument, `importMap`, which maps an import to the 
 to load it from. Use it when a schema imports another one by URI or CURIE. Keys are full URIs or
 paths, not CURIEs. A key that ends with `/` or `#` matches every import that starts with it. To use
 a JSON file, pass `JSON.parse` of its text. See
-[Import maps](https://linkml.ohi.dev/docs/import-maps/).
+[Import maps](https://linkml.ohi.dev/docs/guides/import-maps/).
 
 ```js no-test
 // loadFromPath: the root lives in `imports` under its own path.
