@@ -10,7 +10,7 @@ sidebar:
 
 Use ohi to give [Cognee](https://github.com/topoteretes/cognee) standard ontologies in OWL format. Cognee turns documents, chats or code into knowledge graphs used by AI agents. On its own, Cognee makes up labels for the people, companies and other things it finds, so the same thing can end up with different labels. An ontology gives it a fixed set of terms to use instead.
 
-ohi finds these ontologies, downloads them with their dependencies and pins their versions in a lock file. Everyone on your team then loads the same files, so everyone's graph uses the same terms. This guide uses [W3C Organization](https://ohi.dev/o/w3c/org@2014) and [FOAF](https://ohi.dev/o/foaf/foaf@2014-01-14).
+ohi finds these ontologies, downloads them with their dependencies and pins their versions in a lock file. Everyone on your team then loads the same files, so everyone's graph uses the same terms. This guide uses [W3C Organization](https://ohi.dev/o/w3c/org) and [FOAF](https://ohi.dev/o/foaf/foaf).
 
 To use other ontologies, search on [ohi.dev](/docs/guides/search/) or use `ohi search`.
 

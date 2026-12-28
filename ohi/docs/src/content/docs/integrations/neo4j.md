@@ -10,7 +10,7 @@ sidebar:
 
 Use ohi to load standard ontologies into [Neo4j](https://neo4j.com/) with [rdflib-neo4j](https://neo4j.com/labs/rdflib-neo4j/). Neo4j lets you pick any labels you like, so the same thing often gets different labels in different projects. An ontology gives you a fixed set of terms instead.
 
-ohi finds these ontologies, downloads them with their dependencies and pins their versions in a lock file. Everyone on your team then loads the same files, so everyone's graph uses the same terms. This guide uses [W3C Organization](https://ohi.dev/o/w3c/org@2014) and [FOAF](https://ohi.dev/o/foaf/foaf@2014-01-14).
+ohi finds these ontologies, downloads them with their dependencies and pins their versions in a lock file. Everyone on your team then loads the same files, so everyone's graph uses the same terms. This guide uses [W3C Organization](https://ohi.dev/o/w3c/org) and [FOAF](https://ohi.dev/o/foaf/foaf).
 
 To use other ontologies, search on [ohi.dev](/docs/guides/search/) or use `ohi search`.
 

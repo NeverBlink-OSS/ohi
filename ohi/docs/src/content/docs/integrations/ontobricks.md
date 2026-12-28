@@ -10,7 +10,7 @@ sidebar:
 
 Use ohi to load standard ontologies into [OntoBricks](https://github.com/databrickslabs/ontobricks). OntoBricks is a Databricks app that turns your Unity Catalog tables into a knowledge graph. It can generate an ontology from your table metadata, but it makes up its own names, so the same thing can end up with different names in different domains. A standard ontology gives you a fixed set of terms instead.
 
-ohi finds these ontologies, downloads them with their dependencies and pins their versions in a lock file. Everyone on your team then imports the same files, so every domain's graph uses the same terms. This guide uses [W3C Organization](https://ohi.dev/o/w3c/org@2014) and [FOAF](https://ohi.dev/o/foaf/foaf@2014-01-14).
+ohi finds these ontologies, downloads them with their dependencies and pins their versions in a lock file. Everyone on your team then imports the same files, so every domain's graph uses the same terms. This guide uses [W3C Organization](https://ohi.dev/o/w3c/org) and [FOAF](https://ohi.dev/o/foaf/foaf).
 
 To use other ontologies, search on [ohi.dev](/docs/guides/search/) or use `ohi search`.
 

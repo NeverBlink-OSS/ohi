@@ -10,7 +10,7 @@ sidebar:
 
 Use ohi to load standard ontologies into [Open Ontologies](https://github.com/fabio-rovai/open-ontologies). Open Ontologies checks and reasons over OWL ontologies. It uses whatever terms you give it, so if you make up your own, the same thing can end up with different names in different ontologies. A standard ontology gives you a fixed set of terms instead.
 
-ohi finds these ontologies, downloads them with their dependencies and pins their versions in a lock file. Everyone on your team then loads the same files, so everyone's results are based on the same terms. This guide uses [W3C Organization](https://ohi.dev/o/w3c/org@2014) and [FOAF](https://ohi.dev/o/foaf/foaf@2014-01-14).
+ohi finds these ontologies, downloads them with their dependencies and pins their versions in a lock file. Everyone on your team then loads the same files, so everyone's results are based on the same terms. This guide uses [W3C Organization](https://ohi.dev/o/w3c/org) and [FOAF](https://ohi.dev/o/foaf/foaf).
 
 To use other ontologies, search on [ohi.dev](/docs/guides/search/) or use `ohi search`.
 

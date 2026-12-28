@@ -10,7 +10,7 @@ sidebar:
 
 Use ohi to give [AWS Context](https://aws.amazon.com/data/context/) standard ontologies in OWL format. AWS Context turns your tables and documents into a graph that AI agents query over MCP. On its own, it sees a `customers` table as just a table with columns, not as a list of people. An ontology gives it business terms to describe your tables with.
 
-ohi finds these ontologies, downloads them with their dependencies and pins their versions in a lock file. Everyone on your team then imports the same files, so every Agent Context uses the same terms. This guide uses [GoodRelations](https://ohi.dev/o/goodrelations/gr@2011-10-01) and [FOAF](https://ohi.dev/o/foaf/foaf@2014-01-14).
+ohi finds these ontologies, downloads them with their dependencies and pins their versions in a lock file. Everyone on your team then imports the same files, so every Agent Context uses the same terms. This guide uses [GoodRelations](https://ohi.dev/o/goodrelations/gr) and [FOAF](https://ohi.dev/o/foaf/foaf).
 
 To use other ontologies, search on [ohi.dev](/docs/guides/search/) or use `ohi search`.
 

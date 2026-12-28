@@ -29,7 +29,7 @@ SDKs download their files from ohi.dev.
 ### What is an ontology, and why would I use one?
 
 An ontology is a shared list of terms for a topic and how they relate. For example, the
-[Organization ontology](https://ohi.dev/o/w3c/org@2014) has terms for organizations, their
+[Organization ontology](https://ohi.dev/o/w3c/org) has terms for organizations, their
 members and roles. Using one means your data speaks the same language as other people's data and
 tools, so it is easier to combine and share. ohi helps you find the right ontology and get it in
 the format your tools read. See [Basic concepts](/docs/#basic-concepts) for more.
