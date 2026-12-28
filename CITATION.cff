@@ -40,6 +40,8 @@ keywords:
   - SHACL
   - LinkML
   - Apache Ossie
+  - Neo4j
+  - OKF
   - Scala
   - knowledge graphs
 license: Apache-2.0
