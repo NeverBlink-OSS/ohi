@@ -1,12 +1,10 @@
 package eu.neverblink.linkml.generator.docs
 
-import eu.neverblink.linkml.generator.jsonschema.JsonRenamer
 import eu.neverblink.linkml.generator.options.{
   DocsGeneratorOptions,
   DocsLinkStyle,
   DocsPageTitle,
   DocsSlotLayout,
-  PydanticGeneratorOptions,
 }
 import eu.neverblink.linkml.generator.CharDocumentGenerator
 import eu.neverblink.linkml.generator.graphql.GraphQlRenamer
@@ -56,6 +54,8 @@ import scala.util.matching.Regex
   * or [[elementSections]].
   */
 class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGeneratorOptions] {
+  private lazy val codeTargets = DocsGenerator.codeTargetsOf
+
   import DocsGenerator.*
   import DocsSite.{Page, SlotRow}
 
@@ -1073,36 +1073,10 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
       case cv: ClassView => codeTargets.map(t => (t.language, t.renamer.className(cv)))
       case ev: EnumView =>
         codeTargets.filter(_.definesEnum(ev)).map(t => (t.language, t.renamer.enumName(ev)))
-      case s: SlotView =>
-        codeTargets.map { t =>
-          // Python fields are named after the slot's name in data, made a valid identifier.
-          if (t.renamer eq PydanticRenamer)
-            (t.language, PydanticRenamer.attribute(JsonRenamer.slotName(s), isPythonName))
-          else if (t.renamer eq JavaRenamer)
-            (t.language, JavaRenamer.field(JsonRenamer.slotName(s)))
-          else if (t.renamer eq KotlinRenamer)
-            (t.language, KotlinRenamer.property(JsonRenamer.slotName(s)))
-          else (t.language, t.renamer.slotName(s))
-        }
+      case s: SlotView => codeTargets.map(t => (t.language, t.renamer.slotName(s)))
       case fv: FunctionView => codeTargets.map(t => (t.language, t.renamer.functionName(fv)))
       case _ => Nil
     }
-
-    /** The names that the Python generator gives its classes, class unions, enums and document
-      * type, which fields do not take. It prunes as the documentation does.
-      */
-    private lazy val pythonNames: Set[String] =
-      PydanticGenerator().moduleNames(
-        PydanticGeneratorOptions(pruningMode = options.pruningMode, treeRoot = options.treeRoot),
-      )
-
-    private lazy val possiblePythonNames: Set[String] = DocsGenerator.possiblePythonNames(sv)
-
-    /** Whether a Python field can't take [[name]]. [[possiblePythonNames]] is checked first, as it
-      * needs no reachability pass, and most field names are not in it.
-      */
-    private def isPythonName(name: String): Boolean =
-      possiblePythonNames(name) && pythonNames(name)
 
     /** List items for the metadata that every element can have. */
     private def metadataItems(md: Markdown, el: ElementView[?, ?], from: Option[Page]): Unit = {
@@ -1526,23 +1500,6 @@ object DocsGenerator {
   /** The target of a Markdown link, `](target)` or `](<target>)`, without a title. */
   private val LinkTarget: Regex = """\]\(<?([^\s()<>]+)>?\)""".r
 
-  /** All names that the Python generator can give its classes, class unions, document type, errors,
-    * enums and functions `Protocol` for [[sv]], whatever is pruned.
-    */
-  private[docs] def possiblePythonNames(sv: SchemaView): Set[String] = {
-    val names = Set.newBuilder[String]
-    sv.classes.values.foreach { cv =>
-      val name = PydanticRenamer.className(cv)
-      names.addOne(name)
-      names.addOne("Any".concat(name))
-      names.addOne(PydanticRenamer.errorName(cv))
-    }
-    sv.enums.values.foreach(ev => names.addOne(PydanticRenamer.enumName(ev)))
-    names.addOne(PydanticRenamer.functionsProtocolName(sv))
-    names.addOne(PydanticRenamer.documentTypeName(sv))
-    names.result()
-  }
-
   /** A code generator whose names element pages show.
     *
     * @param language
@@ -1558,14 +1515,14 @@ object DocsGenerator {
       definesEnum: EnumView => Boolean,
   )
 
-  private val codeTargets: Seq[CodeTarget] = Seq(
-    CodeTarget("Scala", ScalaRenamer, ScalaGenerator.definesEnum),
-    CodeTarget("TypeScript", TypeScriptRenamer, _ => true),
-    CodeTarget("Python", PydanticRenamer, PydanticGenerator.definesEnum),
-    CodeTarget("Java", JavaRenamer, JavaGenerator.definesEnum),
-    CodeTarget("Kotlin", KotlinRenamer, KotlinGenerator.definesEnum),
-    CodeTarget("Rust", RustRenamer, RustGenerator.definesEnum),
-    CodeTarget("GraphQL", GraphQlRenamer, _ => true),
+  private def codeTargetsOf(using SchemaView): Seq[CodeTarget] = Seq(
+    CodeTarget("Scala", ScalaRenamer(), ScalaGenerator.definesEnum),
+    CodeTarget("TypeScript", TypeScriptRenamer(), _ => true),
+    CodeTarget("Python", PydanticRenamer(), PydanticGenerator.definesEnum),
+    CodeTarget("Java", JavaRenamer(), JavaGenerator.definesEnum),
+    CodeTarget("Kotlin", KotlinRenamer(), KotlinGenerator.definesEnum),
+    CodeTarget("Rust", RustRenamer(), RustGenerator.definesEnum),
+    CodeTarget("GraphQL", GraphQlRenamer(), _ => true),
   )
 
   /** The metadata of [[el]], which every kind of element has. */

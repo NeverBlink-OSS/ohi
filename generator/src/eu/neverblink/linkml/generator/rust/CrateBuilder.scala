@@ -1,7 +1,5 @@
 package eu.neverblink.linkml.generator.rust
 
-import eu.neverblink.linkml.generator.jsonschema.JsonRenamer
-import eu.neverblink.linkml.generator.util.{DataName, TargetName}
 import eu.neverblink.linkml.generator.options.{RustDateType, RustGeneratorOptions, RustPython}
 import eu.neverblink.linkml.generator.util.{metadataLanguage, DocLines}
 import eu.neverblink.linkml.metamodel.CommonMetadata
@@ -15,17 +13,19 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
 
   private given RustGeneratorOptions = options
 
+  private val renamer = RustRenamer()
+
   /** The doc comment text of an element: its title and description, or `None` if it has neither. */
   private def docText(element: CommonMetadata): Option[String] =
     Option(DocLines(element)).filter(_.nonEmpty).map(_.mkString("\n"))
 
   def crate(name: String): Crate = {
     val types = sv.types.values.toSeq.sortBy(t => sv.elementOrder(t._type))
-      .map(t => t -> TypeAlias(RustRenamer.typeName(t), aliasTarget(t)))
+      .map(t => t -> TypeAlias(renamer.typeName(t), aliasTarget(t)))
     val slotAliases = slots.map { s =>
       val target = rustType(ElementName.of(s.derivedRange))
       s -> TypeAlias(
-        RustRenamer.slotName(s),
+        renamer.slotName(s),
         if s.slot.multivalued then s"Vec<$target>" else target,
       )
     }
@@ -63,7 +63,7 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
   private def rootStruct: Option[RootStruct] =
     sv.sortedClasses
       .find(c => c.definingSchema == sv.root && !c.cls.mixin && c.cls.treeRoot)
-      .map(c => RootStruct(RustRenamer.className(c), RustRenamer.loaderName(c)))
+      .map(c => RootStruct(renamer.className(c), renamer.loaderName(c)))
 
   /** The top-level slots, then the attributes of the classes that aren't top-level slots, as they
     * are defined, without the changes of `slot_usage`. An attribute of more than one class is
@@ -102,7 +102,7 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
     * [[t]] if it has a `base` without one, or the Rust type of its `typeof` parent, or `String`.
     */
   private def typeTarget(t: TypeView): String = baseType(t).getOrElse {
-    if t._type.base.isDefined then RustRenamer.typeName(t) else parentTarget(t)
+    if t._type.base.isDefined then renamer.typeName(t) else parentTarget(t)
   }
 
   /** The target of the alias `pub type <t> = ...`: the Rust type of its runtime type, or the Rust
@@ -116,8 +116,8 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
   /** The Rust type of a value of [[range]], which names a type, an enum or a class. */
   private def rustType(range: ElementName): String =
     sv.types.get(TypeName.narrow(range)).map(typeTarget)
-      .orElse(sv.enums.get(EnumName.narrow(range)).map(RustRenamer.enumName))
-      .orElse(classRange(range).map(RustRenamer.className))
+      .orElse(sv.enums.get(EnumName.narrow(range)).map(renamer.enumName))
+      .orElse(classRange(range).map(renamer.className))
       .getOrElse("String")
 
   /** The class that [[range]] names, or None if it names a type or an enum. */
@@ -130,28 +130,16 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
     * defined elsewhere, for example with `reachable_from`.
     */
   private def rustEnum(e: EnumView): RustEnum | TypeAlias =
-    if !RustGenerator.definesEnum(e) then TypeAlias(RustRenamer.enumName(e), "String")
+    if !RustGenerator.definesEnum(e) then TypeAlias(renamer.enumName(e), "String")
     else {
-      val values = unique(e._enum.permissibleValues.values.toSeq.map { pv =>
-        RustRenamer.permissibleValueName(e, pv) -> JsonRenamer.permissibleValueName(e, pv)
-      })
+      val values = e._enum.permissibleValues.values.toSeq.map { pv =>
+        renamer.permissibleValueName(e, pv) -> renamer.permissibleValueDataName(e, pv)
+      }
       val descriptions = values.zip(e._enum.permissibleValues.values).flatMap { case ((v, _), pv) =>
         docText(pv).map(v -> _)
       }
-      RustEnum(RustRenamer.enumName(e), values, docText(e._enum), descriptions.toMap)
+      RustEnum(renamer.enumName(e), values, docText(e._enum), descriptions.toMap)
     }
-
-  /** Appends `_` to a variant name until it differs from the names before it. For example, `m`
-    * after `M` becomes `M_`.
-    */
-  private def unique(variants: Seq[(TargetName, DataName)]): Seq[(TargetName, DataName)] = {
-    val names = mutable.HashSet.empty[String]
-    variants.map { (name, text) =>
-      var unique = name
-      while !names.add(unique) do unique = TargetName(unique + "_")
-      unique -> text
-    }
-  }
 
   /** The enums of the slots with `subproperty_of`, by slot name. `None` for a slot whose enum would
     * have no variants.
@@ -173,12 +161,9 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
             .exists(_.ancestorsWithSelf.exists(t => Set("uri", "curie", "uriorcurie")(t.name)))
           val values = slots.filter(_.name == root.value).flatMap(withDescendants).sortBy(_.name)
             .map { s =>
-              val text =
-                if !uriRange then RustRenamer.underscore(s.name)
-                else Option(s.definingPrefixes.compactOrNull(s.uriStr)).getOrElse(s.uriStr)
-              RustRenamer.variantName(s.name) -> DataName(text)
+              RustRenamer.variantName(s.name) -> renamer.subpropertyDataName(s, asUri = uriRange)
             }.distinctBy(_._1)
-          Option.when(values.nonEmpty)(RustEnum(RustRenamer.subpropertyEnumName(slot), values))
+          Option.when(values.nonEmpty)(RustEnum(renamer.subpropertyEnumName(slot), values))
         },
       )
     }
@@ -247,18 +232,18 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
   private def rustClass(cls: ClassView): RustClass =
     if anyClasses.contains(cls) then {
       val any = anyClass.get
-      if any.name == cls.name then RustClass.Any(RustRenamer.className(cls))
-      else RustClass.AnyAlias(RustRenamer.className(cls), RustRenamer.className(any))
+      if any.name == cls.name then RustClass.Any(renamer.className(cls))
+      else RustClass.AnyAlias(renamer.className(cls), renamer.className(any))
     } else {
       val slots = classSlots(cls)
       val merge = cls.cls.annotations.contains(mergeAnnotation)
-      val className = RustRenamer.className(cls)
+      val className = renamer.className(cls)
       RustClass.Struct(
         className,
         slots.map(property(_, cls, merge)),
         merge,
         slots.flatMap(slotUnion(_, cls)),
-        RustRenamer.unionModuleName(cls),
+        renamer.unionModuleName(cls),
         keyValue(cls),
         subtypeEnum(cls),
         docText(cls.cls),
@@ -281,17 +266,17 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
     // variant. The variant of a class with subclasses contains its `OrSubtype` enum, as the fields
     // with that class as their range do.
     val variants = slotRanges.map(r => rustType(r) -> classRange(r).exists(_.children.nonEmpty))
-      .map((t, subtypes) => t -> (if subtypes then t + "OrSubtype" else t))
+      .map((t, subtypes) => t -> (if subtypes then RustRenamer.subtypeEnumOf(t) else t))
     val getterVariants =
       if !traitSlots(cls).exists(_.name == slot.name) then Nil
       else traitRange(cls, slot).members.map(m => m.typeName -> m.valueType)
     val all = (variants ++ getterVariants).distinctBy(_._1)
-    Option.when(all.sizeIs > 1)(SlotUnion(RustRenamer.slotName(slot), all))
+    Option.when(all.sizeIs > 1)(SlotUnion(renamer.slotName(slot), all))
   }
 
   private def property(slot: SlotView, cls: ClassView, merge: Boolean): RustProperty = {
     val (container, inlining) = slotMode(slot)
-    val name = RustRenamer.slotName(slot)
+    val name = renamer.slotName(slot)
     val (key, otherKey) = keys(slot)
     val range = rangeWithSubproperty(cls, slot)
     RustProperty(
@@ -322,7 +307,7 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
         rustEnum(ev) match {
           case e: RustEnum if range.tpe == e.name =>
             slot.ifAbsent(ev)
-              .flatMap(pv => e.values.find(_._2 == JsonRenamer.permissibleValueName(ev, pv)))
+              .flatMap(pv => e.values.find(_._2 == renamer.permissibleValueDataName(ev, pv)))
               .map((variant, _) => s"${e.name}::$variant")
           case _ => None
         }
@@ -338,7 +323,7 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
     * slot has an `alias`, the alias is the key, and the slot name is also accepted.
     */
   private def keys(slot: SlotView): (String, Option[String]) = {
-    val name = RustRenamer.serdeName(slot)
+    val name = renamer.serdeName(slot)
     slot.slot.alias.filter(_ != name).fold((name, None))(alias => (alias, Some(name)))
   }
 
@@ -421,7 +406,7 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
 
   /** The path of the union enum of a slot, in the module of its class. */
   private def unionType(cls: ClassView, slot: SlotView): String =
-    RustRenamer.unionModuleName(cls) + "::" + SlotUnion.name(RustRenamer.slotName(slot))
+    renamer.unionModuleName(cls) + "::" + RustRenamer.unionEnumOf(renamer.slotName(slot))
 
   private val boxes = mutable.HashMap.empty[(ClassName, SlotName), Boolean]
 
@@ -518,13 +503,13 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
             )
           }
           KeyValue(
-            RustRenamer.slotName(key),
+            renamer.slotName(key),
             keyName,
             rustType(ElementName.of(key.derivedRange)),
             keyAlias.toSeq,
             simple.map { v =>
               SimpleValue(
-                RustRenamer.slotName(v),
+                renamer.slotName(v),
                 keys(v)._1,
                 rustType(ElementName.of(v.derivedRange)),
                 !v.slot.required,
@@ -541,11 +526,11 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
       val variants = subtypeVariants(cls)
       val designator = cls.typeDesignator
       SubtypeEnum(
-        RustRenamer.subtypeEnumName(cls),
-        variants.map(RustRenamer.className),
+        renamer.subtypeEnumName(cls),
+        variants.map(renamer.className),
         designator.map(d => keys(d)._1),
         designator.fold(Map.empty)(_ =>
-          variants.map(v => RustRenamer.className(v) -> v.typeDesignatorValues).toMap,
+          variants.map(v => renamer.className(v) -> v.typeDesignatorValues).toMap,
         ),
         keyOrIdentifier(cls).filter(_ => inlinedAsDict(cls))
           .map(k => rustType(ElementName.of(k.derivedRange))),
@@ -579,21 +564,21 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
 
   private def polyTrait(cls: ClassView): PolyTrait = {
     val slots = traitSlots(cls)
-    val names = slots.map(RustRenamer.slotName)
+    val names = slots.map(renamer.slotName)
     val promoted = slots.map(traitRange(cls, _))
     val classes = cls +: descendants(cls)
     PolyTrait(
-      RustRenamer.className(cls),
-      supers(cls).map(RustRenamer.className),
+      renamer.className(cls),
+      supers(cls).map(renamer.className),
       names.zip(promoted.map(_.getterType)),
       classes.map { d =>
         val own = slots.map(s => rangeWithSubproperty(d, d.derivedAttributes(s.name)))
-        PolyImpl(RustRenamer.className(d), names.lazyZip(own).lazyZip(promoted).toSeq)
+        PolyImpl(renamer.className(d), names.lazyZip(own).lazyZip(promoted).toSeq)
       },
       classes.filter(_.children.nonEmpty).map { d =>
         PolySubtypeImpl(
-          RustRenamer.subtypeEnumName(d),
-          subtypeVariants(d).map(RustRenamer.className),
+          renamer.subtypeEnumName(d),
+          subtypeVariants(d).map(renamer.className),
           names.zip(promoted),
         )
       },

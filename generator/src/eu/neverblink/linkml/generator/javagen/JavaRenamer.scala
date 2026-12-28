@@ -1,8 +1,8 @@
 package eu.neverblink.linkml.generator.javagen
 
 import java.util.Locale
-import eu.neverblink.linkml.generator.jsonschema.JsonRenamer
 import eu.neverblink.linkml.generator.util.{DataName, Renamer, TargetName}
+import eu.neverblink.linkml.metamodel.PermissibleValue
 import eu.neverblink.linkml.schemaview.{
   BaseName,
   Case,
@@ -10,17 +10,26 @@ import eu.neverblink.linkml.schemaview.{
   EnumView,
   FunctionView,
   SchemaView,
+  SlotView,
   TypeView,
 }
 
-/** Names in the generated Java. Slot names and permissible values stay the JSON ones from
-  * [[JsonRenamer]], since the classes describe the JSON data. [[JavaRenamer.field]] and
-  * [[JavaRenamer.constant]] give the Java names of fields and enum constants.
+/** Names in the generated Java. A field is named after the slot's key in the JSON data, and an enum
+  * constant after the value.
   */
-trait JavaRenamer extends JsonRenamer {
+final class JavaRenamer(using SchemaView) extends Renamer {
   import JavaRenamer.*
 
   override def className(el: ClassView): TargetName = identifier(el.baseName)
+
+  /** The name of a field, which its getter and setter are named after. */
+  override def slotName(el: SlotView): TargetName = field(slotDataName(el))
+
+  /** The name of a parameter of a function. */
+  def parameterName(el: SlotView): TargetName = member(Case.baseToCamel(el.baseName))
+
+  override protected def valueName(el: EnumView, pv: PermissibleValue): TargetName =
+    constant(permissibleValueDataName(el, pv))
 
   override def typeName(el: TypeView): TargetName = identifier(el.baseName)
 
@@ -31,20 +40,20 @@ trait JavaRenamer extends JsonRenamer {
   /** The name of the interface that contains the functions of a schema, such as `SearchFunctions`
     * for a schema named `search`.
     */
-  def functionsInterfaceName(sv: SchemaView): TargetName =
+  def functionsInterfaceName: TargetName =
     unreserved(identifier(Case.base(sv.root.name)).concat("Functions"))
 
   /** The name of the type of a whole document, such as `ZooDocument` for a schema named `zoo`. Only
     * the whole name is checked for reserved words, so a schema named `list` gives `ListDocument`.
     */
-  def documentTypeName(sv: SchemaView): TargetName =
+  def documentTypeName: TargetName =
     identifier(Case.base(sv.root.name.concat("_document")))
 
   /** The name of the exception class for an error class. */
   def errorName(el: ClassView): TargetName = unreserved(className(el).concat("Error"))
 }
 
-object JavaRenamer extends JavaRenamer {
+object JavaRenamer {
 
   /** Java keywords and literals, which can't be identifiers. */
   val keywords: Set[String] = Set(

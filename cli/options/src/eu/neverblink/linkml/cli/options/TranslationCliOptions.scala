@@ -15,7 +15,7 @@ final case class TranslationCliOptions(
     @HelpMessage("The number of spaces for each level of indentation in the output. Default: 2")
     indentationStep: Int = 2,
     @HelpMessage(
-      "The framework of the names in the dictionaries. One of `base`, `uri`, `scala`, `graphql`, `frictionless`, `ossie`, `erdiagram`, `json`, `typescript`, `pydantic`, `java`, `kotlin`, `rust` or `docs`. Default: base",
+      "The framework of the names in the dictionaries. One of `base`, `uri`, `scala`, `graphql`, `frictionless`, `neo4j`, `ossie`, `erdiagram`, `json`, `typescript`, `pydantic`, `java`, `kotlin`, `rust` or `docs`. For a programming language, these are the names in the code, such as the Java constant `IN_ACTIVE` for the value `in-active`. The names in the data are those of `json`. Default: base",
     )
     target: String = "base",
 ) {

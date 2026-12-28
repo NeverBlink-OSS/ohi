@@ -1,7 +1,8 @@
 package eu.neverblink.linkml.generator.scala
 
+import java.util.Locale
 import eu.neverblink.linkml.generator.util.{Renamer, TargetName}
-import eu.neverblink.linkml.metamodel.{PermissibleValue, SlotDefinition}
+import eu.neverblink.linkml.metamodel.PermissibleValue
 import eu.neverblink.linkml.schemaview.{
   BaseName,
   Case,
@@ -9,12 +10,11 @@ import eu.neverblink.linkml.schemaview.{
   EnumView,
   FunctionView,
   SchemaView,
-  SlotName,
   SlotView,
   TypeView,
 }
 
-trait ScalaRenamer extends Renamer {
+final class ScalaRenamer(using SchemaView) extends Renamer {
 
   /** Get the scala `PascalCase` name, dodge leading digits/reserved words with an underscore. No
     * need to check for keywords - all start with lowercase.
@@ -39,38 +39,44 @@ trait ScalaRenamer extends Renamer {
 
   override def className(el: ClassView): TargetName = scalaPascal(el.baseName)
 
-  override def classAttributeName(el: ClassView, attr: SlotDefinition): TargetName = slotName(
-    el.derivedAttributes(SlotName(attr.name)),
-  )
-
   override def slotName(el: SlotView): TargetName = scalaCamel(el.baseName)
 
   override def typeName(el: TypeView): TargetName = scalaPascal(el.baseName)
 
   override def enumName(el: EnumView): TargetName = scalaPascal(el.baseName)
 
-  override def permissibleValueName(el: EnumView, pv: PermissibleValue): TargetName = scalaPascal(
-    Case.base(pv.text),
-  )
+  override protected def valueName(el: EnumView, pv: PermissibleValue): TargetName =
+    scalaPascal(Case.base(pv.text))
+
+  /** The name of the case class of a class that also has an interface, such as `PersonImpl`. */
+  def implName(el: ClassView): TargetName = TargetName(className(el).concat("Impl"))
 
   override def functionName(el: FunctionView): TargetName = scalaCamel(el.baseName)
 
   /** The name of the trait that contains the functions of a schema, such as `SearchFunctions` for a
     * schema named `search`.
     */
-  def functionsTraitName(sv: SchemaView): TargetName =
+  def functionsTraitName: TargetName =
     TargetName(scalaPascal(Case.base(sv.root.name)).concat("Functions"))
 
   /** The name of the type of a whole document, such as `ZooDocument` for a schema named `zoo`. Only
     * the whole name is checked for reserved words, so a schema named `string` gives
     * `StringDocument`.
+    *
+    * A name that another file can have gets underscores at the end until it is free. Case is
+    * ignored, as macOS and Windows ignore it in file names.
     */
-  def documentTypeName(sv: SchemaView): TargetName =
-    scalaPascal(Case.base(sv.root.name.concat("_document")))
+  lazy val documentTypeName: TargetName = {
+    val files = (sv.classes.values.map(className) ++ sv.enums.values.map(enumName) ++
+      sv.types.values.map(typeName) ++ Seq(functionsTraitName, "Prefixes"))
+      .map(_.toLowerCase(Locale.ROOT)).toSet
+    Renamer.free(
+      scalaPascal(Case.base(sv.root.name.concat("_document"))),
+      n => files(n.toLowerCase(Locale.ROOT)),
+    )
+  }
 
   /** The name of the exception class for an error class, such as `NotFoundException`. */
   def exceptionName(el: ClassView): TargetName =
     TargetName(className(el).concat("Exception"))
 }
-
-object ScalaRenamer extends ScalaRenamer

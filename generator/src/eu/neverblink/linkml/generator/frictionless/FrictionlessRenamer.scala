@@ -1,28 +1,25 @@
 package eu.neverblink.linkml.generator.frictionless
 
 import eu.neverblink.linkml.generator.util.{Renamer, TargetName}
-import eu.neverblink.linkml.metamodel.{PermissibleValue, SlotDefinition}
+import eu.neverblink.linkml.metamodel.PermissibleValue
 import eu.neverblink.linkml.runtime.FastUtils.getOrElseFast
 import eu.neverblink.linkml.schemaview.{
-  Case,
   ClassView,
   EnumView,
   FunctionView,
-  SlotName,
+  SchemaView,
   SlotView,
   TypeView,
 }
 
-trait FrictionlessRenamer extends Renamer {
+/** Names in a Frictionless data package. Fields and permissible values are as in the data. */
+final class FrictionlessRenamer(using SchemaView) extends Renamer {
   override def className(el: ClassView): TargetName = {
     // Make classes snake_case instead, as frictionless lowercases resource names
     TargetName(el.cls.alias.getOrElseFast(el.baseName))
   }
 
-  override def classAttributeName(el: ClassView, attr: SlotDefinition): TargetName =
-    slotName(el.derivedAttributes(SlotName(attr.name)))
-
-  override def slotName(el: SlotView): TargetName = TargetName(el.aliasedName)
+  override def slotName(el: SlotView): TargetName = slotDataName(el)
 
   override def typeName(el: TypeView): TargetName = TargetName(el.aliasedName)
 
@@ -30,8 +27,8 @@ trait FrictionlessRenamer extends Renamer {
 
   override def functionName(el: FunctionView): TargetName = TargetName(el.baseName)
 
-  override def permissibleValueName(el: EnumView, pv: PermissibleValue): TargetName =
-    TargetName(Case.baseToScreamingSnake(Case.base(pv.text)))
-}
+  override protected def valueName(el: EnumView, pv: PermissibleValue): TargetName =
+    permissibleValueDataName(el, pv)
 
-object FrictionlessRenamer extends FrictionlessRenamer
+  override protected def valuesAreData: Boolean = true
+}

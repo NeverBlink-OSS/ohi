@@ -997,16 +997,18 @@ class RustGeneratorSpec extends AnyWordSpec, Matchers {
       val code = RustGenerator(using sv).generateFiles().toMap.apply("src/lib.rs")
       val cls = sv.classes("named thing")
       val shift = sv.enums("shift kind")
-      code should include(s"pub struct ${RustRenamer.className(cls)} {")
+      code should include(s"pub struct ${RustRenamer(using sv).className(cls)} {")
       code should include(
-        s"pub ${RustRenamer.classAttributeName(cls, cls.cls.attributes("type"))}:",
+        s"pub ${RustRenamer(using sv).classAttributeName(cls, cls.cls.attributes("type"))}:",
       )
-      code should include(s"pub type ${RustRenamer.typeName(sv.types("my type"))} = String;")
-      code should include(s"pub enum ${RustRenamer.enumName(shift)} {")
       code should include(
-        s"    ${RustRenamer.permissibleValueName(shift, shift.derivedValues.head.pv)},",
+        s"pub type ${RustRenamer(using sv).typeName(sv.types("my type"))} = String;",
       )
-      Seq(RustRenamer.className(cls), RustRenamer.enumName(shift)) shouldBe
+      code should include(s"pub enum ${RustRenamer(using sv).enumName(shift)} {")
+      code should include(
+        s"    ${RustRenamer(using sv).permissibleValueName(shift, shift.derivedValues.head.pv)},",
+      )
+      Seq(RustRenamer(using sv).className(cls), RustRenamer(using sv).enumName(shift)) shouldBe
         Seq("NamedThing", "ShiftKind")
     }
 

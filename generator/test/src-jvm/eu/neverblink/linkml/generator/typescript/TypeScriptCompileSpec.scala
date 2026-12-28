@@ -256,10 +256,10 @@ object TypeScriptCompileSpec {
     * root.
     */
   def documentType(root: ClassView, source: String)(using SchemaView): String = {
-    val gen = TypeScriptGenerator()
-    val document = gen.documentTypeName(summon[SchemaView])
+    val renamer = TypeScriptRenamer()
+    val document = renamer.documentTypeName
     if source.contains(s"export type $document =") then document
-    else gen.unionName(root).getOrElse(gen.className(root))
+    else renamer.unionName(root).getOrElse(renamer.className(root))
   }
 
   private val tsconfig: String =

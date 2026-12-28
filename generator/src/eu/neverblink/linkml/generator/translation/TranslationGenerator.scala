@@ -14,6 +14,7 @@ import eu.neverblink.linkml.generator.erdiagram.ErDiagramRenamer
 import eu.neverblink.linkml.generator.frictionless.FrictionlessRenamer
 import eu.neverblink.linkml.generator.graphql.GraphQlRenamer
 import eu.neverblink.linkml.generator.jsonschema.JsonRenamer
+import eu.neverblink.linkml.generator.neo4j.Neo4jRenamer
 import eu.neverblink.linkml.generator.ossie.OssieRenamer
 import eu.neverblink.linkml.generator.kotlin.KotlinRenamer
 import eu.neverblink.linkml.generator.pydantic.PydanticRenamer
@@ -22,9 +23,9 @@ import eu.neverblink.linkml.generator.rust.RustRenamer
 import eu.neverblink.linkml.generator.scala.ScalaRenamer
 import eu.neverblink.linkml.generator.translation.TranslationGenerator.Translation
 import eu.neverblink.linkml.generator.typescript.TypeScriptRenamer
-import eu.neverblink.linkml.generator.util.{Renamer, TargetName}
+import eu.neverblink.linkml.generator.util.Renamer
 import eu.neverblink.linkml.schemaview.*
-import eu.neverblink.linkml.metamodel.{PermissibleValue, SlotDefinition}
+import eu.neverblink.linkml.metamodel.SlotDefinition
 
 import scala.collection.immutable.ListMap
 
@@ -70,29 +71,30 @@ class TranslationGenerator(using sv: SchemaView)
 
 object TranslationGenerator {
 
-  /** Maps each value of [[Options.to]] to the renamer it selects. */
-  val renamers: ListMap[String, Renamer] = ListMap(
-    "base" -> BaseRenamer,
-    "uri" -> UriRenamer,
-    "scala" -> ScalaRenamer,
-    "graphql" -> GraphQlRenamer,
-    "frictionless" -> FrictionlessRenamer,
-    "ossie" -> OssieRenamer,
-    "erdiagram" -> ErDiagramRenamer,
-    "json" -> JsonRenamer,
-    "typescript" -> TypeScriptRenamer,
-    "pydantic" -> PydanticRenamer,
-    "java" -> JavaRenamer,
-    "kotlin" -> KotlinRenamer,
-    "rust" -> RustRenamer,
-    "docs" -> DocsRenamer,
+  /** Makes the renamer of each target. */
+  private val renamers: ListMap[String, SchemaView => Renamer] = ListMap(
+    "base" -> (sv => BaseRenamer(using sv)),
+    "uri" -> (sv => UriRenamer(using sv)),
+    "scala" -> (sv => ScalaRenamer(using sv)),
+    "graphql" -> (sv => GraphQlRenamer(using sv)),
+    "frictionless" -> (sv => FrictionlessRenamer(using sv)),
+    "neo4j" -> (sv => Neo4jRenamer()(using sv)),
+    "ossie" -> (sv => OssieRenamer(using sv)),
+    "erdiagram" -> (sv => ErDiagramRenamer(using sv)),
+    "json" -> (sv => JsonRenamer(using sv)),
+    "typescript" -> (sv => TypeScriptRenamer(using sv)),
+    "pydantic" -> (sv => PydanticRenamer(using sv)),
+    "java" -> (sv => JavaRenamer(using sv)),
+    "kotlin" -> (sv => KotlinRenamer(using sv)),
+    "rust" -> (sv => RustRenamer(using sv)),
+    "docs" -> (sv => DocsRenamer(using sv)),
   )
 
   /** The names of the translation targets. */
   val targets: Seq[String] = renamers.keys.toSeq
 
-  def resolveRenames(id: String): Renamer =
-    renamers.getOrElse(id, throw IllegalArgumentException(s"Unknown translation target: '$id'"))
+  def resolveRenames(id: String)(using sv: SchemaView): Renamer =
+    renamers.getOrElse(id, throw IllegalArgumentException(s"Unknown translation target: '$id'"))(sv)
 
   final case class Translation(
       classes: Map[String, String],
@@ -103,42 +105,4 @@ object TranslationGenerator {
       permissibleValues: Map[String, Map[String, String]],
       functions: Map[String, String],
   )
-
-  object UriRenamer extends Renamer {
-    def className(el: ClassView): TargetName = TargetName(el.uriStr)
-
-    override def classAttributeName(el: ClassView, attr: SlotDefinition): TargetName =
-      TargetName(el.derivedAttributes(SlotName(attr.name)).uriStr)
-
-    def enumName(el: EnumView): TargetName = TargetName(el.uriStr)
-
-    def permissibleValueName(
-        el: EnumView,
-        pv: PermissibleValue,
-    ): TargetName = TargetName(PermissibleValueView(pv, el).uriStr)
-
-    def slotName(el: SlotView): TargetName = TargetName(el.uriStr)
-
-    def typeName(el: TypeView): TargetName = TargetName(el.uriStr)
-
-    def functionName(el: FunctionView): TargetName = TargetName(el.uriStr)
-  }
-
-  object BaseRenamer extends Renamer {
-    override def className(el: ClassView): TargetName = TargetName(el.baseName)
-
-    override def classAttributeName(el: ClassView, attr: SlotDefinition): TargetName =
-      TargetName(el.derivedAttributes(SlotName(attr.name)).baseName)
-
-    override def slotName(el: SlotView): TargetName = TargetName(el.baseName)
-
-    override def typeName(el: TypeView): TargetName = TargetName(el.baseName)
-
-    override def enumName(el: EnumView): TargetName = TargetName(el.baseName)
-
-    override def permissibleValueName(el: EnumView, pv: PermissibleValue): TargetName =
-      TargetName(Case.base(pv.text))
-
-    override def functionName(el: FunctionView): TargetName = TargetName(el.baseName)
-  }
 }

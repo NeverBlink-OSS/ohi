@@ -27,8 +27,10 @@ import scala.collection.mutable
   * The CSVs the resources point at do not exist yet.
   */
 class FrictionlessGenerator(using sv: SchemaView)
-    extends JsonDocumentGenerator[FrictionlessGeneratorOptions, DataPackageDescriptor],
-      FrictionlessRenamer {
+    extends JsonDocumentGenerator[FrictionlessGeneratorOptions, DataPackageDescriptor] {
+
+  private val renamer = FrictionlessRenamer()
+  import renamer.*
 
   import FrictionlessGenerator.*
 

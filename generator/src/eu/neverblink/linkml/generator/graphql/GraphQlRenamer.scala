@@ -1,19 +1,19 @@
 package eu.neverblink.linkml.generator.graphql
 
 import eu.neverblink.linkml.generator.util.{Renamer, TargetName}
-import eu.neverblink.linkml.metamodel.{PermissibleValue, SlotDefinition}
+import eu.neverblink.linkml.metamodel.PermissibleValue
 import eu.neverblink.linkml.schemaview.{
   BaseName,
   Case,
   ClassView,
   EnumView,
   FunctionView,
-  SlotName,
+  SchemaView,
   SlotView,
   TypeView,
 }
 
-trait GraphQlRenamer extends Renamer {
+final class GraphQlRenamer(using SchemaView) extends Renamer {
 
   /** Name fixes for GraphQL: no leading digits, no empty names
     * @note
@@ -25,9 +25,6 @@ trait GraphQlRenamer extends Renamer {
 
   override def className(el: ClassView): TargetName = graphQlPascal(el.baseName)
 
-  override def classAttributeName(el: ClassView, attr: SlotDefinition): TargetName =
-    slotName(el.derivedAttributes(SlotName(attr.name)))
-
   override def slotName(el: SlotView): TargetName = fix(el.baseName)
 
   override def typeName(el: TypeView): TargetName = graphQlPascal(el.baseName)
@@ -36,11 +33,9 @@ trait GraphQlRenamer extends Renamer {
 
   override def functionName(el: FunctionView): TargetName = fix(el.baseName)
 
-  override def permissibleValueName(el: EnumView, pv: PermissibleValue): TargetName =
-    permissibleValueName(pv)
-
-  def permissibleValueName(pv: PermissibleValue): TargetName =
+  override protected def valueName(el: EnumView, pv: PermissibleValue): TargetName =
     fix(Case.baseToScreamingSnake(Case.base(pv.text)))
-}
 
-object GraphQlRenamer extends GraphQlRenamer
+  /** The name of the interface of a class that also has an object type. */
+  def interfaceName(cls: ClassView): TargetName = TargetName(className(cls).concat("Interface"))
+}

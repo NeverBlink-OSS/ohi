@@ -120,6 +120,54 @@ class PermissibleValueName extends SemanticRule("PermissibleValueName") {
   }
 }
 
+/** Flag names of the generated output that a generator makes or changes itself, outside of its
+  * renamer. The translation dictionary comes from the renamer, so it would have other names than the
+  * output.
+  */
+class NamesInRenamer extends SyntacticRule("NamesInRenamer") {
+
+  private val methods = Set(
+    "className",
+    "classAttributeName",
+    "slotName",
+    "typeName",
+    "enumName",
+    "permissibleValueName",
+    "functionName",
+  )
+
+  private val changes =
+    Set("concat", "capitalize", "replace", "stripPrefix", "stripSuffix", "toLowerCase", "toUpperCase")
+
+  override def fix(implicit doc: SyntacticDocument): Patch =
+    if (!Sources.inGenerator(doc.input)) Patch.empty
+    else
+      doc.tree.collect {
+        case call @ Term.Apply(Term.Name("TargetName" | "DataName"), _) => lint(call)
+        case change @ Term.Select(name: Term.Apply, Term.Name(method))
+            if changes(method) && isName(name) =>
+          lint(change)
+        case sum: Term.ApplyInfix if sum.op.value == "+" && isName(sum.lhs) => lint(sum)
+      }.asPatch
+
+  /** Whether `tree` is the call of a renamer's method. */
+  private def isName(tree: Tree): Boolean = tree match {
+    case Term.Apply(Term.Name(method), _) => methods(method)
+    case Term.Apply(Term.Select(_, Term.Name(method)), _) => methods(method)
+    case _ => false
+  }
+
+  private def lint(tree: Tree): Patch =
+    Patch.lint(
+      Diagnostic(
+        id = "",
+        message = "This makes a name outside of the renamer, so the translation dictionary doesn't " +
+          "have it. Add a method to the generator's renamer instead.",
+        position = tree.pos,
+      ),
+    )
+}
+
 /** Flag what gets around the types of names, outside of tests:
   *
   *   - `ClassName(name.verbatim)`, and the same for the other kinds of elements. It skips the

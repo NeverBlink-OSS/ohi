@@ -39,11 +39,11 @@ class TypeScriptGeneratorSpec extends AnyWordSpec, Matchers {
       ModelCatalogue.all.filter(_.model.root.functions.nonEmpty).foreach { entry =>
         withClue(s"${entry.name}: ") {
           val code = TypeScriptGenerator(using entry.model).serialize()
-          val name = TypeScriptRenamer.functionsInterfaceName(entry.model)
+          val name = TypeScriptRenamer(using entry.model).functionsInterfaceName
           code should include(s"export interface $name {")
           entry.model.root.functions.keys.foreach { fn =>
             code should include(
-              s"  ${TypeScriptRenamer.functionName(entry.model.functions(FunctionName(fn)))}(",
+              s"  ${TypeScriptRenamer(using entry.model).functionName(entry.model.functions(FunctionName(fn)))}(",
             )
           }
         }

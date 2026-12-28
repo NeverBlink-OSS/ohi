@@ -32,15 +32,17 @@ class ScalaGeneratorSpec extends AnyWordSpec, Matchers {
         withClue(s"${entry.name}: ") {
           given SchemaView = entry.model
           val files = ScalaGenerator().generate(ScalaGeneratorOptions(`package` = testPkg)).toMap
-          val traitName = ScalaRenamer.functionsTraitName(entry.model)
+          val traitName = ScalaRenamer(using entry.model).functionsTraitName
           val code = files(traitName + ".scala")
           code should include(s"trait $traitName {")
           entry.model.root.functions.keys.foreach { name =>
             val fv = entry.model.functions(FunctionName(name))
-            code should include(s"def ${ScalaRenamer.functionName(fv)}")
+            code should include(s"def ${ScalaRenamer(using entry.model).functionName(fv)}")
             fv.errors.foreach { cv =>
-              code should include(s"@throws[${ScalaRenamer.exceptionName(cv)}]")
-              code should include(s"final case class ${ScalaRenamer.exceptionName(cv)}(")
+              code should include(s"@throws[${ScalaRenamer(using entry.model).exceptionName(cv)}]")
+              code should include(
+                s"final case class ${ScalaRenamer(using entry.model).exceptionName(cv)}(",
+              )
             }
           }
         }

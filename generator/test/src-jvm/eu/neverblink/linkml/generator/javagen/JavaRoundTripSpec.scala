@@ -119,10 +119,10 @@ class JavaRoundTripSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
           os.write.over(outDir / variant / "src" / pkg / name, source, createFolders = true),
         )
         val root = model.sv.treeRoot.map { root =>
-          val gen = JavaGenerator()
-          val document = gen.documentTypeName(model.sv)
+          val renamer = JavaRenamer(using model.sv)
+          val document = renamer.documentTypeName
           val name =
-            if files.exists(_._1 == s"$document.java") then document else gen.className(root)
+            if files.exists(_._1 == s"$document.java") then document else renamer.className(root)
           s"$pkg.$name"
         }
         Generated(pkg, root, jsonSchema(model.sv, jsonOptions))

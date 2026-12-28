@@ -58,7 +58,8 @@ final case class RustRange(
   private def isInlineClass: Boolean = isClassRange && !isReference
 
   /** The type of one value: [[tpe]], or its `OrSubtype` enum if it is a class with subclasses. */
-  def valueType: String = if hasClassSubtypes && !isReference then tpe + "OrSubtype" else tpe
+  def valueType: String =
+    if hasClassSubtypes && !isReference then RustRenamer.subtypeEnumOf(tpe) else tpe
 
   /** The type of the struct field. */
   def fieldType: String = withOption(fieldTypeWithoutOption)
@@ -89,7 +90,7 @@ final case class RustRange(
   private def borrowedGetterType: String = {
     val value =
       if isInlineClass && !hasClassSubtypes then s"crate::$tpe"
-      else if hasClassSubtypes && !isReference then tpe + "OrSubtype"
+      else if hasClassSubtypes && !isReference then RustRenamer.subtypeEnumOf(tpe)
       else tpe
     val viewed = container match {
       case Some(Container.List) => s"impl poly_containers::SeqRef<'a, $value>"
@@ -111,7 +112,7 @@ final case class RustRange(
   private def valueGetterType: String = {
     val value =
       if isUnion || !isInlineClass then tpe
-      else if hasClassSubtypes then tpe + "OrSubtype"
+      else if hasClassSubtypes then RustRenamer.subtypeEnumOf(tpe)
       else s"crate::$tpe"
     withOption(withContainer(value))
   }
@@ -214,14 +215,8 @@ final case class SubtypeEnum(
   * @param ranges
   *   the name of each variant, with the type of its content
   */
-final case class SlotUnion(slotName: String, ranges: Seq[(String, String)]) {
-  def name: String = SlotUnion.name(slotName)
-}
-
-object SlotUnion {
-
-  /** The name of the union enum of a slot, such as `value_range`. */
-  def name(slotName: String): String = slotName + "_range"
+final case class SlotUnion(slotName: TargetName, ranges: Seq[(String, String)]) {
+  def name: String = RustRenamer.unionEnumOf(slotName)
 }
 
 /** The Rust item that a class becomes. */

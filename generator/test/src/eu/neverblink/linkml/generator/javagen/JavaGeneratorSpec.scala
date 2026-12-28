@@ -65,13 +65,15 @@ class JavaGeneratorSpec extends AnyWordSpec, Matchers {
       ModelCatalogue.all.filter(_.model.root.functions.nonEmpty).foreach { entry =>
         withClue(s"${entry.name}: ") {
           val files = JavaGenerator(using entry.model).generate().toMap
-          val name = JavaRenamer.functionsInterfaceName(entry.model)
+          val name = JavaRenamer(using entry.model).functionsInterfaceName
           files(s"$name.java") should include(s"public interface $name {")
           entry.model.root.functions.keys.foreach { fn =>
             val fv = entry.model.functions(FunctionName(fn))
-            files(s"$name.java") should include(s" ${JavaRenamer.functionName(fv)}(")
+            files(s"$name.java") should include(
+              s" ${JavaRenamer(using entry.model).functionName(fv)}(",
+            )
             fv.errors.foreach { cls =>
-              val error = JavaRenamer.errorName(cls)
+              val error = JavaRenamer(using entry.model).errorName(cls)
               files(s"$error.java") should include(s"public class $error extends Exception {")
               files(s"$name.java") should include(s"@throws $error ")
             }
@@ -672,17 +674,18 @@ class JavaGeneratorSpec extends AnyWordSpec, Matchers {
         ex.getMessage should include("both map to the Java name 'mySlot'")
       }
 
-      "two enum values" in {
-        val ex = the[IllegalArgumentException] thrownBy generate(
-          """enums:
-            |  E:
-            |    permissible_values:
-            |      a b:
-            |      a_b:
-            |""".stripMargin,
-        )
-        ex.getMessage should include("both map to the Java name 'A_B'")
-      }
+    }
+
+    "make the names of enum values unique" in {
+      val code = generate(
+        """enums:
+          |  E:
+          |    permissible_values:
+          |      a b:
+          |      a_b:
+          |""".stripMargin,
+      ).map(_._2).mkString
+      code should include("    A_B(\"a b\"),\n    A_B_(\"a_b\");")
     }
 
     "map union_of types and any_of ranges to Object, read by each member in turn when strict" in {

@@ -31,9 +31,9 @@ class ErDiagramRenamerSpec extends AnyWordSpec, Matchers {
       val person = schema.classes("Person")
       val slot = person.derivedAttributes("full_name")
 
-      ErDiagramRenamer.className(person) shouldBe "Person"
-      ErDiagramRenamer.slotName(slot) shouldBe "full_name"
-      ErDiagramRenamer.classAttributeName(person, slot.slot) shouldBe "full_name"
+      ErDiagramRenamer(using schema).className(person) shouldBe "Person"
+      ErDiagramRenamer(using schema).slotName(slot) shouldBe "full_name"
+      ErDiagramRenamer(using schema).classAttributeName(person, slot.slot) shouldBe "full_name"
     }
 
     "preserve distinct leading-digit class names" in {
@@ -44,7 +44,7 @@ class ErDiagramRenamerSpec extends AnyWordSpec, Matchers {
         )
       do {
         val cls = schema.classes(ClassName(sourceName))
-        val actual = ErDiagramRenamer.className(cls)
+        val actual = ErDiagramRenamer(using schema).className(cls)
 
         actual shouldBe expectedName
         Case.base(actual) shouldBe cls.baseName

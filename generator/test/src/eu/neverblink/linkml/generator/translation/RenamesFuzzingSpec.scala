@@ -60,48 +60,56 @@ class RenamesFuzzingSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyChecks
 
   for renamerName <- renamerNames do
     s"Renamer for $renamerName" should {
-      val renamer = TranslationGenerator.resolveRenames(renamerName)
+      def renamer(using SchemaView) = TranslationGenerator.resolveRenames(renamerName)
+
+      // Python names can't start with a digit, so they get a prefix: `field_2nd` and `v2nd`
+      def withPrefix(prefix: String, name: String): String =
+        if renamerName == "pydantic" && name.head.isDigit then Case.base(prefix + name) else name
+
       "handle base names" when {
         "classes" in {
           forAll(baseNameGen) { name =>
-            val sv = schemaWithNames(className = name)
+            given sv: SchemaView = schemaWithNames(className = name)
             Case.base(renamer.className(sv.classes(ClassName(name)))) shouldBe name
           }
         }
         "types" in {
           forAll(baseNameGen) { name =>
-            val sv = schemaWithNames(typeName = name)
+            given sv: SchemaView = schemaWithNames(typeName = name)
             Case.base(renamer.typeName(sv.types(TypeName(name)))) shouldBe name
           }
         }
         "enums" in {
           forAll(baseNameGen) { name =>
-            val sv = schemaWithNames(enumName = name)
+            given sv: SchemaView = schemaWithNames(enumName = name)
             Case.base(renamer.enumName(sv.enums(EnumName(name)))) shouldBe name
           }
         }
         "slot" in {
           forAll(baseNameGen) { name =>
-            val sv = schemaWithNames(slotName = name)
-            Case.base(renamer.slotName(sv.slotDefinitions(SlotName(name)))) shouldBe name
+            given sv: SchemaView = schemaWithNames(slotName = name)
+            Case.base(renamer.slotName(sv.slotDefinitions(SlotName(name)))) shouldBe withPrefix(
+              "field_",
+              name,
+            )
           }
         }
         "class attribute" in {
           forAll(baseNameGen) { name =>
-            val sv = schemaWithNames(classAttributeName = name)
+            given sv: SchemaView = schemaWithNames(classAttributeName = name)
             val classView = sv.classes("Class")
             Case.base(
               renamer.classAttributeName(classView, classView.cls.attributes(name)),
-            ) shouldBe name
+            ) shouldBe withPrefix("field_", name)
           }
         }
         "enum permissible value" in {
           forAll(baseNameGen) { name =>
-            val sv = schemaWithNames(enumValueName = name)
+            given sv: SchemaView = schemaWithNames(enumValueName = name)
             val enumView = sv.enums("Enum")
             Case.base(
               renamer.permissibleValueName(enumView, enumView.derivedValues.head.pv),
-            ) shouldBe name
+            ) shouldBe withPrefix("v", name)
           }
         }
       }
@@ -110,49 +118,51 @@ class RenamesFuzzingSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyChecks
         "classes" in {
           forAll(baseNameGen) { nonBase =>
             val name = Case.base(nonBase)
-            val sv = schemaWithNames(className = name)
+            given sv: SchemaView = schemaWithNames(className = name)
             Case.base(renamer.className(sv.classes(ClassName(name: String)))) shouldBe name
           }
         }
         "types" in {
           forAll(baseNameGen) { nonBase =>
             val name = Case.base(nonBase)
-            val sv = schemaWithNames(typeName = name)
+            given sv: SchemaView = schemaWithNames(typeName = name)
             Case.base(renamer.typeName(sv.types(TypeName(name: String)))) shouldBe name
           }
         }
         "enums" in {
           forAll(baseNameGen) { nonBase =>
             val name = Case.base(nonBase)
-            val sv = schemaWithNames(enumName = name)
+            given sv: SchemaView = schemaWithNames(enumName = name)
             Case.base(renamer.enumName(sv.enums(EnumName(name: String)))) shouldBe name
           }
         }
         "slot" in {
           forAll(baseNameGen) { nonBase =>
             val name = Case.base(nonBase)
-            val sv = schemaWithNames(slotName = name)
-            Case.base(renamer.slotName(sv.slotDefinitions(SlotName(name: String)))) shouldBe name
+            given sv: SchemaView = schemaWithNames(slotName = name)
+            Case.base(
+              renamer.slotName(sv.slotDefinitions(SlotName(name: String))),
+            ) shouldBe withPrefix("field_", name)
           }
         }
         "class attribute" in {
           forAll(baseNameGen) { nonBase =>
             val name = Case.base(nonBase)
-            val sv = schemaWithNames(classAttributeName = name)
+            given sv: SchemaView = schemaWithNames(classAttributeName = name)
             val classView = sv.classes("Class")
             Case.base(
               renamer.classAttributeName(classView, classView.cls.attributes(name)),
-            ) shouldBe name
+            ) shouldBe withPrefix("field_", name)
           }
         }
         "enum permissible value" in {
           forAll(baseNameGen) { nonBase =>
             val name = Case.base(nonBase)
-            val sv = schemaWithNames(enumValueName = name)
+            given sv: SchemaView = schemaWithNames(enumValueName = name)
             val enumView = sv.enums("Enum")
             Case.base(
               renamer.permissibleValueName(enumView, enumView.derivedValues.head.pv),
-            ) shouldBe name
+            ) shouldBe withPrefix("v", name)
           }
         }
       }

@@ -163,12 +163,14 @@ final class DocsSite private[docs] (
     },
   )
 
-  private val classPages = pagesOf(PageKind.classes, classes, DocsRenamer.className)
-  private val slotPages = pagesOf(PageKind.slots, slots, DocsRenamer.slotName)
-  private val enumPages = pagesOf(PageKind.enums, enums, DocsRenamer.enumName)
-  private val typePages = pagesOf(PageKind.types, types, DocsRenamer.typeName)
-  private val functionPages = pagesOf(PageKind.functions, functions, DocsRenamer.functionName)
-  private val subsetPages = pagesOf(PageKind.subsets, subsets, DocsRenamer.subsetName)
+  private val renamer = DocsRenamer()
+
+  private val classPages = pagesOf(PageKind.classes, classes, renamer.className)
+  private val slotPages = pagesOf(PageKind.slots, slots, renamer.slotName)
+  private val enumPages = pagesOf(PageKind.enums, enums, renamer.enumName)
+  private val typePages = pagesOf(PageKind.types, types, renamer.typeName)
+  private val functionPages = pagesOf(PageKind.functions, functions, renamer.functionName)
+  private val subsetPages = pagesOf(PageKind.subsets, subsets, renamer.subsetName)
 
   /** The page about [[el]], if it is documented. */
   def pageOf(el: ElementView[?, ?]): Option[Page] = el match {
@@ -324,7 +326,7 @@ final class DocsSite private[docs] (
   private def sorted[V <: ElementView[?, ?]](elements: Iterable[V]): Seq[V] =
     elements.toVector.sortBy(el => sv.elementOrder(el.inner.asInstanceOf[Element]))
 
-  /** Pick a file name for each element, keyed by the element's name.
+  /** The page of each element, keyed by the element's name.
     *
     * @param stemOf
     *   The file name of an element, without `.md`, from [[DocsRenamer]]
@@ -333,22 +335,9 @@ final class DocsSite private[docs] (
       kind: PageKind,
       elements: Seq[V],
       stemOf: V => String,
-  ): Map[String, Page] = {
-    val taken = mutable.HashSet.empty[String]
-    val pages = Map.newBuilder[String, Page]
-    if (pageKinds(kind)) elements.foreach { el =>
-      val base = stemOf(el)
-      var stem = base
-      var n = 2
-      // Different names can give the same base name, like `Person` and `person`
-      while (!taken.add(stem)) {
-        stem = base + "_" + n
-        n += 1
-      }
-      pages.addOne((el.name, Page(kind, stem)))
-    }
-    pages.result()
-  }
+  ): Map[String, Page] =
+    if (pageKinds(kind)) elements.iterator.map(el => el.name -> Page(kind, stemOf(el))).toMap
+    else Map.empty
 }
 
 object DocsSite {

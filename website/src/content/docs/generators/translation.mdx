@@ -16,3 +16,9 @@ import { Description, Options, Usage } from '../../../components/converter';
 ## Options
 
 <Options name="translation" />
+
+## Names
+
+The dictionaries have the names that the generator of the target writes when nothing is pruned. A few names in the output have no entry of their own, such as the `...Impl` classes in Scala and Kotlin, which are made from the name of the class.
+
+In Neo4j, a class is a label, or a relationship type if its objects become relationships. A slot is a property, or a relationship type if its range is a class. The names are those in OGS 3.0.0.

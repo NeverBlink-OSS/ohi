@@ -115,8 +115,8 @@ class ScalaCodecRoundTripSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec 
       ScalaGenerator(using entry.model).generate(ScalaGeneratorOptions(`package` = pkg))
     // A tree root without children is generated as a single case class, with no `...Impl`. A
     // tree root whose `tree_root_as` isn't `plain` is read with its document type.
-    val rootName = ScalaRenamer.className(treeRoot)
-    val document = ScalaRenamer.documentTypeName(entry.model)
+    val rootName = ScalaRenamer(using entry.model).className(treeRoot)
+    val document = ScalaRenamer(using entry.model).documentTypeName
     val rootImpl =
       if (generated.exists(_._1 == s"$document.scala")) document
       else if (viaInterface) rootName

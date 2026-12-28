@@ -16,8 +16,10 @@ import eu.neverblink.linkml.schemaview.*
   * referenced) become relationship lines instead of rows.
   */
 final class ErDiagramGenerator(using sv: SchemaView)
-    extends CharDocumentGenerator[ErDiagramGeneratorOptions],
-      ErDiagramRenamer {
+    extends CharDocumentGenerator[ErDiagramGeneratorOptions] {
+
+  private val renamer = ErDiagramRenamer()
+  import renamer.*
 
   override protected def defaultOptions: ErDiagramGeneratorOptions =
     ErDiagramGeneratorOptions()

@@ -2,7 +2,6 @@ package eu.neverblink.linkml.generator.kotlin
 
 import java.util.Locale
 import eu.neverblink.linkml.generator.CharDocumentGenerator
-import eu.neverblink.linkml.generator.jsonschema.JsonRenamer
 import eu.neverblink.linkml.generator.options.{KotlinDateType, KotlinGeneratorOptions}
 import eu.neverblink.linkml.generator.util.{
   DataName,
@@ -29,9 +28,11 @@ import scala.collection.mutable
   * data class. Other classes are data classes.
   */
 final class KotlinGenerator(using sv: SchemaView)
-    extends CharDocumentGenerator[KotlinGeneratorOptions],
-      KotlinRenamer {
+    extends CharDocumentGenerator[KotlinGeneratorOptions] {
   import KotlinGenerator.*
+
+  private val renamer = KotlinRenamer()
+  import renamer.*
 
   override protected def defaultOptions: KotlinGeneratorOptions = KotlinGeneratorOptions()
 
@@ -40,7 +41,7 @@ final class KotlinGenerator(using sv: SchemaView)
 
   def generate(options: KotlinGeneratorOptions = KotlinGeneratorOptions()): String = {
     options.`package`.foreachFast(PackageName.check(_, PackageName.Language.Kotlin))
-    val ctx = Context(definitions(options))(using options)
+    val ctx = Context(definitions(options), className)(using options)
     checkNames(ctx)
     val out = Code()
     ctx.defs.classes.foreach { cls =>
@@ -98,7 +99,7 @@ final class KotlinGenerator(using sv: SchemaView)
           case _ => false
         }
       }
-    Definitions(classes, enums, root.map(r => (r, documentTypeName(sv))))
+    Definitions(classes, enums, root.map(r => (r, documentTypeName)))
   }
 
   /** Fails if two declarations have the same name. */
@@ -147,7 +148,7 @@ final class KotlinGenerator(using sv: SchemaView)
     !(isInterface(cls, ctx) && !cls.isConcrete && isDesignatedUnion(cls))
 
   private def dataClassName(cls: ClassView, ctx: Context): String =
-    if isInterface(cls, ctx) then className(cls).concat("Impl") else className(cls)
+    if isInterface(cls, ctx) then implName(cls) else className(cls)
 
   private def serializerOf(cls: ClassView, ctx: Context): String =
     if isInterface(cls, ctx) then s"${className(cls)}.Serializer"
@@ -170,15 +171,6 @@ final class KotlinGenerator(using sv: SchemaView)
     case DateType | DateTimeType | TimeType => true
     case _ => false
   }
-
-  /** A slot's property name: its JSON key if all classes give it the same one, otherwise its name
-    * in the schema, so that an override keeps the parent's name after an `alias`.
-    */
-  private def propertyName(slot: SlotName, ctx: Context): TargetName =
-    ctx.keysBySlot(slot).toSeq match {
-      case Seq(key) => KotlinRenamer.property(key)
-      case _ => KotlinRenamer.member(Case.base(slot))
-    }
 
   private def properties(cls: ClassView, ctx: Context): Seq[Property] =
     ctx.properties.getOrElseUpdate(cls.name, makeProperties(cls, ctx))
@@ -213,7 +205,7 @@ final class KotlinGenerator(using sv: SchemaView)
       ctx: Context,
   ): Property = {
     val slot = attribute.slotView
-    val key = slotName(slot)
+    val key = slotDataName(slot)
     val doc = DocLines(slot.slot)(using metadataLanguage(using ctx.options)) ++
       DocLines.reference(attribute, className)
     val (tpe, dict) = inherited.fold(propertyType(attribute, ctx))(p => (p.tpe, p.dict))
@@ -228,7 +220,7 @@ final class KotlinGenerator(using sv: SchemaView)
     Property(
       attribute.slotView.name,
       key,
-      propertyName(attribute.slotView.name, ctx),
+      slotName(slot),
       tpe,
       !required,
       dict,
@@ -247,7 +239,7 @@ final class KotlinGenerator(using sv: SchemaView)
       Option.when(tpe.startsWith(prefix) && tpe.endsWith(">"))(
         tpe.substring(prefix.length, tpe.length - 1),
       )
-    child == parent || ctx.classByName.get(TargetName(child)).exists(
+    child == parent || ctx.classByName.get(child).exists(
       _.ancestorsWithSelf.exists(a =>
         ctx.generated(a.name) && isInterface(a, ctx) && className(a) == parent,
       ),
@@ -322,15 +314,13 @@ final class KotlinGenerator(using sv: SchemaView)
     val value = form match {
       case CollectionForm.SimpleDict(_, value) if !isInterface(cls, ctx) =>
         cls.attributeViews.get(value).filterNot(_.isInstanceOf[ClassInlineAttributeView])
-          .map(a => slotName(a.slotView))
+          .map(a => slotDataName(a.slotView))
       case _ => None
     }
-    val spec = DictSpec(cls, slotName(keyAttribute.slotView), quoted, value)
+    val spec = DictSpec(cls, slotDataName(keyAttribute.slotView), quoted, value)
     ctx.dicts.getOrElseUpdate(
       spec, {
-        val name = s"${className(cls)}Dict"
-        val taken = ctx.dicts.values.toSet ++ ctx.names
-        (Iterator.single(name) ++ Iterator.from(2).map(name + _)).find(!taken(_)).get
+        dictName(cls, ctx.dicts.values.toSet ++ ctx.names)
       },
     )
   }
@@ -436,7 +426,9 @@ final class KotlinGenerator(using sv: SchemaView)
       case ClassReferenceAttributeView(_, _, _, id) => ofType(id.typeView)
       case EnumAttributeView(_, _, ev) if definesEnum(ev) =>
         val values =
-          ev._enum.permissibleValues.values.map(pv => kotlinString(permissibleValueName(ev, pv)))
+          ev._enum.permissibleValues.values.map(pv =>
+            kotlinString(permissibleValueDataName(ev, pv)),
+          )
         Some(Seq(s"linkmlIsOneOf(value, ${values.mkString(", ")})"))
       case _: EnumAttributeView => Some(Seq("linkmlIsString(value)"))
       case ClassInlineAttributeView(_, _, cls, _) if !cls.isAny =>
@@ -483,7 +475,7 @@ final class KotlinGenerator(using sv: SchemaView)
     }
     if declared.nonEmpty then out.blank()
     val designator = Option.when(isDesignatedUnion(cls)) {
-      slotName(cls.derivedAttributes(cls.typeDesignatorView.get.slotView.name))
+      slotDataName(cls.derivedAttributes(cls.typeDesignatorView.get.slotView.name))
     }
     out.kdoc(
       Seq(
@@ -582,12 +574,9 @@ final class KotlinGenerator(using sv: SchemaView)
     out.kdoc(DocLines(ev._enum), 0)
     out.line(0, "@Serializable")
     out.line(0, s"enum class $name(val value: String) {")
-    // Values that map to the same name, such as `g` and `[g]`, get underscores until they differ
-    val seen = mutable.HashSet.empty[String]
     ev._enum.permissibleValues.values.foreach { pv =>
-      val value = permissibleValueName(ev, pv)
-      var constant = KotlinRenamer.constant(value)
-      while !seen.add(constant) do constant = TargetName(constant + "_")
+      val value = permissibleValueDataName(ev, pv)
+      val constant = permissibleValueName(ev, pv)
       out.kdoc(DocLines(pv), 1)
       out.line(1, s"@SerialName(${kotlinString(value)})")
       out.line(1, s"$constant(${kotlinString(value)}),")
@@ -683,18 +672,15 @@ object KotlinGenerator {
   }
 
   /** Mutable state of one generator run. */
-  private final case class Context(defs: Definitions)(using val options: KotlinGeneratorOptions) {
+  private final case class Context(defs: Definitions, nameOf: ClassView => TargetName)(using
+      val options: KotlinGeneratorOptions,
+  ) {
     val generated: Set[ClassName] = defs.classes.map(_.name).toSet
-    val classByName: Map[TargetName, ClassView] =
-      defs.classes.map(c => KotlinRenamer.className(c) -> c).toMap
+    val classByName: Map[String, ClassView] =
+      defs.classes.map(c => (nameOf(c): String) -> c).toMap
     val properties: mutable.HashMap[ClassName, Seq[Property]] = mutable.HashMap.empty
     val interfaces: mutable.HashMap[ClassName, Boolean] = mutable.HashMap.empty
 
-    /** The JSON keys that the classes give each slot, by slot name. */
-    lazy val keysBySlot: Map[SlotName, Set[DataName]] =
-      defs.classes.flatMap(_.attributeViews.values).groupMap(_.slotView.name)(a =>
-        JsonRenamer.slotName(a.slotView),
-      ).view.mapValues(_.toSet).toMap
     val dicts: mutable.LinkedHashMap[DictSpec, String] = mutable.LinkedHashMap.empty
 
     /** The names of the classes, enums and document type of the file. */

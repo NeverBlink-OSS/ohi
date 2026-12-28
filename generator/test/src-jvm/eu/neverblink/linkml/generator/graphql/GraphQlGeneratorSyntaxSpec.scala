@@ -191,7 +191,7 @@ class GraphQlGeneratorSyntaxSpec extends AnyWordSpec, Matchers, ModelCatalogueSp
         val result = parseOrThrow(schema)
 
         result.typeList.map(_.name) should contain(
-          GraphQlRenamer.className(entry.model.treeRoot.get),
+          GraphQlRenamer(using entry.model).className(entry.model.treeRoot.get),
         )
       }
 
@@ -471,7 +471,9 @@ class GraphQlGeneratorSyntaxSpec extends AnyWordSpec, Matchers, ModelCatalogueSp
 
       val result = parseOrThrow(schema)
 
-      result.typeList.map(_.name) should contain(GraphQlRenamer.className(sv.treeRoot.get))
+      result.typeList.map(_.name) should contain(
+        GraphQlRenamer(using sv).className(sv.treeRoot.get),
+      )
     }
   }
 }

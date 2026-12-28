@@ -2,18 +2,54 @@ package eu.neverblink.linkml.generator.erdiagram
 
 import java.util.Locale
 import eu.neverblink.linkml.generator.util.{Renamer, TargetName}
-import eu.neverblink.linkml.metamodel.{PermissibleValue, SlotDefinition}
+import eu.neverblink.linkml.metamodel.PermissibleValue
 import eu.neverblink.linkml.schemaview.{
   Case,
   ClassView,
   EnumView,
   FunctionView,
-  SlotName,
+  SchemaView,
   SlotView,
   TypeView,
 }
 
-trait ErDiagramRenamer extends Renamer {
+final class ErDiagramRenamer(using SchemaView) extends Renamer {
+  import ErDiagramRenamer.*
+
+  private def prefix(str: String): TargetName = TargetName(
+    if str.isEmpty then "_"
+    else if str.head.isDigit || reserved.contains(str) then "_" + str
+    else if keyKeywords.contains(str) then str + "_"
+    else str,
+  )
+
+  override def className(el: ClassView): TargetName =
+    val str = Case.baseToPascal(el.baseName)
+    val lower = str.toLowerCase(Locale.ROOT)
+    TargetName(
+      if str.isEmpty then "_"
+      else if str.head.isDigit || reservedEntities.contains(lower) then "\"" + str + "\""
+      else if reserved.contains(lower) then "_" + str
+      else str,
+    )
+
+  override def slotName(el: SlotView): TargetName =
+    prefix(el.baseName)
+
+  override def typeName(el: TypeView): TargetName =
+    prefix(el.baseName)
+
+  override def enumName(el: EnumView): TargetName =
+    prefix(Case.baseToPascal(el.baseName))
+
+  override def functionName(el: FunctionView): TargetName =
+    prefix(el.baseName)
+
+  override protected def valueName(el: EnumView, pv: PermissibleValue): TargetName =
+    prefix(Case.base(pv.text))
+}
+
+object ErDiagramRenamer {
 
   /** Any line containing `direction` followed by whitespace and a direction keyword is swallowed
     * whole by Mermaid's lexer and silently reinterpreted as a direction statement - the enclosing
@@ -35,41 +71,4 @@ trait ErDiagramRenamer extends Renamer {
     */
   private val reservedEntities =
     Set("one", "many", "to", "class", "classdef", "style", "erdiagram", "u", "end", "subgraph")
-
-  private def prefix(str: String): TargetName = TargetName(
-    if str.isEmpty then "_"
-    else if str.head.isDigit || reserved.contains(str) then "_" + str
-    else if keyKeywords.contains(str) then str + "_"
-    else str,
-  )
-
-  override def className(el: ClassView): TargetName =
-    val str = Case.baseToPascal(el.baseName)
-    val lower = str.toLowerCase(Locale.ROOT)
-    TargetName(
-      if str.isEmpty then "_"
-      else if str.head.isDigit || reservedEntities.contains(lower) then "\"" + str + "\""
-      else if reserved.contains(lower) then "_" + str
-      else str,
-    )
-
-  override def classAttributeName(el: ClassView, attr: SlotDefinition): TargetName =
-    slotName(el.derivedAttributes(SlotName(attr.name)))
-
-  override def slotName(el: SlotView): TargetName =
-    prefix(el.baseName)
-
-  override def typeName(el: TypeView): TargetName =
-    prefix(el.baseName)
-
-  override def enumName(el: EnumView): TargetName =
-    prefix(Case.baseToPascal(el.baseName))
-
-  override def functionName(el: FunctionView): TargetName =
-    prefix(el.baseName)
-
-  override def permissibleValueName(el: EnumView, pv: PermissibleValue): TargetName =
-    prefix(Case.base(pv.text))
 }
-
-object ErDiagramRenamer extends ErDiagramRenamer

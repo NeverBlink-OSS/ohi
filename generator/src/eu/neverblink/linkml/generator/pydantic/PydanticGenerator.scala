@@ -24,19 +24,13 @@ import scala.collection.mutable
   * pydantic 2.11 or later and Python 3.10 or later, and nothing else.
   */
 final class PydanticGenerator(using sv: SchemaView)
-    extends CharDocumentGenerator[PydanticGeneratorOptions],
-      PydanticRenamer {
+    extends CharDocumentGenerator[PydanticGeneratorOptions] {
   import PydanticGenerator.*
 
-  override protected def defaultOptions: PydanticGeneratorOptions = PydanticGeneratorOptions()
+  private val renamer = PydanticRenamer()
+  import renamer.*
 
-  /** Name of the synthetic union type standing for a class and its subclasses, if the class needs
-    * one.
-    */
-  def unionName(cls: ClassView): Option[String] =
-    if cls.isTypeDesignatorUnion && cls.typeDesignatorMembers.sizeIs > 1 then
-      Some("Any".concat(className(cls)))
-    else None
+  override protected def defaultOptions: PydanticGeneratorOptions = PydanticGeneratorOptions()
 
   /** Python type to use where the class is the range of a slot: the union if there is one, the only
     * class a designator can pick, or the class itself.
@@ -47,21 +41,12 @@ final class PydanticGenerator(using sv: SchemaView)
       else className(cls)
     }
 
-  /** A subclass's field overrides the inherited field only if it has the same Python name. So a
-    * field keeps the name that the JSON key of the topmost classes with the slot gives, and a
-    * `slot_usage` that gives the slot another JSON key with an `alias` changes only the field's
-    * alias. See [[SlotShapes]].
-    */
-  private lazy val slotShapes = new SlotShapes((a, b) => slotName(a) == slotName(b))
-
   /** Field names of a class by JSON key. */
   private def fieldNames(cls: ClassView, ctx: Context): Map[DataName, TargetName] =
     ctx.fieldNames.getOrElseUpdate(
       cls.name, {
         val names = cls.sortedAttributeViews.map { a =>
-          val key = slotName(a.slotView)
-          val shape = slotShapes.of(cls, a.slotView.name)
-          key -> PydanticRenamer.attribute(slotName(shape), ctx.moduleNames)
+          slotDataName(a.slotView) -> classAttributeName(cls, a.slotView.slot)
         }
         val seen = mutable.HashMap.empty[String, String]
         names.foreach { (key, name) =>
@@ -78,10 +63,10 @@ final class PydanticGenerator(using sv: SchemaView)
 
   private def keyedArgs(cls: ClassView, form: DictForm): String = {
     val keySlot = cls.attributeViews(form.key)
-    val key = pyString(slotName(keySlot.slotView))
+    val key = pyString(slotDataName(keySlot.slotView))
     val value = form match {
       case CollectionForm.SimpleDict(_, value) =>
-        ", ".concat(pyString(slotName(cls.attributeViews(value).slotView)))
+        ", ".concat(pyString(slotDataName(cls.attributeViews(value).slotView)))
       case _ => ""
     }
     val parse = keySlot match {
@@ -111,9 +96,9 @@ final class PydanticGenerator(using sv: SchemaView)
     val args = keyedArgs(cls, form)
     val dumpArgs = form match {
       case CollectionForm.SimpleDict(key, value) =>
-        s"${pyString(slotName(cls.attributeViews(key).slotView))}, " +
-          pyString(slotName(cls.attributeViews(value).slotView))
-      case _ => pyString(slotName(cls.attributeViews(form.key).slotView))
+        s"${pyString(slotDataName(cls.attributeViews(key).slotView))}, " +
+          pyString(slotDataName(cls.attributeViews(value).slotView))
+      case _ => pyString(slotDataName(cls.attributeViews(form.key).slotView))
     }
     s"Annotated[dict[str, $ref], _with_keys($args), _without_keys($dumpArgs)]"
   }
@@ -260,7 +245,7 @@ final class PydanticGenerator(using sv: SchemaView)
       ctx: Context,
   )(using PydanticGeneratorOptions): Unit = {
     val slot = attribute.slotView.slot
-    val key = slotName(attribute.slotView)
+    val key = slotDataName(attribute.slotView)
     val name = fieldNames(owner, ctx)(key)
     val any = isAny(attribute)
     val tpe = attributeType(attribute, owner, ctx)
@@ -377,10 +362,10 @@ final class PydanticGenerator(using sv: SchemaView)
     */
   private def renamedKeys(cls: ClassView): Vector[String] = {
     val keys = mutable.HashSet.empty[String]
-    cls.attributeViews.valuesIterator.foreach(a => keys.addOne(slotName(a.slotView)))
+    cls.attributeViews.valuesIterator.foreach(a => keys.addOne(slotDataName(a.slotView)))
     val renamed = mutable.TreeSet.empty[String]
     cls.attributeViews.valuesIterator.foreach { a =>
-      val parentKey = slotName(slotShapes.of(cls, a.slotView.name))
+      val parentKey = slotDataName(shapeOf(cls, a.slotView.name))
       if (!keys.contains(parentKey)) renamed.addOne(parentKey)
     }
     renamed.toVector
@@ -414,7 +399,7 @@ final class PydanticGenerator(using sv: SchemaView)
     ctx.imports.pydantic("Field")
     val designator = cls.typeDesignator.get
     val member = cls.typeDesignatorMembers.head
-    val field = fieldNames(member, ctx)(slotName(member.derivedAttributes(designator.name)))
+    val field = fieldNames(member, ctx)(slotDataName(member.derivedAttributes(designator.name)))
     sink.append(name)
     sink.append(" = Annotated[\n    Union[")
     val members = cls.typeDesignatorMembers.map(className)
@@ -448,16 +433,9 @@ final class PydanticGenerator(using sv: SchemaView)
     val doc = DocLines(ev._enum)
     writeDoc(sink, doc, "    ")
     if doc.nonEmpty then sink.append('\n')
-    val seen = mutable.HashMap.empty[String, String]
     ev._enum.permissibleValues.values.foreach { pv =>
-      val value = permissibleValueName(ev, pv)
-      val member = PydanticRenamer.member(value)
-      seen.put(member, value).foreachFast { other =>
-        throw new IllegalArgumentException(
-          s"Values '$other' and '$value' of enum '${ev.name}' both map to the Python name " +
-            s"'$member'. Rename one of them to generate Python.",
-        )
-      }
+      val value = permissibleValueDataName(ev, pv)
+      val member = permissibleValueName(ev, pv)
       sink.append("    ")
       sink.append(member)
       sink.append(" = ")
@@ -489,7 +467,7 @@ final class PydanticGenerator(using sv: SchemaView)
   ): Unit = {
     ctx.imports.typing("Protocol")
     sink.append("class ")
-    sink.append(functionsProtocolName(sv))
+    sink.append(functionsProtocolName)
     sink.append("(Protocol):\n")
     writeDoc(sink, Seq(s"The functions of the `${sv.root.name}` schema."), "    ")
     functions.foreach { fv =>
@@ -497,10 +475,6 @@ final class PydanticGenerator(using sv: SchemaView)
       writeFunction(sink, fv, ctx)
     }
   }
-
-  /** The Python name of a parameter of a function. The method itself already takes `self`. */
-  private def parameterName(attribute: AttributeView): String =
-    PydanticRenamer.attribute(attribute.slotView.baseName, _ == "self")
 
   private def writeFunction(sink: CharSink, fv: FunctionView, ctx: Context)(using
       PydanticGeneratorOptions,
@@ -514,7 +488,7 @@ final class PydanticGenerator(using sv: SchemaView)
     var index = 0
     val arguments = attributes.map { attribute =>
       val slot = attribute.slotView
-      val name = parameterName(attribute)
+      val name = parameterName(attribute.slotView)
       val tpe = attributeType(attribute, fv.parameters.get, ctx)
       val argument =
         if slot.slot.required then s"$name: $tpe"
@@ -547,7 +521,7 @@ final class PydanticGenerator(using sv: SchemaView)
     sink.append(":\n")
     val tags = attributes.map { attribute =>
       val text = DocLines(attribute.slotView.slot).mkString(" ")
-      s":param ${parameterName(attribute)}: $text".strip
+      s":param ${parameterName(attribute.slotView)}: $text".strip
     } ++ fv.errors.map { cls =>
       val text = DocLines(cls.cls).mkString(" ")
       s":raises ${errorName(cls)}: ${if text.isEmpty then cls.name else text}"
@@ -598,7 +572,7 @@ final class PydanticGenerator(using sv: SchemaView)
       claim(name, s"the document type of tree root '${root.name}'"),
     )
     errors.foreach(cls => claim(errorName(cls), s"the error class of '${cls.name}'"))
-    if functions.nonEmpty then claim(functionsProtocolName(sv), "the functions of the schema")
+    if functions.nonEmpty then claim(functionsProtocolName, "the functions of the schema")
   }
 
   /** The classes, enums and document type that the module defines with [[options]]. */
@@ -614,20 +588,8 @@ final class PydanticGenerator(using sv: SchemaView)
       .filter(r => r.treeRootInlineType(None) != InlineType.plain || classRef(r) != className(r))
     val functions = sv.functions.values.filter(query.reachable).toVector
       .sortBy(fv => sv.elementOrder(fv.function))
-    Definitions(classes, enums, root.map(r => (r, documentTypeName(sv))), functions)
+    Definitions(classes, enums, root.map(r => (r, documentTypeName)), functions)
   }
-
-  /** The names of the classes, class unions, enums and document type that the module defines with
-    * [[options]]. A field whose name is one of them gets `_` at the end, as in
-    * [[PydanticRenamer.attribute]].
-    */
-  def moduleNames(options: PydanticGeneratorOptions): Set[String] = namesOf(definitions(options))
-
-  private def namesOf(defs: Definitions): Set[String] =
-    (defs.classes.flatMap(c => className(c) +: unionName(c).toSeq) ++
-      defs.enums.map(enumName) ++ defs.document.map(_._2) ++
-      defs.functions.flatMap(_.errors).map(errorName) ++
-      Option.when(defs.functions.nonEmpty)(functionsProtocolName(sv))).toSet
 
   override protected def writeChars(sink: CharSink, options: PydanticGeneratorOptions): Unit = {
     given PydanticGeneratorOptions = options
@@ -635,7 +597,7 @@ final class PydanticGenerator(using sv: SchemaView)
     val classes = defs.classes
     val enums = defs.enums
     val root = defs.document.map(_._1)
-    val ctx = Context(options, namesOf(defs))
+    val ctx = Context(options)
     val functions = defs.functions
     val errors = functions.flatMap(_.errors).distinctBy(_.name)
       .sortBy(cls => sv.elementOrder(cls.cls))
@@ -677,7 +639,7 @@ final class PydanticGenerator(using sv: SchemaView)
       documentType(r, ctx).foreachFast { tpe =>
         ctx.imports.pydantic("RootModel")
         body.append("\n\nclass ")
-        body.append(documentTypeName(sv))
+        body.append(documentTypeName)
         body.append("(RootModel[")
         body.append(tpe)
         body.append("]):\n")
@@ -791,7 +753,7 @@ object PydanticGenerator {
   )
 
   /** Mutable state of one generator run. */
-  private final case class Context(options: PydanticGeneratorOptions, moduleNames: Set[String]) {
+  private final case class Context(options: PydanticGeneratorOptions) {
     val imports: Imports = Imports()
     val helpers: mutable.Set[Helper] = mutable.Set.empty
     val fieldNames: mutable.HashMap[ClassName, Map[DataName, TargetName]] = mutable.HashMap.empty

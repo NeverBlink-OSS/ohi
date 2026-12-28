@@ -36,11 +36,15 @@ import scala.collection.mutable
   * Targets the ontology spec (`ontology/ontology.json`), which describes a conceptual model:
   * concepts and the relationships between them.
   */
-class OssieGenerator(using sv: SchemaView)
-    extends DocumentGenerator[OssieGeneratorOptions],
-      OssieRenamer {
+class OssieGenerator(using sv: SchemaView) extends DocumentGenerator[OssieGeneratorOptions] {
 
   import OssieGenerator.*
+
+  private val renamer = OssieRenamer()
+  import renamer.*
+
+  private val shapes = OssieRelationships()
+  import shapes.{held, heldRelationship}
 
   override protected def defaultOptions: OssieGeneratorOptions = OssieGeneratorOptions()
 
@@ -58,28 +62,10 @@ class OssieGenerator(using sv: SchemaView)
     // Ancestors are included: `extends` has to resolve to a concept that is actually declared.
     val query = options.pruning.derivedQuery(inlinedOnly = false, includeClassAncestors = true)
 
-    // These become relationships of the concepts that hold them
-    val held = sv.sortedClasses.iterator
-      .flatMap(_.sortedAttributeViews)
-      .flatMap(av => heldRelationship(av).map(_.cls.name))
-      .toSet
     val candidates =
       sv.sortedClasses.filter(cv => query.reachable(cv) && !cv.isAny && !held(cv.name))
     // Edge classes become relationships of their subject's concept, unless the names clash
-    val edges = {
-      val names = candidates.map(_.name).toSet
-      val found = candidates.flatMap(cv =>
-        subjectEdge(cv).flatMap(s => subjectClass(s).filter(c => names(c.name)).map((cv, s, _))),
-      )
-      val counts =
-        found.groupMapReduce((cv, _, subject) => (subject.name, edgeName(cv)))(_ => 1)(_ + _)
-      found.filter { (cv, _, subject) =>
-        val name = edgeName(cv)
-        counts((subject.name, name)) == 1 &&
-        !subject.derivedAttributes.contains(SlotName.from(Case.base(cv.name))) &&
-        !subject.sortedAttributeViews.exists(relationshipName(subject, _) == name)
-      }
-    }
+    val edges = edgesAmong(candidates)
     val edgesBySubject = edges.groupMap(_._3.name)((cv, s, _) => (cv, s))
     val edgeNames = edges.map(_._1.name).toSet
     val classes = candidates.filterNot(cv => edgeNames(cv.name))
@@ -95,17 +81,8 @@ class OssieGenerator(using sv: SchemaView)
       )
       .sortBy(tv => sv.elementOrder(tv._type))
 
-    val originals = SourceName.originals[ElementName](
-      classes.map(cv => cv.name -> cv.cls.alias) ++
-        enums.map(ev => ev.name -> ev._enum.alias) ++
-        types.map(tv => tv.name -> tv._type.alias),
-    )
     val named: Map[ElementName, ConceptName] =
-      (classes.map(cv => cv.name -> className(cv)) ++
-        enums.map(ev => ev.name -> enumName(ev)) ++
-        types.map(tv => tv.name -> typeName(tv)))
-        .map((name, target) => name -> ConceptName(originals.get(name).fold(target)(_.verbatim)))
-        .toMap
+      (classes ++ enums ++ types).map(el => el.name -> conceptName(el)).toMap
     val thing = thingClass(query, named.values.toSet ++ BuiltInConcept.all)
     val conceptOf = named ++ thing.map(cv => cv.name -> ConceptName(cv.name))
 
@@ -214,8 +191,7 @@ class OssieGenerator(using sv: SchemaView)
       query.reachable(sv.slotDefinitions(SlotName(slot.name)))
     }.toVector
     Option.when(free.nonEmpty) {
-      val name = ("Thing" +: LazyList.from(2).map(i => s"Thing$i")).map(ClassName.apply)
-        .find(n => !taken(ConceptName(n))).get
+      val name = thingName(taken)
       val cls = ClassDefinition(
         name = name,
         classUri = Some(Uri(thingIri)),
@@ -304,17 +280,6 @@ class OssieGenerator(using sv: SchemaView)
     }
   }
 
-  /** The name of the relationship for the derived slot `av` of `cv`. */
-  private def relationshipName(cv: ClassView, av: AttributeView): SourceName =
-    SourceName(
-      if av.slotView.slot.alias.isDefined then slotName(av.slotView)
-      else memberOf(av.slotView.uriStr, cv).fold(slotName(av.slotView))(_._2),
-    )
-
-  /** The relationship name for the edge class `cv`. */
-  private def edgeName(cv: ClassView): SourceName =
-    SourceName.original(cv.cls.alias).getOrElse(SourceName(Case.base(cv.name)))
-
   /** The relationship for the derived slot `av` of `cv`. */
   private def relationship(
       cv: ClassView,
@@ -326,7 +291,7 @@ class OssieGenerator(using sv: SchemaView)
     val slot = av.slotView.slot
     val iri = av.slotView.uriStr
     val member = memberOf(iri, cv)
-    val name = relationshipName(cv, av)
+    val name = relationshipName(cv, av.slotView)
 
     heldRelationship(av) match {
       case Some(shape) =>
@@ -373,44 +338,6 @@ class OssieGenerator(using sv: SchemaView)
     }
   }
 
-  /** The shape of the class that `av` inlines, if the class becomes an n-ary relationship: it has
-    * an object, and other roles or properties that can be roles.
-    */
-  private def heldRelationship(av: AttributeView): Option[RelationshipShape] = av match {
-    case held: ClassInlineAttributeView =>
-      held.classView.relationshipShape.filter(s =>
-        s.subject.isEmpty && s.obj.isDefined && s.nodes.isEmpty && s.predicate.isEmpty &&
-          (if s.properties.isEmpty then s.others.nonEmpty else propertiesAsRoles(s)),
-      )
-    case _ => None
-  }
-
-  /** Whether the properties can be roles: they are single-valued, their ranges are not relationship
-    * classes, and no slot refers to the class.
-    */
-  private def propertiesAsRoles(s: RelationshipShape): Boolean =
-    s.properties.forall {
-      case c: (AttributeView & ClassAttributeView) if c.classView.representsRelationship => false
-      case av => !av.slotView.slot.multivalued
-    } && !sv.referencedRelationships.contains(s.cls.name)
-
-  /** The shape of `cv`, if it becomes a relationship of its subject's concept. The Neo4j importer
-    * makes such classes for relationships with properties.
-    */
-  private def subjectEdge(cv: ClassView): Option[RelationshipShape] =
-    cv.relationshipShape.filter(s =>
-      cv.isEdge && cv.isConcrete && cv.parents.isEmpty && !cv.hasDescendants &&
-        cv.identifier.isEmpty && cv.cls.uniqueKeys.isEmpty && !sv.slotsWithRange.contains(
-          cv.name,
-        ) &&
-        subjectClass(s).exists(c => !c.isAny && !c.representsRelationship) &&
-        s.predicate.isEmpty && propertiesAsRoles(s),
-    )
-
-  private def subjectClass(s: RelationshipShape): Option[ClassView] = s.subject.collect {
-    case c: (AttributeView & ClassAttributeView) if c.rangeAlternatives.isEmpty => c.classView
-  }
-
   /** The slots of the roles after the first. With properties, in rank order. Without, the other
     * roles and then the object.
     */
@@ -432,7 +359,7 @@ class OssieGenerator(using sv: SchemaView)
   )(using options: OssieGeneratorOptions): (roles: Seq[Role], verbalizes: Seq[String]) = {
     val roles = roleSlots(shape).map { end =>
       val concept = rangeOf(end, conceptOf)
-      val roleName = SourceName(end.slotView.aliasedName)
+      val roleName = SourceName(slotName(end.slotView))
       Role(concept, Option.when(roleName.verbatim != concept.base)(roleName))
     }
     val refs =
@@ -502,21 +429,6 @@ class OssieGenerator(using sv: SchemaView)
     cv.ancestorsWithSelf.exists(a =>
       a.cls.attributes.get(slot).exists(_.required) || a.cls.slotUsage.get(slot).exists(_.required),
     ) || sv.slotDefinitions.get(slot).exists(_.slot.required)
-
-  /** The class and relationship name in a slot IRI of the form `<default IRI of the class>.<name>`,
-    * for the class or an ancestor. The Ossie importer gives relationships without an `iri` such
-    * IRIs.
-    */
-  private def memberOf(iri: FullIri, cv: ClassView): Option[(ClassView, String)] =
-    // Only an IRI with a `.` after its last `/` and `#` can have that form.
-    if iri.lastIndexOf('.') < math.max(iri.lastIndexOf('/'), iri.lastIndexOf('#')) then None
-    else
-      cv.ancestorsWithSelf.iterator.map(a => (a, a.modelUri.original + ".")).collectFirst {
-        case (a, owner)
-            if iri.startsWith(owner) && iri.length > owner.length &&
-              !iri.substring(owner.length).exists(c => c == '/' || c == '#') =>
-          (a, iri.substring(owner.length))
-      }
 
   /** An enum becomes a value type over strings, constrained to its permissible values. */
   private def enumConcept(ev: EnumView, name: ConceptName)(using

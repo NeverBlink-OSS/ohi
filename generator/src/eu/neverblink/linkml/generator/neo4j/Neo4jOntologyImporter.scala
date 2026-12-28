@@ -75,7 +75,7 @@ private final class Neo4jOntologyConversion(
     model: Neo4jOntology,
     options: Neo4jOntologyImporterOptions,
 ) {
-  import Neo4jOntologyGenerator.upperSnake
+  import Neo4jRenamer.upperSnake
 
   private val warnings = ImportWarnings()
   import warnings.warn
