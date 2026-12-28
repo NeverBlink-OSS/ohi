@@ -403,8 +403,8 @@ private[generator] final class OwlImportNames(
   private def aliasesOf(group: NameGroup): mutable.HashMap[FullIri, String] =
     if (group == NameGroup.Slot) slotAliases else typeAliases
 
-  /** The local name of the IRI, if it isn't ASCII. None for a renamed element, because another
-    * element can have the same alias.
+  /** The local name of the IRI, if [[SourceName.encoded]] changes it. None for a renamed element,
+    * because another element can have the same alias.
     */
   def alias(iri: FullIri, group: NameGroup): Option[String] = aliasesOf(group).get(iri)
 
@@ -570,8 +570,8 @@ private[generator] object OwlImportNames {
     if (i < 0) iri else iri.substring(0, i + 1)
   }
 
-  /** Applies a name style. [[SourceName.encoded]] encodes non-ASCII characters. Other characters
-    * that some generator can't handle become underscores.
+  /** Applies a name style. [[SourceName.encoded]] encodes non-ASCII characters and some symbols.
+    * Other characters except letters and digits become underscores.
     */
   def styled(source: SourceName, style: NameStyle): ElementName = {
     val raw = source.encoded

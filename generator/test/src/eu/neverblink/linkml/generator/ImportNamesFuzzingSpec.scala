@@ -47,7 +47,7 @@ class ImportNamesFuzzingSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCh
   "The Ossie importer" should {
     "keep concepts, relationships and values apart, and give their names back" in {
       forAll(names) { all =>
-        // `+` and `-` are different names, but `Type +` and `Type -` only differ in style
+        // `.` and `-` are different names, but `Type .` and `Type -` only differ in style
         val ns = all.distinctBy(letters).distinctBy(n => letters("Type " + n))
         val sv = view(OssieImporter().importSchemaFromString(ossie(ns)))
         checkErrors(sv)
@@ -327,7 +327,7 @@ object ImportNamesFuzzingSpec {
   private val shaclNt = ShaclImporterOptions(inputFormat = RdfFormat.Nt)
 
   private def iri(name: String): String =
-    "https://example.org/fuzz#" + URLEncoder.encode(name, UTF_8.name)
+    "https://example.org/fuzz#" + URLEncoder.encode(name, UTF_8.name).replace("+", "%20")
 
   private val rdf = "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
   private val rdfs = "http://www.w3.org/2000/01/rdf-schema#"

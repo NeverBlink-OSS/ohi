@@ -13,14 +13,22 @@ class SourceNameSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyChecks {
 
   "encoded" should {
     "keep ASCII names" in {
-      for name <- Seq("Person", "acted in", "a-b", "HTTPThing", "u91cd") do
-        SourceName(name).encoded shouldBe name
+      for name <- Seq("Person", "acted in", "a-b", "a.b/c:d", "Weight (kg)", "HTTPThing", "u91cd")
+      do SourceName(name).encoded shouldBe name
     }
 
     "write non-ASCII characters as codes" in {
       SourceName("重量").encoded shouldBe "u91cdu91cf"
       SourceName("Größe").encoded shouldBe "Gru00f6u00dfe"
       SourceName("🎸").encoded shouldBe "ud83cudfb8"
+    }
+
+    "encode ASCII symbols" in {
+      SourceName("C++").encoded shouldBe "Cu002bu002b"
+      SourceName("C#").encoded shouldBe "Cu0023"
+      SourceName("R&D cost").encoded shouldBe "Ru0026D cost"
+      "#$%&*+<=>@".foreach(c => SourceName(s"a${c}b").encoded shouldBe f"au${c.toInt}%04xb")
+      Seq("C", "C++", "C#").map(SourceName(_).base).distinct should have size 3
     }
 
     "write typographic punctuation and spaces as separators" in {

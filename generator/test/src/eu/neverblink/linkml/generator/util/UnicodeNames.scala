@@ -10,7 +10,7 @@ object UnicodeNames {
 
   private val character: Gen[String] = Gen.oneOf(
     Gen.alphaNumChar.map(_.toString),
-    Gen.oneOf("a", "A", "1", "5", "u", " ", "_", "-", ".", "+", "/"),
+    Gen.oneOf("a", "A", "1", "5", "u", " ", "_", "-", ".", "+", "#", "&", "/"),
     range(0xa1, 0x24f), // Latin
     range(0x300, 0x36f), // Combining marks
     range(0x370, 0x52f), // Greek and Cyrillic
@@ -38,13 +38,15 @@ object UnicodeNames {
   val name: Gen[String] = names.map(_.head)
 
   /** The name in lower case, without separators. Names must not clash if this differs. Doesn't
-    * change a name that has only separators.
+    * change a name without letters or digits.
     */
   def letters(name: String): String = {
-    val kept = name.filter(c =>
-      if c < 0x80 then c.isLetterOrDigit else c > 0xa0 && !(c >= 0x2000 && c <= 0x206f),
-    ).map(c => if c < 0x80 then c.toLower else c)
-    if kept.isEmpty then name else kept
+    def isLetter(c: Char) =
+      if c < 0x80 then c.isLetterOrDigit else c > 0xa0 && !(c >= 0x2000 && c <= 0x206f)
+    if !name.exists(isLetter) then name
+    else
+      name.filter(c => isLetter(c) || "#$%&*+<=>@".contains(c))
+        .map(c => if c < 0x80 then c.toLower else c)
   }
 
   /** Shrinking a list of names could make them equal. */

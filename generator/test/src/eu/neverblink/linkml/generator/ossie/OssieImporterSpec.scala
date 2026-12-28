@@ -397,6 +397,26 @@ class OssieImporterSpec extends AnyWordSpec, Matchers, OssieFixtures {
       }
     }
 
+    "import and export `C`, `C++` and `C#` as different names" in {
+      val names = Seq("C", "C++", "C#")
+      val ontology = ossie(s"""
+        |ontology:
+        |${names.map(n => s"  - concept: '$n'\n    type: EntityType").mkString("\n")}
+        |  - concept: Language
+        |    type: ValueType
+        |    extends: [String]
+        |    requires:
+        |      - Language IN ('C', 'C++', 'C#')
+        """)
+      val sv = reimport(ontology)
+      sv.validationProblems shouldBe empty
+      sv.root.classes.keys.toSeq shouldBe Seq("C", "Cu002bu002b", "Cu0023")
+      sv.enums("Language").aliasedNames shouldBe names
+      val out = OssieGenerator(using sv).generate()
+      out.ontology.map(_.concept.verbatim) shouldBe names :+ "Language"
+      out.ontology.last.requires shouldBe Seq("Language IN ('C', 'C++', 'C#')")
+    }
+
     "refuse two concepts that differ only in naming style" in {
       val thrown = intercept[RuntimeException](importOf(ossie("""
         |ontology:

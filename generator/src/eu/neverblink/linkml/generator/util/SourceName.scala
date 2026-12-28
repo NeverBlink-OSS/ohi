@@ -8,7 +8,7 @@ import scala.collection.immutable.VectorMap
 import scala.collection.mutable
 
 /** A name in another format, in any script. Not a String, so that it can't be used as an element
-  * name or go to [[Case.base]], which drops non-ASCII characters.
+  * name or go to [[Case.base]], which removes symbols and non-ASCII characters.
   */
 opaque type SourceName = String
 
@@ -30,9 +30,10 @@ object SourceName {
     /** The name as it is in the source. */
     def verbatim: String = name
 
-    /** Replaces each non-ASCII character with `u` and its UTF-16 code: `重量` becomes `u91cdu91cf`.
-      * Typographic spaces and punctuation become `_`. If the name has no letters or digits, such as
-      * `+`, all characters become codes.
+    /** Replaces non-ASCII characters and the symbols `#$%&*+<=>@` with `u` and their UTF-16 code:
+      * `重量` becomes `u91cdu91cf`, `C++` becomes `Cu002bu002b`. Replaces typographic spaces and
+      * punctuation with `_`. Encodes all characters of a name without letters or digits, such as
+      * `-`.
       *
       * The codes have a fixed length. Otherwise `ሴ5` and `𒍅` would both become `u12345`.
       */
@@ -72,11 +73,12 @@ object SourceName {
   }
 
   private def encode(name: String): String =
-    if name.forall(c => c < 0x80) && name.exists(Case.isAlphanumeric) then name
+    if name.forall(c => c < 0x80 && !isSymbol(c)) && name.exists(Case.isAlphanumeric) then name
     else {
       val sb = java.lang.StringBuilder(name.length * 5)
       name.foreach(c =>
-        if c < 0x80 then sb.append(c)
+        if isSymbol(c) then appendCode(sb, c)
+        else if c < 0x80 then sb.append(c)
         else if isSeparator(c) then sb.append('_')
         else appendCode(sb, c),
       )
@@ -86,6 +88,9 @@ object SourceName {
       }
       sb.toString
     }
+
+  /** ASCII symbols to encode. [[Case.base]] treats the other ones as separators. */
+  private def isSymbol(c: Char): Boolean = "#$%&*+<=>@".indexOf(c) >= 0
 
   // `Character` has a different Unicode version on each platform
   private def isSeparator(c: Char): Boolean =
