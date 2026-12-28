@@ -34,6 +34,16 @@ class ShaclImporterSpec extends AnyWordSpec, Matchers {
       (knows.range, knows.multivalued) shouldBe (Some(Reference("Person")), true)
     }
 
+    "name classes and slots with non-ASCII IRIs by their codes" in {
+      val schema = importOf("""
+        |ex:고객 a sh:NodeShape ; sh:property [ sh:path ex:重量 ; sh:datatype xsd:string ] .
+        |""").schema
+      val cls = schema.classes("uace0uac1d")
+      (cls.alias, cls.classUri) shouldBe (Some("고객"), Some(Uri("https://example.org/고객")))
+      cls.slots shouldBe Seq(Reference("u91cdu91cf"))
+      schema.slotDefinitions("u91cdu91cf").alias shouldBe Some("重量")
+    }
+
     "allow extra slots unless it is closed" in {
       val schema = importOf("""
         |ex:Open a sh:NodeShape ; sh:property [ sh:path ex:a ] .

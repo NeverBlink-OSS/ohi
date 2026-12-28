@@ -10,7 +10,7 @@ import eu.neverblink.linkml.metamodel.{CommonMetadata, Element}
 import eu.neverblink.linkml.rdf.io.StringSink
 import eu.neverblink.linkml.runtime.FastUtils.*
 import eu.neverblink.linkml.runtime.LocalizedText.*
-import eu.neverblink.linkml.runtime.MetadataLanguage
+import eu.neverblink.linkml.runtime.{MetadataLanguage, UriOrCurie}
 import eu.neverblink.linkml.schemaview.*
 import eu.neverblink.linkml.schemaview.buildinfo.BuildConstants
 
@@ -97,7 +97,7 @@ class OkfGenerator(using sv: SchemaView) {
       m.deprecatedElementHasExactReplacement
         .flatMap { r =>
           val expanded = el.definingPrefixes.expandOrNull(r.original)
-          site.pageAtUri(r.original).orElse(Option(expanded).flatMap(site.pageAtUri))
+          site.pageAtUri(UriOrCurie.asUri(r).iri).orElse(Option(expanded).flatMap(site.pageAtUri))
         }
         .foreachFast { to =>
           val href = new StringSink
@@ -131,12 +131,12 @@ class OkfGenerator(using sv: SchemaView) {
     }
     el match {
       case cv: ClassView =>
-        cv.cls.isA.flatMap(p => sv.classes.get(p.value)).flatMap(href).foreach { path =>
+        cv.cls.isA.flatMap(p => sv.classes.get(ClassName.of(p))).flatMap(href).foreach { path =>
           out.field("x-linkml-is_a", path)
         }
         out.list(
           "x-linkml-mixins",
-          cv.cls.mixins.flatMap(m => sv.classes.get(m.value)).flatMap(href),
+          cv.cls.mixins.flatMap(m => sv.classes.get(ClassName.of(m))).flatMap(href),
         )
         out.slots(site.slotRowsOf(cv).flatMap { row =>
           val av = row.attribute
@@ -151,7 +151,7 @@ class OkfGenerator(using sv: SchemaView) {
       case ev: EnumView =>
         out.list(
           "x-linkml-inherits",
-          ev._enum.inherits.flatMap(i => sv.enums.get(i.value)).flatMap(href),
+          ev._enum.inherits.flatMap(i => sv.enums.get(EnumName.of(i))).flatMap(href),
         )
       case _ =>
     }

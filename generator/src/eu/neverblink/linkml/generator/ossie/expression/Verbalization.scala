@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.ossie.expression
 
+import eu.neverblink.linkml.generator.util.SourceName
 import fastparse.*
 import fastparse.NoWhitespace.given
 
@@ -102,7 +103,7 @@ private[ossie] object Verbalization {
   private def verbalization[$: P]: P[(Verbalization, String)] =
     P(ws ~ "{" ~ name ~ "}" ~ phrase ~ "{" ~ name ~ (":" ~ role).? ~ "}" ~ rest ~ End).map {
       (concept, phrase, range, role, rest) =>
-        (Verbalization(Ref(concept), phrase, Ref(range), role), rest)
+        (Verbalization(Ref(SourceName(concept)), phrase, Ref(SourceName(range)), role), rest)
     }
 
   /** Text after the second concept, without another one. */

@@ -6,7 +6,7 @@ import eu.neverblink.linkml.generator.options.{
 }
 import eu.neverblink.linkml.generator.frictionless.FrictionlessGenerator
 import eu.neverblink.linkml.generator.graphql.GraphQlGenerator
-import eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}
+import eu.neverblink.linkml.schemaview.{ClassName, SchemaIssues, SchemaView}
 import eu.neverblink.linkml.tests.{ModelCatalogue, ModelCatalogueSpec}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
@@ -168,7 +168,7 @@ class TranslationGeneratorSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec
         )
       for cls <- Seq("Base", "Child") do
         val table = FrictionlessGenerator(using sv)
-          .tableSchema(sv.classes(cls))(using FrictionlessGeneratorOptions())
+          .tableSchema(sv.classes(ClassName(cls)))(using FrictionlessGeneratorOptions())
         translation.classAttributes(cls).values.toSet shouldBe table.fields.map(_.name).toSet
       translation.classAttributes("Child")("shared-slot") shouldBe "shared-slot"
       translation.classAttributes("Child")("baseValue") shouldBe "base"

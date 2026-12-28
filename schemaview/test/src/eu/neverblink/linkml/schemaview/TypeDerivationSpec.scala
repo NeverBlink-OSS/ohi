@@ -60,7 +60,7 @@ class TypeDerivationSpec extends AnyWordSpec, Matchers {
     "prefer the nearest explicit base over more distant ancestors" in {
       Seq("IntegerOverride", "InheritedInteger").foreach { name =>
         withClue(s"$name: ") {
-          val child = sv.types(name)
+          val child = sv.types(TypeName(name))
 
           child.derivedType.base shouldBe Some("int")
           child.runtimeType shouldBe IntegerType
@@ -70,7 +70,7 @@ class TypeDerivationSpec extends AnyWordSpec, Matchers {
     "preserve an explicit external base through inheritance" in {
       Seq("ExternalOverride", "InheritedExternal").foreach { name =>
         withClue(s"$name: ") {
-          val child = sv.types(name)
+          val child = sv.types(TypeName(name))
 
           child.derivedType.base shouldBe Some("SomeExternalType")
           child.runtimeType shouldBe UnknownType
@@ -82,7 +82,7 @@ class TypeDerivationSpec extends AnyWordSpec, Matchers {
 
       Seq("TextChild", "TextGrandchild").foreach { name =>
         withClue(s"$name: ") {
-          val child = sv.types(name)
+          val child = sv.types(TypeName(name))
 
           child.uriStr shouldBe expectedUri
           child.derivedType.typeUri.map(_.original) shouldBe Some(expectedUri)
@@ -131,7 +131,7 @@ class TypeDerivationSpec extends AnyWordSpec, Matchers {
 
       Seq("Child", "Grandchild").foreach { name =>
         withClue(s"$name: ") {
-          val child = importedView.types(name)
+          val child = importedView.types(TypeName(name))
 
           child.uriStr shouldBe inheritedUri
           child.derivedType.typeUri.map(_.original) shouldBe Some(inheritedUri)
@@ -164,7 +164,7 @@ class TypeDerivationSpec extends AnyWordSpec, Matchers {
           |""".stripMargin,
       )
       Seq("double", "DoubleChild", "AliasedDouble", "FullDouble").foreach { name =>
-        withClue(s"$name: ")(view.types(name).runtimeType shouldBe DoubleType)
+        withClue(s"$name: ")(view.types(TypeName(name)).runtimeType shouldBe DoubleType)
       }
       view.types("FloatChild").runtimeType shouldBe FloatType
     }

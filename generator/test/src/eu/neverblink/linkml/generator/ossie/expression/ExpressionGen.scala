@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.ossie.expression
 
+import eu.neverblink.linkml.generator.util.SourceName
 import org.scalacheck.Gen
 
 /** Scalacheck generators for Ossie expressions. */
@@ -19,7 +20,7 @@ private[ossie] object ExpressionGen {
     1 -> Gen.asciiPrintableStr,
   )
 
-  val ref: Gen[Ref] = name.map(Ref.apply)
+  val ref: Gen[Ref] = name.map(n => Ref(SourceName(n)))
 
   /** Text that goes inside a quoted literal. */
   val text: Gen[String] = Gen.frequency(
@@ -55,7 +56,7 @@ private[ossie] object ExpressionGen {
     }.map(Literal.Text.apply),
   )
 
-  val member: Gen[Member] = for { r <- ref; rel <- name } yield Member(r, rel)
+  val member: Gen[Member] = for { r <- ref; rel <- name } yield Member(r, SourceName(rel))
 
   val inList: Gen[InList] = for { r <- ref; vs <- Gen.listOf(literalText) } yield InList(r, vs)
 

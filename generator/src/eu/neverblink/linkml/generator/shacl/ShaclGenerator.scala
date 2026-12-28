@@ -552,7 +552,7 @@ class ShaclGenerator(using sv: SchemaView)
       attributeView: AttributeView,
       order: Option[Int],
       property: Iri,
-      groups: mutable.Map[String, SlotView],
+      groups: mutable.Map[FullIri, SlotView],
   ): Unit = {
     val s = attributeView.slotView
     val slot = s.slot
@@ -608,7 +608,7 @@ class ShaclGenerator(using sv: SchemaView)
   /** Declare the slots used as `slot_group` targets as sh:PropertyGroup instances, so that the
     * sh:group references made by PropertyShapes point at well-typed, labeled nodes.
     */
-  private def processGroups(sink: RdfSink, groups: mutable.Map[String, SlotView]): Unit =
+  private def processGroups(sink: RdfSink, groups: mutable.Map[FullIri, SlotView]): Unit =
     groups.values.foreach { g =>
       val groupIri = new Iri(g.uriStr)
       sink.triple(groupIri, Rdf.`type`, Shacl.PropertyGroup)
@@ -646,7 +646,7 @@ class ShaclGenerator(using sv: SchemaView)
         kv => kv._2.definingSchema eq root
       }
       else sv.classes
-    val groups = mutable.LinkedHashMap.empty[String, SlotView]
+    val groups = mutable.LinkedHashMap.empty[FullIri, SlotView]
     // IRIs that a PropertyShape must not get
     val taken = mutable.HashSet.empty[String]
     sv.classes.values.foreach(c => taken.add(c.uriStr))
@@ -667,12 +667,12 @@ class ShaclGenerator(using sv: SchemaView)
         .filterNot(_.slotView.slot.designatesType)
         .sortBy(av => declared.getOrElse(av.slotView.name, Int.MaxValue))
     }
-    val orders = mutable.HashMap.empty[String, Map[String, Int]]
-    def ordersOf(c: ClassView): Map[String, Int] =
+    val orders = mutable.HashMap.empty[ClassName, Map[SlotName, Int]]
+    def ordersOf(c: ClassView): Map[SlotName, Int] =
       orders.getOrElseUpdate(c.name, slotOrders(viewsOf(c)))
     // A class shares the PropertyShape of a parent that has the same slot, as the same object, and
     // the same sh:order. The shape then only exists once, on the topmost class that has it.
-    def sharedFrom(c: ClassView, name: String): ClassView = {
+    def sharedFrom(c: ClassView, name: SlotName): ClassView = {
       val slot = c.derivedAttributes(name)
       val order = ordersOf(c).get(name)
       c.parents.find { p =>
@@ -680,8 +680,8 @@ class ShaclGenerator(using sv: SchemaView)
         ordersOf(p).get(name) == order
       }.orNull
     }
-    val ownShapeIris = mutable.HashMap.empty[String, Map[String, Iri]]
-    def ownShapeIrisOf(c: ClassView): Map[String, Iri] =
+    val ownShapeIris = mutable.HashMap.empty[ClassName, Map[SlotName, Iri]]
+    def ownShapeIrisOf(c: ClassView): Map[SlotName, Iri] =
       ownShapeIris.getOrElseUpdate(
         c.name,
         propertyShapeIris(
@@ -690,14 +690,14 @@ class ShaclGenerator(using sv: SchemaView)
           taken,
         ),
       )
-    def shapeIri(c: ClassView, name: String): Iri = {
+    def shapeIri(c: ClassView, name: SlotName): Iri = {
       val from = sharedFrom(c, name)
       if (from ne null) shapeIri(from, name) else ownShapeIrisOf(c)(name)
     }
     // A class can give a parent's slot another `slot_uri`, which SHACL can't express. If the parent
     // requires the slot, its shape rejects every instance of the class, so the class doesn't get
     // `rdfs:subClassOf` that parent. Returns the IRIs of these parents.
-    def conflictingParents(c: ClassView): Set[String] = {
+    def conflictingParents(c: ClassView): Set[FullIri] = {
       val views = c.attributeViews
       c.parents.filter { p =>
         var requires = false
@@ -717,7 +717,7 @@ class ShaclGenerator(using sv: SchemaView)
     }
     // With `declare_classes`, the shape is also the class, so it applies to the class's instances
     // without `sh:targetClass`.
-    def declareClass(c: ClassView, iri: Iri, conflicting: Set[String]): Unit = {
+    def declareClass(c: ClassView, iri: Iri, conflicting: Set[FullIri]): Unit = {
       sink.triple(iri, Rdf.`type`, Rdfs.Class)
       // `is_a` first, as the SHACL importer reads the first parent as `is_a`. A parent can have the
       // same `class_uri`.
@@ -775,7 +775,7 @@ class ShaclGenerator(using sv: SchemaView)
   /** The sh:order of each slot, by name. Only a class that ranks some of its slots has an order:
     * the ranked slots by `rank`, then the others in declaration order.
     */
-  private def slotOrders(views: Seq[AttributeView]): Map[String, Int] = {
+  private def slotOrders(views: Seq[AttributeView]): Map[SlotName, Int] = {
     val ranks = views.flatMap(_.slotView.slot.rank)
     if (ranks.isEmpty) Map.empty
     else {
@@ -790,11 +790,11 @@ class ShaclGenerator(using sv: SchemaView)
     * can refer to a shape, e.g. to deactivate it. Clashes are numbered: `-1`, `-2`, and so on.
     */
   private def propertyShapeIris(
-      classIri: String,
+      classIri: FullIri,
       views: Iterable[AttributeView],
       taken: mutable.HashSet[String],
-  ): Map[String, Iri] = {
-    val out = Map.newBuilder[String, Iri]
+  ): Map[SlotName, Iri] = {
+    val out = Map.newBuilder[SlotName, Iri]
     views
       .groupBy(av => s"$classIri-${localName(av.slotView.uriStr, av.slotView.name)}")
       .toSeq
@@ -814,7 +814,7 @@ class ShaclGenerator(using sv: SchemaView)
   }
 
   /** The part of `iri` after the last `#`, `/` or `:`, or `fallback` if that is empty. */
-  private def localName(iri: String, fallback: String): String = {
+  private def localName(iri: FullIri, fallback: String): String = {
     val start = math.max(math.max(iri.lastIndexOf('#'), iri.lastIndexOf('/')), iri.lastIndexOf(':'))
     if (start == iri.length - 1) fallback else iri.substring(start + 1)
   }

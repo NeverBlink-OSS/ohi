@@ -11,6 +11,7 @@ import eu.neverblink.linkml.generator.ossie.{OssieCases, OssieGenerator, OssieIm
 import eu.neverblink.linkml.generator.owl.{Axiom, ClassExpr, EntityKind, OwlGenerator, PropertyRef}
 import eu.neverblink.linkml.generator.rdfs.RdfsGenerator
 import eu.neverblink.linkml.rdf.{CollectingRdfSink, Iri, Rdfs, Triple}
+import eu.neverblink.linkml.runtime.FullIri
 import eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
@@ -76,23 +77,25 @@ class ConversionChainSpec extends AnyWordSpec, Matchers {
   "Ossie -> LinkML -> OWL" should {
     "make each concept the domain of its relationships" in {
       domainsInOwl(personAndCar("")) shouldBe Set(
-        Axiom.Domain(s"${ns}Person.name", ClassExpr.Named(s"${ns}Person")),
-        Axiom.Domain(s"${ns}Car.name", ClassExpr.Named(s"${ns}Car")),
+        Axiom.Domain(FullIri(s"${ns}Person.name"), ClassExpr.Named(FullIri(s"${ns}Person"))),
+        Axiom.Domain(FullIri(s"${ns}Car.name"), ClassExpr.Named(FullIri(s"${ns}Car"))),
       )
     }
 
     "make the union of the concepts the domain of a relationship iri they share" in {
       domainsInOwl(personAndCar(s"\n        iri: ${ns}name")) shouldBe Set(
         Axiom.Domain(
-          s"${ns}name",
-          ClassExpr.UnionOf(Seq(ClassExpr.Named(s"${ns}Person"), ClassExpr.Named(s"${ns}Car"))),
+          FullIri(s"${ns}name"),
+          ClassExpr.UnionOf(
+            Seq(ClassExpr.Named(FullIri(s"${ns}Person")), ClassExpr.Named(FullIri(s"${ns}Car"))),
+          ),
         ),
       )
     }
 
     "keep a literal identifier as a required property" in {
       val axioms = OwlGenerator(using importOssie(OssieCases.nonStandardLibrary)).ontology().axioms
-      val isbn = "https://example.org/books/isbn"
+      inline val isbn = "https://example.org/books/isbn"
       axioms should contain allOf (
         Axiom.Declaration(EntityKind.DataProperty, isbn),
         Axiom.SubClassOf(
@@ -143,7 +146,7 @@ class ConversionChainSpec extends AnyWordSpec, Matchers {
 
     "make a relationship with one entity role an edge with properties" in {
       val knows = model.relationships("knows")
-      knows.relationshipType shouldBe "KNOWS"
+      knows.relationshipType.verbatim shouldBe "KNOWS"
       (knows.from, knows.to) shouldBe
         (RelationshipEnd(node = Some("person")), RelationshipEnd(node = Some("person")))
       knows.properties.keySet shouldBe Set("date")
@@ -195,7 +198,7 @@ class ConversionChainSpec extends AnyWordSpec, Matchers {
       val back = neo4jOf(importOssie(ossie))
       back.nodes.keySet shouldBe Set("person", "movie")
       val actedIn = back.relationships("acted-in")
-      actedIn.relationshipType shouldBe "ACTED_IN"
+      actedIn.relationshipType.verbatim shouldBe "ACTED_IN"
       (actedIn.from.node, actedIn.to.node) shouldBe (Some("person"), Some("movie"))
       actedIn.properties.keySet shouldBe Set("role")
     }

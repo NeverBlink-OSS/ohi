@@ -1,6 +1,7 @@
 package eu.neverblink.linkml.generator.rust
 
 import eu.neverblink.linkml.generator.options.{RustGeneratorOptions, RustPython}
+import eu.neverblink.linkml.generator.pydantic.PydanticGenerator.pyString
 import eu.neverblink.linkml.generator.util.{GeneratedHeader, margin}
 import eu.neverblink.linkml.schemaview.SchemaView
 
@@ -193,8 +194,8 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
       val pattern = Seq(text, v).distinct.map(rustString).mkString(" | ")
       s"                $pattern => Ok($name::$v),\n"
     }.mkString
-    val literals = e.values.map((_, text) => text.replace("'", "\\'"))
-    val stubType = rustString(literals.mkString("typing.Literal['", "', '", "']"))
+    val stubType =
+      rustString(e.values.map((_, text) => pyString(text)).mkString("typing.Literal[", ", ", "]"))
     doc(e.description) + margin"""#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
        |#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
        |pub enum $name {

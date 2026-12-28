@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.rust
 
+import eu.neverblink.linkml.generator.util.{DataName, TargetName}
 import eu.neverblink.linkml.schemaview.{ClassView, EnumView, SlotView, TypeView}
 
 /** The collection type of a multivalued slot. */
@@ -258,10 +259,10 @@ object RustClass {
   *   the doc comment text of each variant that has a description, by variant name
   */
 final case class RustEnum(
-    name: String,
-    values: Seq[(String, String)],
+    name: TargetName,
+    values: Seq[(TargetName, DataName)],
     description: Option[String] = None,
-    valueDescriptions: Map[String, String] = Map.empty,
+    valueDescriptions: Map[TargetName, String] = Map.empty,
 )
 
 /** A type alias, for a type or a slot. */

@@ -1,13 +1,32 @@
 package eu.neverblink.linkml.generator.owl
 
 import java.util.Locale
-import eu.neverblink.linkml.generator.importwarnings.{ImportWarning, RenamedTerm}
+import eu.neverblink.linkml.generator.importwarnings.{
+  ImportWarning,
+  RenamedTerm,
+  UnresolvedConfigTerm,
+}
 import eu.neverblink.linkml.generator.owl.config.OwlImportConfigs.{prefixMap, renameMap}
 import eu.neverblink.linkml.generator.options.{NameStyle, OwlImportConfig}
+import eu.neverblink.linkml.generator.util.SourceName
 import eu.neverblink.linkml.rdf.{Iri, Literal}
 import eu.neverblink.linkml.metamodel.{Prefixes, SchemaDefinition}
-import eu.neverblink.linkml.runtime.{SchemaConversionException, Uri, UriCurieValidator, UriOrCurie}
-import eu.neverblink.linkml.schemaview.{Case, FileSystemImporter, SchemaView}
+import eu.neverblink.linkml.runtime.{
+  FullIri,
+  SchemaConversionException,
+  Uri,
+  UriCurieValidator,
+  UriOrCurie,
+}
+import eu.neverblink.linkml.schemaview.{
+  BaseName,
+  Case,
+  ClassName,
+  ElementName,
+  FileSystemImporter,
+  SchemaView,
+  SlotName,
+}
 
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets.UTF_8
@@ -33,8 +52,8 @@ import scala.runtime.IntRef
 private[generator] final class OwlImportNames(
     ontology: Ontology,
     config: OwlImportConfig,
-    ownTerms: collection.Seq[String],
-    allTerms: collection.Seq[String],
+    ownTerms: collection.Seq[FullIri],
+    allTerms: collection.Seq[FullIri],
     warn: ImportWarning => Unit,
 ) {
   import OwlImportNames.*
@@ -45,8 +64,26 @@ private[generator] final class OwlImportNames(
     prefixes
   }
 
-  /** Expands a CURIE from the config, using the ontology's or well-known prefixes. */
-  def expand(curieOrIri: String): String = OwlImportNames.expand(curieOrIri, ontologyPrefixes)
+  /** Expands a CURIE using the ontology's, the config's or well-known prefixes. See
+    * [[OwlImportNames.expandOrNull]].
+    */
+  def expandOrNull(curieOrIri: String): FullIri =
+    OwlImportNames.expandOrNull(curieOrIri, ontologyPrefixes)
+
+  private val unresolved = mutable.HashSet.empty[(String, String)]
+
+  /** The IRI of a term in a config option, or `null` with a warning if it has no known prefix. It
+    * can still be an IRI that the ontology uses, such as `<acme:Thing>`.
+    */
+  def configTermOrNull(option: String, term: String): FullIri = {
+    val iri = expandOrNull(term)
+    if (iri ne null) iri
+    else if (allTerms.contains(term)) FullIri(term)
+    else {
+      if (unresolved.add((option, term))) warn(UnresolvedConfigTerm(option = option, term = term))
+      null
+    }
+  }
 
   /** The value of a `vann` property of the ontology, or `null` if it has none. */
   private def preferred(property: String): String = {
@@ -125,7 +162,7 @@ private[generator] final class OwlImportNames(
     out.result()
   }
 
-  def ensurePrefix(iri: String): Unit = {
+  def ensurePrefix(iri: FullIri): Unit = {
     val ns = namespaceOf(iri)
     if (ns.nonEmpty && ns != iri && !prefixes.contains(ns)) {
       val wellKnown = prefixOfNamespace(ns, wellKnownPrefixes)
@@ -159,7 +196,7 @@ private[generator] final class OwlImportNames(
     * @return
     *   The namespace, or null if there is none
     */
-  private def namespaceOrNull(iri: String): String = {
+  private def namespaceOrNull(iri: FullIri): String = {
     var namespace: String = null
     val it = prefixes.keysIterator
     while (it.hasNext) {
@@ -174,7 +211,7 @@ private[generator] final class OwlImportNames(
   }
 
   /** Whether `iri` from index `from` has only letters, digits, `_`, `-` and `.` */
-  private def isPlainLocalName(iri: String, from: Int): Boolean = {
+  private def isPlainLocalName(iri: FullIri, from: Int): Boolean = {
     var i = from
     while (i < iri.length) {
       val c = iri.charAt(i)
@@ -189,7 +226,7 @@ private[generator] final class OwlImportNames(
     * @return
     *   The prefix, or null if the IRI has no CURIE
     */
-  def prefixOrNull(iri: String): String = {
+  def prefixOrNull(iri: FullIri): String = {
     val ns = namespaceOrNull(iri)
     if (ns eq null) null else prefixes(ns)
   }
@@ -201,7 +238,7 @@ private[generator] final class OwlImportNames(
     * @param record
     *   Whether to mark the prefix as used, so the schema declares it. False for warning text.
     */
-  def curie(iri: String, record: Boolean = true): String = {
+  def curie(iri: FullIri, record: Boolean = true): String = {
     val ns = namespaceOrNull(iri)
     if (ns eq null) iri
     else {
@@ -217,7 +254,7 @@ private[generator] final class OwlImportNames(
     * @throws SchemaConversionException
     *   if the IRI can't be a URI in the schema (see [[isWritable]])
     */
-  def uri(iri: String): Uri = {
+  def uri(iri: FullIri): Uri = {
     if (!UriCurieValidator.isValidUri(iri))
       throw new SchemaConversionException(
         s"The IRI <$iri> can't be imported, as it isn't a valid URI",
@@ -236,14 +273,14 @@ private[generator] final class OwlImportNames(
     * back as a CURIE. Use it to leave out a value that doesn't have to be a URI, such as a
     * reference in an annotation. [[uri]] fails for an IRI that isn't writable.
     */
-  def isWritable(iri: String): Boolean =
+  def isWritable(iri: FullIri): Boolean =
     UriCurieValidator.isValidUri(iri) && !isReadBackAsCurie(iri)
 
   /** Whether the IRI would be read back as a CURIE, such as `<xsd:string>` or `<ex:Person>`: no
     * prefix covers it, but the text before its colon is the name of a prefix that the schema can
     * declare, or of a prefix of the metamodel.
     */
-  private def isReadBackAsCurie(iri: String): Boolean = {
+  private def isReadBackAsCurie(iri: FullIri): Boolean = {
     val colon = iri.indexOf(':')
     colon > 0 && (namespaceOrNull(iri) eq null) && {
       val p = iri.substring(0, colon)
@@ -261,45 +298,54 @@ private[generator] final class OwlImportNames(
   /** Names of classes, enums and types, and of slots, by IRI. An IRI that is both a class and a
     * property gets a name in each. Names are unique across classes, enums, slots and types.
     */
-  private val byIri = mutable.HashMap.empty[String, String]
-  private val slotByIri = mutable.HashMap.empty[String, String]
+  private val byIri = mutable.HashMap.empty[FullIri, ElementName]
+  private val slotByIri = mutable.HashMap.empty[FullIri, SlotName]
 
-  private def namesOf(group: NameGroup): mutable.HashMap[String, String] =
-    if (group == NameGroup.Slot) slotByIri else byIri
-  private val taken = mutable.HashSet.empty[String] ++= reservedNames
+  private def nameOrNull(iri: FullIri, group: NameGroup): ElementName =
+    if (group == NameGroup.Slot) slotByIri.getOrElse(iri, null)
+    else byIri.getOrElse(iri, null)
+
+  private def setName(iri: FullIri, name: ElementName, group: NameGroup): Unit =
+    if (group == NameGroup.Slot) slotByIri.update(iri, SlotName.narrow(name))
+    else byIri.update(iri, name)
+
+  private val taken = mutable.HashSet.empty[ElementName] ++= reservedNames
 
   /** Base names taken by slots, and by classes, enums and types. */
-  private val takenSlotBases = mutable.HashSet.empty[String]
-  private val takenTypeBases = mutable.HashSet.empty[String]
+  private val takenSlotBases = mutable.HashSet.empty[BaseName]
+  private val takenTypeBases = mutable.HashSet.empty[BaseName]
   reservedNames.foreach(n => takenTypeBases.addOne(Case.base(n)))
 
-  private def takenBases(group: NameGroup): mutable.HashSet[String] =
+  private def takenBases(group: NameGroup): mutable.HashSet[BaseName] =
     if (group == NameGroup.Slot) takenSlotBases else takenTypeBases
 
   /** Names from the config's `renames`, by expanded IRI. */
-  private val renames: mutable.HashMap[String, String] = {
-    val renames = mutable.HashMap.empty[String, String]
-    config.renameMap.foreachEntry((k, v) => renames.getOrElseUpdate(expand(k), v))
+  private val renames: mutable.HashMap[FullIri, ElementName] = {
+    val renames = mutable.HashMap.empty[FullIri, ElementName]
+    config.renameMap.foreachEntry { (k, v) =>
+      val iri = configTermOrNull("renames", k)
+      if (iri ne null) renames.getOrElseUpdate(iri, ElementName(v))
+    }
     renames
   }
 
-  def names: collection.Map[String, String] = byIri
+  def names: collection.Map[FullIri, ElementName] = byIri
 
-  def slotNames: collection.Map[String, String] = slotByIri
+  def slotNames: collection.Map[FullIri, SlotName] = slotByIri
 
-  lazy val iriOf: Map[String, String] = byIri.iterator.map(_.swap).toMap
+  lazy val iriOf: Map[ElementName, FullIri] = byIri.iterator.map(_.swap).toMap
 
   /** Gives a term its name from an imported schema. Call this before names are handed out. */
-  def reserve(iri: String, name: String, group: NameGroup): Unit = {
-    namesOf(group).update(iri, name)
+  def reserve(iri: FullIri, name: ElementName, group: NameGroup): Unit = {
+    setName(iri, name, group)
     taken.addOne(name)
     takenBases(group).addOne(Case.base(name))
   }
 
   /** Names the IRIs, those in the default namespace first, each part in IRI order. */
-  def name(iris: collection.Seq[String], group: NameGroup, style: NameStyle): Unit = {
-    val own = mutable.ArrayBuffer.empty[String]
-    val others = mutable.ArrayBuffer.empty[String]
+  def name(iris: collection.Seq[FullIri], group: NameGroup, style: NameStyle): Unit = {
+    val own = mutable.ArrayBuffer.empty[FullIri]
+    val others = mutable.ArrayBuffer.empty[FullIri]
     iris.foreach(iri => (if (namespaceOf(iri) == defaultNamespace) own else others).addOne(iri))
     val sorted = own.toArray
     java.util.Arrays.sort(sorted, Ordering.String)
@@ -309,12 +355,12 @@ private[generator] final class OwlImportNames(
     sortedOthers.foreach(iri => nameFor(iri, group, style))
   }
 
-  private def nameFor(iri: String, group: NameGroup, style: NameStyle): String = {
-    val existing = namesOf(group).getOrElse(iri, null)
-    if (existing ne null) existing
-    else {
+  private def nameFor(iri: FullIri, group: NameGroup, style: NameStyle): Unit = {
+    val existing = nameOrNull(iri, group)
+    if (existing eq null) {
       val renamed = renames.getOrElse(iri, null)
-      val own = if (renamed ne null) renamed else styled(localName(iri), style)
+      val local = localName(iri)
+      val own = if (renamed ne null) renamed else styled(local, style)
       // Terms from other namespaces get their prefix added. Clashes within one namespace get a
       // number.
       val qualified =
@@ -322,41 +368,55 @@ private[generator] final class OwlImportNames(
         else {
           ensurePrefix(iri)
           val p = prefixes.getOrElse(namespaceOf(iri), "ns")
-          if (group == NameGroup.Slot || style == NameStyle.Snake) p + '_' + own
-          else p.capitalize.concat(own)
+          ElementName(
+            if (group == NameGroup.Slot || style == NameStyle.Snake) p + '_' + own
+            else p.capitalize.concat(own),
+          )
         }
       // Classes, enums and types share one namespace in generated code, so their base names
       // must differ too.
       val bases = takenBases(group)
       // A class and a slot with the same IRI can share a name
-      val other = (if (group == NameGroup.Slot) byIri else slotByIri).getOrElse(iri, null)
-      def free(n: String) = (!taken.contains(n) || n == other) && !bases.contains(Case.base(n))
+      val other = nameOrNull(iri, if (group == NameGroup.Slot) NameGroup.Class else NameGroup.Slot)
+      def free(n: ElementName) = (!taken.contains(n) || n == other) && !bases.contains(Case.base(n))
       var name = own
       if (!free(name)) {
         name = qualified
         var n = 2
         while (!free(name)) {
-          name = qualified + '_' + n
+          name = ElementName(qualified + '_' + n)
           n += 1
         }
       }
       if (name != own) warn(RenamedTerm(iri = iri, name = name))
+      else if ((renamed eq null) && local.isEncoded)
+        aliasesOf(group).update(iri, local.verbatim)
       taken.addOne(name)
       bases.addOne(Case.base(name))
-      namesOf(group).update(iri, name)
-      name
+      setName(iri, name, group)
     }
   }
 
+  private val typeAliases = mutable.HashMap.empty[FullIri, String]
+  private val slotAliases = mutable.HashMap.empty[FullIri, String]
+
+  private def aliasesOf(group: NameGroup): mutable.HashMap[FullIri, String] =
+    if (group == NameGroup.Slot) slotAliases else typeAliases
+
+  /** The local name of the IRI, if it isn't ASCII. None for a renamed element, because another
+    * element can have the same alias.
+    */
+  def alias(iri: FullIri, group: NameGroup): Option[String] = aliasesOf(group).get(iri)
+
   /** The IRI LinkML derives for an element with this name when none is set. */
-  def defaultIri(name: String, group: NameGroup): String = group match {
-    case NameGroup.Slot => Uri.synthetic(defaultNamespace, Case.base(name)).original
-    case _ => Uri.synthetic(defaultNamespace, Case.baseToPascal(Case.base(name))).original
+  def defaultIri(name: ElementName, group: NameGroup): FullIri = group match {
+    case NameGroup.Slot => Uri.synthetic(defaultNamespace, Case.base(name)).iri
+    case _ => Uri.synthetic(defaultNamespace, Case.baseToPascal(Case.base(name))).iri
   }
 
   /** The IRI to write as `class_uri`, `slot_uri` and so on, or None if LinkML derives it. */
-  def explicitIri(iri: String, group: NameGroup): Option[UriOrCurie] =
-    if (iri == defaultIri(namesOf(group)(iri), group)) None
+  def explicitIri(iri: FullIri, group: NameGroup): Option[UriOrCurie] =
+    if (iri == defaultIri(nameOrNull(iri, group), group)) None
     else {
       ensurePrefix(iri)
       Some(uri(iri))
@@ -403,12 +463,12 @@ private[generator] object OwlImportNames {
   val linkmlNs = "https://w3id.org/linkml/"
 
   /** The catch-all class, added when some slot needs it. */
-  val anyClass = "Any"
+  val anyClass = ClassName("Any")
 
   /** Names of the elements in `linkml:types` and `linkml:extended_types` (such as `Any`), which the
     * schema imports, so its own elements may not use them.
     */
-  private lazy val reservedNames: Set[String] = {
+  private lazy val reservedNames: Set[ElementName] = {
     val root = SchemaDefinition(
       id = Uri("urn:linkml-scala:owl-import-reserved"),
       name = "reserved",
@@ -424,22 +484,26 @@ private[generator] object OwlImportNames {
           names.addAll(s.enums.keys)
           names.addAll(s.slotDefinitions.keys)
         }
-        names.result()
+        names.result().map(ElementName.apply)
       },
     )
   }
 
-  /** Expands a CURIE using the given or well-known prefixes. Anything else is returned as is. */
-  def expand(curieOrIri: String, prefixes: collection.Seq[(String, String)]): String =
-    if (curieOrIri.contains("://") || curieOrIri.startsWith("urn:")) curieOrIri
+  /** Expands a CURIE using the given or well-known prefixes. Returns a full IRI as it is.
+    *
+    * @return
+    *   The IRI, or `null` for a CURIE with an unknown prefix, or a text without a colon
+    */
+  def expandOrNull(curieOrIri: String, prefixes: collection.Seq[(String, String)]): FullIri =
+    if (curieOrIri.contains("://") || curieOrIri.startsWith("urn:")) FullIri(curieOrIri)
     else {
       val colon = curieOrIri.indexOf(':')
-      if (colon < 0) curieOrIri
+      if (colon < 0) null
       else {
         val p = curieOrIri.substring(0, colon)
         var ns = namespaceOfPrefix(p, prefixes)
         if (ns eq null) ns = namespaceOfPrefix(p, wellKnownPrefixes)
-        if (ns eq null) curieOrIri else ns.concat(curieOrIri.substring(colon + 1))
+        if (ns eq null) null else FullIri(ns.concat(curieOrIri.substring(colon + 1)))
       }
     }
 
@@ -469,7 +533,7 @@ private[generator] object OwlImportNames {
   /** The namespace with the most terms, the first in order of IRIs if several have as many, or
     * `null` if there are no terms.
     */
-  private def mostUsedNamespace(terms: collection.Seq[String]): String = {
+  private def mostUsedNamespace(terms: collection.Seq[FullIri]): String = {
     val counts = mutable.HashMap.empty[String, IntRef]
     terms.foreach(t => counts.getOrElseUpdate(namespaceOf(t), IntRef.create(0)).elem += 1)
     var best: String = null
@@ -485,7 +549,7 @@ private[generator] object OwlImportNames {
   }
 
   /** The part after the last `#`, `/` or `:`, URL-decoded. Trailing `/` and `#` are ignored. */
-  def localName(iri: String): String = {
+  def localName(iri: FullIri): SourceName = SourceName({
     var end = iri.length
     while (end > 0 && { val c = iri.charAt(end - 1); c == '/' || c == '#' }) end -= 1
     var start = end
@@ -495,19 +559,22 @@ private[generator] object OwlImportNames {
     val local = iri.substring(start, end)
     try URLDecoder.decode(local, UTF_8.name)
     catch { case _: IllegalArgumentException => local }
-  }
+  })
 
   /** The IRI up to its last `#` or `/`. For an IRI without them, such as a URN, up to its last `:`
     * other than the one after the scheme.
     */
-  def namespaceOf(iri: String): String = {
+  def namespaceOf(iri: FullIri): String = {
     var i = math.max(iri.lastIndexOf('#'), iri.lastIndexOf('/'))
     if (i < 0 && iri.lastIndexOf(':') > iri.indexOf(':')) i = iri.lastIndexOf(':')
     if (i < 0) iri else iri.substring(0, i + 1)
   }
 
-  /** Applies a name style. Characters that some generator can't handle become underscores. */
-  def styled(raw: String, style: NameStyle): String = {
+  /** Applies a name style. [[SourceName.encoded]] encodes non-ASCII characters. Other characters
+    * that some generator can't handle become underscores.
+    */
+  def styled(source: SourceName, style: NameStyle): ElementName = {
+    val raw = source.encoded
     val sb = java.lang.StringBuilder(raw.length)
     var i = 0
     while (i < raw.length) {
@@ -517,12 +584,12 @@ private[generator] object OwlImportNames {
     }
     val cleaned = withoutTrailingUnderscore(sb)
     val base = if (cleaned.isEmpty) "unnamed" else cleaned
-    style match {
+    ElementName(style match {
       case NameStyle.Keep => base
       case NameStyle.Snake => snake(base)
       case NameStyle.Pascal => Case.baseToPascal(Case.base(base))
       case NameStyle.UpperSnake => snake(base).toUpperCase(Locale.ROOT)
-    }
+    })
   }
 
   /** `hasValue` to `has_value` and `HTTPServer` to `http_server`. Unlike [[Case.base]], numbers

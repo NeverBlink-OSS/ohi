@@ -9,12 +9,13 @@ import eu.neverblink.linkml.generator.ossie.expression.{
   Ref,
   Verbalization,
 }
-import eu.neverblink.linkml.generator.util.JsonUtil
+import eu.neverblink.linkml.generator.util.{JsonUtil, SourceName}
 import eu.neverblink.linkml.generator.util.Pruning.pruning
 import eu.neverblink.linkml.generator.util.metadataLanguage
 import eu.neverblink.linkml.metamodel.{ClassDefinition, Extensible, Prefixes, SlotDefinition}
 import eu.neverblink.linkml.runtime.FastUtils.*
 import eu.neverblink.linkml.runtime.{
+  FullIri,
   PlainText,
   PrefixMap,
   Reference,
@@ -45,7 +46,11 @@ class OssieGenerator(using sv: SchemaView)
 
   /** The namespace the Ossie importer gives relationships without an `iri`, by default. */
   private lazy val importedNamespace: String =
-    SchemaCodec.defaultNamespace(OssieImporter.defaultSchemaId(sv.root.name), None, Map.empty)
+    SchemaCodec.defaultNamespace(
+      OssieImporter.defaultSchemaId(SourceName(sv.root.name)),
+      None,
+      Map.empty,
+    )
 
   /** Build the ontology document. Public because callers inspect and post-process it. */
   def generate(options: OssieGeneratorOptions = OssieGeneratorOptions()): OssieOntology = {
@@ -67,14 +72,13 @@ class OssieGenerator(using sv: SchemaView)
         subjectEdge(cv).flatMap(s => subjectClass(s).filter(c => names(c.name)).map((cv, s, _))),
       )
       val counts =
-        found.groupMapReduce((cv, _, subject) => (subject.name, Case.base(cv.name)))(_ => 1)(_ + _)
-      found.filter((cv, _, subject) =>
-        counts((subject.name, Case.base(cv.name))) == 1 &&
-          !subject.derivedAttributes.contains(Case.base(cv.name)) &&
-          !subject.sortedAttributeViews.exists(av =>
-            relationshipName(subject, av) == Case.base(cv.name),
-          ),
-      )
+        found.groupMapReduce((cv, _, subject) => (subject.name, edgeName(cv)))(_ => 1)(_ + _)
+      found.filter { (cv, _, subject) =>
+        val name = edgeName(cv)
+        counts((subject.name, name)) == 1 &&
+        !subject.derivedAttributes.contains(SlotName.from(Case.base(cv.name))) &&
+        !subject.sortedAttributeViews.exists(relationshipName(subject, _) == name)
+      }
     }
     val edgesBySubject = edges.groupMap(_._3.name)((cv, s, _) => (cv, s))
     val edgeNames = edges.map(_._1.name).toSet
@@ -91,11 +95,19 @@ class OssieGenerator(using sv: SchemaView)
       )
       .sortBy(tv => sv.elementOrder(tv._type))
 
-    val named = (classes.map(cv => cv.name -> className(cv)) ++
-      enums.map(ev => ev.name -> enumName(ev)) ++
-      types.map(tv => tv.name -> typeName(tv))).toMap
+    val originals = SourceName.originals[ElementName](
+      classes.map(cv => cv.name -> cv.cls.alias) ++
+        enums.map(ev => ev.name -> ev._enum.alias) ++
+        types.map(tv => tv.name -> tv._type.alias),
+    )
+    val named: Map[ElementName, ConceptName] =
+      (classes.map(cv => cv.name -> className(cv)) ++
+        enums.map(ev => ev.name -> enumName(ev)) ++
+        types.map(tv => tv.name -> typeName(tv)))
+        .map((name, target) => name -> ConceptName(originals.get(name).fold(target)(_.verbatim)))
+        .toMap
     val thing = thingClass(query, named.values.toSet ++ BuiltInConcept.all)
-    val conceptOf = named ++ thing.map(cv => cv.name -> cv.name)
+    val conceptOf = named ++ thing.map(cv => cv.name -> ConceptName(cv.name))
 
     // Only the relationships of these classes count as inherited
     val concepts = (classes ++ thing).iterator.map(_.name).toSet
@@ -103,7 +115,7 @@ class OssieGenerator(using sv: SchemaView)
     val classConcepts = classes.map { cv =>
       val concept = classConcept(cv, conceptOf, concepts, edgesBySubject.getOrElse(cv.name, Nil))
       if thing.isEmpty || concept.extendsConcepts.nonEmpty then concept
-      else concept.copy(extendsConcepts = Seq(thing.get.name))
+      else concept.copy(extendsConcepts = Seq(ConceptName(thing.get.name)))
     }
     val components =
       thing.map(cv => classConcept(cv, conceptOf, concepts)).toSeq ++ classConcepts ++
@@ -118,7 +130,7 @@ class OssieGenerator(using sv: SchemaView)
 
     // IRIs are built in full, and only shortened here, where it is known which prefixes they need.
     val namespaces = Namespaces(sv)
-    val compact = (iri: Option[String]) => iri.mapFast(namespaces.compact)
+    val compact = (iri: Option[String]) => iri.mapFast(i => namespaces.compact(FullIri(i)))
     val ontology = components.map(c =>
       c.copy(
         iri = compact(c.iri),
@@ -156,8 +168,8 @@ class OssieGenerator(using sv: SchemaView)
   /** A class with the relationships it declares, and a relationship for each class in `edges`. */
   private def classConcept(
       cv: ClassView,
-      conceptOf: Map[String, String],
-      concepts: Set[String],
+      conceptOf: Map[ElementName, ConceptName],
+      concepts: Set[ClassName],
       edges: Seq[(ClassView, RelationshipShape)] = Nil,
   )(using options: OssieGeneratorOptions): Concept = {
     val name = conceptOf(cv.name)
@@ -178,7 +190,7 @@ class OssieGenerator(using sv: SchemaView)
       requires = own
         .filter(r =>
           r.required &&
-            (!singleIdentifierSlot(cv).contains(r.slotName) || statesRequired(cv, r.slotName)),
+            r.slotName.forall(s => !singleIdentifierSlot(cv).contains(s) || statesRequired(cv, s)),
         )
         .map(r => Expression.Member(Ref(name), r.relationship.name).render),
       relationships = own.map(_.relationship),
@@ -191,15 +203,19 @@ class OssieGenerator(using sv: SchemaView)
     * @param taken
     *   Concept names already in use, to avoid a clash.
     */
-  private def thingClass(query: SchemaReachabilityQuery, taken: Set[String]): Option[ClassView] = {
-    val used = mutable.HashSet.empty[String]
+  private def thingClass(
+      query: SchemaReachabilityQuery,
+      taken: Set[ConceptName],
+  ): Option[ClassView] = {
+    val used = mutable.HashSet.empty[SlotName]
     sv.classes.valuesIterator.foreach(cv => used.addAll(cv.derivedAttributes.keysIterator))
     val free = sv.root.slotDefinitions.valuesIterator.filter { slot =>
-      !used(slot.name) && !slot.`abstract` && !slot.mixin &&
-      query.reachable(sv.slotDefinitions(slot.name))
+      !used(SlotName(slot.name)) && !slot.`abstract` && !slot.mixin &&
+      query.reachable(sv.slotDefinitions(SlotName(slot.name)))
     }.toVector
     Option.when(free.nonEmpty) {
-      val name = ("Thing" +: LazyList.from(2).map(i => s"Thing$i")).find(!taken(_)).get
+      val name = ("Thing" +: LazyList.from(2).map(i => s"Thing$i")).map(ClassName.apply)
+        .find(n => !taken(ConceptName(n))).get
       val cls = ClassDefinition(
         name = name,
         classUri = Some(Uri(thingIri)),
@@ -220,8 +236,8 @@ class OssieGenerator(using sv: SchemaView)
     */
   private def ownRelationships(
       cv: ClassView,
-      conceptOf: Map[String, String],
-      concepts: Set[String],
+      conceptOf: Map[ElementName, ConceptName],
+      concepts: Set[ClassName],
   )(using options: OssieGeneratorOptions): Seq[Rel] = {
     val parents = cv.parents.filter(p => concepts.contains(p.name))
     val identifier = singleIdentifierSlot(cv)
@@ -250,13 +266,13 @@ class OssieGenerator(using sv: SchemaView)
   }
 
   /** The slots that identify `cv`, in the order Ossie's `identify_by` wants them. */
-  private def identifyingSlots(cv: ClassView): Seq[String] =
+  private def identifyingSlots(cv: ClassView): Seq[SlotName] =
     singleIdentifierSlot(cv).map(Seq(_)).getOrElse(
       cv.cls.uniqueKeys.toSeq
         .sortBy(_._1)
         .headOption
         .toSeq
-        .flatMap(_._2.uniqueKeySlots.map(_.value)),
+        .flatMap(_._2.uniqueKeySlots.map(r => SlotName(r.value))),
     )
 
   /** The slot that identifies `cv` on its own, via `identifier` or `key`.
@@ -264,17 +280,17 @@ class OssieGenerator(using sv: SchemaView)
     * Only these two make a relationship one-to-one. A member of a compound `unique_keys` does not:
     * the tuple is unique, but each slot in it is still many-to-one on its own.
     */
-  private def singleIdentifierSlot(cv: ClassView): Option[String] =
+  private def singleIdentifierSlot(cv: ClassView): Option[SlotName] =
     singleIdentifierSlots.getOrElseUpdate(
       cv.name,
-      cv.identifier.mapFast(_.slot.name).orElse(
+      cv.identifier.mapFast(_.name).orElse(
         cv.sortedAttributeViews.collectFirst {
-          case av if av.slotView.slot.key => av.slotView.slot.name
+          case av if av.slotView.slot.key => av.slotView.name
         },
       ),
     )
 
-  private val singleIdentifierSlots = mutable.HashMap.empty[String, Option[String]]
+  private val singleIdentifierSlots = mutable.HashMap.empty[ClassName, Option[SlotName]]
 
   /** The derived slots of `cv`: by rank, then in the order the class lists them, as a schema
     * imported from OWL has no ranks.
@@ -289,15 +305,21 @@ class OssieGenerator(using sv: SchemaView)
   }
 
   /** The name of the relationship for the derived slot `av` of `cv`. */
-  private def relationshipName(cv: ClassView, av: AttributeView): String =
-    if av.slotView.slot.alias.isDefined then slotName(av.slotView)
-    else memberOf(av.slotView.uriStr, cv).map(_._2).getOrElse(slotName(av.slotView))
+  private def relationshipName(cv: ClassView, av: AttributeView): SourceName =
+    SourceName(
+      if av.slotView.slot.alias.isDefined then slotName(av.slotView)
+      else memberOf(av.slotView.uriStr, cv).fold(slotName(av.slotView))(_._2),
+    )
+
+  /** The relationship name for the edge class `cv`. */
+  private def edgeName(cv: ClassView): SourceName =
+    SourceName.original(cv.cls.alias).getOrElse(SourceName(Case.base(cv.name)))
 
   /** The relationship for the derived slot `av` of `cv`. */
   private def relationship(
       cv: ClassView,
       av: AttributeView,
-      conceptOf: Map[String, String],
+      conceptOf: Map[ElementName, ConceptName],
   )(using options: OssieGeneratorOptions): Rel = {
     val conceptName = conceptOf(cv.name)
     val singleIdentifier = singleIdentifierSlot(cv)
@@ -328,15 +350,14 @@ class OssieGenerator(using sv: SchemaView)
             verbalizes = {
               val first = Verbalization(
                 Ref(conceptName),
-                slot.title.localized
-                  .getOrElse(Case.base(name).replace('_', ' ')),
+                slot.title.localized.getOrElse(Verbalization.plain(name.words)),
                 Ref(range),
-                Option.when(selfReference)(name),
+                Option.when(selfReference)(name.verbatim),
               )
               // The importer keeps the other verbalizations in `aliases`
-              val target = first.role.fold(range)(r => s"$range:$r")
+              val target = first.role.fold(range.verbatim)(r => s"${range.verbatim}:$r")
               val readings = slot.aliases.localized
-                .flatMap(Verbalization.fromPlain(_, Seq(conceptName, target)))
+                .flatMap(Verbalization.fromPlain(_, Seq(conceptName.verbatim, target)))
               // Replaces the first if it extends it, as in `{Aircraft} has {Integer} seats`
               val text = first.render
               (readings.find(_.startsWith(text + " ")).getOrElse(text) +: readings).distinct
@@ -347,7 +368,7 @@ class OssieGenerator(using sv: SchemaView)
             requires = slotConstraints(av, role.ref),
           ),
           required = slot.required,
-          slotName = slot.name,
+          slotName = Some(av.slotView.name),
         )
     }
   }
@@ -406,16 +427,18 @@ class OssieGenerator(using sv: SchemaView)
   private def naryRoles(
       shape: RelationshipShape,
       phrase: String,
-      conceptName: String,
-      conceptOf: Map[String, String],
+      conceptName: ConceptName,
+      conceptOf: Map[ElementName, ConceptName],
   )(using options: OssieGeneratorOptions): (roles: Seq[Role], verbalizes: Seq[String]) = {
     val roles = roleSlots(shape).map { end =>
       val concept = rangeOf(end, conceptOf)
-      val roleName = end.slotView.slot.alias.getOrElse(end.slotView.name)
-      Role(concept, Option.when(roleName != Case.base(concept))(roleName))
+      val roleName = SourceName(end.slotView.aliasedName)
+      Role(concept, Option.when(roleName.verbatim != concept.base)(roleName))
     }
-    val refs = conceptName +: roles.map(r => r.name.fold(r.concept)(n => s"${r.concept}:$n"))
-    val default = s"{$conceptName} $phrase " + refs.tail.map(r => s"{$r}").mkString(" and ")
+    val refs =
+      conceptName.verbatim +: roles.map(r => r.concept.verbatim + r.name.fold("")(":" + _.verbatim))
+    val default =
+      s"{${conceptName.verbatim}} $phrase " + refs.tail.map(r => s"{$r}").mkString(" and ")
     val read = shape.cls.cls.aliases.localized.flatMap(Verbalization.fromPlainRoles(_, refs))
     (roles = roles, verbalizes = if read.isEmpty then Seq(default) else read)
   }
@@ -424,13 +447,13 @@ class OssieGenerator(using sv: SchemaView)
   private def naryRelationship(
       av: AttributeView,
       shape: RelationshipShape,
-      name: String,
+      name: SourceName,
       member: Option[(ClassView, String)],
-      conceptName: String,
-      conceptOf: Map[String, String],
+      conceptName: ConceptName,
+      conceptOf: Map[ElementName, ConceptName],
   )(using options: OssieGeneratorOptions): Rel = {
     val slot = av.slotView.slot
-    val phrase = slot.title.localized.getOrElse(Case.base(name).replace('_', ' '))
+    val phrase = slot.title.localized.getOrElse(Verbalization.plain(name.words))
     val (roles, verbalizes) = naryRoles(shape, phrase, conceptName, conceptOf)
     // The OWL importer turns a key into the identifier
     val first = roleSlots(shape).head.slotView.slot
@@ -447,7 +470,7 @@ class OssieGenerator(using sv: SchemaView)
         multiplicity = Option.when(keyed)(Multiplicity.ManyToOne),
       ),
       required = slot.required,
-      slotName = slot.name,
+      slotName = Some(av.slotView.name),
     )
   }
 
@@ -455,11 +478,11 @@ class OssieGenerator(using sv: SchemaView)
   private def edgeRelationship(
       cv: ClassView,
       shape: RelationshipShape,
-      conceptName: String,
-      conceptOf: Map[String, String],
+      conceptName: ConceptName,
+      conceptOf: Map[ElementName, ConceptName],
   )(using options: OssieGeneratorOptions): Rel = {
-    val name = Case.base(cv.name)
-    val phrase = cv.cls.title.localized.getOrElse(name.replace('_', ' '))
+    val name = edgeName(cv)
+    val phrase = cv.cls.title.localized.getOrElse(Verbalization.plain(name.words))
     val (roles, verbalizes) = naryRoles(shape, phrase, conceptName, conceptOf)
     Rel(
       relationship = Relationship(
@@ -470,12 +493,12 @@ class OssieGenerator(using sv: SchemaView)
         roles = roles,
       ),
       required = false,
-      slotName = name,
+      slotName = None,
     )
   }
 
   /** Whether the schema makes a slot of `cv` required itself. */
-  private def statesRequired(cv: ClassView, slot: String): Boolean =
+  private def statesRequired(cv: ClassView, slot: SlotName): Boolean =
     cv.ancestorsWithSelf.exists(a =>
       a.cls.attributes.get(slot).exists(_.required) || a.cls.slotUsage.get(slot).exists(_.required),
     ) || sv.slotDefinitions.get(slot).exists(_.slot.required)
@@ -484,7 +507,7 @@ class OssieGenerator(using sv: SchemaView)
     * for the class or an ancestor. The Ossie importer gives relationships without an `iri` such
     * IRIs.
     */
-  private def memberOf(iri: String, cv: ClassView): Option[(ClassView, String)] =
+  private def memberOf(iri: FullIri, cv: ClassView): Option[(ClassView, String)] =
     // Only an IRI with a `.` after its last `/` and `#` can have that form.
     if iri.lastIndexOf('.') < math.max(iri.lastIndexOf('/'), iri.lastIndexOf('#')) then None
     else
@@ -496,7 +519,7 @@ class OssieGenerator(using sv: SchemaView)
       }
 
   /** An enum becomes a value type over strings, constrained to its permissible values. */
-  private def enumConcept(ev: EnumView, name: String)(using
+  private def enumConcept(ev: EnumView, name: ConceptName)(using
       options: OssieGeneratorOptions,
   ): Concept = {
     val values = ev.derivedValues.map(v => permissibleValueName(ev, v.pv))
@@ -513,10 +536,14 @@ class OssieGenerator(using sv: SchemaView)
   }
 
   /** A named type becomes a value type over the built-in for its base, keeping its constraints. */
-  private def typeConcept(tv: TypeView, name: String, conceptOf: Map[String, String])(using
+  private def typeConcept(
+      tv: TypeView,
+      name: ConceptName,
+      conceptOf: Map[ElementName, ConceptName],
+  )(using
       options: OssieGeneratorOptions,
   ): Concept = {
-    val parent = tv._type.typeof.flatMap(t => conceptOf.get(t.value))
+    val parent = tv._type.typeof.flatMap(t => conceptOf.get(ElementName(t.value)))
     val constrained = if parent.isDefined then tv._type else tv.derivedType
     Concept(
       concept = name,
@@ -542,7 +569,7 @@ class OssieGenerator(using sv: SchemaView)
     * type concept, and [[TypeAttributeView]] merges the two, so reading the merged view here would
     * say the same thing twice.
     */
-  private def slotConstraints(av: AttributeView, ref: String): Seq[String] = av match {
+  private def slotConstraints(av: AttributeView, ref: SourceName): Seq[String] = av match {
     case _: TypeAttributeView | _: EnumAttributeView =>
       val slot = av.slotView.slot
       Constraints(
@@ -558,7 +585,7 @@ class OssieGenerator(using sv: SchemaView)
 
   /** The concept that plays the role in the range of a slot.
     */
-  private def rangeOf(av: AttributeView, conceptOf: Map[String, String]): String = {
+  private def rangeOf(av: AttributeView, conceptOf: Map[ElementName, ConceptName]): ConceptName = {
     val concept = player(av, conceptOf)
     if unionRange(av.slotView.slot) && BuiltInConcept.valueTypes.contains(concept) then
       BuiltInConcept.any
@@ -569,19 +596,20 @@ class OssieGenerator(using sv: SchemaView)
   private def unionRange(slot: SlotDefinition): Boolean =
     slot.anyOf.sizeIs > 1 && slot.anyOf.forall(_.range.isDefined)
 
-  private def player(av: AttributeView, conceptOf: Map[String, String]): String = av match {
-    case _: AnyView => BuiltInConcept.any
-    case inline: ClassInlineAttributeView =>
-      conceptOf.getOrElse(inline.classView.name, BuiltInConcept.any)
-    case ref: ClassReferenceAttributeView =>
-      conceptOf.getOrElse(ref.classView.name, BuiltInConcept.any)
-    case ev: EnumAttributeView =>
-      conceptOf.getOrElse(ev.enumView.name, BuiltInConcept.string)
-    case tv: TypeAttributeView =>
-      conceptOf.getOrElse(tv.typeView.name, builtInForType(tv.typeView))
-  }
+  private def player(av: AttributeView, conceptOf: Map[ElementName, ConceptName]): ConceptName =
+    av match {
+      case _: AnyView => BuiltInConcept.any
+      case inline: ClassInlineAttributeView =>
+        conceptOf.getOrElse(inline.classView.name, BuiltInConcept.any)
+      case ref: ClassReferenceAttributeView =>
+        conceptOf.getOrElse(ref.classView.name, BuiltInConcept.any)
+      case ev: EnumAttributeView =>
+        conceptOf.getOrElse(ev.enumView.name, BuiltInConcept.string)
+      case tv: TypeAttributeView =>
+        conceptOf.getOrElse(tv.typeView.name, builtInForType(tv.typeView))
+    }
 
-  private def builtInForType(tv: TypeView): String = builtInFor(tv.runtimeType)
+  private def builtInForType(tv: TypeView): ConceptName = builtInFor(tv.runtimeType)
 }
 
 object OssieGenerator {
@@ -613,7 +641,7 @@ object OssieGenerator {
       *   if `iri` can't be shortened, but would be read back as a QName, such as the IRI
       *   `ex:Person` when `ex` is a declared prefix
       */
-    def compact(iri: String): String = {
+    def compact(iri: FullIri): String = {
       val qName = compacting.compactOrNull(iri)
       if (qName ne null) {
         usedPrefixes += qName.substring(0, qName.indexOf(':'))
@@ -631,11 +659,17 @@ object OssieGenerator {
     }
   }
 
-  /** A relationship, plus the bits of its slot that the containing concept needs. */
-  private final case class Rel(relationship: Relationship, required: Boolean, slotName: String)
+  /** A relationship, plus the bits of its slot that the containing concept needs. The relationship
+    * of an edge class has no slot.
+    */
+  private final case class Rel(
+      relationship: Relationship,
+      required: Boolean,
+      slotName: Option[SlotName],
+  )
 
   /** The Ossie built-in concept standing in for a LinkML type's base. */
-  private def builtInFor(rt: RuntimeType): String = rt match {
+  private def builtInFor(rt: RuntimeType): ConceptName = rt match {
     case _: StringType.type => BuiltInConcept.string
     case _: IntegerType.type => BuiltInConcept.integer
     case _: FloatType.type => BuiltInConcept.float

@@ -1,6 +1,7 @@
 package eu.neverblink.linkml.generator.owl
 
 import eu.neverblink.linkml.generator.SchemaImporter
+import eu.neverblink.linkml.generator.importwarnings.UnresolvedConfigTerm
 import eu.neverblink.linkml.generator.owl.Axiom.*
 import eu.neverblink.linkml.generator.owl.ClassExpr.*
 import eu.neverblink.linkml.generator.options.{
@@ -13,8 +14,9 @@ import eu.neverblink.linkml.generator.options.{
 import eu.neverblink.linkml.generator.owl.config.OwlImportConfigs
 import eu.neverblink.linkml.generator.owl.config.OwlImportConfigs.classStyle
 import eu.neverblink.linkml.metamodel.{AnonymousSlotExpression, SchemaDefinition}
+import eu.neverblink.linkml.generator.util.full
 import eu.neverblink.linkml.rdf.{Iri, LanguageLiteral, Literal, Owl, Rdfs, XmlSchema}
-import eu.neverblink.linkml.runtime.{MultilingualText, PlainText, Reference, Uri}
+import eu.neverblink.linkml.runtime.{FullIri, MultilingualText, PlainText, Reference, Uri}
 import eu.neverblink.linkml.schemaview.{MapImporter, SchemaView, yamlAs}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
@@ -288,7 +290,7 @@ class OwlImportMappingSpec extends AnyWordSpec, Matchers {
         cls("Status"),
         EquivalentClasses(Seq(c("Status"), OneOf(Seq(ns + "on", ns + "off")))),
         AnnotationAssertion(ns + "on", Annotation.text(notation, "ON")),
-        AnnotationAssertion(ns + "on", Annotation.text(Rdfs.label.value, "Switched on")),
+        AnnotationAssertion(ns + "on", Annotation.text(Rdfs.label.full, "Switched on")),
       ).enums("Status")
       e.permissibleValues.keys.toSeq shouldBe Seq("ON", "off")
       e.permissibleValues("ON").meaning shouldBe Some(Uri("https://example.org/on"))
@@ -311,7 +313,7 @@ class OwlImportMappingSpec extends AnyWordSpec, Matchers {
     }
 
     "come from classes as Schema.org has them: with a parent, and ranged over by rangeIncludes" in {
-      val rangeIncludes = "https://schema.org/rangeIncludes"
+      val rangeIncludes: FullIri = "https://schema.org/rangeIncludes"
       val result = importOf(
         cls("Enumeration"),
         cls("StatusEnumeration"),
@@ -351,8 +353,8 @@ class OwlImportMappingSpec extends AnyWordSpec, Matchers {
       val s = schema(
         data("a"),
         data("b"),
-        Range(ns + "a", DataRange.Datatype(XmlSchema.string.value)),
-        Range(ns + "b", DataRange.Datatype(XmlSchema.get("int").value)),
+        Range(ns + "a", DataRange.Datatype(XmlSchema.string.full)),
+        Range(ns + "b", DataRange.Datatype(XmlSchema.get("int").full)),
       )
       s.slotDefinitions("a").range shouldBe Some(Reference("string"))
       s.slotDefinitions("b").range shouldBe Some(Reference("int"))
@@ -364,7 +366,7 @@ class OwlImportMappingSpec extends AnyWordSpec, Matchers {
       val s = schema(
         config,
         data("year"),
-        Range(ns + "year", DataRange.Datatype(XmlSchema.get("gYear").value)),
+        Range(ns + "year", DataRange.Datatype(XmlSchema.get("gYear").full)),
       )
       s.slotDefinitions("year").range shouldBe Some(Reference("integer"))
       s.types shouldBe empty
@@ -376,8 +378,8 @@ class OwlImportMappingSpec extends AnyWordSpec, Matchers {
         Range(
           ns + "age",
           DataRange.Restriction(
-            XmlSchema.integer.value,
-            Seq(XmlSchema.minInclusive.value -> Literal("0", XmlSchema.integer)),
+            XmlSchema.integer.full,
+            Seq(XmlSchema.minInclusive.full -> Literal("0", XmlSchema.integer)),
           ),
         ),
       )
@@ -391,10 +393,10 @@ class OwlImportMappingSpec extends AnyWordSpec, Matchers {
         Range(
           ns + "code",
           DataRange.Restriction(
-            XmlSchema.string.value,
+            XmlSchema.string.full,
             Seq(
-              XmlSchema.minLength.value -> Literal("2", XmlSchema.integer),
-              XmlSchema.maxLength.value -> Literal("5", XmlSchema.integer),
+              XmlSchema.minLength.full -> Literal("2", XmlSchema.integer),
+              XmlSchema.maxLength.full -> Literal("5", XmlSchema.integer),
             ),
           ),
         ),
@@ -408,13 +410,13 @@ class OwlImportMappingSpec extends AnyWordSpec, Matchers {
     "fill the metaslots" in {
       val a = schema(
         cls("A"),
-        AnnotationAssertion(ns + "A", Annotation.text(Rdfs.label.value, "A")),
-        AnnotationAssertion(ns + "A", Annotation.text(Rdfs.comment.value, "First.")),
-        AnnotationAssertion(ns + "A", Annotation.text(Rdfs.comment.value, "Second.")),
-        AnnotationAssertion(ns + "A", Annotation(Rdfs.seeAlso.value, Iri(ns + "B"))),
+        AnnotationAssertion(ns + "A", Annotation.text(Rdfs.label.full, "A")),
+        AnnotationAssertion(ns + "A", Annotation.text(Rdfs.comment.full, "First.")),
+        AnnotationAssertion(ns + "A", Annotation.text(Rdfs.comment.full, "Second.")),
+        AnnotationAssertion(ns + "A", Annotation(Rdfs.seeAlso.full, Iri(ns + "B"))),
         AnnotationAssertion(
           ns + "A",
-          Annotation(Owl.deprecated.value, Literal("true", XmlSchema.boolean)),
+          Annotation(Owl.deprecated.full, Literal("true", XmlSchema.boolean)),
         ),
       ).classes("A")
       a.title shouldBe Some(PlainText("A"))
@@ -427,14 +429,14 @@ class OwlImportMappingSpec extends AnyWordSpec, Matchers {
     "keep titles in several languages" in {
       schema(
         cls("A"),
-        AnnotationAssertion(ns + "A", Annotation(Rdfs.label.value, LanguageLiteral("Thing", "en"))),
-        AnnotationAssertion(ns + "A", Annotation(Rdfs.label.value, LanguageLiteral("Ding", "de"))),
+        AnnotationAssertion(ns + "A", Annotation(Rdfs.label.full, LanguageLiteral("Thing", "en"))),
+        AnnotationAssertion(ns + "A", Annotation(Rdfs.label.full, LanguageLiteral("Ding", "de"))),
       ).classes("A").title shouldBe Some(MultilingualText(Map("en" -> "Thing", "de" -> "Ding")))
     }
 
     "keep the languages of comments" in {
       def comment(text: String, lang: String) =
-        AnnotationAssertion(ns + "A", Annotation(Rdfs.comment.value, LanguageLiteral(text, lang)))
+        AnnotationAssertion(ns + "A", Annotation(Rdfs.comment.full, LanguageLiteral(text, lang)))
       // The first comment becomes the description.
       val a = schema(
         cls("A"),
@@ -461,7 +463,7 @@ class OwlImportMappingSpec extends AnyWordSpec, Matchers {
         cls("A"),
         AnnotationAssertion(
           ns + "A",
-          Annotation(Rdfs.comment.value, LanguageLiteral("A thing.", "en")),
+          Annotation(Rdfs.comment.full, LanguageLiteral("A thing.", "en")),
         ),
       )
       s.inLanguage shouldBe Some("en")
@@ -476,7 +478,7 @@ class OwlImportMappingSpec extends AnyWordSpec, Matchers {
           cls("A"),
           AnnotationAssertion(
             ns + "A",
-            Annotation(Rdfs.label.value, LanguageLiteral("Thing", "en")),
+            Annotation(Rdfs.label.full, LanguageLiteral("Thing", "en")),
           ),
         ) ++ code*,
       )
@@ -487,10 +489,10 @@ class OwlImportMappingSpec extends AnyWordSpec, Matchers {
     "keep the language of a text when the schema has none" in {
       // Untagged comments mean the schema gets no language.
       val untagged = (0 until 3).map(i =>
-        AnnotationAssertion(ns + "B", Annotation.text(Rdfs.comment.value, s"Comment $i.")),
+        AnnotationAssertion(ns + "B", Annotation.text(Rdfs.comment.full, s"Comment $i.")),
       )
       def label(text: String) =
-        AnnotationAssertion(ns + "A", Annotation(Rdfs.label.value, LanguageLiteral(text, "de")))
+        AnnotationAssertion(ns + "A", Annotation(Rdfs.label.full, LanguageLiteral(text, "de")))
       val s = schema(Seq(cls("A"), cls("B"), label("Ding")) ++ untagged*)
       s.inLanguage shouldBe None
       s.classes("A").title shouldBe Some(MultilingualText(Map("de" -> "Ding")))
@@ -518,8 +520,8 @@ class OwlImportMappingSpec extends AnyWordSpec, Matchers {
     }
 
     "read metaslots from the common properties of other vocabularies" in {
-      val prov = "http://www.w3.org/ns/prov#"
-      val vann = "http://purl.org/vocab/vann/"
+      inline val prov = "http://www.w3.org/ns/prov#"
+      inline val vann = "http://purl.org/vocab/vann/"
       val a = schema(
         cls("A"),
         AnnotationAssertion(ns + "A", Annotation.text(prov + "definition", "Defined.")),
@@ -536,8 +538,8 @@ class OwlImportMappingSpec extends AnyWordSpec, Matchers {
     }
 
     "read the OBO term editor, creator, creation date and tracker item" in {
-      val obo = "http://purl.obolibrary.org/obo/"
-      val oboInOwl = "http://www.geneontology.org/formats/oboInOwl#"
+      inline val obo = "http://purl.obolibrary.org/obo/"
+      inline val oboInOwl = "http://www.geneontology.org/formats/oboInOwl#"
       val editor = "https://orcid.org/0000-0002-1825-0097"
       val creator = "https://orcid.org/0000-0001-5109-3700"
       val a = schema(
@@ -567,10 +569,10 @@ class OwlImportMappingSpec extends AnyWordSpec, Matchers {
       // The untagged comment leaves the schema without a language, so the link keeps its tag.
       val a = schema(
         cls("A"),
-        AnnotationAssertion(ns + "A", Annotation.text(Rdfs.comment.value, "A thing.")),
+        AnnotationAssertion(ns + "A", Annotation.text(Rdfs.comment.full, "A thing.")),
         AnnotationAssertion(
           ns + "A",
-          Annotation(Rdfs.seeAlso.value, LanguageLiteral("https://example.com/page", "en")),
+          Annotation(Rdfs.seeAlso.full, LanguageLiteral("https://example.com/page", "en")),
         ),
       ).classes("A")
       a.seeAlso shouldBe Seq(Uri("https://example.com/page"))
@@ -605,10 +607,10 @@ class OwlImportMappingSpec extends AnyWordSpec, Matchers {
 
     "not move a property that a metaslot lists to where its parent is" in {
       // SKOS makes skos:altLabel a subproperty of rdfs:label, but it is still not a title.
-      val skos = "http://www.w3.org/2004/02/skos/core#"
+      inline val skos = "http://www.w3.org/2004/02/skos/core#"
       val a = schema(
         cls("A"),
-        SubPropertyOf(skos + "altLabel", Rdfs.label.value),
+        SubPropertyOf(skos + "altLabel", Rdfs.label.full),
         AnnotationAssertion(ns + "A", Annotation.text(skos + "altLabel", "Other name")),
       ).classes("A")
       a.title shouldBe None
@@ -653,6 +655,53 @@ class OwlImportMappingSpec extends AnyWordSpec, Matchers {
       val s = schema(config, cls("A"), obj("hasPart"))
       s.classes.keySet should contain("Renamed")
       s.slotDefinitions.keySet should contain("hasPart")
+    }
+  }
+
+  "a config term without a known prefix" should {
+    def importWith(config: String, axioms: Axiom*): SchemaImporter.Result =
+      OwlImporter().importOntology(
+        Ontology(prefixes = prefixes, axioms = axioms),
+        OwlImporterOptions(config = Some(OwlImportConfigs.parse(config))),
+        Nil,
+      )
+
+    "be ignored with a warning for each option" in {
+      val result = importWith(
+        """renames:
+          |  nope:A: Renamed
+          |  A: Renamed
+          |datatypes:
+          |  nope:Code: string
+          |metadata:
+          |  description: [nope:definition, rdfs:comment]
+          |""".stripMargin,
+        cls("A"),
+        AnnotationAssertion(ns + "A", Annotation.text(Rdfs.comment.full, "Text")),
+      )
+      result.schema.classes.keySet shouldBe Set("A")
+      result.schema.classes("A").description.map(_.toString).get should include("Text")
+      result.report.warnings.collect { case w: UnresolvedConfigTerm => w.option -> w.term } should
+        contain theSameElementsAs Seq(
+          "renames" -> "nope:A",
+          "renames" -> "A",
+          "datatypes" -> "nope:Code",
+          "metadata.description" -> "nope:definition",
+        )
+    }
+
+    "be an IRI if the ontology uses it" in {
+      val thing = FullIri("acme:Thing")
+      val code = FullIri("acme:Code")
+      val result = importWith(
+        "renames:\n  acme:Thing: Renamed\ndatatypes:\n  acme:Code: integer\n",
+        Declaration(EntityKind.Class, thing),
+        data("p"),
+        Range(ns + "p", DataRange.Datatype(code)),
+      )
+      result.schema.classes.keySet shouldBe Set("Renamed")
+      result.schema.slotDefinitions("p").range.map(_.value) shouldBe Some("integer")
+      result.warnings shouldBe empty
     }
   }
 
@@ -773,7 +822,7 @@ class OwlImportMappingSpec extends AnyWordSpec, Matchers {
         Ontology(
           iri = Some("https://example.org/onto"),
           annotations = Seq(
-            Annotation.text(Rdfs.comment.value, "Version 2: renamed A."),
+            Annotation.text(Rdfs.comment.full, "Version 2: renamed A."),
             Annotation.text("http://purl.org/dc/terms/description", "Things and more things."),
           ),
           axioms = Seq(cls("A")),
@@ -810,9 +859,9 @@ class OwlImportMappingSpec extends AnyWordSpec, Matchers {
             cls("B"),
             AnnotationAssertion(
               ns + "A",
-              Annotation(Rdfs.isDefinedBy.value, Iri("https://example.org/onto#")),
+              Annotation(Rdfs.isDefinedBy.full, Iri("https://example.org/onto#")),
             ),
-            AnnotationAssertion(ns + "B", Annotation(Rdfs.isDefinedBy.value, Iri(other + "onto"))),
+            AnnotationAssertion(ns + "B", Annotation(Rdfs.isDefinedBy.full, Iri(other + "onto"))),
           ),
         ),
       ).schema
@@ -832,16 +881,16 @@ class OwlImportMappingSpec extends AnyWordSpec, Matchers {
 }
 
 object OwlImportMappingSpec {
-  val ns = "https://example.org/"
-  val other = "https://other.example.com/"
-  private val notation = "http://www.w3.org/2004/02/skos/core#notation"
+  inline val ns = "https://example.org/"
+  inline val other = "https://other.example.com/"
+  private val notation: FullIri = "http://www.w3.org/2004/02/skos/core#notation"
 
-  def c(local: String): Named = Named(ns + local)
-  private val skosNote = "http://www.w3.org/2004/02/skos/core#note"
+  def c(local: String): Named = Named(FullIri(ns + local))
+  private val skosNote: FullIri = "http://www.w3.org/2004/02/skos/core#note"
 
-  def cls(local: String): Axiom = Declaration(EntityKind.Class, ns + local)
-  def obj(local: String): Axiom = Declaration(EntityKind.ObjectProperty, ns + local)
-  def data(local: String): Axiom = Declaration(EntityKind.DataProperty, ns + local)
+  def cls(local: String): Axiom = Declaration(EntityKind.Class, FullIri(ns + local))
+  def obj(local: String): Axiom = Declaration(EntityKind.ObjectProperty, FullIri(ns + local))
+  def data(local: String): Axiom = Declaration(EntityKind.DataProperty, FullIri(ns + local))
 
   private val prefixes = Seq("ex" -> ns, "other" -> other)
 

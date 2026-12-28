@@ -50,7 +50,7 @@ final class SchemaValidator(using sv: SchemaView) {
 
   /** Whether omitting `range` will result in a valid reference */
   private lazy val isDefaultRangeAllowed: Boolean =
-    sv.root.defaultRange.isDefined || sv.types.contains("string")
+    sv.root.defaultRange.isDefined || sv.types.contains(TypeName("string"))
 
   /** Macro validator's result */
   private lazy val macroResult = sv.schemas.foldLeft(ValidatorResult.ok) { (acc, schema) =>
@@ -652,7 +652,9 @@ final class SchemaValidator(using sv: SchemaView) {
     val reportedSlots = util.HashSet[Set[String]]()
     sv.sortedClasses.foreach { cls =>
       clashes(cls.derivedAttributes.keys) { (name, renamed, all) =>
-        if (!all.forall(sv.slotDefinitions.contains) && reportedSlots.add(all.toSet))
+        if (
+          !all.forall(n => sv.slotDefinitions.contains(SlotName(n))) && reportedSlots.add(all.toSet)
+        )
           errors.addOne(
             new NonUniqueName(
               location = withName(locationOf(cls), name),
@@ -747,7 +749,7 @@ final class SchemaValidator(using sv: SchemaView) {
     val errors = Vector.newBuilder[SchemaError]
     val schemaId = sv.root.id
     sv.root.classes.foreachEntry { (className, _) =>
-      val cls = sv.classes(className)
+      val cls = sv.classes(ClassName(className))
       val parents = cls.parents
       if (parents.nonEmpty) {
         val derived = cls.derivedAttributes
@@ -761,13 +763,13 @@ final class SchemaValidator(using sv: SchemaView) {
           val attributes = cls.cls.attributes
           names = new Array[String](usage.size + attributes.size)
           usage.foreachEntry { (name, _) =>
-            if (derived.contains(name)) {
+            if (derived.contains(SlotName(name))) {
               names(count) = name
               count += 1
             }
           }
           attributes.foreachEntry { (name, _) =>
-            if (derived.contains(name) && !usage.contains(name)) {
+            if (derived.contains(SlotName(name)) && !usage.contains(name)) {
               names(count) = name
               count += 1
             }
@@ -785,7 +787,7 @@ final class SchemaValidator(using sv: SchemaView) {
         util.Arrays.sort(names, 0, count, Ordering.String)
         var i = 0
         while (i < count) {
-          val name = names(i)
+          val name = SlotName(names(i))
           val own = derived(name)
           var location: IssueLocation = null
           var rangeReported = false

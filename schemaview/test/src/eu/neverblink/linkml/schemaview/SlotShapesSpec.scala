@@ -53,7 +53,8 @@ class SlotShapesSpec extends AnyWordSpec, Matchers {
   // The shape is whether the slot is required
   private val shapes = new SlotShapes((a, b) => a.slot.required == b.slot.required)
 
-  private def required(cls: String): Boolean = shapes.of(sv.classes(cls), "title").slot.required
+  private def required(cls: String): Boolean =
+    shapes.of(sv.classes(ClassName(cls)), "title").slot.required
 
   "SlotShapes" should {
     "give the descendants the version of the topmost class with the slot" in {

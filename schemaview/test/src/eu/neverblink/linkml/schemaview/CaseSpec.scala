@@ -84,7 +84,7 @@ class CaseSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyChecks {
     }
 
     "convert base to pascal" in {
-      val f = Case.baseToPascal
+      val f = (base: String) => Case.baseToPascal(BaseName.unchecked(base))
       f("abc_def") shouldBe "AbcDef"
       f("abc") shouldBe "Abc"
       f("123") shouldBe "123"
@@ -94,7 +94,7 @@ class CaseSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyChecks {
     }
 
     "convert base to camel" in {
-      val f = Case.baseToCamel
+      val f = (base: String) => Case.baseToCamel(BaseName.unchecked(base))
       f("abc_def") shouldBe "abcDef"
       f("abc") shouldBe "abc"
       f("123") shouldBe "123"
@@ -104,7 +104,7 @@ class CaseSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyChecks {
     }
 
     "convert base to screaming snake" in {
-      val f = Case.baseToScreamingSnake
+      val f = (base: String) => Case.baseToScreamingSnake(BaseName.unchecked(base))
       f("abc_def") shouldBe "ABC_DEF"
       f("abc") shouldBe "ABC"
       f("123") shouldBe "123"
@@ -114,7 +114,7 @@ class CaseSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyChecks {
     }
 
     "round trip base via pascal" in {
-      val f = Case.baseToPascal
+      val f = (base: String) => Case.baseToPascal(BaseName.unchecked(base))
       checkRoundTrip("abc_def", f)
       checkRoundTrip("abc", f)
       checkRoundTrip("123", f)
@@ -124,7 +124,7 @@ class CaseSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyChecks {
     }
 
     "round trip base via camel" in {
-      val f = Case.baseToCamel
+      val f = (base: String) => Case.baseToCamel(BaseName.unchecked(base))
       checkRoundTrip("abc_def", f)
       checkRoundTrip("abc", f)
       checkRoundTrip("123", f)
@@ -134,7 +134,7 @@ class CaseSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyChecks {
     }
 
     "round trip base via screaming snake" in {
-      val f = Case.baseToScreamingSnake
+      val f = (base: String) => Case.baseToScreamingSnake(BaseName.unchecked(base))
       checkRoundTrip("abc_def", f)
       checkRoundTrip("abc", f)
       checkRoundTrip("123", f)

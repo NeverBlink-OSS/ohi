@@ -4,6 +4,7 @@ import java.util.Locale
 import eu.neverblink.linkml.generator.options.OwlImportConfig
 import eu.neverblink.linkml.generator.owl.config.OwlImportConfigs.metadataSources
 import eu.neverblink.linkml.metamodel.Annotation as LinkmlAnnotation
+import eu.neverblink.linkml.generator.util.full
 import eu.neverblink.linkml.rdf.{Iri, IntBuffer, LanguageLiteral, Literal, Node, Rdfs, XmlSchema}
 import eu.neverblink.linkml.runtime.*
 
@@ -19,40 +20,41 @@ import scala.runtime.IntRef
   * @param subPropertiesOf
   *   The subproperties of each property, from the ontology's `rdfs:subPropertyOf` axioms.
   * @param isOntology
-  *   Whether an IRI is the ontology's own.
+  *   Whether a text is the ontology's own IRI.
   */
 private[generator] final class OwlAnnotationReader(
-    annotationsOf: collection.Map[String, collection.Seq[Annotation]],
+    annotationsOf: collection.Map[FullIri, collection.Seq[Annotation]],
     ontologyAnnotations: Seq[Annotation],
     config: OwlImportConfig,
     names: OwlImportNames,
-    subPropertiesOf: collection.Map[String, collection.Seq[String]] = Map.empty,
+    subPropertiesOf: collection.Map[FullIri, collection.Seq[FullIri]] = Map.empty,
     isOntology: String => Boolean = _ => false,
 ) {
   import OwlAnnotationReader.*
 
   /** Subproperties added to the sources. Text metaslots take only their literals. */
-  private val addedSubProperties = mutable.HashSet.empty[String]
+  private val addedSubProperties = mutable.HashSet.empty[FullIri]
 
   /** Lists the properties to read for each metaslot. If the ontology declares a subproperty of a
     * listed property, the subproperty is added to the list right after its parent.
     */
   private def sourcesOf(metadataSources: Seq[(String, Seq[String])]): Sources = {
-    val listed = mutable.ArrayBuffer.empty[(field: Metadata.Field, properties: Seq[String])]
-    val listedProperties = mutable.HashSet.empty[String]
+    val listed = mutable.ArrayBuffer.empty[(field: Metadata.Field, properties: Seq[FullIri])]
+    val listedProperties = mutable.HashSet.empty[FullIri]
     metadataSources.foreach { source =>
       val field = Metadata.byName.getOrElse(source._1, null)
       if (field ne null) {
-        val properties = source._2.map(names.expand)
+        val properties =
+          source._2.map(names.configTermOrNull(s"metadata.${field.name}", _)).filter(_ ne null)
         listedProperties.addAll(properties)
         listed.addOne((field = field, properties = properties))
       }
     }
     val sources: Sources = mutable.ArrayBuffer.empty
     listed.foreach { source =>
-      val properties = mutable.ArrayBuffer.empty[String]
-      val seen = mutable.HashSet.empty[String]
-      def addWithSubProperties(p: String): Unit =
+      val properties = mutable.ArrayBuffer.empty[FullIri]
+      val seen = mutable.HashSet.empty[FullIri]
+      def addWithSubProperties(p: FullIri): Unit =
         if (seen.add(p)) {
           properties.addOne(p)
           subPropertiesOf.getOrElse(p, Nil).foreach { sub =>
@@ -75,8 +77,8 @@ private[generator] final class OwlAnnotationReader(
   /** The annotation properties of human-readable metaslots, such as title and description. Examples
     * are skipped, as they are often code.
     */
-  private val humanTextProperties: mutable.HashSet[String] = {
-    val properties = mutable.HashSet.empty[String]
+  private val humanTextProperties: mutable.HashSet[FullIri] = {
+    val properties = mutable.HashSet.empty[FullIri]
     sources.foreach { s =>
       val name = s.field.name
       if (Metadata.humanText(name) && name != "examples") properties.addAll(s.properties)
@@ -141,7 +143,7 @@ private[generator] final class OwlAnnotationReader(
     }
   }
 
-  def documentation(iri: String): Documentation =
+  def documentation(iri: FullIri): Documentation =
     documentation(annotationsOf.getOrElse(iri, Nil))
 
   /** Skips `rdfs:isDefinedBy` that point to this ontology, since the term's schema says the same.
@@ -151,7 +153,7 @@ private[generator] final class OwlAnnotationReader(
     val own = mutable.ArrayBuffer.empty[Annotation]
     annotations.foreach { a =>
       if (
-        (a.property != Rdfs.isDefinedBy.value || !isOntology(textOrIri(a.value))) &&
+        (a.property != Rdfs.isDefinedBy.full || !isOntology(textOrIri(a.value))) &&
         a.property != OwlGenerator.representsRelationship
       ) own.addOne(a)
     }
@@ -192,7 +194,7 @@ private[generator] final class OwlAnnotationReader(
     val matches = mutable.ArrayBuffer.empty[Annotation]
     val matchIndices = new IntBuffer
 
-    def findUntakenMatches(field: Metadata.Field, property: String): Unit = {
+    def findUntakenMatches(field: Metadata.Field, property: FullIri): Unit = {
       matches.clear()
       matchIndices.clear()
       // gist's `gist:rangeIncludes` is a subproperty of `skos:scopeNote` with class IRIs as values.
@@ -232,7 +234,7 @@ private[generator] final class OwlAnnotationReader(
       }
 
     def readFieldValues(
-        source: (field: Metadata.Field, properties: mutable.ArrayBuffer[String]),
+        source: (field: Metadata.Field, properties: mutable.ArrayBuffer[FullIri]),
     ): Unit = {
       val field = source.field
       val properties = source.properties
@@ -287,7 +289,7 @@ private[generator] final class OwlAnnotationReader(
       case Metadata.Kind.Reference =>
         value match {
           // An IRI that can't be a URI in the schema is left to the annotations, as text
-          case i: Iri => if (names.isWritable(i.value)) names.uri(i.value) else null
+          case i: Iri => if (names.isWritable(i.full)) names.uri(i.full) else null
           case l: Literal => referenceIn(l.value)
           // ENVO gives some links a language tag.
           case l: LanguageLiteral => referenceIn(l.value)
@@ -306,10 +308,11 @@ private[generator] final class OwlAnnotationReader(
   private def referenceIn(v: String): UriOrCurie =
     if (v.isEmpty) null
     else if (v.contains("://") || v.startsWith("urn:")) {
-      if (names.isWritable(v)) names.uri(v) else null
+      val iri = FullIri(v)
+      if (names.isWritable(iri)) names.uri(iri) else null
     } else {
-      val iri = names.expand(v)
-      if (!iri.equals(v) && names.isWritable(iri)) {
+      val iri = names.expandOrNull(v)
+      if ((iri ne null) && names.isWritable(iri)) {
         names.ensurePrefix(iri)
         names.uri(iri)
       } else null
@@ -361,7 +364,7 @@ private[generator] final class OwlAnnotationReader(
   ): Map[String, LinkmlAnnotation] =
     if (!config.annotations) Map.empty
     else {
-      val byProperty = mutable.HashMap.empty[String, mutable.ArrayBuffer[Node]]
+      val byProperty = mutable.HashMap.empty[FullIri, mutable.ArrayBuffer[Node]]
       rest.foreach(a =>
         byProperty.getOrElseUpdate(a.property, mutable.ArrayBuffer.empty).addOne(a.value),
       )
@@ -408,7 +411,7 @@ private[generator] object OwlAnnotationReader {
 
   /** The metaslots to fill, each with its annotation properties in order of preference. */
   private type Sources =
-    mutable.ArrayBuffer[(field: Metadata.Field, properties: mutable.ArrayBuffer[String])]
+    mutable.ArrayBuffer[(field: Metadata.Field, properties: mutable.ArrayBuffer[FullIri])]
 
   /** The text of a literal or an IRI, or `null` for anything else. */
   private def textOrIri(node: Node): String = node match {

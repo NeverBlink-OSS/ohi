@@ -13,7 +13,13 @@ import eu.neverblink.linkml.generator.erdiagram.ErDiagramGenerator
 import eu.neverblink.linkml.generator.pydantic.PydanticGenerator
 import eu.neverblink.linkml.metamodel.{ClassDefinition, Prefix, SchemaDefinition}
 import eu.neverblink.linkml.runtime.Uri
-import eu.neverblink.linkml.schemaview.{ClassView, ElementView, SchemaIssues, SchemaView}
+import eu.neverblink.linkml.schemaview.{
+  ClassView,
+  ElementView,
+  FunctionName,
+  SchemaIssues,
+  SchemaView,
+}
 import eu.neverblink.linkml.tests.ModelCatalogue
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
@@ -52,7 +58,7 @@ class DocsGeneratorSpec extends AnyWordSpec, Matchers {
           val index = pages("index.md")
           index should include("## Functions")
           entry.model.root.functions.keys.foreach { name =>
-            val page = entry.model.functions(name)
+            val page = entry.model.functions(FunctionName(name))
             pages.keySet should contain(s"functions/${DocsRenamer.functionName(page)}.md")
             index should include(s"| [$name](functions/")
           }

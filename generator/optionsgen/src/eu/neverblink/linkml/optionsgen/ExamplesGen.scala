@@ -11,7 +11,12 @@ import eu.neverblink.linkml.schemaview.{FileSystemImporter, SchemaIssues, Schema
 object ExamplesGen {
 
   /** A generator, with its id in the playground. */
-  private case class Target(id: String, label: String, lang: String, run: SchemaView => String)
+  private final case class Target(
+      id: String,
+      label: String,
+      lang: String,
+      run: SchemaView => String,
+  )
 
   private val neo4j = Target(
     "neo4jOntology",

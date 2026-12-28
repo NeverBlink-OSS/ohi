@@ -89,7 +89,7 @@ private object AttributeView:
       sv: SchemaView,
   ): Seq[Reference[Element]] = {
     def within(x: Reference[Element], y: Reference[Element]): Boolean =
-      sv.isDerivedFrom(x.value, y.value)
+      sv.isDerivedFrom(ElementName.of(x), ElementName.of(y))
     a.filter(x => b.exists(within(x, _))) ++
       b.filter(y => !a.exists(_.value == y.value) && a.exists(within(y, _)))
   }

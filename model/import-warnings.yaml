@@ -147,6 +147,28 @@ classes:
       detail:
         equals_expression: "{import_iri}"
 
+  UnresolvedConfigTerm:
+    is_a: ImportWarning
+    description: >-
+      A term in the config that is neither a full IRI nor a CURIE with a known prefix. The importer
+      ignores it.
+    attributes:
+      option:
+        range: string
+        required: true
+        title: option
+        description: The config option that has the term, such as `renames`.
+      term:
+        range: string
+        required: true
+        title: term
+        description: The term as it is in the config.
+    slot_usage:
+      kind:
+        equals_expression: "Term in the config without a known prefix, ignored"
+      detail:
+        equals_expression: "{term} in `{option}`"
+
   UnreadableImportedSchema:
     is_a: ImportWarning
     description: >-
@@ -923,6 +945,25 @@ classes:
         equals_expression: "Optional label inexpressible in LinkML"
       detail:
         equals_expression: "{graph_element}: {label}"
+
+  RenamedGraphElement:
+    is_a: ImportWarning
+    description: Another element already has the name that this element would get.
+    slots:
+      - graph_element
+    attributes:
+      name:
+        range: string
+        required: true
+        title: name
+        description: The new name.
+    slot_usage:
+      graph_element:
+        description: Label, relationship type or ID of the element.
+      kind:
+        equals_expression: "Renamed to avoid a clash"
+      detail:
+        equals_expression: "{graph_element} is named '{name}'"
 
   UnlabelledNode:
     is_a: ImportWarning

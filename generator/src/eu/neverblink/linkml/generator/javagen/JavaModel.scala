@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.javagen
 
+import eu.neverblink.linkml.generator.util.{DataName, TargetName}
 import eu.neverblink.linkml.schemaview.{ClassView, LinkmlPattern}
 
 /** A JSON value that the generated code can read itself.
@@ -105,15 +106,15 @@ final case class Checks(
   *   The lines of the getter's doc comment
   */
 final case class JavaField(
-    key: String,
-    name: String,
+    key: DataName,
+    name: TargetName,
     tpe: FieldType,
     read: FieldType,
     checks: Checks,
     doc: Seq[String],
 ) {
-  def getter: String = JavaRenamer.accessor("get", name)
-  def setter: String = JavaRenamer.accessor("set", name)
+  def getter: TargetName = JavaRenamer.accessor("get", name)
+  def setter: TargetName = JavaRenamer.accessor("set", name)
 }
 
 /** A generated class.

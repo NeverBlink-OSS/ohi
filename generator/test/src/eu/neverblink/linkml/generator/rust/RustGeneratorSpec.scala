@@ -550,6 +550,25 @@ class RustGeneratorSpec extends AnyWordSpec, Matchers {
         "Rename one of them to generate Rust."
     }
 
+    "write a permissible value with an alias under the alias" in {
+      val sv = SchemaIssues.orThrow(SchemaView.loadSchemaViewFromString("""
+        |id: https://example.org/alias
+        |name: alias
+        |imports: [linkml:types]
+        |prefixes: {linkml: https://w3id.org/linkml/}
+        |classes:
+        |  Thing:
+        |    attributes:
+        |      status: {range: Status, ifabsent: Status(in_active)}
+        |enums:
+        |  Status: {permissible_values: {in_active: {alias: in-active}}}
+        |""".stripMargin))
+      val lib = RustGenerator(using sv).generateFiles().toMap.apply("src/lib.rs")
+      lib should include("rename = \"in-active\"")
+      lib should not include "\"in_active\""
+      lib should include("status: Some(Status::InActive)")
+    }
+
     "write a slot with an alias under the alias, and read either name" in {
       val code = lib(
         """classes:
@@ -575,6 +594,7 @@ class RustGeneratorSpec extends AnyWordSpec, Matchers {
           |      night shift:
           |      Day:
           |      "-":
+          |      'back\':
           |""".stripMargin,
         RustGeneratorOptions(python = RustPython.Pyo3Stubs),
       )
@@ -590,12 +610,17 @@ class RustGeneratorSpec extends AnyWordSpec, Matchers {
           |    Day_,
           |    #[cfg_attr(feature = "serde", serde(rename = "-"))]
           |    V,
+          |    #[cfg_attr(feature = "serde", serde(rename = "back\\"))]
+          |    Back,
           |}""".stripMargin
       code should include(
         """                "night shift" | "NightShift" => Ok(Shift::NightShift),""",
       )
       code should include("""            Shift::NightShift => f.write_str("night shift"),""")
-      code should include("typing.Literal['day', 'night shift', 'Day', '-']")
+      // A Python literal within a Rust literal
+      code should include(
+        """typing.Literal[\"day\", \"night shift\", \"Day\", \"-\", \"back\\\\\"]""",
+      )
     }
 
     "make an enum without permissible values a String" in {

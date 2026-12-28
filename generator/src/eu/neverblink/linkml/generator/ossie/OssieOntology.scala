@@ -1,22 +1,31 @@
 package eu.neverblink.linkml.generator.ossie
 
 import eu.neverblink.linkml.generator.options.OssieVersion
+import eu.neverblink.linkml.generator.util.SourceName
 import eu.neverblink.linkml.runtime.{PrefixMap, named, serializeDefault}
 import eu.neverblink.linkml.yaml.{DecodeError, LinkmlYamlCodec}
 import org.virtuslab.yaml.{Node, StringNode}
 
-object BuiltInConcept {
-  val any = "Any"
-  val boolean = "Boolean"
-  val date = "Date"
-  val dateTime = "DateTime"
-  val decimal = "Decimal"
-  val float = "Float"
-  val integer = "Integer"
-  val string = "String"
+/** The name of a concept. */
+opaque type ConceptName <: SourceName = SourceName
 
-  val all: Set[String] = Set(any, boolean, date, dateTime, decimal, float, integer, string)
-  val valueTypes: Set[String] = all - any
+object ConceptName {
+  def apply(name: String): ConceptName = SourceName(name)
+  given LinkmlYamlCodec[ConceptName] = SourceName.codec
+}
+
+object BuiltInConcept {
+  val any = ConceptName("Any")
+  val boolean = ConceptName("Boolean")
+  val date = ConceptName("Date")
+  val dateTime = ConceptName("DateTime")
+  val decimal = ConceptName("Decimal")
+  val float = ConceptName("Float")
+  val integer = ConceptName("Integer")
+  val string = ConceptName("String")
+
+  val all: Set[ConceptName] = Set(any, boolean, date, dateTime, decimal, float, integer, string)
+  val valueTypes: Set[ConceptName] = all - any
 }
 
 enum ConceptType:
@@ -25,10 +34,10 @@ enum ConceptType:
 enum Multiplicity:
   case ManyToOne, OneToOne
 
-final case class Role(concept: String, name: Option[String] = None) {
+final case class Role(concept: ConceptName, name: Option[SourceName] = None) {
 
   /** How an expression refers to this role: its name, or the player's name when it has none. */
-  def ref: String = name.getOrElse(concept)
+  def ref: SourceName = name.getOrElse(concept)
 }
 
 /** A relationship, declared under the concept that plays its first role.
@@ -45,7 +54,7 @@ final case class Role(concept: String, name: Option[String] = None) {
   *   Not imported, only read to warn about it.
   */
 final case class Relationship(
-    name: String,
+    name: SourceName,
     iri: Option[String] = None,
     description: Option[String] = None,
     roles: Seq[Role] = Nil,
@@ -77,15 +86,15 @@ final case class Relationship(
   *   Not imported, only read to warn about it.
   */
 final case class Concept(
-    concept: String,
+    concept: ConceptName,
     @named("type")
     conceptType: ConceptType,
     iri: Option[String] = None,
     description: Option[String] = None,
     @named("extends")
-    extendsConcepts: Seq[String] = Nil,
+    extendsConcepts: Seq[ConceptName] = Nil,
     @named("identify_by")
-    identifyBy: Seq[String] = Nil,
+    identifyBy: Seq[SourceName] = Nil,
     requires: Seq[String] = Nil,
     relationships: Seq[Relationship] = Nil,
     @named("derived_by")

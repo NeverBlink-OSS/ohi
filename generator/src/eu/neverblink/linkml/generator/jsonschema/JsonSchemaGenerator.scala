@@ -100,7 +100,7 @@ class JsonSchemaGenerator(using sv: SchemaView)
 
     // Schema for `classView` inlined as a dict in the given form
     def dictSchema(classView: ClassView, form: DictForm): Schema = {
-      def keyless(key: String): Schema = {
+      def keyless(key: SlotName): Schema = {
         def addKeyless(c: ClassView): Unit =
           needKeyless.add((className(c), slotName(c.derivedAttributes(key))))
 

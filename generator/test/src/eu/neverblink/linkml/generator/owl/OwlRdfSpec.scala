@@ -2,8 +2,10 @@ package eu.neverblink.linkml.generator.owl
 
 import eu.neverblink.linkml.generator.owl.Axiom.*
 import eu.neverblink.linkml.generator.owl.ClassExpr.*
+import eu.neverblink.linkml.generator.util.full
 import eu.neverblink.linkml.rdf.*
 import eu.neverblink.linkml.rdf.io.StringSink
+import eu.neverblink.linkml.runtime.FullIri
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
 
@@ -53,7 +55,7 @@ class OwlRdfSpec extends AnyWordSpec, Matchers {
         Declaration(EntityKind.Class, ns + "C"),
         Declaration(EntityKind.DataProperty, ns + "p"),
         Declaration(EntityKind.ObjectProperty, ns + "q"),
-        Range(ns + "p", DataRange.Datatype(XmlSchema.string.value)),
+        Range(ns + "p", DataRange.Datatype(XmlSchema.string.full)),
         Range(ns + "q", Named(ns + "C")),
       )
     }
@@ -104,7 +106,7 @@ class OwlRdfSpec extends AnyWordSpec, Matchers {
       }
       for (n <- axiomNames.indices) {
         val names = axiomNames.drop(n) ++ axiomNames.take(n)
-        comment(names) shouldBe Seq(Annotation(Rdfs.comment.value, Literal(names.head)))
+        comment(names) shouldBe Seq(Annotation(Rdfs.comment.full, Literal(names.head)))
       }
     }
 
@@ -141,14 +143,14 @@ class OwlRdfSpec extends AnyWordSpec, Matchers {
 }
 
 object OwlRdfSpec {
-  val ns = "http://example.org/"
+  inline val ns = "http://example.org/"
 
   def ex(local: String): Iri = Iri(ns + local)
 
-  private def c(local: String): Named = Named(ns + local)
+  private def c(local: String): Named = Named(FullIri(ns + local))
 
-  private val p = ns + "p"
-  private val d = ns + "d"
+  private val p: FullIri = ns + "p"
+  private val d: FullIri = ns + "d"
 
   val header: Ontology = Ontology(
     iri = Some(ns + "ontology"),
@@ -156,12 +158,12 @@ object OwlRdfSpec {
     imports = Seq("http://example.com/other"),
     annotations = Seq(
       Annotation.text("http://purl.org/dc/terms/title", "Example"),
-      Annotation.text(Rdfs.label.value, "Exemple", Some("fr")),
+      Annotation.text(Rdfs.label.full, "Exemple", Some("fr")),
     ),
     prefixes = Seq("ex" -> ns),
   )
 
-  private val label = Seq(Annotation.text(Rdfs.comment.value, "Said so."))
+  private val label = Seq(Annotation.text(Rdfs.comment.full, "Said so."))
 
   val everyAxiom: Seq[(String, Axiom)] = Seq(
     "a declaration" -> Declaration(EntityKind.Class, ns + "A"),
@@ -192,15 +194,15 @@ object OwlRdfSpec {
     "a qualified data cardinality" ->
       SubClassOf(
         c("A"),
-        Cardinality(Bound.Min, 1, PropertyRef(d), Some(DataRange.Datatype(XmlSchema.string.value))),
+        Cardinality(Bound.Min, 1, PropertyRef(d), Some(DataRange.Datatype(XmlSchema.string.full))),
       ),
     "a data restriction" -> SubClassOf(
       c("A"),
       AllValuesFrom(
         PropertyRef(d),
         DataRange.Restriction(
-          XmlSchema.integer.value,
-          Seq(XmlSchema.minInclusive.value -> Literal("1", XmlSchema.integer)),
+          XmlSchema.integer.full,
+          Seq(XmlSchema.minInclusive.full -> Literal("1", XmlSchema.integer)),
         ),
       ),
     ),
@@ -225,13 +227,13 @@ object OwlRdfSpec {
     "a domain" -> Domain(p, c("A")),
     "a union domain" -> Domain(p, UnionOf(Seq(c("A"), c("B")))),
     "a class range" -> Range(p, c("B")),
-    "a datatype range" -> Range(d, DataRange.Datatype(XmlSchema.string.value)),
+    "a datatype range" -> Range(d, DataRange.Datatype(XmlSchema.string.full)),
     "a union datatype range" -> Range(
       d,
       DataRange.UnionOf(
         Seq(
-          DataRange.Datatype(XmlSchema.string.value),
-          DataRange.Datatype(XmlSchema.integer.value),
+          DataRange.Datatype(XmlSchema.string.full),
+          DataRange.Datatype(XmlSchema.integer.full),
         ),
       ),
     ),
@@ -241,10 +243,10 @@ object OwlRdfSpec {
     "a datatype definition" -> DatatypeDefinition(
       ns + "Small",
       DataRange.Restriction(
-        XmlSchema.integer.value,
+        XmlSchema.integer.full,
         Seq(
-          XmlSchema.minInclusive.value -> Literal("0", XmlSchema.integer),
-          XmlSchema.maxInclusive.value -> Literal("9", XmlSchema.integer),
+          XmlSchema.minInclusive.full -> Literal("0", XmlSchema.integer),
+          XmlSchema.maxInclusive.full -> Literal("9", XmlSchema.integer),
         ),
       ),
     ),
@@ -253,9 +255,9 @@ object OwlRdfSpec {
     "a property assertion" -> PropertyAssertion(p, ns + "i", ex("j")),
     "a same-individual axiom" -> SameIndividual(Seq(ns + "i", ns + "j")),
     "a different-individuals axiom" -> DifferentIndividuals(Seq(ns + "i", ns + "j", ns + "k")),
-    "an annotation" -> AnnotationAssertion(ns + "A", Annotation.text(Rdfs.label.value, "A")),
+    "an annotation" -> AnnotationAssertion(ns + "A", Annotation.text(Rdfs.label.full, "A")),
     "an annotated annotation" ->
-      AnnotationAssertion(ns + "A", Annotation(Rdfs.seeAlso.value, ex("B")), label),
+      AnnotationAssertion(ns + "A", Annotation(Rdfs.seeAlso.full, ex("B")), label),
   )
 
   /** Writes N-Triples and reads them back. The added declarations tell the reader what kind of

@@ -106,7 +106,7 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
       // are compared ignoring case, as macOS and Windows compare file names.
       var name = documentTypeName(sv)
       while (fileNames.contains(name.toLowerCase(Locale.ROOT).concat(".scala")))
-        name = name.concat("_")
+        name = TargetName(name.concat("_"))
       val document = generateDocument(root, name, options)
       if (document ne null) files.addOne((name.concat(".scala"), header.concat(document)))
     }
@@ -198,7 +198,7 @@ final class ScalaGenerator(using sv: SchemaView) extends ScalaRenamer {
             name,
             options.`package`,
             scalaFields,
-            (cls.isA ++ cls.mixins).map(ref => className(sv.classes(ref.value))).toSeq,
+            (cls.isA ++ cls.mixins).map(ref => className(sv.classes(ClassName.of(ref)))).toSeq,
             interfaceFields.result(),
             !classView.isConcrete,
             caseClassOnly,

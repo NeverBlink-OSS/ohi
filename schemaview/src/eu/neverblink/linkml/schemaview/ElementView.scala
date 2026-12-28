@@ -41,7 +41,7 @@ sealed trait ElementView[E <: Element, R](using val sv: SchemaView) {
     * within LinkML. Symbolic names should use the `Renamer` framework, serialized names should use
     * [[aliasedName]] or [[uriStr]] instead.
     */
-  final def name: String = inner.name
+  def name: ElementName
 
   /** The base name: [[name]] converted to strict snake_case. This should be used as the base for
     * the `Renamer` methods.
@@ -50,7 +50,7 @@ sealed trait ElementView[E <: Element, R](using val sv: SchemaView) {
     * @see
     *   [[Case.baseToPascal]]
     */
-  final lazy val baseName: String = Case.base(name)
+  final lazy val baseName: BaseName = Case.base(name)
 
   /** The "canonical" name of this element: [[name]] re-cased as is usual for its kind of element,
     * such as `PascalCase` for classes. It is the last part of [[modelUri]]. Generators should use
@@ -68,7 +68,7 @@ sealed trait ElementView[E <: Element, R](using val sv: SchemaView) {
     *
     * This MUST be used when serializing to non-RDF formats.
     */
-  def aliasedName: String
+  def aliasedName: AliasedName
 
   /** Evaluate a constructor expression (e.g. from the `ifabsent` metaslot) treating this element as
     * the range.
@@ -106,7 +106,7 @@ sealed trait ElementView[E <: Element, R](using val sv: SchemaView) {
     *
     * This MUST be used when serializing to RDF formats.
     */
-  lazy val uriStr: String = uri.original
+  lazy val uriStr: FullIri = uri.iri
 
   /** Get the default URI prefix (prefix map value) for the defining schema, with a fallback to the
     * schema ID (this fallback mirrors the python implementation).
@@ -221,13 +221,15 @@ final case class ClassView(cls: ClassDefinition, definingSchema: SchemaDefinitio
 ) extends ElementView[ClassDefinition, AnyRef] {
   def inner: ClassDefinition = cls
 
+  override def name: ClassName = ClassName(cls.name)
+
   def canonicalName: String = Case.baseToPascal(baseName)
 
   def uri: Uri =
     cls.classUri.foldFast(modelUri)(UriOrCurie.asUri)
 
-  def aliasedName: String =
-    cls.alias.getOrElseFast(name)
+  def aliasedName: AliasedName =
+    AliasedName(cls.alias.getOrElseFast(name))
 
   /** All slots of this class, its own and inherited ones, computed together in one pass:
     *   - `derivedAttributes`: the slots, keyed by slot name
@@ -235,13 +237,13 @@ final case class ClassView(cls: ClassDefinition, definingSchema: SchemaDefinitio
     *   - `typeDesignator`: the slot with `designates_type: true`, if there is one
     */
   lazy val (
-    derivedAttributes: Map[String, SlotView],
+    derivedAttributes: Map[SlotName, SlotView],
     identifier: Option[SlotView],
     typeDesignator: Option[SlotView],
   ) = {
     var idSv: SlotView = null
     var tdSv: SlotView = null
-    var das = Map.empty[String, SlotView]
+    var das = Map.empty[SlotName, SlotView]
     // Get all slots that are applicable to this class definition.
     // Returns a sequence of pairs of slot name and the derived slot definition,
     // where the source is either a ClassView (if the slot is defined as an attribute) or
@@ -251,19 +253,19 @@ final case class ClassView(cls: ClassDefinition, definingSchema: SchemaDefinitio
     ancestorsWithSelf.foreach { anc =>
       val keys = anc.cls.attributes.keysIterator
       while (keys.hasNext) {
-        val name = keys.next()
+        val name = SlotName(keys.next())
         if (!das.contains(name)) {
           val ref = new Reference[SlotDefinition](name)
           val sv = derivedSlot(ref, anc)
           if (sv.slot.identifier) idSv = sv
           if (sv.slot.designatesType) tdSv = sv
-          das = das.updated(ref.value, sv)
+          das = das.updated(SlotName.of(ref), sv)
         }
       }
       val slots = anc.cls.slots.iterator
       while (slots.hasNext) {
         val ref = slots.next()
-        val name = ref.value
+        val name = SlotName.of(ref)
         if (!das.contains(name)) {
           val sv = derivedSlot(ref, ref.asInstanceOf[Reference[SlotView]].resolve.get)
           if (sv.slot.identifier) idSv = sv
@@ -287,7 +289,7 @@ final case class ClassView(cls: ClassDefinition, definingSchema: SchemaDefinitio
   /** Derived attribute views for this class. Generators should prefer using these bundles if
     * possible.
     */
-  lazy val attributeViews: Map[String, AttributeView] =
+  lazy val attributeViews: Map[SlotName, AttributeView] =
     derivedAttributes.map((k, slot) => (k, attributeViewOf(slot)))
 
   private[schemaview] def attributeViewOf(slot: SlotView): AttributeView =
@@ -316,7 +318,7 @@ final case class ClassView(cls: ClassDefinition, definingSchema: SchemaDefinitio
   /** [[derivedAttributes]], but a slot with an invalid range or cardinality (`UnrelatedSlotRange`,
     * `WiderSlotCardinality`) takes the parent's. Used by generators where fields override parents'.
     */
-  lazy val narrowedAttributes: Map[String, SlotView] = {
+  lazy val narrowedAttributes: Map[SlotName, SlotView] = {
     var result = derivedAttributes
     val ps = parents
     if (ps.nonEmpty) {
@@ -342,7 +344,7 @@ final case class ClassView(cls: ClassDefinition, definingSchema: SchemaDefinitio
   }
 
   /** [[attributeViews]] of the [[narrowedAttributes]]. */
-  lazy val narrowedAttributeViews: Map[String, AttributeView] =
+  lazy val narrowedAttributeViews: Map[SlotName, AttributeView] =
     if (narrowedAttributes eq derivedAttributes) attributeViews
     else attributeViews.map((k, av) => (k, narrowedViewOf(av)))
 
@@ -510,16 +512,16 @@ final case class ClassView(cls: ClassDefinition, definingSchema: SchemaDefinitio
     *   https://linkml.io/linkml-model/latest/docs/specification/04derived-schemas/#algorithm-calculate-derived-slot
     */
   private[schemaview] lazy val slotChanges
-      : collection.Map[String, collection.Seq[SlotDefinition]] = {
+      : collection.Map[SlotName, collection.Seq[SlotDefinition]] = {
     val ps = parents
     if (cls.slotUsage.isEmpty && cls.attributes.isEmpty && ps.lengthCompare(1) <= 0) {
       if (ps.isEmpty) Map.empty else ps.head.slotChanges
     } else {
-      val changes = mutable.HashMap.empty[String, mutable.ArrayBuffer[SlotDefinition]]
-      def changesOf(name: String): mutable.ArrayBuffer[SlotDefinition] =
+      val changes = mutable.HashMap.empty[SlotName, mutable.ArrayBuffer[SlotDefinition]]
+      def changesOf(name: SlotName): mutable.ArrayBuffer[SlotDefinition] =
         changes.getOrElseUpdate(name, new mutable.ArrayBuffer[SlotDefinition](2))
-      cls.slotUsage.foreach((name, s) => changesOf(name).addOne(s))
-      cls.attributes.foreach((name, s) => changesOf(name).addOne(s))
+      cls.slotUsage.foreach((name, s) => changesOf(SlotName(name)).addOne(s))
+      cls.attributes.foreach((name, s) => changesOf(SlotName(name)).addOne(s))
       ps.foreach(p => p.slotChanges.foreach((name, slots) => changesOf(name).addAll(slots)))
       changes
     }
@@ -535,7 +537,7 @@ final case class ClassView(cls: ClassDefinition, definingSchema: SchemaDefinitio
     *   True if the slot comes from class attributes, false otherwise
     */
   def isSlotFromAttributes(slotRef: Reference[SlotDefinition]): Boolean =
-    attributeNames.contains(slotRef.value)
+    attributeNames.contains(SlotName.of(slotRef))
 
   /** A slot of this class as its definition gives it, before the `slot_usage` of any class: the
     * top-level slot, or the attribute in the most distant ancestor that declares it.
@@ -545,7 +547,7 @@ final case class ClassView(cls: ClassDefinition, definingSchema: SchemaDefinitio
     * @return
     *   None if the class doesn't have the slot
     */
-  def definedSlot(name: String): Option[SlotView] =
+  def definedSlot(name: SlotName): Option[SlotView] =
     if (!derivedAttributes.contains(name)) None
     else if (attributeNames.contains(name)) {
       var declaring: ClassView = null
@@ -558,13 +560,13 @@ final case class ClassView(cls: ClassDefinition, definingSchema: SchemaDefinitio
     * A class without attributes of its own and with at most one parent shares the set of that
     * parent.
     */
-  private lazy val attributeNames: collection.Set[String] = {
+  private lazy val attributeNames: collection.Set[SlotName] = {
     val ps = parents
     if (cls.attributes.isEmpty && ps.lengthCompare(1) <= 0) {
       if (ps.isEmpty) Set.empty else ps.head.attributeNames
     } else {
-      val names = mutable.HashSet.empty[String]
-      names.addAll(cls.attributes.keysIterator)
+      val names = mutable.HashSet.empty[SlotName]
+      names.addAll(cls.attributes.keysIterator.map(SlotName(_)))
       ps.foreach(p => names.addAll(p.attributeNames))
       names
     }
@@ -593,7 +595,7 @@ final case class ClassView(cls: ClassDefinition, definingSchema: SchemaDefinitio
       slotRef: Reference[SlotDefinition],
       source: ElementView[?, ?],
   ): SlotView = {
-    val name = slotRef.value
+    val name = SlotName.of(slotRef)
     val changes = slotChanges.get(name)
     val resolved = sv.resolve(slotRef.asInstanceOf[Reference[SlotView]])
     // Without changes from this class or its ancestors, the slot is the same in every class
@@ -703,11 +705,13 @@ final case class SlotView(slot: SlotDefinition, definingSchema: SchemaDefinition
 ) extends ElementView[SlotDefinition, Nothing] {
   def inner: SlotDefinition = slot
 
+  override def name: SlotName = SlotName(slot.name)
+
   override def canonicalName: String =
     baseName
 
-  override def aliasedName: String =
-    slot.alias.getOrElseFast(name)
+  override def aliasedName: AliasedName =
+    AliasedName(slot.alias.getOrElseFast(name))
 
   /** @see [[slot.pattern]] */
   def pattern: Option[LinkmlPattern] = LinkmlPattern.option(slot.pattern)
@@ -723,9 +727,9 @@ final case class SlotView(slot: SlotDefinition, definingSchema: SchemaDefinition
     * @return
     *   The URI, or null if [[text]] isn't a valid URI or CURIE
     */
-  def uriValueOrNull(text: String): String = {
+  def uriValueOrNull(text: String): FullIri = {
     val uri = UriOrCurie.expanded(text, definingPrefixes).original
-    if (UriCurieValidator.isValidUri(uri)) uri else null
+    if (UriCurieValidator.isValidUri(uri)) FullIri(uri) else null
   }
 
   /** Direct parents (mixins + inheritance) of this slot
@@ -783,7 +787,7 @@ final case class SlotView(slot: SlotDefinition, definingSchema: SchemaDefinition
   def hasRangeDerivedFrom(other: SlotView): Boolean =
     hasSameRangesAs(other) || {
       val ancestors = other.allowedRanges
-      ancestors.exists(a => sv.classes.get(a).exists(_.isAny)) ||
+      ancestors.exists(a => sv.classes.get(ClassName.narrow(a)).exists(_.isAny)) ||
       allowedRanges.forall(r => ancestors.exists(sv.isDerivedFrom(r, _)))
     }
 
@@ -807,9 +811,11 @@ final case class SlotView(slot: SlotDefinition, definingSchema: SchemaDefinition
     * `any_of` and `exactly_one_of` lists, all allow. A `linkml:Any` range allows what the lists
     * allow.
     */
-  private[schemaview] def allowedRanges: Seq[String] = {
-    val withOwn = slot.range.exists(r => !sv.classes.get(r.value).exists(_.isAny))
-    AttributeView.rangesOf(slot, withOwn).foldFast(Vector(derivedRange.value))(_.map(_.value))
+  private[schemaview] def allowedRanges: Seq[ElementName] = {
+    val withOwn = slot.range.exists(r => !sv.classes.get(ClassName(r.value)).exists(_.isAny))
+    AttributeView.rangesOf(slot, withOwn).foldFast(Vector(ElementName.of(derivedRange)))(
+      _.map(ElementName.of),
+    )
   }
 
   /** Get the default value of this slot if the `ifabsent` metaslot is defined.
@@ -878,23 +884,23 @@ final case class EnumView(_enum: EnumDefinition, definingSchema: SchemaDefinitio
 ) extends ElementView[EnumDefinition, PermissibleValue] {
   def inner: EnumDefinition = _enum
 
+  override def name: EnumName = EnumName(_enum.name)
+
   def canonicalName: String = Case.baseToPascal(baseName)
 
-  override def aliasedName: String = _enum.alias.getOrElse(name)
+  override def aliasedName: AliasedName = AliasedName(_enum.alias.getOrElse(name))
 
   lazy val parents: Iterable[EnumView | ClassView] =
     (_enum.isA ++ _enum.mixins).flatMap(_.resolve).collect {
-      case definition: ClassDefinition => sv.classes(definition.name)
-      case definition: EnumDefinition => sv.enums(definition.name)
+      case definition: ClassDefinition => sv.classes(ClassName(definition.name))
+      case definition: EnumDefinition => sv.enums(EnumName(definition.name))
     }
 
   override private[schemaview] def evaluateConstructor(expr: String): Option[PermissibleValue] =
     new Some(ConstructorExpression.evaluateEnum(expr, this))
 
   def uri: Uri =
-    _enum.enumUri.foldFast(Uri.synthetic(defaultPrefixUri, Case.baseToPascal(canonicalName)))(
-      UriOrCurie.asUri,
-    )
+    _enum.enumUri.foldFast(modelUri)(UriOrCurie.asUri)
 
   /** Whether the enum has no permissible values of its own, but takes its values from elsewhere:
     * from other enums, an ontology or a code set.
@@ -903,6 +909,10 @@ final case class EnumView(_enum: EnumDefinition, definingSchema: SchemaDefinitio
     _enum.permissibleValues.isEmpty && (_enum.inherits.nonEmpty || _enum.include.nonEmpty ||
       _enum.concepts.nonEmpty || _enum.codeSet.isDefined || _enum.reachableFrom.isDefined ||
       _enum.matches.isDefined)
+
+  /** The permissible value with this text as its key in the schema. */
+  def value(text: ValueText): Option[PermissibleValue] =
+    _enum.permissibleValues.get(text.verbatim)
 
   /** Permissible values of this enum and their (possibly synthetic) meanings */
   lazy val derivedValues: Seq[PermissibleValueView] = {
@@ -915,7 +925,7 @@ final case class EnumView(_enum: EnumDefinition, definingSchema: SchemaDefinitio
 
   /** The aliased names (non-RDF serialization form) of the permissible values of this enum.
     */
-  def aliasedNames: Seq[String] =
+  def aliasedNames: Seq[AliasedName] =
     derivedValues.map(_.aliasedName)
 
   /** The meanings (RDF serialization form) of the permissible values of this enum.
@@ -925,15 +935,15 @@ final case class EnumView(_enum: EnumDefinition, definingSchema: SchemaDefinitio
 
   /** Map of aliased names to meanings
     */
-  lazy val toMeaning: Map[String, Uri] =
-    derivedValues.foldLeft(Map.newBuilder[String, Uri]) { case (acc, valueView) =>
+  lazy val toMeaning: Map[AliasedName, Uri] =
+    derivedValues.foldLeft(Map.newBuilder[AliasedName, Uri]) { case (acc, valueView) =>
       acc.addOne((valueView.aliasedName, valueView.meaning))
     }.result()
 
   /** Map of meanings to aliased names
     */
-  lazy val fromMeaning: Map[Uri, String] =
-    derivedValues.foldLeft(Map.newBuilder[Uri, String]) { case (acc, valueView) =>
+  lazy val fromMeaning: Map[Uri, AliasedName] =
+    derivedValues.foldLeft(Map.newBuilder[Uri, AliasedName]) { case (acc, valueView) =>
       acc.addOne((valueView.meaning, valueView.aliasedName))
     }.result()
 }
@@ -945,10 +955,13 @@ final case class PermissibleValueView(pv: PermissibleValue, enumView: EnumView) 
 
   override def hashCode: Int = (pv.text, enumView).hashCode
 
+  /** The key of this value in the schema. Data has the [[aliasedName]]. */
+  def text: ValueText = ValueText(pv.text)
+
   /** @see
     *   [[ElementView.baseName]]
     */
-  def baseName: String = Case.base(pv.text)
+  def baseName: BaseName = text.base
 
   /** @see
     *   [[ElementView.canonicalName]]
@@ -958,14 +971,14 @@ final case class PermissibleValueView(pv: PermissibleValue, enumView: EnumView) 
   /** @see
     *   [[ElementView.aliasedName]]
     */
-  def aliasedName: String = pv.alias.getOrElseFast(pv.text)
+  def aliasedName: AliasedName = AliasedName(pv.alias.getOrElseFast(pv.text))
 
   /** @see
     *   [[ElementView.modelUri]]
     */
   def modelUri: Uri = Uri.synthetic(
     enumView.defaultPrefixUri,
-    enumView.canonicalName + "." + Case.base(pv.text).toUpperCase(Locale.ROOT),
+    enumView.canonicalName + "." + baseName.toUpperCase(Locale.ROOT),
   )
 
   /** @see
@@ -976,7 +989,7 @@ final case class PermissibleValueView(pv: PermissibleValue, enumView: EnumView) 
   /** @see
     *   [[ElementView.uriStr]]
     */
-  def uriStr: String = meaning.original
+  def uriStr: FullIri = meaning.iri
 }
 
 // TODO LNK-63:
@@ -988,20 +1001,22 @@ final case class TypeView(_type: TypeDefinition, definingSchema: SchemaDefinitio
 ) extends ElementView[TypeDefinition, RuntimeScalar] {
   def inner: TypeDefinition = _type
 
+  override def name: TypeName = TypeName(_type.name)
+
   def canonicalName: String = baseName
 
-  override def aliasedName: String = _type.alias.getOrElseFast(name)
+  override def aliasedName: AliasedName = AliasedName(_type.alias.getOrElseFast(name))
 
   /** The parent declared through `typeof`, if present and a type. */
   lazy val parents: Seq[TypeView] =
-    _type.typeof.flatMapFast(ref => sv.types.get(ref.value)).toList
+    _type.typeof.flatMapFast(ref => sv.types.get(TypeName.of(ref))).toList
 
   /** The types declared in `union_of`, in declaration order, skipping references to other kinds of
     * elements. Members do not supply inherited scalar properties. See [[unionAlternatives]] for the
     * flattened members used by the generators.
     */
   lazy val unionMembers: Seq[TypeView] =
-    _type.unionOf.flatMap(ref => sv.types.get(ref.value))
+    _type.unionOf.flatMap(ref => sv.types.get(TypeName.of(ref)))
 
   /** The members of the union this type is: its own `union_of`, or else the `union_of` of its
     * nearest `typeof` ancestor that declares one. Nested unions are not flattened. Empty for types
@@ -1148,7 +1163,9 @@ final case class SubsetView(subset: SubsetDefinition, definingSchema: SchemaDefi
 ) extends ElementView[SubsetDefinition, Nothing] {
   def inner: SubsetDefinition = subset
 
-  override def aliasedName: String = baseName
+  override def name: SubsetName = SubsetName(subset.name)
+
+  override def aliasedName: AliasedName = AliasedName(baseName)
 
   def uri: Uri =
     // there is no subset_uri in the metamodel
@@ -1162,7 +1179,9 @@ final case class FunctionView(function: FunctionDefinition, definingSchema: Sche
 ) extends ElementView[FunctionDefinition, Nothing] {
   def inner: FunctionDefinition = function
 
-  override def aliasedName: String = baseName
+  override def name: FunctionName = FunctionName(function.name)
+
+  override def aliasedName: AliasedName = AliasedName(baseName)
 
   def uri: Uri =
     // there is no function_uri in the metamodel
@@ -1172,12 +1191,12 @@ final case class FunctionView(function: FunctionDefinition, definingSchema: Sche
 
   /** The class whose slots are the function's parameters, if it takes any. */
   lazy val parameters: Option[ClassView] =
-    function.parameters.flatMapFast(r => sv.classes.get(r.value))
+    function.parameters.flatMapFast(r => sv.classes.get(ClassName.of(r)))
 
   /** What the function returns, if it returns anything. */
   lazy val returns: Option[ElementView[?, ?]] =
-    function.returns.flatMapFast(r => sv.elements.get(r.value))
+    function.returns.flatMapFast(r => sv.elements.get(ElementName.of(r)))
 
   /** The classes describing how the function can fail. */
-  lazy val errors: Seq[ClassView] = function.errors.flatMap(r => sv.classes.get(r.value))
+  lazy val errors: Seq[ClassView] = function.errors.flatMap(r => sv.classes.get(ClassName.of(r)))
 }

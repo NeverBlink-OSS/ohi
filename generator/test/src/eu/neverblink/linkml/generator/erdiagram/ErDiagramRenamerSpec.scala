@@ -1,6 +1,6 @@
 package eu.neverblink.linkml.generator.erdiagram
 
-import eu.neverblink.linkml.schemaview.{Case, SchemaIssues, SchemaView}
+import eu.neverblink.linkml.schemaview.{Case, ClassName, SchemaIssues, SchemaView}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
 
@@ -43,7 +43,7 @@ class ErDiagramRenamerSpec extends AnyWordSpec, Matchers {
           "4.2" -> "\"4_2\"",
         )
       do {
-        val cls = schema.classes(sourceName)
+        val cls = schema.classes(ClassName(sourceName))
         val actual = ErDiagramRenamer.className(cls)
 
         actual shouldBe expectedName

@@ -8,14 +8,14 @@ import eu.neverblink.linkml.schemaview.*
   * name to the respective frameworks naming convention.
   */
 trait Renamer {
-  def className(el: ClassView): String
-  def classAttributeName(el: ClassView, attr: SlotDefinition): String
-  def slotName(el: SlotView): String
-  def typeName(el: TypeView): String
-  def enumName(el: EnumView): String
-  def permissibleValueName(el: EnumView, pv: PermissibleValue): String
-  def functionName(el: FunctionView): String
-  def subsetName(el: SubsetView): String = el.baseName
+  def className(el: ClassView): TargetName
+  def classAttributeName(el: ClassView, attr: SlotDefinition): TargetName
+  def slotName(el: SlotView): TargetName
+  def typeName(el: TypeView): TargetName
+  def enumName(el: EnumView): TargetName
+  def permissibleValueName(el: EnumView, pv: PermissibleValue): TargetName
+  def functionName(el: FunctionView): TargetName
+  def subsetName(el: SubsetView): TargetName = TargetName(el.baseName)
 }
 
 object Renamer {
@@ -23,8 +23,9 @@ object Renamer {
   /** The name, or `ifEmpty` if it is empty, with `_` in front of a leading digit, which no target
     * language allows.
     */
-  def validStart(name: String, ifEmpty: String): String =
+  def validStart(name: String, ifEmpty: String): TargetName = TargetName(
     if name.isEmpty then ifEmpty
     else if Case.isNumeric(name.head) then "_".concat(name)
-    else name
+    else name,
+  )
 }

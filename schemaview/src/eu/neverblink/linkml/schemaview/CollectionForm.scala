@@ -5,7 +5,7 @@ sealed trait CollectionForm
 
 /** Dict form of a class, excludes List from [[CollectionForm]] */
 sealed trait DictForm extends CollectionForm:
-  def key: String
+  def key: SlotName
 
 object CollectionForm {
 
@@ -16,14 +16,14 @@ object CollectionForm {
     * @param value
     *   Name of the field that should be used as a dict value.
     */
-  final case class SimpleDict(key: String, value: String) extends DictForm
+  final case class SimpleDict(key: SlotName, value: SlotName) extends DictForm
 
   /** Signifies that a class may be inlined as a CompactDict.
     *
     * @param key
     *   Name of the field that should be used as a dict key.
     */
-  final case class CompactDict(key: String) extends DictForm
+  final case class CompactDict(key: SlotName) extends DictForm
 
   /** Signifies that a class must be inlined as a list. */
   case object ListOnly extends CollectionForm

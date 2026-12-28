@@ -2,7 +2,7 @@ package eu.neverblink.linkml.generator.util
 
 import eu.neverblink.linkml.metamodel.{ClassDefinition, RelationalRoleEnum, SlotDefinition}
 import eu.neverblink.linkml.runtime.{PlainText, Reference, Stringify}
-import eu.neverblink.linkml.schemaview.Case
+import eu.neverblink.linkml.schemaview.{Case, ClassName, ElementName}
 
 import scala.collection.immutable.VectorMap
 
@@ -102,5 +102,6 @@ object RelationshipClass {
   /** A class name made of `parts`, such as `FlightRegistersLongitudeSeries` for `Flight` and
     * `registers_longitude_series`.
     */
-  def nameOf(parts: String*): String = parts.map(p => Case.baseToPascal(Case.base(p))).mkString
+  def nameOf(parts: ElementName*): ClassName =
+    ClassName(parts.map(p => Case.baseToPascal(Case.base(p))).mkString)
 }

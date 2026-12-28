@@ -51,16 +51,16 @@ final class PrefixMap private (
     *   The URI, or null if the value has an unknown prefix, or has no colon and can't be put after
     *   the default namespace
     */
-  def expandOrNull(curie: String): String = {
+  def expandOrNull(curie: String): FullIri = {
     val index = curie.indexOf(':')
     if (index < 0) {
       if ((defaultNamespace ne null) && !curie.isEmpty && UriCurieValidator.isValidCurie(curie))
-        defaultNamespace.concat(curie)
+        FullIri(defaultNamespace.concat(curie))
       else null
     } else {
       val ns = namespaces.get(curie.substring(0, index))
       if (ns eq null) null
-      else ns.concat(curie.substring(index + 1))
+      else FullIri(ns.concat(curie.substring(index + 1)))
     }
   }
 

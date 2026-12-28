@@ -13,3 +13,9 @@ import { ConverterTable } from '../../../components/converter';
 ## Import and generate in one command
 
 To generate another format straight from the imported schema, see [Chaining converters](/docs/chaining/).
+
+## Names in other scripts
+
+LinkML element names are ASCII. The importers replace each non-ASCII character with `u` and its UTF-16 code: `重量` becomes `u91cdu91cf`. They keep the original name in `alias`, and the Ossie and Neo4j generators use it. The same goes for permissible values.
+
+Typographic spaces and punctuation, such as `–`, become `_`. Names with only symbols, such as `+`, also become codes.

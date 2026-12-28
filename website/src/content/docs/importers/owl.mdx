@@ -30,6 +30,8 @@ The one exception is such an IRI as a reference in an annotation, such as an `rd
 
 Prefix names come from `sh:declare` (which the generator writes), the document's `@prefix` lines, the config, a list of well-known ones (`rdfs`, `skos`, `dcterms`, `prov`, `sosa`, …), and the last path segment of other namespaces.
 
+For IRIs with non-ASCII characters, see [Names in other scripts](/docs/importers/#names-in-other-scripts).
+
 ## Importing RDFS vocabularies
 
 The importer also reads vocabularies written in plain RDFS, such as DC terms or Schema.org:
@@ -98,7 +100,7 @@ In the other direction, `--only-root-schema` writes an `owl:imports` for each im
 
 ## Config
 
-`--config` takes the path to a YAML or JSON file. The JS and Python functions take the config itself, as an object or a dict, in their `config` option. The config's format is defined as a LinkML schema in [`model/converter/importer/owl-config.yaml`](https://github.com/NeverBlink-OSS/ohi/blob/main/model/converter/importer/owl-config.yaml). Properties and classes can be written as CURIEs over the ontology's prefixes, the config's `prefixes`, or the well-known ones.
+`--config` takes the path to a YAML or JSON file. The JS and Python functions take the config itself, as an object or a dict, in their `config` option. The config's format is defined as a LinkML schema in [`model/converter/importer/owl-config.yaml`](https://github.com/NeverBlink-OSS/ohi/blob/main/model/converter/importer/owl-config.yaml). Properties and classes can be written as CURIEs over the ontology's prefixes, the config's `prefixes`, or the well-known ones. The importer warns about a CURIE with any other prefix and ignores it, unless the ontology has a term with exactly that IRI.
 
 ```yaml
 schema_id: https://example.org/my-schema   # default: the ontology IRI

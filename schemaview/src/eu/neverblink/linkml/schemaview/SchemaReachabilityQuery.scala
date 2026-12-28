@@ -54,11 +54,14 @@ sealed abstract class SchemaReachabilityQuery(using sv: SchemaView) {
   ): Unit = {
     val name = current.value
     val tag = current.tag
-    if (tag eq typeDef) sv.types.get(name).foreachFast(tv => typeRefs.collect(tv._type, results))
+    if (tag eq typeDef)
+      sv.types.get(TypeName(name)).foreachFast(tv => typeRefs.collect(tv._type, results))
     else if (tag eq enumDef)
-      sv.enums.get(name).foreachFast(ev => enumRefs.collect(ev._enum, results))
+      sv.enums.get(EnumName(name)).foreachFast(ev => enumRefs.collect(ev._enum, results))
     else if (tag eq functionDef) {
-      sv.functions.get(name).foreachFast(fv => functionRefs.collect(fv.function, results))
+      sv.functions.get(FunctionName(name)).foreachFast(fv =>
+        functionRefs.collect(fv.function, results),
+      )
     }
   }
 }
@@ -103,7 +106,7 @@ final class DerivedReachabilityQuery(
     val name = current.value
     val tag = current.tag
     if (tag eq ElementTypeTag.classDef) {
-      sv.classes.get(name).foreachFast { classView =>
+      sv.classes.get(ClassName(name)).foreachFast { classView =>
         classView.derivedAttributes.values.foreach {
           // if the classes are going to be derived, then we can simply skip to the ranges of derived attributes
           case slotView if !inlinedOnly || slotView.derivedInlined =>
@@ -147,7 +150,7 @@ final class UnderivedReachabilityQuery(
     val name = current.value
     val tag = current.tag
     if (tag eq ElementTypeTag.classDef) {
-      sv.classes.get(name).foreachFast { classView =>
+      sv.classes.get(ClassName(name)).foreachFast { classView =>
         val cls = classView.cls
         underivedClassRefs.collect(cls, result)
         // An attribute without a range gets `default_range` of the defining schema. A slot usage
@@ -159,7 +162,9 @@ final class UnderivedReachabilityQuery(
       }
     } else if (tag eq ElementTypeTag.slotDef) {
       // A name in `unique_key_slots` or `slot_group` can be an attribute, not a top-level slot
-      sv.slotDefinitions.get(name).foreachFast(slotView => collectSlotRefs(slotView, result))
+      sv.slotDefinitions.get(SlotName(name)).foreachFast(slotView =>
+        collectSlotRefs(slotView, result),
+      )
     } else collectOtherRefs(current, result)
     result
 }

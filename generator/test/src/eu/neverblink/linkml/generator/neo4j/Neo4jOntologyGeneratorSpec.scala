@@ -24,7 +24,9 @@ class Neo4jOntologyGeneratorSpec extends AnyWordSpec, Matchers {
         |""")
       m.nodes.keySet shouldBe Set("person", "actor")
       m.nodes("person").label shouldBe None
-      m.nodes("actor").labels shouldBe Some(Labels(Some("Actor"), implied = Seq("Person", "Agent")))
+      m.nodes("actor").labels shouldBe Some(
+        Labels(Some(Label("Actor")), implied = Seq(Label("Person"), Label("Agent"))),
+      )
     }
 
     "keep a class without a node in the model's custom data" in {
@@ -133,7 +135,7 @@ class Neo4jOntologyGeneratorSpec extends AnyWordSpec, Matchers {
         |        identifier: true
         |""")
       m.relationships("directed") shouldBe m.relationships("directed").copy(
-        relationshipType = "DIRECTED",
+        relationshipType = RelType("DIRECTED"),
         from = RelationshipEnd(node = Some("person"), minCount = Some(1)),
         to = RelationshipEnd(node = Some("movie")),
       )
@@ -195,7 +197,7 @@ class Neo4jOntologyGeneratorSpec extends AnyWordSpec, Matchers {
         |      tags:
         |        range: Tag
         |        multivalued: true
-        |""").relationships("tags").to shouldBe RelationshipEnd(label = Some("Tag"))
+        |""").relationships("tags").to shouldBe RelationshipEnd(label = Some(Label("Tag")))
     }
   }
 
@@ -204,7 +206,7 @@ class Neo4jOntologyGeneratorSpec extends AnyWordSpec, Matchers {
 
     "become a relationship with properties between the subject and the object" in {
       val actedIn = movies.relationships("acted-in")
-      actedIn.relationshipType shouldBe "ACTED_IN"
+      actedIn.relationshipType.verbatim shouldBe "ACTED_IN"
       actedIn.from shouldBe RelationshipEnd(node = Some("person"))
       actedIn.to shouldBe RelationshipEnd(node = Some("movie"))
       actedIn.properties("roles").propertyType shouldBe Some("LIST<STRING>")
@@ -220,7 +222,7 @@ class Neo4jOntologyGeneratorSpec extends AnyWordSpec, Matchers {
 
     "start at the class with the slot that inlines it, with the slot name as type" in {
       val review = movies.relationships("reviews")
-      review.relationshipType shouldBe "REVIEWS"
+      review.relationshipType.verbatim shouldBe "REVIEWS"
       review.from shouldBe RelationshipEnd(node = Some("person"))
       review.to shouldBe RelationshipEnd(node = Some("movie"))
       review.properties.keySet shouldBe Set("rating")
@@ -228,7 +230,7 @@ class Neo4jOntologyGeneratorSpec extends AnyWordSpec, Matchers {
 
     "be one relationship type for each value of an enum predicate" in {
       movies.relationships.values.filter(_.from.node.contains("person"))
-        .map(_.relationshipType).toSet should contain allOf ("WROTE", "PRODUCED")
+        .map(_.relationshipType.verbatim).toSet should contain allOf ("WROTE", "PRODUCED")
     }
 
     "go both ways between the classes of a NODE slot" in {

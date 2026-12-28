@@ -1,6 +1,7 @@
 package eu.neverblink.linkml.generator.owl
 
 import eu.neverblink.linkml.rdf.{Iri, LanguageLiteral, Literal, Node}
+import eu.neverblink.linkml.runtime.FullIri
 
 /** An in-memory OWL 2 ontology, close to the structural specification
   * ([[https://www.w3.org/TR/owl2-syntax/]]): a header and a flat list of axioms. Used by both the
@@ -13,18 +14,18 @@ import eu.neverblink.linkml.rdf.{Iri, LanguageLiteral, Literal, Node}
   *   - Anonymous individuals can only be annotation values.
   */
 final case class Ontology(
-    iri: Option[String] = None,
-    versionIri: Option[String] = None,
-    imports: Seq[String] = Nil,
+    iri: Option[FullIri] = None,
+    versionIri: Option[FullIri] = None,
+    imports: Seq[FullIri] = Nil,
     annotations: Seq[Annotation] = Nil,
     prefixes: Seq[(String, String)] = Nil,
     axioms: Seq[Axiom] = Nil,
 )
 
-final case class Annotation(property: String, value: Node)
+final case class Annotation(property: FullIri, value: Node)
 
 object Annotation {
-  def text(property: String, value: String, language: Option[String] = None): Annotation =
+  def text(property: FullIri, value: String, language: Option[String] = None): Annotation =
     Annotation(property, language.fold(Literal(value))(LanguageLiteral(value, _)))
 }
 
@@ -34,7 +35,7 @@ enum EntityKind:
 /** What a restriction ranges over. */
 type Filler = ClassExpr | DataRange
 
-final case class PropertyRef(iri: String, inverse: Boolean = false)
+final case class PropertyRef(iri: FullIri, inverse: Boolean = false)
 
 /** An individual or a literal, as in `owl:hasValue` or a property assertion. */
 type Value = Iri | Literal | LanguageLiteral
@@ -42,11 +43,11 @@ type Value = Iri | Literal | LanguageLiteral
 sealed trait ClassExpr extends Product
 
 object ClassExpr {
-  final case class Named(iri: String) extends ClassExpr
+  final case class Named(iri: FullIri) extends ClassExpr
   final case class IntersectionOf(operands: Seq[ClassExpr]) extends ClassExpr
   final case class UnionOf(operands: Seq[ClassExpr]) extends ClassExpr
   final case class ComplementOf(operand: ClassExpr) extends ClassExpr
-  final case class OneOf(individuals: Seq[String]) extends ClassExpr
+  final case class OneOf(individuals: Seq[FullIri]) extends ClassExpr
   final case class SomeValuesFrom(property: PropertyRef, filler: Filler) extends ClassExpr
   final case class AllValuesFrom(property: PropertyRef, filler: Filler) extends ClassExpr
   final case class HasValue(property: PropertyRef, value: Value) extends ClassExpr
@@ -70,14 +71,14 @@ object ClassExpr {
 sealed trait DataRange extends Product
 
 object DataRange {
-  final case class Datatype(iri: String) extends DataRange
+  final case class Datatype(iri: FullIri) extends DataRange
   final case class IntersectionOf(operands: Seq[DataRange]) extends DataRange
   final case class UnionOf(operands: Seq[DataRange]) extends DataRange
   final case class ComplementOf(operand: DataRange) extends DataRange
   final case class OneOf(values: Seq[Literal | LanguageLiteral]) extends DataRange
 
   /** A datatype narrowed by facets, e.g. `xsd:integer[>= 1]`. */
-  final case class Restriction(datatype: String, facets: Seq[(String, Literal)]) extends DataRange
+  final case class Restriction(datatype: FullIri, facets: Seq[(FullIri, Literal)]) extends DataRange
 
   val Literal: Datatype = Datatype("http://www.w3.org/2000/01/rdf-schema#Literal")
 }
@@ -90,7 +91,7 @@ sealed trait Axiom extends Product {
 }
 
 object Axiom {
-  final case class Declaration(kind: EntityKind, iri: String, annotations: Seq[Annotation] = Nil)
+  final case class Declaration(kind: EntityKind, iri: FullIri, annotations: Seq[Annotation] = Nil)
       extends Axiom
 
   final case class SubClassOf(
@@ -108,85 +109,85 @@ object Axiom {
       extends Axiom
 
   final case class DisjointUnion(
-      cls: String,
+      cls: FullIri,
       operands: Seq[ClassExpr],
       annotations: Seq[Annotation] = Nil,
   ) extends Axiom
 
-  final case class SubPropertyOf(sub: String, sup: String, annotations: Seq[Annotation] = Nil)
+  final case class SubPropertyOf(sub: FullIri, sup: FullIri, annotations: Seq[Annotation] = Nil)
       extends Axiom
 
   /** `owl:propertyChainAxiom`: the chain implies `sup`. */
   final case class PropertyChain(
-      sup: String,
+      sup: FullIri,
       chain: Seq[PropertyRef],
       annotations: Seq[Annotation] = Nil,
   ) extends Axiom
 
   final case class EquivalentProperties(
-      operands: Seq[String],
+      operands: Seq[FullIri],
       annotations: Seq[Annotation] = Nil,
   ) extends Axiom
 
-  final case class DisjointProperties(operands: Seq[String], annotations: Seq[Annotation] = Nil)
+  final case class DisjointProperties(operands: Seq[FullIri], annotations: Seq[Annotation] = Nil)
       extends Axiom
 
   final case class InverseProperties(
-      first: String,
-      second: String,
+      first: FullIri,
+      second: FullIri,
       annotations: Seq[Annotation] = Nil,
   ) extends Axiom
 
-  final case class Domain(property: String, domain: ClassExpr, annotations: Seq[Annotation] = Nil)
+  final case class Domain(property: FullIri, domain: ClassExpr, annotations: Seq[Annotation] = Nil)
       extends Axiom
 
-  final case class Range(property: String, range: Filler, annotations: Seq[Annotation] = Nil)
+  final case class Range(property: FullIri, range: Filler, annotations: Seq[Annotation] = Nil)
       extends Axiom
 
   /** A property characteristic, written as an `rdf:type` of the property. */
   final case class Characteristic(
-      property: String,
+      property: FullIri,
       characteristic: PropertyCharacteristic,
       annotations: Seq[Annotation] = Nil,
   ) extends Axiom
 
   final case class DatatypeDefinition(
-      datatype: String,
+      datatype: FullIri,
       range: DataRange,
       annotations: Seq[Annotation] = Nil,
   ) extends Axiom
 
   final case class HasKey(
       cls: ClassExpr,
-      properties: Seq[String],
+      properties: Seq[FullIri],
       annotations: Seq[Annotation] = Nil,
   ) extends Axiom
 
   final case class ClassAssertion(
       cls: ClassExpr,
-      individual: String,
+      individual: FullIri,
       annotations: Seq[Annotation] = Nil,
   ) extends Axiom
 
   /** An object or data property assertion: `individual property value`. */
   final case class PropertyAssertion(
-      property: String,
-      individual: String,
+      property: FullIri,
+      individual: FullIri,
       value: Value,
       annotations: Seq[Annotation] = Nil,
   ) extends Axiom
 
-  final case class SameIndividual(operands: Seq[String], annotations: Seq[Annotation] = Nil)
+  final case class SameIndividual(operands: Seq[FullIri], annotations: Seq[Annotation] = Nil)
       extends Axiom
 
   final case class DifferentIndividuals(
-      operands: Seq[String],
+      operands: Seq[FullIri],
       annotations: Seq[Annotation] = Nil,
   ) extends Axiom
 
   /** The subject doesn't have to be declared in this ontology. */
   final case class AnnotationAssertion(
-      subject: String,
+      subject: FullIri,
       annotation: Annotation,
       annotations: Seq[Annotation] = Nil,
   ) extends Axiom

@@ -12,7 +12,7 @@ import eu.neverblink.linkml.generator.options.{
   GeneratorWarning,
   JsonLdContextGeneratorOptions,
 }
-import eu.neverblink.linkml.runtime.PrefixMap
+import eu.neverblink.linkml.runtime.{FullIri, PrefixMap}
 import eu.neverblink.linkml.schemaview.*
 import eu.neverblink.linkml.schemaview.CollectionForm.SimpleDict
 
@@ -74,12 +74,12 @@ private object JsonLdContextBuilder {
     * @param ranges
     *   Classes of the inlined objects in its values
     */
-  final case class Base(entry: Entry, ranges: Seq[String] = Nil) {
+  final case class Base(entry: Entry, ranges: Seq[ClassName] = Nil) {
     override val hashCode: Int = scala.util.hashing.MurmurHash3.productHash(this)
   }
 
   /** Classes of the objects at one place in a document, with their scoped terms. */
-  final case class Position(classes: Seq[String], terms: Seq[(String, Base)])
+  final case class Position(classes: Seq[ClassName], terms: Seq[(String, Base)])
 
   /** Whether the namespace can be a simple prefix definition. */
   def endsWithDelimiter(namespace: String): Boolean =
@@ -124,18 +124,18 @@ private final class JsonLdContextBuilder(options: JsonLdContextGeneratorOptions)
     }
   }
 
-  private def classesAt(cv: ClassView): Seq[String] =
+  private def classesAt(cv: ClassView): Seq[ClassName] =
     if cv.typeDesignator.isEmpty || cv.typeDesignatorMembers.isEmpty then Seq(cv.name)
     else cv.typeDesignatorMembers.map(_.name)
 
-  private val rootClasses: Seq[String] =
+  private val rootClasses: Seq[ClassName] =
     treeRoot.fold(sv.sortedClasses.filter(_.isConcrete).map(_.name))(classesAt)
 
   // Terms
 
-  private val termsCache = mutable.HashMap.empty[String, Seq[(String, Base)]]
+  private val termsCache = mutable.HashMap.empty[ClassName, Seq[(String, Base)]]
 
-  private def termsOf(className: String): Seq[(String, Base)] =
+  private def termsOf(className: ClassName): Seq[(String, Base)] =
     termsCache.getOrElseUpdate(
       className, {
         val cls = sv.classes(className)
@@ -152,7 +152,7 @@ private final class JsonLdContextBuilder(options: JsonLdContextGeneratorOptions)
     )
 
   /** JSON-LD 1.1 requires a term with `:` or `/` to expand to its own IRI. */
-  private def validKey(key: String, iri: String): Boolean =
+  private def validKey(key: String, iri: FullIri): Boolean =
     key.nonEmpty && !key.startsWith("@") && {
       val looksLikeIri = key.indexOf('/') >= 0 || key.lastIndexOf(':', key.length - 2) > 0
       !looksLikeIri || key == iri || declaredPrefixMap.expandOrNull(key) == iri
@@ -252,7 +252,7 @@ private final class JsonLdContextBuilder(options: JsonLdContextGeneratorOptions)
   private def literalOrIri(
       where: String,
       key: String,
-      iri: String,
+      iri: FullIri,
       subjectType: SubjectType,
       tv: TypeView,
   ): Entry.Term =
@@ -304,7 +304,7 @@ private final class JsonLdContextBuilder(options: JsonLdContextGeneratorOptions)
   /** One term for several ranges, each flagged with whether its values are strings. `@type` doesn't
     * affect objects, and `@id` and `@vocab` don't affect numbers and booleans.
     */
-  private def combine(where: String, iri: String, alternatives: Seq[(Base, Boolean)]): Base = {
+  private def combine(where: String, iri: FullIri, alternatives: Seq[(Base, Boolean)]): Base = {
     val ranges = alternatives.flatMap(_._1.ranges).distinct
     val plain = alternatives.filter(_._1.ranges.isEmpty)
     val strings = plain.filter(_._2).map(_._1.entry).distinct
@@ -362,9 +362,9 @@ private final class JsonLdContextBuilder(options: JsonLdContextGeneratorOptions)
   private def rangeAlternatives(av: AttributeView): Seq[AttributeView] = {
     val alternatives = av.rangeAlternatives
     val ownWithin = av.slotView.slot.range.exists { own =>
-      val ancestors = sv.classes.get(own.value).map(_.ancestorsWithSelf.map(_.name))
-        .orElse(sv.types.get(own.value).map(_.ancestorsWithSelf.map(_.name)))
-        .getOrElse(Seq(own.value))
+      val ancestors = sv.classes.get(ClassName(own.value)).map(_.ancestorsWithSelf.map(_.name))
+        .orElse(sv.types.get(TypeName(own.value)).map(_.ancestorsWithSelf.map(_.name)))
+        .getOrElse(Seq(ElementName.of(own)))
       alternatives.exists(_.slotView.slot.range.exists(r => ancestors.exists(_ == r.value)))
     }
     if ownWithin then Nil else alternatives
@@ -372,9 +372,9 @@ private final class JsonLdContextBuilder(options: JsonLdContextGeneratorOptions)
 
   // Keys with different meanings in different classes
 
-  private val reachable: Seq[String] = {
-    val seen = mutable.LinkedHashSet.empty[String]
-    def visit(name: String): Unit =
+  private val reachable: Seq[ClassName] = {
+    val seen = mutable.LinkedHashSet.empty[ClassName]
+    def visit(name: ClassName): Unit =
       if seen.add(name) then termsOf(name).foreach(_._2.ranges.foreach(visit))
     rootClasses.foreach(visit)
     seen.toSeq
@@ -383,12 +383,13 @@ private final class JsonLdContextBuilder(options: JsonLdContextGeneratorOptions)
   private val versions: Map[String, Seq[Base]] =
     reachable.flatMap(termsOf).groupMap(_._1)(_._2).view.mapValues(_.distinct).toMap
 
-  private val positionCache = mutable.HashMap.empty[Seq[String], Seq[(String, Seq[(String, Base)])]]
+  private val positionCache =
+    mutable.HashMap.empty[Seq[ClassName], Seq[(String, Seq[(ClassName, Base)])]]
 
-  private def positionVersions(classes: Seq[String]): Seq[(String, Seq[(String, Base)])] =
+  private def positionVersions(classes: Seq[ClassName]): Seq[(String, Seq[(ClassName, Base)])] =
     positionCache.getOrElseUpdate(
       classes, {
-        val byKey = mutable.LinkedHashMap.empty[String, mutable.ListBuffer[(String, Base)]]
+        val byKey = mutable.LinkedHashMap.empty[String, mutable.ListBuffer[(ClassName, Base)]]
         classes.foreach(c =>
           termsOf(c).foreach((k, b) => byKey.getOrElseUpdate(k, mutable.ListBuffer.empty) += c -> b),
         )
@@ -431,17 +432,18 @@ private final class JsonLdContextBuilder(options: JsonLdContextGeneratorOptions)
   }
 
   // Type-scoped terms of classes with a type designator
-  private val typeScoped = mutable.LinkedHashMap.empty[String, mutable.LinkedHashMap[String, Base]]
+  private val typeScoped =
+    mutable.LinkedHashMap.empty[ClassName, mutable.LinkedHashMap[String, Base]]
 
-  private val positionTermsCache = mutable.HashMap.empty[Seq[String], Seq[(String, Base)]]
+  private val positionTermsCache = mutable.HashMap.empty[Seq[ClassName], Seq[(String, Base)]]
 
   /** Terms at a place with objects of `classes`. Where they disagree, the first wins, and a type
     * designator gets type-scoped terms.
     */
-  private def positionTerms(classes: Seq[String]): Seq[(String, Base)] =
+  private def positionTerms(classes: Seq[ClassName]): Seq[(String, Base)] =
     positionTermsCache.getOrElseUpdate(classes, positionTermsUncached(classes))
 
-  private def positionTermsUncached(classes: Seq[String]): Seq[(String, Base)] =
+  private def positionTermsUncached(classes: Seq[ClassName]): Seq[(String, Base)] =
     positionVersions(classes).map { (key, byClass) =>
       val distinct = byClass.map(_._2).distinctBy(sameRdf)
       if distinct.sizeIs > 1 then {
@@ -479,7 +481,7 @@ private final class JsonLdContextBuilder(options: JsonLdContextGeneratorOptions)
   }
 
   /** Terms of contested keys for objects of `classes`. Propagates to nested objects. */
-  private def scoped(classes: Seq[String], stack: List[Position]): Option[Context] = {
+  private def scoped(classes: Seq[ClassName], stack: List[Position]): Option[Context] = {
     val terms = positionTerms(classes).filter((k, _) => contested.contains(k))
     if terms.isEmpty then None
     else if stack.exists(_.classes == classes) then {
@@ -650,7 +652,10 @@ private final class JsonLdContextBuilder(options: JsonLdContextGeneratorOptions)
     * embeds them all, so no inlined object is lost. Keys are IRIs, as a term with a map container
     * would read the frame as a map.
     */
-  private def frameProperties(classes: Seq[String], path: Set[Seq[String]]): Seq[(String, Frame)] =
+  private def frameProperties(
+      classes: Seq[ClassName],
+      path: Set[Seq[ClassName]],
+  ): Seq[(String, Frame)] =
     positionTerms(classes).flatMap { (term, base) =>
       val key = base.entry match {
         case t: Entry.Term => t.id

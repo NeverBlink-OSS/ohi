@@ -222,7 +222,7 @@ final class ValidatorContext private (
     val rangeHasDefault: Boolean,
     val fromSchema: Uri,
     val prefixes: PrefixMap,
-    val classScope: Option[String],
+    val classScope: Option[ClassName],
     val slotsMayBeLocal: Boolean,
     val isImport: Boolean,
 ):
@@ -262,7 +262,7 @@ final class ValidatorContext private (
       rangeHasDefault,
       fromSchema,
       prefixes,
-      Some(className),
+      Some(ClassName(className)),
       slotsMayBeLocal,
       isImport,
     )

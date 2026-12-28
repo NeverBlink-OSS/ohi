@@ -1,9 +1,10 @@
 package eu.neverblink.linkml.generator.owl
 
 import eu.neverblink.linkml.generator.owl.Axiom.*
-import eu.neverblink.linkml.generator.util.PrefixDeclarations
+import eu.neverblink.linkml.generator.util.{PrefixDeclarations, full}
 import eu.neverblink.linkml.rdf.*
 import eu.neverblink.linkml.runtime.FastUtils.*
+import eu.neverblink.linkml.runtime.FullIri
 
 import scala.collection.mutable
 import scala.runtime.IntRef
@@ -30,27 +31,27 @@ object OwlRdfReader {
   def read(graph: Graph): Result = Reader(graph).read()
 
   /** True for built-in datatypes, which need no declaration. */
-  def isBuiltInDatatype(iri: String): Boolean =
+  def isBuiltInDatatype(iri: FullIri): Boolean =
     iri.startsWith(XmlSchema.prefix) || builtInDatatypes.contains(iri)
 
-  private val builtInDatatypes: Set[String] = Set(
-    Rdfs.Literal.value,
-    Rdf.langString.value,
-    Rdf.get("PlainLiteral").value,
-    Rdf.get("XMLLiteral").value,
-    Rdf.get("HTML").value,
-    Rdf.get("JSON").value,
-    Owl.get("real").value,
-    Owl.get("rational").value,
+  private val builtInDatatypes: Set[FullIri] = Set(
+    Rdfs.Literal.full,
+    Rdf.langString.full,
+    Rdf.get("PlainLiteral").full,
+    Rdf.get("XMLLiteral").full,
+    Rdf.get("HTML").full,
+    Rdf.get("JSON").full,
+    Owl.get("real").full,
+    Owl.get("rational").full,
   )
 
   private val characteristics: Map[Iri, PropertyCharacteristic] =
     PropertyCharacteristic.values.map(c => c.iri -> c).toMap
 
   private val deprecatedTrue: Annotation =
-    Annotation(Owl.deprecated.value, Literal("true", XmlSchema.boolean))
+    Annotation(Owl.deprecated.full, Literal("true", XmlSchema.boolean))
 
-  private def isVocabulary(iri: String): Boolean =
+  private def isVocabulary(iri: FullIri): Boolean =
     iri.startsWith(Owl.prefix) || iri.startsWith(Rdf.prefix) || iri.startsWith(Rdfs.prefix)
 
   /** The entity kind that an `rdf:type` object declares, or `null` if it declares none. */
@@ -82,7 +83,7 @@ object OwlRdfReader {
     private val triples = graph.triples
 
     /** The kinds each IRI is declared as, one [[bit]] per kind. */
-    private val kinds = mutable.HashMap.empty[String, IntRef]
+    private val kinds = mutable.HashMap.empty[FullIri, IntRef]
 
     /** Annotations on axioms, keyed by the axiom's main triple. */
     private val axiomAnnotations = mutable.HashMap.empty[Triple, Seq[Annotation]]
@@ -121,22 +122,22 @@ object OwlRdfReader {
       Result(ontology.copy(axioms = axioms.result()), graph.unused)
     }
 
-    private def kindsOf(iri: String): Int = {
+    private def kindsOf(iri: FullIri): Int = {
       val k = kinds.getOrElse(iri, null)
       if (k ne null) k.elem else 0
     }
 
-    private def declare(iri: String, kind: EntityKind): Unit =
+    private def declare(iri: FullIri, kind: EntityKind): Unit =
       kinds.getOrElseUpdate(iri, IntRef.create(0)).elem |= bit(kind)
 
-    private def isKind(iri: String, kind: EntityKind): Boolean = (kindsOf(iri) & bit(kind)) != 0
+    private def isKind(iri: FullIri, kind: EntityKind): Boolean = (kindsOf(iri) & bit(kind)) != 0
 
-    private def isProperty(iri: String): Boolean = (kindsOf(iri) & propertyBits) != 0
+    private def isProperty(iri: FullIri): Boolean = (kindsOf(iri) & propertyBits) != 0
 
     /** Whether the IRI is a class, property or datatype, not an individual. */
-    private def isTerminology(iri: String): Boolean = (kindsOf(iri) & terminologyBits) != 0
+    private def isTerminology(iri: FullIri): Boolean = (kindsOf(iri) & terminologyBits) != 0
 
-    private def isDatatype(iri: String): Boolean =
+    private def isDatatype(iri: FullIri): Boolean =
       isKind(iri, EntityKind.Datatype) || isBuiltInDatatype(iri)
 
     /** Reads `rdf:type` triples of named entities. A typed blank node is read as part of the
@@ -151,7 +152,7 @@ object OwlRdfReader {
       val seenUntyped = mutable.HashSet.empty[Iri]
       // The indices of the declaring triples.
       val declarations = new IntBuffer
-      val deprecated = mutable.ArrayBuffer.empty[String]
+      val deprecated = mutable.ArrayBuffer.empty[FullIri]
       var i = 0
       while (i < triples.length) {
         val t = triples(i)
@@ -161,7 +162,7 @@ object OwlRdfReader {
             case subject: Iri =>
               t.obj match {
                 case o: Iri =>
-                  val s = subject.value
+                  val s = subject.full
                   val kind = kindOf(o)
                   if (kind ne null) {
                     declare(s, kind)
@@ -183,7 +184,7 @@ object OwlRdfReader {
       // An `rdf:Property` is a data property if its range is a datatype, and an object property
       // otherwise. Skip it if it already has an OWL property type, annotation property included.
       untypedProperties.foreach { p =>
-        val iri = p.value
+        val iri = p.full
         if (!isProperty(iri) && !isKind(iri, EntityKind.AnnotationProperty)) {
           val kind =
             if (hasDatatypeRange(p)) EntityKind.DataProperty else EntityKind.ObjectProperty
@@ -197,7 +198,7 @@ object OwlRdfReader {
         axioms.addOne(
           Declaration(
             kindOf(t.obj.asInstanceOf[Iri]),
-            t.subj.asInstanceOf[Iri].value,
+            t.subj.asInstanceOf[Iri].full,
             annotationsFor(t),
           ),
         )
@@ -217,10 +218,10 @@ object OwlRdfReader {
         val t = triples(i)
         if (t.pred == Rdfs.range) {
           if (t.obj != Rdfs.Resource && t.obj != Owl.Thing) ranges.addOne(t)
-        } else if (OwlImporter.rangeIncludes(t.pred.value)) included.addOne(t)
+        } else if (OwlImporter.rangeIncludes(t.pred.full)) included.addOne(t)
       }
       def isDatatypeObject(t: Triple) = t.obj match {
-        case r: Iri => isDatatype(r.value)
+        case r: Iri => isDatatype(r.full)
         case _ => false
       }
       if (ranges.nonEmpty) ranges.exists(isDatatypeObject)
@@ -254,7 +255,7 @@ object OwlRdfReader {
         val t = triples(i)
         def annotate(): Unit = t.obj match {
           case o: (Iri | Literal | LanguageLiteral) =>
-            annotations.addOne(Annotation(t.pred.value, o))
+            annotations.addOne(Annotation(t.pred.full, o))
           case _ =>
         }
         t.pred match {
@@ -330,8 +331,8 @@ object OwlRdfReader {
     }
 
     private def readHeader(subject: Iri): Ontology = {
-      var versionIri: String = null
-      val imports = Vector.newBuilder[String]
+      var versionIri: FullIri = null
+      val imports = Vector.newBuilder[FullIri]
       val annotations = Vector.newBuilder[Annotation]
       val prefixes = Vector.newBuilder[(String, String)]
       graph.about(subject).foreach { i =>
@@ -339,7 +340,7 @@ object OwlRdfReader {
         def annotate(): Unit = t.obj match {
           case o: (Iri | Literal | LanguageLiteral) =>
             graph.use(i)
-            annotations.addOne(Annotation(t.pred.value, o))
+            annotations.addOne(Annotation(t.pred.full, o))
           case _ =>
         }
         t.pred match {
@@ -350,14 +351,14 @@ object OwlRdfReader {
             t.obj match {
               case v: Iri =>
                 graph.use(i)
-                versionIri = v.value
+                versionIri = v.full
               case _ => annotate()
             }
           case Owl.imports =>
             t.obj match {
               case v: Iri =>
                 graph.use(i)
-                imports.addOne(v.value)
+                imports.addOne(v.full)
               case _ => annotate()
             }
           case Shacl.declare =>
@@ -374,7 +375,7 @@ object OwlRdfReader {
         }
       }
       Ontology(
-        iri = Some(subject.value),
+        iri = Some(subject.full),
         versionIri = if (versionIri ne null) Some(versionIri) else None,
         imports = imports.result(),
         annotations = annotations.result(),
@@ -383,7 +384,7 @@ object OwlRdfReader {
     }
 
     private def readEntity(subject: Iri, indices: Graph.Indices): Unit = {
-      val s = subject.value
+      val s = subject.full
       val named = ClassExpr.Named(s)
       val isDatatypeSubject = isDatatype(s)
       indices.foreach { i =>
@@ -408,7 +409,7 @@ object OwlRdfReader {
         isDatatypeSubject: Boolean,
         t: Triple,
     ): Axiom = {
-      val s = subject.value
+      val s = subject.full
       val o = t.obj
       t.pred match {
         case Rdf.`type` =>
@@ -416,8 +417,8 @@ object OwlRdfReader {
             case c: Iri =>
               val characteristic = characteristics.getOrElse(c, null)
               if (characteristic ne null) Characteristic(s, characteristic, annotationsFor(t))
-              else if (c == Owl.Thing || !isVocabulary(c.value)) {
-                ClassAssertion(ClassExpr.Named(c.value), s, annotationsFor(t))
+              else if (c == Owl.Thing || !isVocabulary(c.full)) {
+                ClassAssertion(ClassExpr.Named(c.full), s, annotationsFor(t))
               } else valueAxiom(s, t)
             case b: AnyBlankNode =>
               val e = classExpr(b, touched)
@@ -461,22 +462,22 @@ object OwlRdfReader {
           if (keys ne null) HasKey(named, keys, annotationsFor(t)) else null
         case Rdfs.subPropertyOf =>
           o match {
-            case p: Iri => SubPropertyOf(s, p.value, annotationsFor(t))
+            case p: Iri => SubPropertyOf(s, p.full, annotationsFor(t))
             case _ => valueAxiom(s, t)
           }
         case Owl.equivalentProperty =>
           o match {
-            case p: Iri => EquivalentProperties(Seq(s, p.value), annotationsFor(t))
+            case p: Iri => EquivalentProperties(Seq(s, p.full), annotationsFor(t))
             case _ => valueAxiom(s, t)
           }
         case Owl.propertyDisjointWith =>
           o match {
-            case p: Iri => DisjointProperties(Seq(s, p.value), annotationsFor(t))
+            case p: Iri => DisjointProperties(Seq(s, p.full), annotationsFor(t))
             case _ => valueAxiom(s, t)
           }
         case Owl.inverseOf =>
           o match {
-            case p: Iri => InverseProperties(s, p.value, annotationsFor(t))
+            case p: Iri => InverseProperties(s, p.full, annotationsFor(t))
             case _ => valueAxiom(s, t)
           }
         case Owl.propertyChainAxiom =>
@@ -490,12 +491,12 @@ object OwlRdfReader {
           if (f ne null) Range(s, f, annotationsFor(t)) else null
         case Owl.sameAs =>
           o match {
-            case i: Iri => SameIndividual(Seq(s, i.value), annotationsFor(t))
+            case i: Iri => SameIndividual(Seq(s, i.full), annotationsFor(t))
             case _ => valueAxiom(s, t)
           }
         case Owl.differentFrom =>
           o match {
-            case i: Iri => DifferentIndividuals(Seq(s, i.value), annotationsFor(t))
+            case i: Iri => DifferentIndividuals(Seq(s, i.full), annotationsFor(t))
             case _ => valueAxiom(s, t)
           }
         case _ => valueAxiom(s, t)
@@ -505,9 +506,9 @@ object OwlRdfReader {
     /** A property assertion, or an annotation if the predicate is not a declared property or the
       * subject is not an individual. `null` if the object is a blank node.
       */
-    private def valueAxiom(s: String, t: Triple): Axiom = t.obj match {
+    private def valueAxiom(s: FullIri, t: Triple): Axiom = t.obj match {
       case o: (Iri | Literal | LanguageLiteral) =>
-        val p = t.pred.value
+        val p = t.pred.full
         if (isProperty(p) && !isTerminology(s)) PropertyAssertion(p, s, o, annotationsFor(t))
         else AnnotationAssertion(s, Annotation(p, o), annotationsFor(t))
       case _ => null
@@ -599,8 +600,8 @@ object OwlRdfReader {
       case _ => null
     }
 
-    private def iriOf(node: Node): String = node match {
-      case i: Iri => i.value
+    private def iriOf(node: Node): FullIri = node match {
+      case i: Iri => i.full
       case _ => null
     }
 
@@ -653,10 +654,10 @@ object OwlRdfReader {
 
     private def propertyRef(node: Node, touched: IntBuffer): PropertyRef =
       node match {
-        case i: Iri => PropertyRef(i.value)
+        case i: Iri => PropertyRef(i.full)
         case b: AnyBlankNode =>
           objectOf(b, Owl.inverseOf, touched) match {
-            case p: Iri => PropertyRef(p.value, inverse = true)
+            case p: Iri => PropertyRef(p.full, inverse = true)
             case _ => null
           }
         case _ => null
@@ -674,7 +675,7 @@ object OwlRdfReader {
       else classExpr(node, touched)
 
     private def isDataRange(node: Node): Boolean = node match {
-      case i: Iri => isDatatype(i.value)
+      case i: Iri => isDatatype(i.full)
       case b: AnyBlankNode =>
         nested(b, false)(graph.about(b).exists(i => describesDataRange(triples(i))))
       case _ => false
@@ -707,7 +708,7 @@ object OwlRdfReader {
         touched: IntBuffer,
         skip: Int = -1,
     ): ClassExpr = node match {
-      case i: Iri => ClassExpr.Named(i.value)
+      case i: Iri => ClassExpr.Named(i.full)
       case b: AnyBlankNode => nested(b, null)(blankClassExpr(b, touched, skip))
       case _ => null
     }
@@ -815,7 +816,7 @@ object OwlRdfReader {
 
     private def dataRange(node: Node, touched: IntBuffer): DataRange =
       node match {
-        case i: Iri => DataRange.Datatype(i.value)
+        case i: Iri => DataRange.Datatype(i.full)
         case b: AnyBlankNode => nested(b, null)(blankDataRange(b, touched))
         case _ => null
       }
@@ -847,7 +848,7 @@ object OwlRdfReader {
               listOf(objectOf(node, Owl.withRestrictions, touched), touched)
             } else Nil
           val parsed = all(facets)(facet(_, touched))
-          if (parsed ne null) DataRange.Restriction(base.value, parsed) else null
+          if (parsed ne null) DataRange.Restriction(base.full, parsed) else null
         case _ => null
       }
 
@@ -866,7 +867,7 @@ object OwlRdfReader {
       } else null
 
     /** The first facet with a literal value, or `null` if there is none. */
-    private def facet(node: Node, touched: IntBuffer): (String, Literal) = {
+    private def facet(node: Node, touched: IntBuffer): (FullIri, Literal) = {
       val indices = indicesOf(node)
       var j = 0
       while (j < indices.length) {
@@ -875,7 +876,7 @@ object OwlRdfReader {
         t.obj match {
           case l: Literal =>
             touched.add(i)
-            return (t.pred.value, l)
+            return (t.pred.full, l)
           case _ =>
         }
         j += 1

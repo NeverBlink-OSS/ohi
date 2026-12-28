@@ -5,7 +5,7 @@ import eu.neverblink.linkml.generator.options.{
   TypeScriptErrorHandling,
   TypeScriptGeneratorOptions,
 }
-import eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}
+import eu.neverblink.linkml.schemaview.{FunctionName, SchemaIssues, SchemaView}
 import eu.neverblink.linkml.tests.ModelCatalogue
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
@@ -42,7 +42,9 @@ class TypeScriptGeneratorSpec extends AnyWordSpec, Matchers {
           val name = TypeScriptRenamer.functionsInterfaceName(entry.model)
           code should include(s"export interface $name {")
           entry.model.root.functions.keys.foreach { fn =>
-            code should include(s"  ${TypeScriptRenamer.functionName(entry.model.functions(fn))}(")
+            code should include(
+              s"  ${TypeScriptRenamer.functionName(entry.model.functions(FunctionName(fn)))}(",
+            )
           }
         }
       }
