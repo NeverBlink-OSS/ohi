@@ -10,7 +10,7 @@ sidebar:
 
 Use ohi to give the terms in [NVIDIA Auto Ontology](https://github.com/NVIDIA/auto-ontology) standard names and definitions. Auto Ontology reads your databases and builds an ontology that AI agents use to answer questions with SQL. On its own, it lets a language model name each term, so the names follow your table names and can differ between databases and teams. A standard ontology gives you agreed names and definitions to use instead.
 
-ohi finds these ontologies, downloads them with their dependencies and pins their versions in a lock file. Everyone on your team then matches terms against the same files. This guide uses [schema.org](https://ohi.dev/o/schemaorg/schemaorg@30.1) and the Wide World Importers sample database from Auto Ontology's quickstart.
+ohi finds these ontologies, downloads them with their dependencies and pins their versions in a lock file. Everyone on your team then matches terms against the same files. This guide uses [schema.org](https://ohi.dev/o/schemaorg/schemaorg) and the Wide World Importers sample database from Auto Ontology's quickstart.
 
 To use other ontologies, search on [ohi.dev](/docs/guides/search/) or use `ohi search`.
 
@@ -144,6 +144,6 @@ NeverBlink, the team behind ohi, maintains this guide, not NVIDIA. If something 
 
 - [ohi.dev ontology catalog](https://ohi.dev/)
 - [ohi on GitHub](https://github.com/NeverBlink-OSS/ohi)
-- [schema.org on ohi.dev](https://ohi.dev/o/schemaorg/schemaorg@30.1)
+- [schema.org on ohi.dev](https://ohi.dev/o/schemaorg/schemaorg)
 - [NVIDIA Auto Ontology on GitHub](https://github.com/NVIDIA/auto-ontology)
 

@@ -10,7 +10,7 @@ sidebar:
 
 Use ohi to open standard ontologies in [Ontology Playground](https://github.com/microsoft/Ontology-Playground). Ontology Playground is a free web app from Microsoft for learning about ontologies and [Microsoft Fabric IQ](https://learn.microsoft.com/en-us/fabric/iq/ontology/overview). Its catalogue has only a few standard ontologies, so to open another one, or a specific version, you need to upload the ontology yourself.
 
-ohi finds these ontologies, downloads them with their dependencies and pins their versions in a lock file. Everyone on your team then opens the same version of each ontology. This guide uses [PROV-O](https://ohi.dev/o/w3c/prov-o@2013) and [OWL-Time](https://ohi.dev/o/w3c/time@2016).
+ohi finds these ontologies, downloads them with their dependencies and pins their versions in a lock file. Everyone on your team then opens the same version of each ontology. This guide uses [PROV-O](https://ohi.dev/o/w3c/prov-o) and [OWL-Time](https://ohi.dev/o/w3c/time).
 
 To use other ontologies, search on [ohi.dev](/docs/guides/search/) or use `ohi search`.
 
@@ -73,7 +73,7 @@ To use other ontologies, search on [ohi.dev](/docs/guides/search/) or use `ohi s
 
    ![Ontology Playground Designer](../../../assets/integrations/ontology-playground-designer.png)
 
-   If a file links to classes from another ontology, such as [W3C Organization](https://ohi.dev/o/w3c/org@2014), the **Designer** opens as a blank page.
+   If a file links to classes from another ontology, such as [W3C Organization](https://ohi.dev/o/w3c/org), the **Designer** opens as a blank page.
 
 ## Update the ontologies
 

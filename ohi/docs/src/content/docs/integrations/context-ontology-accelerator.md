@@ -10,7 +10,7 @@ sidebar:
 
 Use ohi to load standard ontologies into AWS [Context Ontology Accelerator](https://github.com/aws/context-ontology-accelerator) (COA). It builds an ontology from your data, and based on loaded reference ontologies reuses existing terms instead of making up new ones. 
 
-ohi finds these ontologies, downloads them with their dependencies and pins their versions in a lock file. Everyone on your team then loads the same files. This guide uses [W3C Organization](https://ohi.dev/o/w3c/org@2014) and [PROV-O](https://ohi.dev/o/w3c/prov-o@2013).
+ohi finds these ontologies, downloads them with their dependencies and pins their versions in a lock file. Everyone on your team then loads the same files. This guide uses [W3C Organization](https://ohi.dev/o/w3c/org) and [PROV-O](https://ohi.dev/o/w3c/prov-o).
 
 To use other ontologies, search on [ohi.dev](/docs/guides/search/) or use `ohi search`. 
 
