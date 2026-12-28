@@ -184,6 +184,8 @@ ohi linkml to docs --format html --to site/schema schema.yaml
 
 The generator renders descriptions with its own small Markdown renderer. Tables, links and inline
 tags like `<sub>` work. Other raw HTML, images and link reference definitions show as text.
+Links work if they are relative or start with `http:`, `https:` or `mailto:`. Other links, and links
+like `//example.org`, show as text.
 Headings in descriptions are two levels lower, so that they come under the headings of the page.
 Every heading has an `id` made of its text, as on GitHub, so links can lead to it.
 With `link_style: folder`, the pages link to each other as folders, for a site that serves

@@ -17,7 +17,8 @@ import scala.collection.mutable
   * | Strikethrough              | Rare in descriptions                                      |
   *
   * Only links with relative URLs or `http`, `https` and `mailto` URLs are kept, as in [[Markdown]].
-  * Other links are written as text.
+  * Other links are written as text. Links like `//example.org` are also written as text, because
+  * they lead to another site. [[Markdown]] keeps those.
   *
   * Schema text is untrusted, so the work grows linearly with its length. Containers and
   * [[inlineTags]] nest at most [[MaxDepth]] deep, and a link's destination and title are at most
@@ -41,8 +42,8 @@ private[docs] object MarkdownHtml {
   /** The HTML of [[markdown]] as blocks, such as paragraphs, lists and tables.
     *
     * @param external
-    *   Attributes for each link to another site (see [[leadsElsewhere]]), after its `href`, such as
-    *   ` class="external"`. Escaped already.
+    *   Attributes for each link whose URL has a scheme, such as ` class="external"`. They go after
+    *   its `href`, and must be escaped already.
     * @param headingShift
     *   How many levels lower headings go, down to `<h6>`, so that the headings of a description
     *   come under the headings of the page
@@ -802,10 +803,11 @@ private[docs] object MarkdownHtml {
       case c: Code =>
         cr(out)
         out.append("<pre><code")
-        val language = firstWord(c.info)
+        // Cut again after decoding, because a space from `&#32;` would add another class
+        val language = firstWord(unescape(firstWord(c.info)))
         if (language.nonEmpty) {
           out.append(" class=\"language-")
-          escape(unescape(language), out)
+          escape(language, out)
           out.append('"')
         }
         out.append('>')
@@ -861,9 +863,10 @@ private[docs] object MarkdownHtml {
     out.append("</tr>\n")
   }
 
+  /** [[text]] up to its first space or control character. */
   private def firstWord(text: String): String = {
     var i = 0
-    while (i < text.length && !isSpaceOrTab(text.charAt(i))) i += 1
+    while (i < text.length && text.charAt(i) > ' ') i += 1
     text.substring(0, i)
   }
 
@@ -1062,17 +1065,21 @@ private[docs] object MarkdownHtml {
     scheme.equalsIgnoreCase("http") || scheme.equalsIgnoreCase("https") ||
       scheme.equalsIgnoreCase("mailto")
 
-  /** Whether [[url]], decoded already, has no scheme or a safe one (see [[isSafeScheme]]). */
+  /** Whether a link can have [[url]]. It must have a safe scheme (see [[isSafeScheme]]), or be
+    * relative and stay on the same site. [[url]] must be decoded already.
+    */
   private def isSafeUrl(url: String): Boolean = {
     val s = scheme(url)
-    (s eq null) || isSafeScheme(s)
+    if (s eq null) !startsWithTwoSlashes(url) else isSafeScheme(s)
   }
 
-  /** Whether [[url]], decoded already, leads to another site: it has a scheme, or starts with two
-    * slashes, as in `//example.org`. Browsers read `\` as `/` there, skip spaces and control
-    * characters at the start, and skip tabs and line breaks anywhere.
+  /** Whether [[url]] starts with two slashes, as in `//example.org`. Such a URL leads to another
+    * site. [[url]] must be decoded already.
+    *
+    * Browsers read `\` as `/` there. They skip spaces and control characters at the start, and tabs
+    * and line breaks anywhere.
     */
-  private def leadsElsewhere(url: String): Boolean = (scheme(url) ne null) || {
+  private def startsWithTwoSlashes(url: String): Boolean = {
     var i = 0
     while (i < url.length && url.charAt(i) <= ' ') i += 1
     var slashes = 0
@@ -1536,7 +1543,7 @@ private[docs] object MarkdownHtml {
         escape(link.title, html)
         html.append('"')
       }
-      if (leadsElsewhere(link.destination)) html.append(external)
+      if (scheme(link.destination) ne null) html.append(external)
       html.append('>')
       var node = opener.node.next
       while (node ne null) {
@@ -1569,7 +1576,7 @@ private[docs] object MarkdownHtml {
     }
 
     /** The `(destination "title")` of an inline link at [[from]], or null if there is none, or if
-      * its destination has an unsafe scheme (see [[isSafeUrl]]).
+      * its destination isn't safe (see [[isSafeUrl]]).
       */
     private def inlineLink(from: Int): Link = {
       if (from >= n || text.charAt(from) != '(') return null

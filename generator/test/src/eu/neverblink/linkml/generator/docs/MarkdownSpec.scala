@@ -255,23 +255,7 @@ class MarkdownSpec extends AnyWordSpec, Matchers {
     }
 
     "keep links and images with an unsafe URL from being links" in {
-      for (
-        url <- Seq(
-          "javascript:alert(1)",
-          "JaVaScRiPt:alert(1)",
-          " javascript:alert(1)",
-          "java\tscript:alert(1)",
-          "javascript\\:alert(1)",
-          "&#106;avascript:alert(1)",
-          "&#x6A;avascript:alert(1)",
-          "&#0000106avascript:alert(1)",
-          "javascript&#58;alert(1)",
-          "javascript&colon;alert(1)",
-          "data:text/html,x",
-          "vbscript:x",
-          "httpsx:x",
-        )
-      ) {
+      for (url <- HtmlSafety.unsafeUrls) {
         // A tab is one space on one line.
         val shown = url.replace('\t', ' ')
         written(_.oneLine(s"[a]($url)")) shouldBe s"[a]$z($shown)"

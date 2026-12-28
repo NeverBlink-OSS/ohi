@@ -40,6 +40,33 @@ class HtmlSpec extends AnyWordSpec, Matchers {
       html(_.text("a<b>&\"\nc")) shouldBe "a&lt;b&gt;&amp;&quot; c"
     }
 
+    "escape every kind of text, also in attributes" in {
+      val bad = "\"><script>alert(1)</script>"
+      val escaped = "&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;"
+      html(_.plain(bad)) shouldBe escaped
+      html(_.code(bad)) shouldBe s"<code>$escaped</code>"
+      html(_.badge(bad)) shouldBe s"<em class=\"badge\">$escaped</em>"
+      html(_.heading(2, bad)) shouldBe s"<h2 id=\"scriptalert1script\">$escaped</h2>\n"
+      html(_.codeBlock("yaml", bad)) shouldBe
+        s"<pre><code class=\"language-yaml\">$escaped\n</code></pre>\n"
+      html(_.link(_.append("https://example.org/" + bad))(())) shouldBe
+        s"<a href=\"https://example.org/$escaped\"" + Html.external + "></a>"
+      html(_.note(bad, bad)) shouldBe
+        s"<blockquote>\n<p><strong>$escaped:</strong> $escaped</p>\n</blockquote>\n"
+      html { h =>
+        h.item(bad, bad)
+        h.endList()
+      } shouldBe s"<ul>\n<li><strong>$escaped:</strong> $escaped</li>\n</ul>\n"
+      html { h =>
+        h.tableHeader(bad)
+        h.startRow()
+        h.text(bad)
+        h.endRow()
+        h.endTable()
+      } shouldBe s"<table>\n<thead>\n<tr>\n<th>$escaped</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n" +
+        s"<td><span class=\"md-name\">$escaped</span></td>\n</tr>\n</tbody>\n</table>\n"
+    }
+
     "nest lists by depth, and close them at the end" in {
       html { h =>
         h.startItem("URI", 0)

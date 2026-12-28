@@ -103,11 +103,60 @@ class MarkdownHtmlSpec extends AnyWordSpec, Matchers {
       blocks("<b>[x](a.html) y</b>") shouldBe "<p><b><a href=\"a.html\">x</a> y</b></p>\n"
     }
 
-    "mark links to other sites as external, also without a scheme" in {
-      val external = " class=\"external\""
-      blocks("[a](//example.org) [b](/\\example.org) [c](../c.html)", external) shouldBe
-        "<p><a href=\"//example.org\" class=\"external\">a</a> " +
-        "<a href=\"/%5Cexample.org\" class=\"external\">b</a> <a href=\"../c.html\">c</a></p>\n"
+    "mark links to other sites as external" in {
+      blocks("[a](https://example.org) [b](../b.html)", " class=\"external\"") shouldBe
+        "<p><a href=\"https://example.org\" class=\"external\">a</a> <a href=\"../b.html\">b</a></p>\n"
+    }
+
+    "leave a link to another site without a scheme as text" in {
+      for (
+        url <- Seq(
+          "//example.org",
+          "/\\example.org",
+          "\\\\\\\\example.org",
+          "&#47;/example.org",
+          "</\t/x.org>",
+        )
+      )
+        withClue(s"$url: ")(blocks(s"[a]($url)") should not include "<a")
+      blocks("[a](/b//c)") shouldBe "<p><a href=\"/b//c\">a</a></p>\n"
+    }
+
+    // Some of these URLs stay links, because browsers read them as harmless relative URLs
+    "write no link that runs code, whatever hides its scheme" in {
+      for {
+        url <- HtmlSafety.unsafeUrls
+        markdown <- Seq(s"[a]($url)", s"![a]($url)", s"[a](<$url>)", s"<$url>", url, s"[r]: $url")
+      } withClue(s"$markdown: ") {
+        HtmlSafety.problems(blocks(markdown)) shouldBe empty
+        HtmlSafety.problems(inlines(markdown)) shouldBe empty
+      }
+      for (url <- Seq("javascript:alert(1)", "data:text/html,x", "vbscript:x", "httpsx:x"))
+        blocks(s"[a]($url)") shouldBe s"<p>[a]($url)</p>\n"
+    }
+
+    "escape a link's title and URL" in {
+      blocks("[a](b.html '\" onclick=\"alert(1)')") shouldBe
+        "<p><a href=\"b.html\" title=\"&quot; onclick=&quot;alert(1)\">a</a></p>\n"
+      blocks("[a](b.html \"&quot;><script>\")") shouldBe
+        "<p><a href=\"b.html\" title=\"&quot;&gt;&lt;script&gt;\">a</a></p>\n"
+      blocks("[a](<b\"onclick=x>)") shouldBe "<p><a href=\"b%22onclick=x\">a</a></p>\n"
+    }
+
+    "escape code, and its language" in {
+      blocks("```a\"><script>\n</code><script>\n```") shouldBe
+        "<pre><code class=\"language-a&quot;&gt;&lt;script&gt;\">" +
+        "&lt;/code&gt;&lt;script&gt;\n</code></pre>\n"
+      inlines("`</code><script>`") shouldBe "<code>&lt;/code&gt;&lt;script&gt;</code>"
+    }
+
+    "give a code block one class at most, also with an encoded space in its language" in {
+      for (space <- Seq("&#32;", "&#9;", "&#10;", "&#12;", "&#13;"))
+        withClue(s"$space: ") {
+          blocks(s"```a${space}badge\nx\n```") shouldBe
+            "<pre><code class=\"language-a\">x\n</code></pre>\n"
+        }
+      blocks("```&#32;badge\nx\n```") shouldBe "<pre><code>x\n</code></pre>\n"
     }
 
     "give headings the id that headingId makes of their text" in {
