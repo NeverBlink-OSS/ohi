@@ -27,10 +27,10 @@ ohi linkml validate person.yaml
 | --- | --- |
 | `--format <terminal\|plain\|json>` | Report format. Default `terminal`. |
 | `--strict` | Also fail on warnings. |
-| `--import-map <file>` | Load imported schemas from other locations. See [Import maps](/docs/import-maps/). |
+| `--import-map <file>` | Load imported schemas from other locations. See [Import maps](/docs/guides/import-maps/). |
 
 The command fails if a schema has a fatal problem or an error. See
-[Validating schemas](/docs/validation/).
+[Validating schemas](/docs/guides/validation/).
 
 ## Generators
 
@@ -47,7 +47,7 @@ Every generator has these options:
 | Option | Effect |
 | --- | --- |
 | `-o`, `--to <path>` | Write to this file or folder. Without it, the output is printed. |
-| `--import-map <file>` | Load imported schemas from other locations. See [Import maps](/docs/import-maps/). |
+| `--import-map <file>` | Load imported schemas from other locations. See [Import maps](/docs/guides/import-maps/). |
 
 The other options are on each generator's page.
 
@@ -141,7 +141,7 @@ ohi linkml from owl ontology.ttl --schema-id https://example.org/s to shacl -o s
 ```
 
 `--to`, `--format` and `--full-uris` only work after `to`, and `--import-map` doesn't work at
-all. See [Chaining converters](/docs/chaining/).
+all. See [Chaining converters](/docs/guides/chaining/).
 
 ## version
 

@@ -45,7 +45,7 @@ object SkillFiles {
       guide(repo, "implementation-differences")),
     os.sub / "linkml" / "210-slot-usage-inheritance.md" ->
       copiedGuide(repo, "slot-usage-inheritance"),
-    os.sub / "linkml" / "220-import-maps.md" -> copiedGuide(repo, "import-maps"),
+    os.sub / "linkml" / "220-import-maps.md" -> copiedGuide(repo, "guides/import-maps"),
     os.sub / "linkml" / "230-curies.md" -> copiedGuide(repo, "curies"),
     os.sub / "linkml" / "240-langstring.md" -> copiedGuide(repo, "langstring"),
     os.sub / "linkml" / "910-examples.md" -> examples(repo),
@@ -58,7 +58,7 @@ object SkillFiles {
   private val guideFiles = ListMap(
     "implementation-differences" -> "200-limitations.md",
     "slot-usage-inheritance" -> "210-slot-usage-inheritance.md",
-    "import-maps" -> "220-import-maps.md",
+    "guides/import-maps" -> "220-import-maps.md",
     "curies" -> "230-curies.md",
     "langstring" -> "240-langstring.md",
   )
@@ -148,7 +148,7 @@ object SkillFiles {
     * its links to other pages pointing at their copies in the skill, or else at the site.
     */
   private def guide(repo: os.Path, slug: String): String = {
-    val text = os.read(repo / "website" / "src" / "content" / "docs" / s"$slug.md")
+    val text = os.read(repo / "website" / "src" / "content" / "docs" / os.SubPath(s"$slug.md"))
     val Array(_, frontmatter, rest) = text.split("---\n", 3): @unchecked
     val title = Yaml.load(frontmatter).flatMap(_.get("title")).flatMap(_.text).getOrElse("")
     val body = guideFiles.foldLeft(rest) { case (text, (page, skillFile)) =>

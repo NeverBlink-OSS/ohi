@@ -34,7 +34,7 @@ classes:
         range: integer
 ```
 
-ohi LinkML [validates](/docs/validation/) schemas for structural and logical problems before you
+ohi LinkML [validates](/docs/guides/validation/) schemas for structural and logical problems before you
 generate anything from them.
 
 ### Generator
@@ -60,7 +60,7 @@ See [all importers](/docs/importers/).
 
 ## Choose where to start
 
-- **[Schemas](/docs/validation/)** - validation, CURIEs, imports, slot inheritance and more.
+- **[Schemas](/docs/guides/validation/)** - validation, CURIEs, imports, slot inheritance and more.
 - **[Generators](/docs/generators/)** - JSON Schema, OWL, Pydantic, TypeScript, Java, Kotlin, Rust and more.
 - **[Importers](/docs/importers/)** - bring in OWL, SHACL, Ossie and Neo4j ontologies as LinkML.
 - **[Python bindings](/docs/python-bindings/)** - use ohi LinkML from Python, C and C++.

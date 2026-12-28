@@ -45,7 +45,7 @@ ohi linkml validate person.yaml
 ```
 
 It prints `Schema is valid.` If the schema has problems, it lists them instead. See
-[Validating schemas](/docs/validation/) for more.
+[Validating schemas](/docs/guides/validation/) for more.
 
 ## Generate a JSON Schema
 
