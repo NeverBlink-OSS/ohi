@@ -603,8 +603,9 @@ object Docs extends SplitGenerate[DocsOptions] {
         out.write(page.content.getBytes(StandardCharsets.UTF_8))
       case _ if generatorOptions.format == DocsFormat.Html =>
         throw SchemaConversionException(
-          "HTML documentation can't be written as one document. Set --to to a folder, or add " +
-            "--only-file to write one page.",
+          "HTML documentation can only be generated as a separate file for each page. " +
+            "Write the entire documentation to a directory with --to, " +
+            "or generate a single page with --only-file.",
         )
       case _ => DocsGenerator().writeTo(out, generatorOptions)
     }

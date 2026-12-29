@@ -935,8 +935,13 @@ private[docs] object MarkdownHtml {
     t == Character.OTHER_SYMBOL
   }
 
-  /** The named character references that are decoded, such as `&amp;`. In a link's URL or title,
-    * others stay text. Elsewhere, they go to the browser unchanged (see [[namedReference]]).
+  /** The named character references that are decoded, such as `&amp;`.
+    *
+    * What happens to any other name depends on where it is:
+    *   - In text, the reference is written to the HTML unchanged, and the browser decodes it. See
+    *     [[namedReference]].
+    *   - In a link's URL or title, or a code block's language, its `&` is escaped, so it stays as
+    *     written.
     */
   private val entities: Map[String, String] = Map(
     "amp" -> "&",

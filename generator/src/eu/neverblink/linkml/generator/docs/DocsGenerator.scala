@@ -34,7 +34,7 @@ import eu.neverblink.linkml.schemaview.*
 import scala.collection.mutable
 import scala.util.matching.Regex
 
-/** Generator for the documentation of a LinkML schema, in Markdown or HTML.
+/** Generator for the documentation of a LinkML schema.
   *
   * The documentation has an index page plus one page for each class, slot, enum, type and function.
   * Pages link to each other with relative links, so they work on GitHub and in static site tools

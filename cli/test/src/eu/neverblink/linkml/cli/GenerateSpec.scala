@@ -619,7 +619,9 @@ class GenerateSpec extends AnyWordSpec, Matchers {
             }
             withClue(s"--to ${to.lastOption.getOrElse("none")}: ") {
               code shouldBe 1
-              err should include("HTML documentation can't be written as one document.")
+              err should include(
+                "HTML documentation can only be generated as a separate file for each page.",
+              )
             }
           }
           os.list(dir) shouldBe empty

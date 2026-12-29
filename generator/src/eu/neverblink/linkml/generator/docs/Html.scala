@@ -8,8 +8,7 @@ import scala.collection.mutable
 /** Writes the documentation pages as HTML. A page has no `<html>` or `<body>`, so that it can go
   * into a site's template. [[MarkdownHtml]] converts the Markdown from the schema.
   *
-  * The HTML matches the output of a CommonMark renderer for the [[Markdown]] pages, with these
-  * differences:
+  * The HTML is equivalent to [[Markdown]] pages rendered with CommonMark, with these differences:
   *   - Headings have an `id` made from their text, so links can lead to them. The page's headings
   *     and the headings in Markdown from the schema share one counter, so every `id` is unique.
   *   - Headings in Markdown from the schema are 2 levels lower, under the headings of the page.
