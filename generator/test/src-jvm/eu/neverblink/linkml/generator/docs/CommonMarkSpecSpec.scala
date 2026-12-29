@@ -13,10 +13,9 @@ import scala.util.Try
   * against [[MarkdownHtml]]. Mill fetches both specs and passes their paths in
   * `LINKML_COMMONMARK_SPEC` and `LINKML_GFM_SPEC`.
   *
-  * The sections about syntax that MarkdownHtml leaves out are skipped (see
-  * [[CommonMarkSpecSpec.leftOut]]). Known failures are in a list. The test fails when an example
-  * that is not in the list fails, and when an example in the list passes. The output shows how many
-  * examples pass in each section.
+  * Runs only the sections about syntax that MarkdownHtml supports. Known failures are in a list.
+  * The test fails when an example that is not in the list fails, and when an example in the list
+  * passes. The output shows how many examples pass in each section.
   *
   * Also checks that input that makes Markdown parsers slow takes less than 10 seconds. The input is
   * based on cmark's pathological tests.
@@ -97,7 +96,7 @@ object CommonMarkSpecSpec {
       html: String,
   )
 
-  /** The sections of the CommonMark spec about syntax that MarkdownHtml leaves out. */
+  /** The sections of the CommonMark spec that the test skips. */
   val leftOut: Set[String] = Set("HTML blocks", "Link reference definitions", "Images", "Raw HTML")
 
   val gfmExtensions: Set[String] = Set("table", "autolink")

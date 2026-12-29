@@ -2,23 +2,17 @@ package eu.neverblink.linkml.generator.docs
 
 import scala.collection.mutable
 
-/** Converts Markdown from a schema, such as a description, into HTML. It uses no libraries, so it
+/** Converts Markdown from a schema, such as a description, into HTML. It is plain Scala, so it
   * works the same on every platform.
   *
-  * It follows CommonMark 0.31, plus the tables, bare URLs and bare email addresses of GitHub
-  * Flavored Markdown (GFM). The syntax below is left out. It shows as text unless noted:
+  * It supports:
+  *   - the CommonMark 0.31 syntax for paragraphs, headings, lists, block quotes, code, emphasis,
+  *     links, autolinks and thematic breaks,
+  *   - the tables, bare URLs and bare email addresses of GitHub Flavored Markdown (GFM),
+  *   - the HTML tags in [[inlineTags]] and `<br>`, without attributes.
   *
-  * | Left out                   | Why                                                       |
-  * |:---------------------------|:----------------------------------------------------------|
-  * | HTML blocks and raw HTML   | Unsafe. Only [[inlineTags]] without attributes are kept   |
-  * | Images                     | Shown as links. Pages show no images from schemas         |
-  * | Link reference definitions | Rare in descriptions                                      |
-  * | Most named entities        | Only [[entities]] are decoded. The browser decodes others |
-  * | Strikethrough              | Rare in descriptions                                      |
-  *
-  * A link is kept only if its URL is relative or starts with `http:`, `https:` or `mailto:`, as in
-  * [[Markdown]]. Other links show as text. Links like `//example.org` also show as text, because
-  * they lead to another site. [[Markdown]] keeps those.
+  * All other text is escaped. A link's URL is relative and stays on the same site, or starts with
+  * `http:`, `https:` or `mailto:`.
   *
   * Schema text is untrusted, so the running time must grow linearly with its length. For this
   * reason, containers and [[inlineTags]] nest at most [[MaxDepth]] deep, and a link's destination
@@ -1772,8 +1766,8 @@ private[docs] object MarkdownHtml {
       j + 1
     }
 
-    /** Checks whether a bare URL can start at [[i]]. GFM allows it at the start of the text, after
-      * whitespace, and after `*`, `_`, `~` and `(`. It can't be in a link's text.
+    /** Checks whether a bare URL can start at [[i]]. This is at the start of the text, after
+      * whitespace, or after `*`, `_`, `~` or `(`, and outside a link's text.
       */
     private def startsBareUrl(i: Int): Boolean =
       (brackets eq null) && (i == 0 || {
@@ -1784,8 +1778,8 @@ private[docs] object MarkdownHtml {
     /** Parses a bare URL at [[i]], which starts with `http://`, `https://` or `www.`, and writes it
       * as a link. Without a valid domain, the first character is text.
       *
-      * The URL ends at whitespace or `<`. As GFM requires, trailing punctuation, an unbalanced `)`
-      * and a character reference at the end are not part of the URL.
+      * The URL ends at whitespace or `<`, and before trailing punctuation, an unbalanced `)` or a
+      * character reference at the end.
       */
     private def bareUrl(i: Int): Int = {
       val www = text.startsWith("www.", i)
@@ -1839,8 +1833,7 @@ private[docs] object MarkdownHtml {
       end
     }
 
-    /** Parses a bare email address around the `@` at [[i]], and writes it as a `mailto` link, as
-      * GFM requires.
+    /** Parses a bare email address around the `@` at [[i]], and writes it as a `mailto` link.
       *
       * | Part       | What it is                                                                  |
       * |:-----------|:----------------------------------------------------------------------------|
@@ -1882,9 +1875,8 @@ private[docs] object MarkdownHtml {
     private def isEmailLocal(c: Char): Boolean =
       isAsciiLetterOrDigit(c) || c == '.' || c == '_' || c == '+' || c == '-'
 
-    /** Checks whether the text from [[from]] to [[to]] is a valid domain of a bare URL in GFM. It
-      * must have at least one dot, no empty segments between dots, and no `_` in the last two
-      * segments.
+    /** Checks whether the text from [[from]] to [[to]] is a valid domain of a bare URL. It must
+      * have at least one dot, no empty segments between dots, and no `_` in the last two segments.
       */
     private def isValidDomain(from: Int, to: Int): Boolean = {
       var dots = 0

@@ -120,8 +120,8 @@ export function showPage(path: string, html: string | null): void {
   if (html === null) {
     $pageView.replaceChildren(errorNotice("This documentation has no such page", path));
   } else {
-    // The HTML is safe to show as it is, because the Docs generator leaves out tags and links that
-    // run code (see MarkdownHtml.scala).
+    // The HTML is safe to show as it is, because the Docs generator writes only safe tags and links
+    // (see MarkdownHtml.scala).
     $pageView.innerHTML = html;
     openOutside($pageView);
   }

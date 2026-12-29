@@ -184,13 +184,13 @@ the pages link to each other as folders.
 
 The Markdown in descriptions is converted to HTML:
 
-- Tables, links and inline tags like `<sub>` work. Other raw HTML and link reference definitions
-  show as text, and images show as links.
-- Links work if they are relative or start with `http:`, `https:` or `mailto:`. Other links, and
-  links like `//example.org`, show as text.
+- You can use headings, lists, tables, block quotes, code, emphasis, links and inline tags like
+  `<sub>`. All other HTML is escaped.
+- Links can be relative or start with `http:`, `https:` or `mailto:`.
 - Headings are two levels lower, so that they come under the headings of the page.
 
-Every heading on a page has an `id` made from its text, as on GitHub, so that you can link to it.
+Every heading on a page has an `id` made from its text, such as `class-person`, so that you can link
+to it.
 
 From Scala, use `HtmlDocsGenerator`, which always writes HTML. For a site that renders one page at
 a time, `page` returns the title of a page separately from its content, and `nav` returns the links

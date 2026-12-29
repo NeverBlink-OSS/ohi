@@ -10,9 +10,8 @@ import scala.collection.mutable
   *
   * The HTML matches the output of a CommonMark renderer for the [[Markdown]] pages, with these
   * differences:
-  *   - Headings have an `id` made in the same way as on GitHub, so links can lead to them. The
-  *     page's headings and the headings in Markdown from the schema share one counter, so every
-  *     `id` is unique.
+  *   - Headings have an `id` made from their text, so links can lead to them. The page's headings
+  *     and the headings in Markdown from the schema share one counter, so every `id` is unique.
   *   - Headings in Markdown from the schema are 2 levels lower, under the headings of the page.
   *   - The first cell of each table row, usually a name, is in `<span class="md-name">`, with
   *     `<wbr>` between its words, so that a long name can wrap. The playground's styles use the
@@ -44,7 +43,7 @@ final class Html private[docs] (sink: CharSink) extends DocWriter {
   /** The text of the heading being written, for its id */
   private val headingText = java.lang.StringBuilder()
 
-  /** The ids used so far, with the number of times each was repeated, counted as on GitHub */
+  /** The ids used so far, with the number of times each was repeated */
   private val ids = mutable.HashMap.empty[String, Int]
 
   def heading(level: Int, title: String): Unit = {
@@ -69,10 +68,9 @@ final class Html private[docs] (sink: CharSink) extends DocWriter {
     write(s"</h$headingLevel>\n")
   }
 
-  /** Returns a unique id for a heading with [[text]], made in the same way as on GitHub: in lower
-    * case, with spaces as `-`, and without punctuation other than `-` and `_`. A repeated id gets
-    * `-1`, `-2` and so on. For text with only punctuation, the id is `section`, because an id can't
-    * be empty.
+  /** Returns a unique id for a heading with [[text]]. The id has the letters, digits, marks, `-`
+    * and `_` of the text, in lower case, with spaces as `-`. A repeated id gets `-1`, `-2` and so
+    * on. For text with only punctuation, the id is `section`, because an id can't be empty.
     */
   private def id(text: String): String = {
     val base = java.lang.StringBuilder()
