@@ -107,9 +107,14 @@ class MarkdownHtmlSpec extends AnyWordSpec, Matchers {
         "<p><a href=\"https://example.org\" class=\"external\">a</a> <a href=\"../b.html\">b</a></p>\n"
     }
 
-    "leave a link to another site without a scheme as text" in {
+    "leave a link that starts with a slash as text" in {
+      blocks("[hotels](/docs/hotels.html)") shouldBe "<p>[hotels](/docs/hotels.html)</p>\n"
       for (
         url <- Seq(
+          "\\\\docs/hotels.html",
+          "&#47;docs/hotels.html",
+          "</docs/hotels.html>",
+          "<  /docs/hotels.html>",
           "//example.org",
           "/\\example.org",
           "\\\\\\\\example.org",
@@ -118,7 +123,7 @@ class MarkdownHtmlSpec extends AnyWordSpec, Matchers {
         )
       )
         withClue(s"$url: ")(blocks(s"[a]($url)") should not include "<a")
-      blocks("[a](/b//c)") shouldBe "<p><a href=\"/b//c\">a</a></p>\n"
+      blocks("[a](b//c)") shouldBe "<p><a href=\"b//c\">a</a></p>\n"
     }
 
     // Some of these URLs stay links, because browsers read them as harmless relative URLs

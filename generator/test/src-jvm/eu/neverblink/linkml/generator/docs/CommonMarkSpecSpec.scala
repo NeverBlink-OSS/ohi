@@ -134,6 +134,18 @@ object CommonMarkSpecSpec {
     628,
   )
 
+  /** Makes the links of an example relative to the page, such as `[link](/uri)` to `[link](uri)`.
+    * Most examples have links that start with a slash, which MarkdownHtml writes as text.
+    */
+  private def withRelativeLinks(example: Example): Example = {
+    // The HTML has links in Markdown syntax too, where they show as text
+    def relative(text: String): String = text.replaceAll("(\\]\\(\\s*<?)/", "$1")
+    example.copy(
+      markdown = relative(example.markdown),
+      html = relative(example.html).replace("href=\"/", "href=\""),
+    )
+  }
+
   private val fence = "`" * 32
 
   /** Parses the examples of a spec in the format of `spec.txt`. An example starts after a line of
@@ -163,12 +175,14 @@ object CommonMarkSpecSpec {
           i += 1
         }
         number += 1
-        examples += Example(
-          number,
-          section,
-          extension,
-          markdown.toString.replace('→', '\t'),
-          html.toString.replace('→', '\t'),
+        examples += withRelativeLinks(
+          Example(
+            number,
+            section,
+            extension,
+            markdown.toString.replace('→', '\t'),
+            html.toString.replace('→', '\t'),
+          ),
         )
       } else if (line.matches("#{1,6} .*")) section = line.dropWhile(_ == '#').trim
       i += 1

@@ -175,6 +175,7 @@ class HtmlSafetySpec extends AnyWordSpec, Matchers {
           "<a href=\" java\tscript:alert(1)\">",
           "<a href=\"javascript&colon;alert(1)\">",
           "<a href=\"//evil.example\">",
+          "<a href=\"/docs/hotels.html\">",
           "a < b",
         )
       ) withClue(s"$html: ")(problems(html) should not be empty)
@@ -285,14 +286,14 @@ object HtmlSafety {
     }
   }
 
-  /** Checks whether [[href]] is a relative URL on the same site, or an `http`, `https` or `mailto`
-    * URL. Spaces and control characters are ignored, as in browsers. Any character reference except
+  /** Checks whether [[href]] is a URL relative to the page, or an `http`, `https` or `mailto` URL.
+    * Spaces and control characters are ignored, as in browsers. Any character reference except
     * `&amp;` is rejected, because it could hide a scheme.
     */
   private def isSafeHref(href: String): Boolean = {
     // NUL is a placeholder for `&amp;`, so any `&` left starts another character reference
     val url = href.replace("&amp;", "\u0000").filter(c => c > ' ' || c == '\u0000')
-    !url.contains('&') && !url.replace('\\', '/').startsWith("//") &&
+    !url.contains('&') && !url.startsWith("/") && !url.startsWith("\\") &&
     "^([a-zA-Z][a-zA-Z0-9+.-]*):".r.findFirstMatchIn(url).forall { m =>
       Set("http", "https", "mailto")(m.group(1).toLowerCase(java.util.Locale.ROOT))
     }

@@ -11,8 +11,8 @@ import scala.collection.mutable
   *   - the tables, bare URLs and bare email addresses of GitHub Flavored Markdown (GFM),
   *   - the HTML tags in [[inlineTags]] and `<br>`, without attributes.
   *
-  * All other text is escaped. A link's URL is relative and stays on the same site, or starts with
-  * `http:`, `https:` or `mailto:`.
+  * All other text is escaped. A link's URL is relative to the page, such as `../notes.html`, or
+  * starts with `http:`, `https:` or `mailto:`.
   *
   * Schema text is untrusted, so the running time must grow linearly with its length. For this
   * reason, containers and [[inlineTags]] nest at most [[MaxDepth]] deep, and a link's destination
@@ -1063,33 +1063,24 @@ private[docs] object MarkdownHtml {
     Markdown.isSafeScheme(scheme, 0, scheme.length)
 
   /** Checks whether a link can have [[url]]. The URL must have a safe scheme (see
-    * [[isSafeScheme]]), or be relative and stay on the same site. It must be decoded already.
+    * [[isSafeScheme]]), or be relative to the page. It must be decoded already.
     */
   private def isSafeUrl(url: String): Boolean = {
     val s = scheme(url)
-    if (s eq null) !startsWithTwoSlashes(url) else isSafeScheme(s)
+    if (s eq null) !startsWithSlash(url) else isSafeScheme(s)
   }
 
-  /** Checks whether [[url]] starts with two slashes, as in `//example.org`. Such a URL leads to
-    * another site. It must be decoded already.
+  /** Checks whether [[url]] starts with a slash. It must be decoded already.
     *
-    * Browsers read `\` as `/` in this position. They skip spaces and control characters at the
-    * start, and tabs and line breaks anywhere.
+    * `//example.org` leads to another site. `/docs/hotels.html` leads to a page of the site that
+    * shows the documentation, but the schema's author meant a page of their own site.
+    *
+    * Browsers read `\` as `/` in this position, and skip spaces and control characters before it.
     */
-  private def startsWithTwoSlashes(url: String): Boolean = {
+  private def startsWithSlash(url: String): Boolean = {
     var i = 0
     while (i < url.length && url.charAt(i) <= ' ') i += 1
-    var slashes = 0
-    while (
-      i < url.length && slashes < 2 && {
-        val c = url.charAt(i)
-        c == '/' || c == '\\' || c == '\t' || c == '\n' || c == '\r'
-      }
-    ) {
-      if (url.charAt(i) == '/' || url.charAt(i) == '\\') slashes += 1
-      i += 1
-    }
-    slashes == 2
+    i < url.length && (url.charAt(i) == '/' || url.charAt(i) == '\\')
   }
 
   /** Returns the scheme of [[url]], or null if it has none. The URL must be decoded already. Spaces
