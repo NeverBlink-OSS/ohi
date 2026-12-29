@@ -8,17 +8,17 @@ import eu.neverblink.linkml.runtime.*
 /** Options of the documentation generator.
   *
   * @param format
-  *   The format of the pages. HTML pages are always files of their own, so `single_file` and
-  *   `page_title` have no effect with `html`.
+  *   The format of the pages. HTML pages are always separate files with their title as a heading,
+  *   so `single_file` and `page_title` have no effect with `html`.
   * @param linkStyle
   *   How the pages link to each other. Has no effect with `single_file`.
   * @param metadataLanguage
   *   The language of the titles and descriptions in the output, for schemas with text in more than
   *   one language.
   * @param onlyFile
-  *   Write only the file with this path, such as `index.md` or `classes/person.md`, or
-  *   `classes/person.html` with `html`, instead of all of them. Writing one page of a large schema
-  *   is much faster than writing all of them. A path that is not one of the files gives no files.
+  *   Write only the file with this path, such as `index.md` or `classes/person.md`, instead of all
+  *   of them. With the `html` format, the path ends in `.html`. Writing one page of a large schema
+  *   is much faster than writing all of them. If no file has this path, nothing is written.
   * @param pageTitle
   *   Where each page has its title. Has no effect with `single_file`.
   * @param pruningMode

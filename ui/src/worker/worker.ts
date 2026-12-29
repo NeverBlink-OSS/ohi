@@ -35,9 +35,9 @@ apiPromise
 // change. `key` holds all three.
 let cachedSchema: { key: string; loaded: LoadResult } | null = null;
 
-// The last pages of the Docs target, so that going back to one shows it straight away. Null for a
-// page that the documentation doesn't have. Keyed by the page and the options, and emptied when the
-// schema changes. Oldest first.
+// The last pages of the Docs target, oldest first, so that going back to one shows it immediately.
+// The key is the page and the options. The value is null if the documentation has no such page. The
+// cache is emptied when the schema changes.
 const pageCache = new Map<string, string | null>();
 const PAGE_CACHE_SIZE = 16;
 

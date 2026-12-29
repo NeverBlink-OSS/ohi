@@ -4,7 +4,7 @@
 /** Options of the documentation generator. */
 export interface DocsGeneratorOptions {
   /**
-   * The format of the pages. HTML pages are always files of their own, so `single_file` and `page_title` have no effect with `html`.
+   * The format of the pages. HTML pages are always separate files with their title as a heading, so `single_file` and `page_title` have no effect with `html`.
    * @defaultValue "markdown"
    */
   format?: DocsFormat;
@@ -18,7 +18,7 @@ export interface DocsGeneratorOptions {
    * @defaultValue "en"
    */
   metadata_language?: string;
-  /** Write only the file with this path, such as `index.md` or `classes/person.md`, or `classes/person.html` with `html`, instead of all of them. Writing one page of a large schema is much faster than writing all of them. A path that is not one of the files gives no files. */
+  /** Write only the file with this path, such as `index.md` or `classes/person.md`, instead of all of them. With the `html` format, the path ends in `.html`. Writing one page of a large schema is much faster than writing all of them. If no file has this path, nothing is written. */
   only_file?: string;
   /**
    * Where each page has its title. Has no effect with `single_file`.
@@ -720,7 +720,7 @@ export type TypeScriptErrorHandling =
 
 /** The functions of the `generator` schema. */
 export interface GeneratorFunctions {
-  /** Generate documentation in Markdown or HTML. The files are `index.md` plus a page for each class, slot, enum, type and function, such as `classes/<name>.md`, or only `docs.md` with `single_file`. With `html`, they end in `.html`. With `only_file`, only that one file. */
+  /** Generate documentation in Markdown or HTML. The files are `index.md` plus a page for each class, slot, enum, type and function, such as `classes/<name>.md`, or only `docs.md` with `single_file`. With the `html` format, the files end in `.html`. With `only_file`, only that one file is written. */
   docs(params?: DocsGeneratorOptions): Files;
 
   /** Generate a Mermaid entity relationship diagram. Classes become entities, slots ranging over types and enums become their attributes, and slots ranging over classes become relationship lines. */

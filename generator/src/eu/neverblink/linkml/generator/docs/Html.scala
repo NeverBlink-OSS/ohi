@@ -5,26 +5,30 @@ import eu.neverblink.linkml.rdf.io.{CharSink, StringSink}
 import java.util.Locale
 import scala.collection.mutable
 
-/** Writes the pages of [[HtmlDocsGenerator]]: the content of each page, without `<html>` or
-  * `<body>`, to go into a site's template. Markdown from the schema goes through [[MarkdownHtml]].
+/** Writes the documentation pages as HTML. A page has no `<html>` or `<body>`, so that it can go
+  * into a site's template. [[MarkdownHtml]] converts the Markdown from the schema.
   *
-  * The HTML is what a CommonMark renderer makes of the [[Markdown]] pages, plus:
-  *   - Headings have an `id`, as GitHub makes them, so links can lead to them. Headings in Markdown
-  *     from the schema share one counter with the page's headings, so every `id` is unique.
+  * The HTML matches the output of a CommonMark renderer for the [[Markdown]] pages, with these
+  * differences:
+  *   - Headings have an `id` made in the same way as on GitHub, so links can lead to them. The
+  *     page's headings and the headings in Markdown from the schema share one counter, so every
+  *     `id` is unique.
   *   - Headings in Markdown from the schema are 2 levels lower, under the headings of the page.
   *   - The first cell of each table row, usually a name, is in `<span class="md-name">`, with
-  *     `<wbr>` between its words, so a long name can wrap. The playground's styles use the class.
-  *   - Links to other sites have [[Html.external]], as these URLs come from the schema.
+  *     `<wbr>` between its words, so that a long name can wrap. The playground's styles use the
+  *     class.
+  *   - Links to other sites have the attributes in [[Html.external]], because their URLs come from
+  *     the schema.
   *   - A [[badge]] is `<em class="badge">`.
   *
-  * A list item ends when the next item starts or the list ends, as in [[Markdown]]. Starting a less
-  * deep item closes the deeper lists.
+  * A list item ends when the next item starts or the list ends, as in [[Markdown]]. Starting an
+  * item at a lower depth closes the deeper lists.
   */
 final class Html private[docs] (sink: CharSink) extends DocWriter {
   import Html.*
 
-  /** Where the inline methods write: [[sink]], or a buffer while a heading or the first cell of a
-    * table row is written. Both need their whole text before they are written out.
+  /** Where the inline methods write. This is [[sink]], or a buffer for a heading or the first cell
+    * of a table row. The heading's `id` and the cell's word breaks are made from the whole text.
     */
   private var target: CharSink = sink
 
@@ -40,7 +44,7 @@ final class Html private[docs] (sink: CharSink) extends DocWriter {
   /** The text of the heading being written, for its id */
   private val headingText = java.lang.StringBuilder()
 
-  /** The ids given so far, with how often each was repeated, as GitHub's slugger counts them */
+  /** The ids used so far, with the number of times each was repeated, counted as on GitHub */
   private val ids = mutable.HashMap.empty[String, Int]
 
   def heading(level: Int, title: String): Unit = {
@@ -65,9 +69,10 @@ final class Html private[docs] (sink: CharSink) extends DocWriter {
     write(s"</h$headingLevel>\n")
   }
 
-  /** A unique id for a heading with [[text]], as GitHub makes them: in lower case, with spaces as
-    * `-`, and without punctuation other than `-` and `_`. A repeated one gets `-1`, `-2` and so on.
-    * Text of punctuation alone gets `section`, as an id can't be empty.
+  /** Returns a unique id for a heading with [[text]], made in the same way as on GitHub: in lower
+    * case, with spaces as `-`, and without punctuation other than `-` and `_`. A repeated id gets
+    * `-1`, `-2` and so on. For text with only punctuation, the id is `section`, because an id can't
+    * be empty.
     */
   private def id(text: String): String = {
     val base = java.lang.StringBuilder()
@@ -87,7 +92,9 @@ final class Html private[docs] (sink: CharSink) extends DocWriter {
     unique
   }
 
-  /** Add [[text]] to the text of the heading being written, if there is one, for its id. */
+  /** Adds [[text]] to the text that the current heading's id is made from. Does nothing outside a
+    * heading.
+    */
   private def collect(text: String): Unit = if (target eq headingHtml) headingText.append(text)
 
   // Blocks
@@ -114,7 +121,7 @@ final class Html private[docs] (sink: CharSink) extends DocWriter {
 
   // Lists
 
-  /** For each open list, outermost first, whether an item of it is open */
+  /** Whether an item is open in each open list, outermost list first */
   private val lists = mutable.ArrayBuffer.empty[Boolean]
 
   /** Whether a paragraph of a spaced item is open */
@@ -174,7 +181,7 @@ final class Html private[docs] (sink: CharSink) extends DocWriter {
       inParagraph = false
     }
 
-  /** Close the innermost list, and its open item. */
+  /** Closes the innermost list, and its item if one is open. */
   private def closeList(): Unit = {
     if (lists.last) write("</li>\n")
     write("</ul>\n")
@@ -186,7 +193,7 @@ final class Html private[docs] (sink: CharSink) extends DocWriter {
   /** Whether the table being written has a `<tbody>` yet */
   private var inBody = false
 
-  /** The cell of the current row being written, from 0 */
+  /** The index of the current cell in its row, from 0 */
   private var cell = 0
 
   /** The HTML of the first cell of the current row */
@@ -287,36 +294,44 @@ object Html {
     */
   private val SchemaHeadingShift = 2
 
-  /** The attributes of a link to a URL with a scheme. Such a URL comes from a schema, and may lead
-    * to a domain that has changed hands, so search engines should not follow it. The class lets a
-    * site mark it as external.
+  /** The attributes of a link to a URL with a scheme. Such a URL comes from a schema, and its
+    * domain may have a new owner, so search engines should not follow it. The class lets a site
+    * mark the link as external.
     */
   val external: String = " class=\"external\" rel=\"nofollow ugc noopener noreferrer\""
 
-  /** [[text]] with `&`, `<`, `>` and `"` escaped, for text and attribute values. */
+  /** Escapes `&`, `<`, `>` and `"` in [[text]], for text and attribute values. */
   def escape(text: String): String = {
     var i = 0
     while (i < text.length && "&<>\"".indexOf(text.charAt(i)) < 0) i += 1
     if (i == text.length) text
     else {
       val out = java.lang.StringBuilder(text.length + 16)
-      out.append(text, 0, i)
-      while (i < text.length) {
-        text.charAt(i) match {
-          case '&' => out.append("&amp;")
-          case '<' => out.append("&lt;")
-          case '>' => out.append("&gt;")
-          case '"' => out.append("&quot;")
-          case c => out.append(c)
-        }
-        i += 1
-      }
+      escape(text, out)
       out.toString
     }
   }
 
-  /** The paragraphs of [[markdown]]: its text between blank lines, without the whitespace around
-    * each. Only the first [[max]] are read.
+  /** Writes [[text]] into [[out]], escaped like the other [[escape]]. */
+  private[docs] def escape(text: String, out: java.lang.StringBuilder): Unit = {
+    var i = 0
+    while (i < text.length) {
+      escape(text.charAt(i), out)
+      i += 1
+    }
+  }
+
+  /** Writes [[c]] into [[out]], escaped like the other [[escape]]. */
+  private[docs] def escape(c: Char, out: java.lang.StringBuilder): Unit = c match {
+    case '&' => out.append("&amp;")
+    case '<' => out.append("&lt;")
+    case '>' => out.append("&gt;")
+    case '"' => out.append("&quot;")
+    case _ => out.append(c)
+  }
+
+  /** Splits [[markdown]] into paragraphs at blank lines, without the whitespace around each. Reads
+    * only the first [[max]] paragraphs.
     */
   private def paragraphs(markdown: String, max: Int = Int.MaxValue): Seq[String] = {
     val result = Vector.newBuilder[String]
@@ -349,24 +364,24 @@ object Html {
     result.result()
   }
 
-  /** Whether [[url]] starts with `http://`, `https://` or `mailto:`, the schemes of the links that
-    * the generator writes.
+  /** Checks whether [[url]] starts with `http://`, `https://` or `mailto:`. The generator writes no
+    * links with other schemes.
     */
   private def hasScheme(url: String): Boolean =
     url.regionMatches(true, 0, "http://", 0, 7) || url.regionMatches(true, 0, "https://", 0, 8) ||
       url.regionMatches(true, 0, "mailto:", 0, 7)
 
-  /** Whether [[c]] is a Unicode mark, such as a combining accent, which ids keep. */
+  /** Checks whether [[c]] is a Unicode mark, such as a combining accent. Heading ids keep marks. */
   private def isMark(c: Char): Boolean = {
     val t = Character.getType(c)
     t == Character.NON_SPACING_MARK || t == Character.COMBINING_SPACING_MARK ||
     t == Character.ENCLOSING_MARK
   }
 
-  /** [[html]] with `<wbr>` between the words of its text, where a browser can break the line:
-    * before a capital letter after a small letter or a digit, as in `RegisteredShare`, and after
-    * `_`, as in `share_class`. Tags and character references are kept as they are, and end the
-    * current word.
+  /** Adds `<wbr>` between the words in the text of [[html]], so that a browser can break the line
+    * there. A word starts at a capital letter after a small letter or a digit, as in
+    * `RegisteredShare`, and after `_`, as in `share_class`. Tags and character references stay
+    * unchanged, and end the current word.
     */
   private[docs] def addWordBreaks(html: String): String = {
     val out = java.lang.StringBuilder(html.length + 16)

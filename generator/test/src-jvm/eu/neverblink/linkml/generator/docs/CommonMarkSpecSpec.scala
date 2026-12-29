@@ -13,12 +13,13 @@ import scala.util.Try
   * against [[MarkdownHtml]]. Mill fetches both specs and passes their paths in
   * `LINKML_COMMONMARK_SPEC` and `LINKML_GFM_SPEC`.
   *
-  * The sections that MarkdownHtml leaves out don't run (see [[CommonMarkSpecSpec.leftOut]]). The
-  * examples it fails are listed, so the test fails when another one starts failing, and when a
-  * listed one passes and can come off the list. The output shows how many pass in each section.
+  * The sections about syntax that MarkdownHtml leaves out are skipped (see
+  * [[CommonMarkSpecSpec.leftOut]]). Known failures are in a list. The test fails when an example
+  * that is not in the list fails, and when an example in the list passes. The output shows how many
+  * examples pass in each section.
   *
-  * Also checks that input that makes Markdown parsers slow, from cmark's pathological tests, takes
-  * no more than a few seconds.
+  * Also checks that input that makes Markdown parsers slow takes less than 10 seconds. The input is
+  * based on cmark's pathological tests.
   */
 class CommonMarkSpecSpec extends AnyWordSpec, Matchers {
   import CommonMarkSpecSpec.*
@@ -44,7 +45,7 @@ class CommonMarkSpecSpec extends AnyWordSpec, Matchers {
     }
   }
 
-  /** The examples of the spec whose path is in the environment variable [[variable]]. */
+  /** Reads the examples of the spec whose path is in the environment variable [[variable]]. */
   private def load(variable: String): Seq[Example] =
     Option(System.getenv(variable)).map(Path.of(_)).filter(Files.isRegularFile(_)) match {
       case Some(path) => parse(Files.readString(path))
@@ -62,7 +63,7 @@ class CommonMarkSpecSpec extends AnyWordSpec, Matchers {
       info(s"$section: ${inSection.count(e => !failing(e.number))} of ${inSection.size} pass")
     }
     val tested = examples.map(_.number).toSet
-    // The Markdown, the HTML the spec expects and what MarkdownHtml gives, for each new failure
+    // The Markdown, the expected HTML and the actual HTML of each new failure
     val details = examples.filter(e => failing(e.number) && !known(e.number)).map { e =>
       val actual = Try(MarkdownHtml.blocks(e.markdown)).fold(_.toString, identity)
       s"\n#${e.number} (${e.section})\n--- Markdown\n${e.markdown}--- expected\n${e.html}" +
@@ -71,7 +72,7 @@ class CommonMarkSpecSpec extends AnyWordSpec, Matchers {
     withClue(s"Examples that fail and are not in the list of known failures:$details\n") {
       (failing -- known).toSeq.sorted shouldBe empty
     }
-    withClue("Known failures that pass now, to take off the list: ") {
+    withClue("Known failures that pass now, remove them from the list: ") {
       (known.intersect(tested) -- failing).toSeq.sorted shouldBe empty
     }
   }
@@ -96,13 +97,13 @@ object CommonMarkSpecSpec {
       html: String,
   )
 
-  /** The sections of the CommonMark spec about what MarkdownHtml leaves out. */
+  /** The sections of the CommonMark spec about syntax that MarkdownHtml leaves out. */
   val leftOut: Set[String] = Set("HTML blocks", "Link reference definitions", "Images", "Raw HTML")
 
   val gfmExtensions: Set[String] = Set("table", "autolink")
 
-  /** The CommonMark examples that MarkdownHtml fails, by number, and why. Most use what it leaves
-    * out on purpose.
+  /** The numbers of the CommonMark examples that MarkdownHtml fails, grouped by the reason. Most
+    * use syntax that it leaves out on purpose.
     */
   val knownFailures: Set[Int] = Set(
     // Raw HTML, which is escaped
@@ -111,24 +112,24 @@ object CommonMarkSpecSpec {
     23, 33, 317, 527, 528, 529, 530, 531, 532, 533, 534, 535, 537, 538, 539, 540, 541, 542, 543,
     544, 545, 549, 550, 553, 554, 555, 556, 557, 558, 559, 560, 561, 562, 563, 564, 565, 566, 567,
     568, 569, 570, 571,
-    // Images, which are links
+    // Images, which become links
     517, 520,
-    // Named character references other than the few that are decoded. In text they go to the
-    // browser as they are, even names that HTML doesn't know, which the browser shows as text.
+    // Named character references that MarkdownHtml doesn't decode. In text they go to the browser
+    // unchanged. The browser shows the names that HTML doesn't define as text.
     25, 28, 30, 32, 34, 503,
     // Autolinks with schemes other than http, https and mailto, which stay text
     596, 598, 599, 601,
     // Bare URLs and email addresses, which GFM links and CommonMark doesn't
     606, 608, 611, 612,
-    // A tab after `>` that is partly the space after it
+    // A tab after `>`, where one column of the tab is the space after `>`
     6,
     // A lazy continuation line in a block quote that looks like a setext underline
     93,
   )
 
-  /** The GFM examples that MarkdownHtml fails, by number, and why. */
+  /** The numbers of the GFM examples that MarkdownHtml fails, grouped by the reason. */
   val knownGfmFailures: Set[Int] = Set(
-    // A named character reference after a bare URL, which goes to the browser as it is
+    // A named character reference after a bare URL, which goes to the browser unchanged
     626,
     // A bare `ftp://` URL, which stays text
     628,
@@ -136,9 +137,9 @@ object CommonMarkSpecSpec {
 
   private val fence = "`" * 32
 
-  /** The examples of a spec in the format of `spec.txt`. Each one is the Markdown, a line with `.`,
-    * then the HTML. It starts after a line of 32 backticks and ` example`, and ends at a line of 32
-    * backticks. `→` is a tab.
+  /** Parses the examples of a spec in the format of `spec.txt`. An example starts after a line of
+    * 32 backticks and ` example`, and ends at a line of 32 backticks. It has the Markdown, a line
+    * with `.`, then the HTML. `→` is a tab.
     */
   def parse(spec: String): Seq[Example] = {
     val examples = Seq.newBuilder[Example]
@@ -176,9 +177,10 @@ object CommonMarkSpecSpec {
     examples.result()
   }
 
-  /** Input that makes some Markdown parsers take quadratic time or worse, after
-    * `test/pathological_tests.py` of cmark. The last two are for what MarkdownHtml adds: each link
-    * marks the `[` below it inactive, and each closing tag looks for its opening tag.
+  /** Input that makes some Markdown parsers take quadratic time or worse, based on
+    * `test/pathological_tests.py` of cmark. The last two test code that is specific to
+    * MarkdownHtml. Each link marks the `[` below it inactive, and each closing tag searches for its
+    * opening tag.
     */
   val pathological: Seq[(String, String)] = Seq(
     "nested strong and emphasis" -> ("*a **a " * 30000 + "b" + " a** a*" * 30000),

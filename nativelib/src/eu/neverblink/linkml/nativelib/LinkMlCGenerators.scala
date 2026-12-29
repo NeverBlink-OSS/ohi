@@ -18,9 +18,9 @@ object LinkMlCGenerators {
 
   /** Generate documentation in Markdown or HTML. The files are `index.md` plus a page for each
     * class, slot, enum, type and function, such as `classes/<name>.md`, or only `docs.md` with
-    * `single_file`. With `html`, they end in `.html`. With `only_file`, only that one file. Returns
-    * JSON. Options: `format`, `link_style`, `metadata_language`, `only_file`, `page_title`,
-    * `pruning_mode`, `single_file`, `slot_layout`, `tree_root`.
+    * `single_file`. With the `html` format, the files end in `.html`. With `only_file`, only that
+    * one file is written. Returns JSON. Options: `format`, `link_style`, `metadata_language`,
+    * `only_file`, `page_title`, `pruning_mode`, `single_file`, `slot_layout`, `tree_root`.
     */
   @exported("linkml_docs")
   def docs(handle: CLongLong, options: CString, error: Ptr[CString]): CString =

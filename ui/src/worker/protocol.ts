@@ -16,8 +16,8 @@ export interface ConvertRequest {
   importer: StepCall | null;
   /** The generator to run on the schema, or null for the imported LinkML as text. */
   target: StepCall | null;
-  /** For the Docs target, the page to write: an HTML page to show, such as `classes/person.html`, or
-   * the Markdown of one to copy, such as `classes/person.md`. */
+  /** For the Docs target, the page to write. This is an HTML page to show, such as
+   * `classes/person.html`, or a Markdown page to copy, such as `classes/person.md`. */
   page?: string;
 }
 
@@ -36,9 +36,14 @@ export type ConvertResponse =
       /** Time spent parsing or importing the schema: null when the cached one was reused. */
       loadMs: number | null;
       genMs: number;
-      /** For a `page`, the page that `result` holds, whether the documentation has it, and whether
-       * it came from the worker's cache. `result` is empty if there is no such page. */
-      page?: { path: string; found: boolean; cached: boolean };
+      /** For a `page`, the page that `result` holds. */
+      page?: {
+        path: string;
+        /** Whether the documentation has the page. If not, `result` is empty. */
+        found: boolean;
+        /** Whether the page came from the worker's cache. */
+        cached: boolean;
+      };
       /** Set when the schema failed to load at all, so the report is a failure rather than a result. */
       fatal?: true;
       /** What a generator with `warns` could not express. */

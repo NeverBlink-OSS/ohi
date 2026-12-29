@@ -1,5 +1,5 @@
-// The Docs target: the page view shows the HTML pages of the Docs generator, and Copy gives the
-// Markdown of the page on screen.
+// Tests for the Docs target. The page view shows the HTML pages of the Docs generator, and Copy
+// copies the Markdown of the page on screen.
 import { expect, test } from "@playwright/test";
 
 test.beforeEach(async ({ context, page }) => {
@@ -18,7 +18,7 @@ test("the links of a page lead to the other HTML pages", async ({ page }) => {
   await expect(page.locator("#pageView h1")).toHaveText(/^Class: /);
 });
 
-test("Copy gives the Markdown of the page on screen", async ({ page }) => {
+test("Copy copies the Markdown of the page on screen", async ({ page }) => {
   await page.locator('#pageView a[href^="classes/"]').first().click();
   const title = page.locator("#pageView h1");
   await expect(title).toHaveText(/^Class: /);

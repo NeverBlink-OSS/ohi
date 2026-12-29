@@ -11,8 +11,8 @@ import org.scalatest.wordspec.AnyWordSpec
 class HtmlSafetySpec extends AnyWordSpec, Matchers {
   import HtmlSafety.*
 
-  /** Text for one field of [[schema]] that tries to close tags and attributes, add tags and link to
-    * code. It starts with the name [[field]], so that the test can find it on the pages. It is in
+  /** Returns text for one field of [[schema]] that tries to close tags and attributes, add tags and
+    * link to code. It starts with [[field]], so that the test can find it on the pages. It is in
     * single quotes for YAML, so the text can't have single quotes.
     */
   private def bad(field: String): String =
@@ -60,7 +60,7 @@ class HtmlSafetySpec extends AnyWordSpec, Matchers {
     "subsetName" -> "Subset",
   )
 
-  /** [[bad]] without its YAML quotes. */
+  /** Returns [[bad]] without its YAML quotes. */
   private def raw(field: String): String = bad(field).stripPrefix("'").stripSuffix("'")
 
   private val schema =
@@ -140,7 +140,7 @@ class HtmlSafetySpec extends AnyWordSpec, Matchers {
   "HtmlDocsGenerator" should {
     // Sites escape these values themselves. If the generator escaped them too, readers would see
     // `&lt;`.
-    "give titles and sidebar labels as plain text, as the schema has them" in {
+    "return titles and sidebar labels as plain text, as the schema has them" in {
       given SchemaView = load(schema)
       val generator = HtmlDocsGenerator()
       generator.page("index.html").get.title shouldBe raw("schemaTitle")
@@ -192,7 +192,9 @@ class HtmlSafetySpec extends AnyWordSpec, Matchers {
 /** Unsafe URLs and a check for unsafe HTML, for the tests of the HTML and Markdown docs. */
 object HtmlSafety {
 
-  /** URLs with a scheme that links can't have, as written in Markdown. Some try to hide it. */
+  /** URLs with a scheme that links can't have, as written in Markdown. Some of them hide the
+    * scheme.
+    */
   val unsafeUrls: Seq[String] = Seq(
     "javascript:alert(1)",
     "JaVaScRiPt:alert(1)",
@@ -283,9 +285,9 @@ object HtmlSafety {
     }
   }
 
-  /** Whether [[href]] is a relative URL on the same site, or an `http`, `https` or `mailto` URL.
-    * Spaces and control characters are ignored, as in browsers. Any character reference except
-    * `&amp;` is refused, because it could hide a scheme.
+  /** Checks whether [[href]] is a relative URL on the same site, or an `http`, `https` or `mailto`
+    * URL. Spaces and control characters are ignored, as in browsers. Any character reference except
+    * `&amp;` is rejected, because it could hide a scheme.
     */
   private def isSafeHref(href: String): Boolean = {
     // NUL is a placeholder for `&amp;`, so any `&` left starts another character reference

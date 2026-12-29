@@ -539,8 +539,8 @@ object Translation extends StreamGenerate[TranslationOptions] {
     "If --to is a directory, the documentation is written as index.md plus one page per class, " +
     "slot, enum, type and function, in the classes/, slots/, enums/, types/ and functions/ " +
     "folders. If --to is a .md file, or with no --to at all, it is written as a single document. " +
-    "With --format html, the pages are .html files, and --to must be a directory, or an .html " +
-    "file for the one page that --only-file names.",
+    "With --format html, the pages are .html files, and --to must be a directory. With " +
+    "--only-file, --to can also be an .html file.",
 )
 @ArgsName("<input-file>")
 final case class DocsOptions(
@@ -555,20 +555,21 @@ object Docs extends SplitGenerate[DocsOptions] {
 
   override protected def singleFileExtension: String = ".md"
 
-  /** With `--format html`, a `--to` ending in `.html` is also a single file: the page that
-    * `--only-file` names. Without `--only-file`, [[generateSingle]] fails, because HTML has a file
-    * for each page.
+  /** With `--format html`, a `--to` that ends in `.html` is also a single file, for the page in
+    * `--only-file`. Without `--only-file`, [[generateSingle]] fails, because HTML can't be written
+    * as one document.
     */
   override protected[cli] def writesFiles(options: DocsOptions): Boolean =
     super.writesFiles(options) && !(options.generator.format == DocsFormat.Html &&
       options.common.to.exists(_.toLowerCase(Locale.ROOT).endsWith(".html")))
 
-  /** The pages of an earlier run, to delete before writing: the index and the pages in the folder
-    * of each kind of element, in Markdown or HTML, that start with the generated header.
+  /** Returns the pages of an earlier run, which are deleted before writing. These are the index and
+    * the pages in the folder of each kind of element, in Markdown or HTML, that start with the
+    * generated header. Other files are kept.
     *
     * This removes the pages of elements that are no longer in the schema. It also removes the pages
-    * of the other format when a folder switches between Markdown and HTML. Other files are kept.
-    * With `--only-file`, nothing is deleted, because the other pages are still up to date.
+    * of the other format when a folder switches between Markdown and HTML. With `--only-file`,
+    * nothing is deleted, because the other pages are still up to date.
     */
   override protected[cli] def staleFiles(options: DocsOptions, dir: os.Path): Iterable[os.Path] =
     if (options.generator.onlyFile.isDefined) Nil
@@ -602,8 +603,8 @@ object Docs extends SplitGenerate[DocsOptions] {
         out.write(page.content.getBytes(StandardCharsets.UTF_8))
       case _ if generatorOptions.format == DocsFormat.Html =>
         throw SchemaConversionException(
-          "HTML documentation is a file for each page. Write it to a folder with --to, or one " +
-            "page with --only-file.",
+          "HTML documentation can't be written as one document. Set --to to a folder, or add " +
+            "--only-file to write one page.",
         )
       case _ => DocsGenerator().writeTo(out, generatorOptions)
     }

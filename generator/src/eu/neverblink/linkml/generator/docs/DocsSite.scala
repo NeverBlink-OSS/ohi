@@ -22,8 +22,7 @@ import scala.collection.mutable
   * @param pageKinds
   *   The kinds of element that get pages. The others are named without a link.
   * @param extension
-  *   The extension of the files that links lead to, `.md` or `.html`. Pages are still known by
-  *   their `.md` path, see [[Page.path]].
+  *   The file extension in links, `.md` or `.html`. [[Page.path]] ends in `.md` for both.
   */
 final class DocsSite private[docs] (
     pruning: Pruning,
@@ -247,7 +246,8 @@ final class DocsSite private[docs] (
     cv.ancestorsWithSelf.forall(c => shown(c.name) || !c.cls.slotUsage.contains(name))
   }
 
-  /** Write the target of a link from the page [[from]] to [[to]]. `None` stands for the index page.
+  /** Write the target of a link from the page [[from]] to [[to]]. If [[from]] is `None`, the link
+    * is on the index page.
     */
   def appendHref(out: CharSink, from: Option[Page], to: Page): Unit =
     if (singleFile) {

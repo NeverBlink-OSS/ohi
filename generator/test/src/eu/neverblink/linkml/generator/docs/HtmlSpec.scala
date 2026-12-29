@@ -4,8 +4,8 @@ import eu.neverblink.linkml.rdf.io.StringSink
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
 
-/** Checks the HTML that [[Html]] writes for each method of [[DocWriter]]. `DocsHtmlSpec` checks
-  * whole pages against the Markdown ones.
+/** Checks the HTML that [[Html]] writes for each method of [[DocWriter]]. `DocsHtmlSpec` compares
+  * whole pages with the Markdown ones.
   */
 class HtmlSpec extends AnyWordSpec, Matchers {
 
@@ -110,6 +110,17 @@ class HtmlSpec extends AnyWordSpec, Matchers {
       } shouldBe "<table>\n<thead>\n<tr>\n<th>Name</th>\n<th>Description</th>\n</tr>\n</thead>\n" +
         "<tbody>\n<tr>\n<td><span class=\"md-name\">Registered<wbr>Share</span></td>\n" +
         "<td>A <em>share</em>.<br /><br />Of a fund.</td>\n</tr>\n</tbody>\n</table>\n"
+    }
+
+    "put word breaks between words only" in {
+      Html.addWordBreaks("hasPart2Of") shouldBe "has<wbr>Part2<wbr>Of"
+      Html.addWordBreaks("has_part_") shouldBe "has_<wbr>part_"
+      Html.addWordBreaks("ABCShare") shouldBe "ABCShare"
+    }
+
+    "leave tags and character references unchanged when adding word breaks" in {
+      Html.addWordBreaks("<a href=\"#aB\">fooBar</a> &amp;Copy &ApplyFunction;") shouldBe
+        "<a href=\"#aB\">foo<wbr>Bar</a> &amp;Copy &ApplyFunction;"
     }
 
     "mark links to URLs with a scheme as external" in {

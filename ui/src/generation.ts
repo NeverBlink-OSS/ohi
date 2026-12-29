@@ -39,10 +39,9 @@ let pendingId: number | null = null;
 let pendingLang: OutputLang = "text";
 /** Whether the pending request is for the Intermediate LinkML tab. */
 let pendingIntermediate = false;
-/** The pending request, and the request of the Docs page on screen. Copy sends the second one again
- * for the page's Markdown, so it gets the schema and options of the shown page, not what was typed
- * since. */
 let pendingRequest: ConvertRequest | null = null;
+/** The request of the Docs page on screen. Copy sends it again to get the page's Markdown, so that
+ * the Markdown matches the shown page even if the input has changed since. */
 let shownPageRequest: ConvertRequest | null = null;
 
 /** Where the text to convert comes from: the input editor (see pane.ts). */
@@ -54,8 +53,8 @@ export function setInputSource(read: () => string): void {
 
 let worker: Worker | null = null;
 
-/** The Copy requests for the Markdown of a page, by id, with the callback for each answer. Their
- * answers are not shown, so they don't replace the pending request. */
+/** The callbacks of the Copy requests for a page's Markdown, by request id. The responses are not
+ * shown, so these requests don't replace the pending request. */
 const copyRequests = new Map<number, (markdown: string | null) => void>();
 
 /** The worker, started if it is not running. Starting it begins loading the LinkML bundle. */
@@ -132,9 +131,9 @@ function runGenerate(): void {
   startWorker().postMessage(request);
 }
 
-/** The Markdown of the page `path` of the Docs target, such as `classes/person.md`, for the schema
- * and the options of the page on screen. Null if the documentation has no such page, or generating
- * it failed. */
+/** Returns the Markdown of the page `path` of the Docs target, such as `classes/person.md`, for the
+ * schema and the options of the page on screen. Returns null if the documentation has no such page,
+ * or if generating it failed. */
 export function pageMarkdown(path: string): Promise<string | null> {
   if (!shownPageRequest) return Promise.resolve(null);
   const id = ++requestId;

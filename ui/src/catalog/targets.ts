@@ -59,8 +59,8 @@ export const TARGETS: Target[] = [
       { key: "metadata_language", type: "text", label: "Language", placeholder: "en", title: "Language of titles and descriptions given in more than one language" },
     ],
     // One page at a time, the one the page view shows: all pages of a large schema at once take
-    // seconds to write and far longer for the browser to show. The page view asks for HTML, and Copy
-    // for the Markdown of the same page, such as `classes/person.md`.
+    // seconds to write and far longer for the browser to show. The page view requests HTML. Copy
+    // requests the Markdown of the same page, such as `classes/person.md`.
     call: (_, v, o, page) =>
       v.docs({
         ...converterOptions(o),

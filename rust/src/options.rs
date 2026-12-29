@@ -378,7 +378,7 @@ pub enum DocsFormat {
     /// Markdown, for any place that shows Markdown files, and for static site generators.
     #[serde(rename = "markdown")]
     Markdown,
-    /// HTML, one file for each page, such as `classes/person.html`. A page has no `<html>` or `<body>`, so that it can go into a site's template. The Markdown in descriptions becomes HTML too.
+    /// HTML, with one file for each page, such as `classes/person.html`. A page has no `<html>` or `<body>`, so that it can go into a site's template. The Markdown in descriptions is converted to HTML.
     #[serde(rename = "html")]
     Html,
 }
@@ -900,7 +900,7 @@ impl serde_utils::InlinedPair for DatatypeMapping {
 #[derive(Debug, Clone, PartialEq)]
 #[derive(Serialize, Deserialize)]
 pub struct DocsGeneratorOptions {
-    /// The format of the pages. HTML pages are always files of their own, so `single_file` and `page_title` have no effect with `html`.
+    /// The format of the pages. HTML pages are always separate files with their title as a heading, so `single_file` and `page_title` have no effect with `html`.
     #[serde(default = "DocsGeneratorOptions::default_format")]
     pub format: DocsFormat,
     /// How the pages link to each other. Has no effect with `single_file`.
@@ -909,7 +909,7 @@ pub struct DocsGeneratorOptions {
     /// The language of the titles and descriptions in the output, for schemas with text in more than one language.
     #[serde(default = "DocsGeneratorOptions::default_metadata_language")]
     pub metadata_language: String,
-    /// Write only the file with this path, such as `index.md` or `classes/person.md`, or `classes/person.html` with `html`, instead of all of them. Writing one page of a large schema is much faster than writing all of them. A path that is not one of the files gives no files.
+    /// Write only the file with this path, such as `index.md` or `classes/person.md`, instead of all of them. With the `html` format, the path ends in `.html`. Writing one page of a large schema is much faster than writing all of them. If no file has this path, nothing is written.
     #[serde(default)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub only_file: Option<String>,

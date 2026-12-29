@@ -250,7 +250,7 @@ object `package` extends Module, NativeOptional {
       /** Tag `0.31.2`. */
       def commonmarkSpecCommit = "9103e341a973013013bb1a80e13567007c5cef6f"
 
-      /** commonmark/commonmark-spec, whose `spec.txt` has the examples of `CommonMarkSpecSpec`. */
+      /** commonmark/commonmark-spec. `CommonMarkSpecSpec` runs the examples in its `spec.txt`. */
       def commonmarkSpecRepo = Task(persistent = true) {
         checkout(
           Task.dest,
@@ -264,8 +264,8 @@ object `package` extends Module, NativeOptional {
       /** Tag `0.29.0.gfm.14`. */
       def gfmSpecCommit = "7fe8904ee31fa24b772ae565c4908b1394850de6"
 
-      /** github/cmark-gfm, whose `test/spec.txt` has the table and autolink examples of
-        * `CommonMarkSpecSpec`.
+      /** github/cmark-gfm. `CommonMarkSpecSpec` runs the table and autolink examples in its
+        * `test/spec.txt`.
         */
       def gfmSpecRepo = Task(persistent = true) {
         checkout(Task.dest, "https://github.com/github/cmark-gfm", gfmSpecCommit, Task.offline)

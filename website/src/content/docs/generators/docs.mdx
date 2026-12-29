@@ -11,9 +11,9 @@ head:
 import { Options, Usage } from '../../../components/converter';
 
 The documentation generator turns a LinkML schema into Markdown pages: an index of the schema plus
-a page for each class, slot, enum and type. It can write them as HTML too (see
-[HTML pages](#html-pages)). The pages link to each other with relative links, so they work as they
-are:
+a page for each class, slot, enum and type. It can also write the pages as HTML (see
+[HTML pages](#html-pages)). The pages link to each other with relative links, so they work without
+changes:
 
 - on GitHub, GitLab and other places that show Markdown files,
 - in static site tools like Docusaurus, MkDocs and VitePress (see [Publishing](#publishing)).
@@ -35,10 +35,9 @@ docs/schema/
   subsets/<name>.md
 ```
 
-Before writing, it deletes the index and the pages that an earlier run wrote in these folders, so
-that the pages of removed elements don't linger. This includes pages in the other format, so a
-folder switched from Markdown to HTML keeps no Markdown pages. It knows the pages by the comment
-they start with. Other files are kept.
+Before writing, it deletes the index and the pages from earlier runs, so that no pages of removed
+elements are left. If you switch a folder from Markdown to HTML, the old Markdown pages are deleted
+too. The generator recognizes its pages by the comment at the start. Other files are kept.
 
 To get one document instead, with the pages as sections that link to each other with anchors, name a
 `.md` file in `--to`, or leave `--to` out to write to stdout. The other SDKs return the pages as a
@@ -50,7 +49,7 @@ are kept as they are.
 
 The [playground](https://linkml.ohi.dev/playground/) has a Documentation target. It shows one page
 at a time, starting at the index, and its links lead to the other pages. The Home button goes back
-to the index, and the Code tab shows the Markdown of the page.
+to the index, and Copy copies the Markdown of the page.
 
 ## Options
 
@@ -139,7 +138,7 @@ change the file names of the others, and links to them from outside the document
 
 From Scala, extend `DocsGenerator` and override `indexSections` or `elementSections` to add
 sections at the end of the index page or of each element's page, or `elementTopSections` to add
-them after the facts at the top of each element's page. Write them with the `DocWriter` they get:
+them after the facts at the top of each element's page. Write them with the `DocWriter` argument:
 
 - Headings get the right level, both on a page of its own and in one document. `heading` writes
   a fixed title. For a title from the schema, use `startHeading`, then `text`, then `endHeading`.
@@ -167,34 +166,36 @@ class DocsWithDiagram(using SchemaView) extends DocsGenerator {
 Override `classLabel` to name classes in "Where you can use it" by something other than their
 name.
 
-Before 0.19.4, these methods took a `Markdown` writer, and headings ended with `endBlock`. Overrides
-of those still work, but are deprecated. What they write is left out of HTML pages.
-
 ## HTML pages
 
-With `--format html`, or `format: html` in the SDKs, the generator writes the same pages as HTML:
-`index.html`, `classes/<name>.html` and so on, each without `<html>` or `<body>`, to go into a
-site's template. HTML pages are always files of their own, so `--to` must be a folder. With
-`--only-file`, `--to` can also be the `.html` file of that one page, such as `--to person.html`.
-`single_file` and `page_title` have no effect.
+With `--format html`, or `format: html` in the SDKs, the generator writes the same pages as HTML, in
+`index.html`, `classes/<name>.html` and so on. A page has no `<html>` or `<body>`, so that you can
+put it into your site's template.
 
 ```sh
 ohi linkml to docs --format html --to site/schema schema.yaml
 ```
 
-The generator renders descriptions with its own small Markdown renderer. Tables, links and inline
-tags like `<sub>` work. Other raw HTML, images and link reference definitions show as text.
-Links work if they are relative or start with `http:`, `https:` or `mailto:`. Other links, and links
-like `//example.org`, show as text.
-Headings in descriptions are two levels lower, so that they come under the headings of the page.
-Every heading has an `id` made of its text, as on GitHub, so links can lead to it.
-With `link_style: folder`, the pages link to each other as folders, for a site that serves
-`classes/person.html` at `classes/person/`.
+HTML can't be written as one document, so `--to` must be a folder. With `--only-file`, `--to` can
+also be an `.html` file, such as `--to person.html`. `single_file` and `page_title` have no effect.
+
+If your site serves `classes/person.html` at `classes/person/`, set `link_style: folder`, so that
+the pages link to each other as folders.
+
+The Markdown in descriptions is converted to HTML:
+
+- Tables, links and inline tags like `<sub>` work. Other raw HTML and link reference definitions
+  show as text, and images show as links.
+- Links work if they are relative or start with `http:`, `https:` or `mailto:`. Other links, and
+  links like `//example.org`, show as text.
+- Headings are two levels lower, so that they come under the headings of the page.
+
+Every heading on a page has an `id` made from its text, as on GitHub, so that you can link to it.
 
 From Scala, use `HtmlDocsGenerator`, which always writes HTML. For a site that renders one page at
-a time, its `page` gives a page's title apart from its content, and `nav` gives the links of a
-sidebar. Keep one generator for the whole site, so that it goes over the schema only once. Threads
-can share it, and it writes one page at a time.
+a time, `page` returns the title of a page separately from its content, and `nav` returns the links
+of a sidebar. Use one generator for the whole site, so that it processes the schema only once.
+Threads can share the generator, but it writes one page at a time.
 
 ```scala
 import eu.neverblink.linkml.generator.docs.HtmlDocsGenerator
@@ -203,11 +204,11 @@ import eu.neverblink.linkml.schemaview.SchemaView
 class SchemaSite(using SchemaView) {
   private val docs = HtmlDocsGenerator()
 
-  /** The title and the HTML of the page at `file`, such as `classes/person.html`. */
+  /** Returns the title and the HTML of the page at `file`, such as `classes/person.html`. */
   def page(file: String): Option[(String, String)] =
     docs.page(file).map(p => (p.title, p.html))
 
-  /** Each kind of element, such as `Classes`, with the name and the file of each page. */
+  /** Returns each kind of element, such as `Classes`, with the name and the file of each page. */
   def sidebar: Seq[(String, Seq[(String, String)])] =
     docs.nav().map(group => (group.label, group.pages.map(p => (p.label, p.file))))
 }

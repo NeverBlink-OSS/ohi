@@ -592,7 +592,7 @@ class GenerateSpec extends AnyWordSpec, Matchers {
         } finally os.remove.all(dir)
       }
 
-      "write the page that --only-file names to the file that --to names" in {
+      "write the --only-file page to an .html file in --to" in {
         val dir = os.temp.dir(prefix = "linkml-generate-docs")
         try {
           val file = dir / "root.html"
@@ -619,7 +619,7 @@ class GenerateSpec extends AnyWordSpec, Matchers {
             }
             withClue(s"--to ${to.lastOption.getOrElse("none")}: ") {
               code shouldBe 1
-              err should include("HTML documentation is a file for each page.")
+              err should include("HTML documentation can't be written as one document.")
             }
           }
           os.list(dir) shouldBe empty

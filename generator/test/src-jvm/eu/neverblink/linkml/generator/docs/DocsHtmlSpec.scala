@@ -17,11 +17,11 @@ import scala.collection.mutable
 import scala.concurrent.duration.*
 import scala.concurrent.{Await, ExecutionContext, Future}
 
-/** Compares the pages of [[HtmlDocsGenerator]] with those of [[DocsGenerator]] rendered by
-  * [[MarkdownHtml]], for the schemas of the model catalogue and the metamodel: the same pages, with
-  * the same text. Also checks that the HTML pages link only to pages that exist.
+/** Checks that the pages of [[HtmlDocsGenerator]] show the same text as the pages of
+  * [[DocsGenerator]] rendered by [[MarkdownHtml]], for the schemas of the model catalogue and the
+  * metamodel. Also checks that the HTML pages link only to pages that exist.
   *
-  * JVM-only, like `DocsMarkdownSpec`, as it writes many pages.
+  * Runs only on the JVM, like `DocsMarkdownSpec`, because it writes many pages.
   */
 class DocsHtmlSpec extends AnyWordSpec, Matchers {
   import DocsHtmlSpec.*
@@ -78,7 +78,7 @@ class DocsHtmlSpec extends AnyWordSpec, Matchers {
       }
     }
 
-    "give a page's title apart from its content, and the sidebar" in {
+    "return a page's title separately from its content, and the sidebar" in {
       given SchemaView = ModelCatalogue.inheritance.model
       val generator = HtmlDocsGenerator()
       val files = generator.generateFiles(DocsGeneratorOptions()).map(_.toTuple).toMap
@@ -148,7 +148,7 @@ object DocsHtmlSpec {
   private val InlineTags =
     Set("p", "td", "th", "a", "strong", "em", "code", "span", "h1", "h2", "h3", "h4", "h5", "h6")
 
-  /** The problems with the tags of [[html]]:
+  /** Returns the problems with the tags of [[html]]:
     *   - a closing tag that doesn't close the innermost open one,
     *   - tags left open at the end,
     *   - a heading in a paragraph, a table cell, inline text or another heading,
@@ -179,8 +179,9 @@ object DocsHtmlSpec {
     problems.result()
   }
 
-  /** The text that [[html]] shows, with each run of whitespace as one space. Tags count as spaces,
-    * except `<wbr>`. The zero-width spaces that [[Markdown]] adds to schema text are left out.
+  /** Returns the text that [[html]] shows, with each run of whitespace as one space. Tags count as
+    * spaces, except `<wbr>`. The zero-width spaces that [[Markdown]] adds to schema text are left
+    * out.
     */
   def visibleText(html: String): String =
     Tag.replaceAllIn(html.replace("<wbr>", ""), " ")
@@ -188,13 +189,14 @@ object DocsHtmlSpec {
       .replace("​", "")
       .split("\\s+").filter(_.nonEmpty).mkString(" ")
 
-  /** The targets of the links in [[html]] to other pages, not to a URL with a scheme or a section.
+  /** Returns the targets of the links in [[html]] that lead to other pages. URLs with a scheme and
+    * links to a section are left out.
     */
   def localLinks(html: String): Seq[String] =
     Href.findAllMatchIn(html).map(_.group(1)).filterNot(h => h.contains(":") || h.startsWith("#"))
       .toSeq
 
-  /** The path of the page that [[href]] on the page [[from]] leads to, such as
+  /** Returns the path of the page that [[href]] on the page [[from]] leads to, such as
     * `classes/person.html`.
     */
   def resolve(from: String, href: String, style: DocsLinkStyle): String = {

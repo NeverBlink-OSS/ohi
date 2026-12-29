@@ -2,44 +2,46 @@ package eu.neverblink.linkml.generator.docs
 
 import scala.collection.mutable
 
-/** Turns Markdown from a schema, such as a description, into HTML. Plain Scala without libraries,
-  * so it works the same on every platform.
+/** Converts Markdown from a schema, such as a description, into HTML. It uses no libraries, so it
+  * works the same on every platform.
   *
-  * It follows CommonMark 0.31, plus the tables and the links of bare URLs and email addresses of
-  * GitHub Flavored Markdown, for the syntax that descriptions use. The rest shows as text:
+  * It follows CommonMark 0.31, plus the tables, bare URLs and bare email addresses of GitHub
+  * Flavored Markdown (GFM). The syntax below is left out. It shows as text unless noted:
   *
   * | Left out                   | Why                                                       |
   * |:---------------------------|:----------------------------------------------------------|
   * | HTML blocks and raw HTML   | Unsafe. Only [[inlineTags]] without attributes are kept   |
-  * | Images                     | Pages show no images from schemas                         |
+  * | Images                     | Shown as links. Pages show no images from schemas         |
   * | Link reference definitions | Rare in descriptions                                      |
   * | Most named entities        | Only [[entities]] are decoded. The browser decodes others |
   * | Strikethrough              | Rare in descriptions                                      |
   *
-  * Only links with relative URLs or `http`, `https` and `mailto` URLs are kept, as in [[Markdown]].
-  * Other links are written as text. Links like `//example.org` are also written as text, because
+  * A link is kept only if its URL is relative or starts with `http:`, `https:` or `mailto:`, as in
+  * [[Markdown]]. Other links show as text. Links like `//example.org` also show as text, because
   * they lead to another site. [[Markdown]] keeps those.
   *
-  * Schema text is untrusted, so the work grows linearly with its length. Containers and
-  * [[inlineTags]] nest at most [[MaxDepth]] deep, and a link's destination and title are at most
-  * [[MaxLinkLength]] long.
+  * Schema text is untrusted, so the running time must grow linearly with its length. For this
+  * reason, containers and [[inlineTags]] nest at most [[MaxDepth]] deep, and a link's destination
+  * and title are at most [[MaxLinkLength]] long.
   *
-  * `CommonMarkSpecSpec` runs the examples of both specs against it, and lists the ones that fail.
-  * It also checks the time of input that makes Markdown parsers slow.
+  * `CommonMarkSpecSpec` runs the examples of both specs and lists the ones that fail. It also
+  * checks the running time for input that makes Markdown parsers slow.
   */
 private[docs] object MarkdownHtml {
+  import Html.escape
+  import Markdown.{inlineTags, isAsciiLetter, isAsciiLetterOrDigit}
 
-  /** How deep block quotes, list items and [[inlineTags]] can nest. Deeper markers and tags are
-    * written as text.
+  /** The maximum nesting depth of block quotes and list items, and of [[inlineTags]]. Deeper
+    * markers and tags show as text.
     */
   val MaxDepth: Int = 32
 
-  /** The longest that a link's destination and title can be together, counted from the `(`. A
-    * longer link is written as text.
+  /** The maximum length of a link's destination and title together, counted from the `(`. A longer
+    * link shows as text.
     */
   val MaxLinkLength: Int = 4096
 
-  /** The HTML of [[markdown]] as blocks, such as paragraphs, lists and tables.
+  /** Converts [[markdown]] to HTML blocks, such as paragraphs, lists and tables.
     *
     * @param external
     *   Attributes for each link whose URL has a scheme, such as ` class="external"`. They go after
@@ -48,8 +50,8 @@ private[docs] object MarkdownHtml {
     *   How many levels lower headings go, down to `<h6>`, so that the headings of a description
     *   come under the headings of the page
     * @param headingId
-    *   Makes the `id` of a heading from its text: what the heading shows, without tags and with
-    *   character references decoded. Null for headings without an `id`.
+    *   Returns the `id` of a heading for its visible text, which has no tags and has character
+    *   references decoded. If null, headings have no `id`.
     */
   def blocks(
       markdown: String,
@@ -69,7 +71,7 @@ private[docs] object MarkdownHtml {
     out.toString
   }
 
-  /** The HTML of [[markdown]] as the content of one paragraph, without the `<p>`.
+  /** Converts [[markdown]] to the content of one paragraph, without the `<p>`.
     *
     * @param external
     *   See [[blocks]]
@@ -82,7 +84,7 @@ private[docs] object MarkdownHtml {
 
   // Lines
 
-  /** The lines of [[text]], split at `\n`, `\r\n` and `\r`. See [[prepare]]. */
+  /** Splits [[text]] into lines at `\n`, `\r\n` and `\r`, and cleans up each with [[prepare]]. */
   private def lines(text: String): collection.IndexedSeq[String] = {
     val result = mutable.ArrayBuffer.empty[String]
     val n = text.length
@@ -101,8 +103,9 @@ private[docs] object MarkdownHtml {
     result
   }
 
-  /** The characters from [[from]] to [[to]] of [[text]] as a line. Tabs in its indentation become
-    * spaces up to the next multiple of 4 columns, and NUL becomes U+FFFD, as CommonMark asks.
+  /** Returns the characters of [[text]] from [[from]] to [[to]] as a line. Tabs in its indentation
+    * become spaces up to the next multiple of 4 columns. NUL becomes U+FFFD, as CommonMark
+    * requires.
     */
   private def prepare(text: String, from: Int, to: Int): String = {
     val sb = java.lang.StringBuilder(to - from)
@@ -139,7 +142,7 @@ private[docs] object MarkdownHtml {
     i == line.length
   }
 
-  /** The ATX heading on [[line]], such as `## Title`, or null. */
+  /** Parses [[line]] as an ATX heading, such as `## Title`. Returns null if it isn't one. */
   private def atxHeading(line: String): Heading = {
     val indent = indentOf(line)
     if (indent > 3) return null
@@ -162,7 +165,7 @@ private[docs] object MarkdownHtml {
     Heading(level, line.substring(start, end))
   }
 
-  /** Whether [[line]] is a thematic break, such as `---` or `* * *`. */
+  /** Checks whether [[line]] is a thematic break, such as `---` or `* * *`. */
   private def isThematicBreak(line: String): Boolean = {
     val indent = indentOf(line)
     if (indent > 3 || indent >= line.length) return false
@@ -179,7 +182,9 @@ private[docs] object MarkdownHtml {
     count >= 3
   }
 
-  /** The level of the setext heading that [[line]] underlines: 1 for `===`, 2 for `---`, or 0. */
+  /** Returns the level of the setext heading that [[line]] underlines: 1 for `===`, 2 for `---`.
+    * Returns 0 if [[line]] doesn't underline a heading.
+    */
   private def setextLevel(line: String): Int = {
     val indent = indentOf(line)
     if (indent > 3 || indent >= line.length) return 0
@@ -194,13 +199,14 @@ private[docs] object MarkdownHtml {
   /** The opening fence of a fenced code block.
     *
     * @param indent
-    *   How far the fence is indented. Up to as many spaces are left out of each line of the code.
+    *   How many spaces are before the fence. Up to that many are removed from each line of the
+    *   code.
     * @param info
-    *   What follows the fence, such as the language
+    *   The text after the fence, such as the language
     */
   private final class Fence(val char: Char, val length: Int, val indent: Int, val info: String)
 
-  /** The fence that [[line]] opens, or null. */
+  /** Parses [[line]] as an opening fence. Returns null if it isn't one. */
   private def fenceOpen(line: String): Fence = {
     val indent = indentOf(line)
     if (indent > 3 || indent >= line.length) return null
@@ -214,7 +220,7 @@ private[docs] object MarkdownHtml {
     Fence(c, i - indent, indent, info)
   }
 
-  /** Whether [[line]] closes the code block that [[fence]] opened. */
+  /** Checks whether [[line]] closes the code block that [[fence]] opened. */
   private def isFenceClose(line: String, fence: Fence): Boolean = {
     val indent = indentOf(line)
     if (indent > 3) return false
@@ -230,11 +236,11 @@ private[docs] object MarkdownHtml {
     indent <= 3 && indent < line.length && line.charAt(indent) == '>'
   }
 
-  /** [[line]], which starts a block quote, without its `>` and the space after it. */
+  /** Removes the `>` of a block quote, and the space after it, from the start of [[line]]. */
   private def stripQuote(line: String): String = {
     val i = indentOf(line) + 1
     if (i < line.length && line.charAt(i) == '\t') {
-      // The tab counts as the space after `>`, and the rest of its columns stay
+      // One column of the tab is the space after `>`. The other columns stay as spaces.
       val rest = " " * (3 - i % 4) + line.substring(i + 1)
       prepare(rest, 0, rest.length)
     } else if (i < line.length && line.charAt(i) == ' ') prepare(line, i + 1, line.length)
@@ -248,7 +254,7 @@ private[docs] object MarkdownHtml {
     * @param width
     *   The column where the item's content starts. Lines indented this far continue the item.
     * @param content
-    *   The rest of the line, the first line of the item's content
+    *   The rest of the line, which is the first line of the item's content
     */
   private final class Marker(
       val ordered: Boolean,
@@ -262,7 +268,7 @@ private[docs] object MarkdownHtml {
     def sameList(other: Marker): Boolean = ordered == other.ordered && char == other.char
   }
 
-  /** The list marker at the start of [[line]], or null. */
+  /** Parses the list marker at the start of [[line]]. Returns null if there is none. */
   private def listMarker(line: String): Marker = {
     val indent = indentOf(line)
     if (indent > 3 || indent >= line.length) return null
@@ -294,15 +300,15 @@ private[docs] object MarkdownHtml {
     }
     val spaces = column - markerEnd
     if (i >= line.length) Marker(ordered, char, start, markerEnd + 1, "")
-    // 5 or more spaces: the content starts with indented code, one space after the marker
+    // With 5 or more spaces, the content is indented code that starts one space after the marker
     else if (spaces > 4)
       Marker(ordered, char, start, markerEnd + 1, " " * (spaces - 1) + line.substring(i))
     else Marker(ordered, char, start, column, line.substring(i))
   }
 
-  /** Whether [[line]] starts a block that ends a paragraph before it. Deeper than [[MaxDepth]],
-    * container markers are text. A list can end a paragraph only with a first item that isn't
-    * empty, and an ordered one only if it starts at 1.
+  /** Checks whether [[line]] starts a block that ends the paragraph before it. A list item ends a
+    * paragraph only if it isn't empty. An ordered item must also start at 1. At [[MaxDepth]],
+    * container markers are text and don't end a paragraph.
     */
   private def interruptsParagraph(line: String, depth: Int): Boolean =
     indentOf(line) <= 3 && (
@@ -313,7 +319,7 @@ private[docs] object MarkdownHtml {
         }))
     )
 
-  /** The cells of a table row, without the pipes at its ends. `\|` is a pipe in a cell. */
+  /** Splits a table row into cells, without the pipes at its ends. `\|` is a pipe in a cell. */
   private def cells(line: String): Array[String] = {
     var s = line.trim
     if (s.startsWith("|")) s = s.substring(1)
@@ -338,8 +344,9 @@ private[docs] object MarkdownHtml {
     result.toArray
   }
 
-  /** The alignment of each column, `left`, `center`, `right` or null, if [[line]] is the delimiter
-    * row of a table, such as `| --- | :-: |`. Null if it isn't one.
+  /** Parses [[line]] as the delimiter row of a table, such as `| --- | :-: |`. Returns the
+    * alignment of each column, which is `left`, `center`, `right` or null. Returns null if [[line]]
+    * isn't a delimiter row.
     */
   private def delimiterRow(line: String): Array[String] = {
     if (line.indexOf('|') < 0) return null
@@ -365,8 +372,8 @@ private[docs] object MarkdownHtml {
     aligns
   }
 
-  /** The content of a paragraph: its lines without their indentation, and without the whitespace at
-    * its end.
+  /** Joins [[lines]] into the content of a paragraph, without the indentation of each line and the
+    * whitespace at the end.
     */
   private def paragraphText(lines: collection.Seq[String]): String = {
     val sb = java.lang.StringBuilder()
@@ -408,7 +415,7 @@ private[docs] object MarkdownHtml {
   ) extends Block
 
   /** @param aligns
-    *   The alignment of each column, as [[delimiterRow]] gives it
+    *   The alignment of each column, from [[delimiterRow]]
     */
   private final class Table(
       val aligns: Array[String],
@@ -419,11 +426,11 @@ private[docs] object MarkdownHtml {
   /** The blocks of some lines.
     *
     * @param blankBetween
-    *   Whether a blank line separates two of the blocks, which makes the list they are in loose
+    *   Whether a blank line separates two of the blocks. If so, the list they are in is loose.
     */
   private final class Parsed(val blocks: Vector[Block], val blankBetween: Boolean)
 
-  /** The blocks of [[lines]], which are [[depth]] containers deep. */
+  /** Parses [[lines]] into blocks. [[depth]] is the number of containers that the lines are in. */
   private def parse(lines: collection.IndexedSeq[String], depth: Int): Parsed = {
     val blocks = Vector.newBuilder[Block]
     var any = false
@@ -444,7 +451,7 @@ private[docs] object MarkdownHtml {
     Parsed(blocks.result(), blankBetween)
   }
 
-  /** Add the block that starts at line [[start]] of [[lines]] to [[out]].
+  /** Parses the block that starts at line [[start]] of [[lines]], and adds it to [[out]].
     *
     * @return
     *   The index of the line after the block
@@ -499,7 +506,7 @@ private[docs] object MarkdownHtml {
     last + 1
   }
 
-  /** A fenced code block. Without a closing fence, it ends with the container it is in. */
+  /** Parses a fenced code block. Without a closing fence, it ends at the end of its container. */
   private def fencedCode(
       lines: collection.IndexedSeq[String],
       start: Int,
@@ -517,7 +524,9 @@ private[docs] object MarkdownHtml {
     if (i < lines.length) i + 1 else i
   }
 
-  /** A paragraph, or a setext heading, or a table whose header row is the paragraph's last line. */
+  /** Parses a paragraph. If a setext underline follows, it is a heading. If the delimiter row of a
+    * table follows, its last line is the header row of the table.
+    */
   private def paragraph(
       lines: collection.IndexedSeq[String],
       start: Int,
@@ -558,8 +567,9 @@ private[docs] object MarkdownHtml {
     i
   }
 
-  /** The rows of a table, from [[start]] to a blank line or the start of another block. Rows have
-    * as many cells as the header: missing ones are empty, and more are left out.
+  /** Parses the rows of a table, from line [[start]] to a blank line or the start of another block.
+    * Each row gets as many cells as the header. Missing cells are empty, and extra cells are left
+    * out.
     */
   private def table(
       lines: collection.IndexedSeq[String],
@@ -580,8 +590,8 @@ private[docs] object MarkdownHtml {
     i
   }
 
-  /** A block quote: the lines that start with `>`, and lazy continuation lines of a paragraph in
-    * it, which don't.
+  /** Parses a block quote. Its lines start with `>`, except for lazy continuation lines, which
+    * continue a paragraph in the quote.
     */
   private def quote(
       lines: collection.IndexedSeq[String],
@@ -609,8 +619,8 @@ private[docs] object MarkdownHtml {
     i
   }
 
-  /** A list: items with markers of the same kind, such as `-` or `1.`, until a line that isn't in
-    * one.
+  /** Parses a list. All its items have the same kind of marker, such as `-` or `1.`. The list ends
+    * at the first line that isn't in an item.
     */
   private def list(
       lines: collection.IndexedSeq[String],
@@ -647,8 +657,8 @@ private[docs] object MarkdownHtml {
     i
   }
 
-  /** The content lines of the list item at [[start]], without the indentation that puts them in the
-    * item, and the index of the line after the item. Blank lines at the end are left out.
+  /** Returns the content lines of the list item at [[start]], without the indentation of the item,
+    * and the index of the line after the item. Blank lines at the end are left out.
     */
   private def item(
       lines: collection.IndexedSeq[String],
@@ -689,16 +699,18 @@ private[docs] object MarkdownHtml {
     (content, last + 1)
   }
 
-  /** Whether [[line]], which is outside the container at [[depth]], ends the container. Otherwise
-    * it continues the paragraph at the end of the container. A line ends the container if it starts
-    * a block that ends a paragraph, or a list item. An ordered item that doesn't start at 1 counts
-    * too, because it starts outside the paragraph's container.
+  /** Checks whether [[line]], which is outside the container at [[depth]], ends the container. If
+    * not, it continues the paragraph at the end of the container.
+    *
+    * A line ends the container if it starts a list item or another block that ends a paragraph.
+    * This includes an ordered item that doesn't start at 1, because the item is outside the
+    * paragraph's container.
     */
   private def endsContainer(line: String, depth: Int): Boolean =
     interruptsParagraph(line, depth + 1) || (depth < MaxDepth && (listMarker(line) ne null))
 
-  /** Follows the content of a container line by line, to tell whether it ends in a paragraph that a
-    * lazy continuation line can continue.
+  /** Reads the content of a container line by line, and tracks whether it ends in a paragraph that
+    * a lazy continuation line can continue.
     *
     * @param depth
     *   The depth of the container
@@ -724,8 +736,8 @@ private[docs] object MarkdownHtml {
     }
   }
 
-  /** [[line]] without the block quote markers and list markers at its start, at most [[levels]] of
-    * them. Markers past that are text, as [[parse]] reads them.
+  /** Removes the block quote markers and list markers from the start of [[line]], at most
+    * [[levels]] of them. The markers after those are text, as in [[parse]].
     */
   private def innerContent(line: String, levels: Int): String = {
     var s = line
@@ -744,11 +756,13 @@ private[docs] object MarkdownHtml {
 
   // Rendering blocks
 
-  /** Write a line break, unless [[out]] is empty or ends with one. */
+  /** Writes a line break, unless [[out]] is empty or ends with one. */
   private def cr(out: java.lang.StringBuilder): Unit =
     if (out.length > 0 && out.charAt(out.length - 1) != '\n') out.append('\n')
 
-  /** @param tight
+  /** Writes the HTML of [[blocks]] into [[out]].
+    *
+    * @param tight
     *   Whether the blocks are the content of an item of a tight list
     * @param external
     *   See [[blocks]]
@@ -863,16 +877,16 @@ private[docs] object MarkdownHtml {
     out.append("</tr>\n")
   }
 
-  /** [[text]] up to its first space or control character. */
+  /** Returns [[text]] up to its first space or control character. */
   private def firstWord(text: String): String = {
     var i = 0
     while (i < text.length && text.charAt(i) > ' ') i += 1
     text.substring(0, i)
   }
 
-  /** The text that [[html]] from [[InlineParser]] shows. Tags are left out, and `&amp;`, `&lt;`,
-    * `&gt;` and `&quot;` are decoded. Other named references are left out, because [[InlineParser]]
-    * keeps them for the browser to decode.
+  /** Returns the visible text of [[html]], which [[InlineParser]] wrote. Tags are left out, and
+    * `&amp;`, `&lt;`, `&gt;` and `&quot;` are decoded. Other named references are left out, because
+    * [[InlineParser]] leaves them for the browser to decode.
     */
   private def textOf(html: java.lang.CharSequence): String = {
     val text = java.lang.StringBuilder(html.length)
@@ -903,20 +917,20 @@ private[docs] object MarkdownHtml {
 
   private def isDigit(c: Char): Boolean = c >= '0' && c <= '9'
 
-  private def isAsciiLetter(c: Char): Boolean = (c | 0x20) >= 'a' && (c | 0x20) <= 'z'
-
-  private def isAsciiLetterOrDigit(c: Char): Boolean = isAsciiLetter(c) || isDigit(c)
-
   private def isAsciiPunctuation(c: Char): Boolean =
     (c >= '!' && c <= '/') || (c >= ':' && c <= '@') || (c >= '[' && c <= '`') ||
       (c >= '{' && c <= '~')
 
-  /** Whitespace as emphasis sees it. The start and end of the text count as `\n`. */
+  /** Checks whether [[c]] is whitespace in CommonMark's rules for emphasis. Callers pass `\n` for
+    * the start and end of the text.
+    */
   private def isWhitespace(c: Char): Boolean =
     c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' ||
       Character.getType(c) == Character.SPACE_SEPARATOR
 
-  /** Punctuation as emphasis sees it: ASCII punctuation, and Unicode punctuation and symbols. */
+  /** Checks whether [[c]] is punctuation in CommonMark's rules for emphasis: ASCII punctuation, or
+    * Unicode punctuation and symbols.
+    */
   private def isPunctuation(c: Char): Boolean = isAsciiPunctuation(c) || {
     val t = Character.getType(c)
     t == Character.CONNECTOR_PUNCTUATION || t == Character.DASH_PUNCTUATION ||
@@ -927,24 +941,8 @@ private[docs] object MarkdownHtml {
     t == Character.OTHER_SYMBOL
   }
 
-  private def escape(c: Char, out: java.lang.StringBuilder): Unit = c match {
-    case '&' => out.append("&amp;")
-    case '<' => out.append("&lt;")
-    case '>' => out.append("&gt;")
-    case '"' => out.append("&quot;")
-    case _ => out.append(c)
-  }
-
-  private def escape(text: String, out: java.lang.StringBuilder): Unit = {
-    var i = 0
-    while (i < text.length) {
-      escape(text.charAt(i), out)
-      i += 1
-    }
-  }
-
   /** The named character references that are decoded, such as `&amp;`. In a link's URL or title,
-    * others stay text. In text, they go to the browser as they are (see [[namedReference]]).
+    * others stay text. Elsewhere, they go to the browser unchanged (see [[namedReference]]).
     */
   private val entities: Map[String, String] = Map(
     "amp" -> "&",
@@ -981,11 +979,11 @@ private[docs] object MarkdownHtml {
     "cent" -> "¢",
   )
 
-  /** Decode the character reference at [[from]] of [[text]], such as `&amp;` or `&#123;`, into
+  /** Decodes the character reference at [[from]] of [[text]], such as `&amp;` or `&#123;`, into
     * [[out]].
     *
     * @return
-    *   The index after the reference, or -1 if there is none. Then nothing is written.
+    *   The index after the reference, or -1 if there is none. For -1, nothing is written.
     */
   private def entity(text: String, from: Int, out: java.lang.StringBuilder): Int = {
     var i = from + 1
@@ -1019,12 +1017,13 @@ private[docs] object MarkdownHtml {
     }
   }
 
-  /** The index after the named character reference at [[from]] of [[text]], such as `&eacute;`, or
-    * -1 if there is none. Only its form is checked, not that HTML knows the name.
+  /** Returns the index after the named character reference at [[from]] of [[text]], such as
+    * `&eacute;`, or -1 if there is none. Checks only the form of the reference, not whether HTML
+    * defines the name.
     *
-    * Text keeps such a reference as it is, and the browser decodes it. The browser shows a name it
-    * doesn't know as written. The exception is a name that starts with an old one, such as
-    * `&notit;`: browsers decode the `&not` in it, which needs no `;`.
+    * The reference stays unchanged in the HTML, and the browser decodes it. The browser shows an
+    * undefined name as text. The exception is a name that starts with an old one, such as
+    * `&notit;`. Browsers decode the `&not` in it, which needs no `;`.
     */
   private def namedReference(text: String, from: Int): Int = {
     var i = from + 1
@@ -1033,8 +1032,8 @@ private[docs] object MarkdownHtml {
     if (i < text.length && text.charAt(i) == ';') i + 1 else -1
   }
 
-  /** [[text]] with its backslash escapes and character references decoded, for a link's URL and
-    * title and a code block's language.
+  /** Decodes the backslash escapes and character references in [[text]], which is a link's URL or
+    * title, or a code block's language.
     */
   private def unescape(text: String): String =
     if (text.indexOf('\\') < 0 && text.indexOf('&') < 0) text
@@ -1060,24 +1059,23 @@ private[docs] object MarkdownHtml {
       out.toString
     }
 
-  /** Whether [[scheme]] is one that a link can have: `http`, `https` or `mailto`, in any case. */
+  /** Checks whether a link can have [[scheme]]: `http`, `https` or `mailto`, in any case. */
   private def isSafeScheme(scheme: String): Boolean =
-    scheme.equalsIgnoreCase("http") || scheme.equalsIgnoreCase("https") ||
-      scheme.equalsIgnoreCase("mailto")
+    Markdown.isSafeScheme(scheme, 0, scheme.length)
 
-  /** Whether a link can have [[url]]. It must have a safe scheme (see [[isSafeScheme]]), or be
-    * relative and stay on the same site. [[url]] must be decoded already.
+  /** Checks whether a link can have [[url]]. The URL must have a safe scheme (see
+    * [[isSafeScheme]]), or be relative and stay on the same site. It must be decoded already.
     */
   private def isSafeUrl(url: String): Boolean = {
     val s = scheme(url)
     if (s eq null) !startsWithTwoSlashes(url) else isSafeScheme(s)
   }
 
-  /** Whether [[url]] starts with two slashes, as in `//example.org`. Such a URL leads to another
-    * site. [[url]] must be decoded already.
+  /** Checks whether [[url]] starts with two slashes, as in `//example.org`. Such a URL leads to
+    * another site. It must be decoded already.
     *
-    * Browsers read `\` as `/` there. They skip spaces and control characters at the start, and tabs
-    * and line breaks anywhere.
+    * Browsers read `\` as `/` in this position. They skip spaces and control characters at the
+    * start, and tabs and line breaks anywhere.
     */
   private def startsWithTwoSlashes(url: String): Boolean = {
     var i = 0
@@ -1095,8 +1093,8 @@ private[docs] object MarkdownHtml {
     slashes == 2
   }
 
-  /** The scheme of [[url]], decoded already, or null if it has none. Spaces and control characters
-    * are skipped, as browsers skip them.
+  /** Returns the scheme of [[url]], or null if it has none. The URL must be decoded already. Spaces
+    * and control characters are skipped, as in browsers.
     */
   private def scheme(url: String): String = {
     val name = java.lang.StringBuilder()
@@ -1115,8 +1113,8 @@ private[docs] object MarkdownHtml {
     null
   }
 
-  /** [[url]] as the value of an `href`: percent-encoded as UTF-8 where URLs need it, with `&` as
-    * `&amp;`. An existing `%XX` is kept.
+  /** Writes [[url]] as the value of an `href`. Characters that a URL can't have are percent-encoded
+    * as UTF-8, and `&` becomes `&amp;`. An existing `%XX` stays unchanged.
     */
   private def href(url: String, out: java.lang.StringBuilder): Unit = {
     var i = 0
@@ -1143,7 +1141,7 @@ private[docs] object MarkdownHtml {
 
   private def isHexDigit(c: Char): Boolean = isDigit(c) || ((c | 0x20) >= 'a' && (c | 0x20) <= 'f')
 
-  /** Write [[code]] as UTF-8 bytes, each as `%XX`. */
+  /** Writes [[code]] as UTF-8 bytes, each as `%XX`. */
   private def percentEncode(code: Int, out: java.lang.StringBuilder): Unit = {
     def byte(b: Int): Unit = {
       out.append('%')
@@ -1166,29 +1164,23 @@ private[docs] object MarkdownHtml {
     }
   }
 
-  /** The HTML tags that inline text from the schema can have, without attributes: those of
-    * [[Markdown.safeTags]] that are not blocks, so they can't break the structure of the page.
-    */
-  private val inlineTags =
-    Array("b", "i", "em", "strong", "code", "sub", "sup", "s", "del", "u", "small", "mark", "kbd")
-
   // Inlines
 
-  /** A piece of the HTML of some inline text, in a linked list, or a run of `*` or `_` that may
-    * become emphasis. Runs are also in the stack of delimiters, through [[prevDelim]] and
-    * [[nextDelim]].
+  /** A node of the linked list that holds the HTML of some inline text. It is a piece of HTML, or a
+    * run of `*` or `_` that may become emphasis. Runs are also in the stack of delimiters, through
+    * [[prevDelim]] and [[nextDelim]].
     */
   private final class Node(var html: String) {
     var prev: Node = null
     var next: Node = null
 
-    /** `*` or `_` for a run, or 0 */
+    /** `*` or `_` for a run, otherwise 0 */
     var delim: Char = 0
 
-    /** How many of the run's characters are left, not used for emphasis */
+    /** How many characters of the run are not used for emphasis yet */
     var count = 0
 
-    /** How many characters the run had */
+    /** How many characters the run had at the start */
     var origCount = 0
 
     var canOpen = false
@@ -1202,11 +1194,11 @@ private[docs] object MarkdownHtml {
   /** A `[` that may start a link.
     *
     * @param bottom
-    *   The top of the stack of delimiters when the `[` was read. Emphasis in the link's text only
-    *   uses the delimiters above it.
+    *   The top of the stack of delimiters when the `[` was read. Emphasis in the link's text uses
+    *   only the delimiters above it.
     * @param tags
-    *   How many [[inlineTags]] were opened before the `[`. The ones opened after it close in the
-    *   link's text.
+    *   How many [[inlineTags]] were opened before the `[`. Tags opened after it are closed at the
+    *   end of the link's text.
     */
   private final class Bracket(val node: Node, val bottom: Node, val prev: Bracket, val tags: Int) {
 
@@ -1216,9 +1208,9 @@ private[docs] object MarkdownHtml {
 
   private final class Link(val destination: String, val title: String, val end: Int)
 
-  /** Turns inline Markdown into HTML with the algorithm of CommonMark's appendix. It reads the text
-    * first, with a stack of `*` and `_` runs and a stack of `[`. It matches emphasis each time a
-    * link closes, and at the end.
+  /** Converts inline Markdown into HTML with the algorithm from the appendix of the CommonMark
+    * spec. It reads the text once, with a stack of `*` and `_` runs and a stack of `[`. It matches
+    * emphasis each time a link closes, and at the end of the text.
     */
   private final class InlineParser(text: String, external: String) {
     private val n = text.length
@@ -1227,10 +1219,10 @@ private[docs] object MarkdownHtml {
     private var lastDelim: Node = null
     private var brackets: Bracket = null
 
-    /** HTML not in a node yet */
+    /** HTML that is not in a node yet */
     private val pending = java.lang.StringBuilder()
 
-    /** The [[inlineTags]] that are open, innermost last. Closed at the end. */
+    /** The [[inlineTags]] that are open, innermost last. They are closed at the end of the text. */
     private val openTags = mutable.ArrayBuffer.empty[String]
 
     /** For each tag in [[openTags]], how many tags were opened before it */
@@ -1239,8 +1231,9 @@ private[docs] object MarkdownHtml {
     /** How many tags were opened so far */
     private var tagsOpened = 0
 
-    /** The start of each run of backticks, by its length, after the closing runs already used. Made
-      * at the first code span, so finding closing runs takes one pass over the text.
+    /** The starts of the runs of backticks, by the length of the run. Runs that already closed a
+      * code span are removed. The map is filled at the first code span, so finding closing runs
+      * takes one pass over the text.
       */
     private var backtickRuns: mutable.HashMap[Int, mutable.ArrayDeque[Int]] = null
 
@@ -1261,7 +1254,7 @@ private[docs] object MarkdownHtml {
       }
     }
 
-    /** Read what starts at [[i]].
+    /** Parses the syntax or character that starts at [[i]].
       *
       * @return
       *   The index after it
@@ -1340,7 +1333,7 @@ private[docs] object MarkdownHtml {
       if (node.next ne null) node.next.prev = node.prev else tail = node.prev
     }
 
-    /** Take [[d]] off the stack of delimiters. Its node stays, as text. */
+    /** Removes [[d]] from the stack of delimiters. Its node stays in the list, as text. */
     private def removeDelim(d: Node): Unit = {
       if (d.prevDelim ne null) d.prevDelim.nextDelim = d.nextDelim
       if (d.nextDelim ne null) d.nextDelim.prevDelim = d.prevDelim else lastDelim = d.prevDelim
@@ -1368,8 +1361,8 @@ private[docs] object MarkdownHtml {
       i + 1
     }
 
-    /** A line break: a hard one after two or more spaces, otherwise a soft one. The spaces around
-      * it are left out.
+    /** Parses a line break. After two or more spaces it is a hard break, otherwise a soft one. The
+      * spaces around it are left out.
       */
     private def lineBreak(i: Int): Int = {
       var spaces = 0
@@ -1380,8 +1373,8 @@ private[docs] object MarkdownHtml {
       skipSpaces(i + 1)
     }
 
-    /** A code span, from a run of backticks to the next run of the same length. Without one, the
-      * backticks are text.
+    /** Parses a code span, from a run of backticks to the next run of the same length. Without such
+      * a run, the backticks are text.
       */
     private def codeSpan(i: Int): Int = {
       var j = i
@@ -1392,7 +1385,7 @@ private[docs] object MarkdownHtml {
         pending.append(text, i, j)
         return j
       }
-      // Line breaks are spaces, and one space at both ends is left out
+      // Line breaks become spaces. If both ends have a space, one is removed from each.
       var content = text.substring(j, close).replace('\n', ' ')
       if (
         content.length >= 2 && content.charAt(0) == ' ' &&
@@ -1404,7 +1397,9 @@ private[docs] object MarkdownHtml {
       close + length
     }
 
-    /** The start of the first run of exactly [[length]] backticks at or after [[from]], or -1. */
+    /** Returns the start of the first run of exactly [[length]] backticks at or after [[from]], or
+      * -1. Removes the run from [[backtickRuns]].
+      */
     private def closingBackticks(length: Int, from: Int): Int = {
       if (backtickRuns eq null) {
         backtickRuns = mutable.HashMap.empty
@@ -1423,7 +1418,7 @@ private[docs] object MarkdownHtml {
       if (runs.isEmpty) -1 else runs.removeHead()
     }
 
-    /** A run of `*` or `_`. CommonMark's flanking rules decide whether it can open or close
+    /** Parses a run of `*` or `_`. CommonMark's flanking rules decide whether it can open or close
       * emphasis.
       */
     private def delimiterRun(i: Int): Int = {
@@ -1456,12 +1451,13 @@ private[docs] object MarkdownHtml {
       j
     }
 
-    /** Match the delimiters above [[bottom]] into emphasis, then take them off the stack. Null is
-      * the bottom of the whole stack.
+    /** Matches the delimiters above [[bottom]] into emphasis, then removes them from the stack. If
+      * [[bottom]] is null, processes the whole stack.
       */
     private def processEmphasis(bottom: Node): Unit = {
-      // The lowest opener that can still match each kind of closer, by its character, whether it
-      // can open, and its length modulo 3. This keeps the search linear.
+      // For each kind of closer, the delimiter where the search for an opener stops. The kind is
+      // the closer's character, whether it can also open, and its length modulo 3. This keeps the
+      // search linear.
       val openersBottom = Array.fill[Node](12)(bottom)
       // The first delimiter above the bottom
       var closer: Node = null
@@ -1520,7 +1516,8 @@ private[docs] object MarkdownHtml {
       while (lastDelim ne bottom) removeDelim(lastDelim)
     }
 
-    /** A `]`: closes a link if a `[` is open and an inline link's `(...)` follows. */
+    /** Parses a `]`. It closes a link if a `[` is open and the `(...)` of an inline link follows.
+      */
     private def closeBracket(i: Int): Int = {
       val opener = brackets
       if (opener eq null) {
@@ -1550,7 +1547,7 @@ private[docs] object MarkdownHtml {
         html.append(node.text)
         node = node.next
       }
-      // Tags opened in the link's text close before `</a>`, so the HTML nests
+      // Tags opened in the link's text are closed before `</a>`, so that the HTML nests correctly
       while (tagNumbers.nonEmpty && tagNumbers.last >= opener.tags) {
         html.append("</").append(openTags.last).append('>')
         openTags.dropRightInPlace(1)
@@ -1575,8 +1572,8 @@ private[docs] object MarkdownHtml {
       i
     }
 
-    /** The `(destination "title")` of an inline link at [[from]], or null if there is none, or if
-      * its destination isn't safe (see [[isSafeUrl]]).
+    /** Parses the `(destination "title")` of an inline link at [[from]]. Returns null if there is
+      * none, or if its destination isn't safe (see [[isSafeUrl]]).
       */
     private def inlineLink(from: Int): Link = {
       if (from >= n || text.charAt(from) != '(') return null
@@ -1591,7 +1588,7 @@ private[docs] object MarkdownHtml {
         destination = unescape(text.substring(i + 1, j))
         i = j + 1
       } else {
-        // Up to whitespace, a control character, or a `)` outside balanced parentheses
+        // Ends at whitespace, a control character, or a `)` outside balanced parentheses
         var j = i
         var depth = 0
         var going = true
@@ -1636,7 +1633,7 @@ private[docs] object MarkdownHtml {
       Link(destination, title, i + 1)
     }
 
-    /** A `<`: an autolink, one of [[inlineTags]], or text. */
+    /** Parses a `<`, which starts an autolink or one of [[inlineTags]]. Otherwise it is text. */
     private def angle(i: Int): Int = {
       val autolink = uriAutolink(i)
       if (autolink > 0) return autolink
@@ -1648,8 +1645,8 @@ private[docs] object MarkdownHtml {
       i + 1
     }
 
-    /** An autolink like `<https://w3id.org/linkml>` at [[i]], written as a link if its scheme is
-      * safe and as text otherwise.
+    /** Parses an autolink like `<https://w3id.org/linkml>` at [[i]]. Writes it as a link if its
+      * scheme is safe, otherwise as text.
       *
       * @return
       *   The index after it, or -1 if there is none
@@ -1689,7 +1686,7 @@ private[docs] object MarkdownHtml {
       j + 1
     }
 
-    /** An autolink like `<someone@example.org>` at [[i]], written as a `mailto` link.
+    /** Parses an autolink like `<someone@example.org>` at [[i]], and writes it as a `mailto` link.
       *
       * @return
       *   The index after it, or -1 if there is none
@@ -1722,9 +1719,12 @@ private[docs] object MarkdownHtml {
       j + 1
     }
 
-    /** One of [[inlineTags]] at [[i]], like `<sub>` or `</sub>`, or `<br>`. A closing tag must
-      * close one that is open: tags opened after it are closed first. At most [[MaxDepth]] tags are
-      * open at once, so the search for the one to close is short. Others are text.
+    /** Parses one of [[inlineTags]] at [[i]], like `<sub>` or `</sub>`, or `<br>`. Other tags are
+      * text.
+      *
+      * A closing tag must match a tag that is open. The tags opened after that one are closed
+      * first. At most [[MaxDepth]] tags are open at once, so the search for the matching tag is
+      * short.
       *
       * @return
       *   The index after it, or -1 if there is none
@@ -1772,8 +1772,8 @@ private[docs] object MarkdownHtml {
       j + 1
     }
 
-    /** Whether a bare URL can start at [[i]]: at the start of the text, or after whitespace or one
-      * of `*`, `_`, `~` and `(`, as GFM says, and not in a link's text.
+    /** Checks whether a bare URL can start at [[i]]. GFM allows it at the start of the text, after
+      * whitespace, and after `*`, `_`, `~` and `(`. It can't be in a link's text.
       */
     private def startsBareUrl(i: Int): Boolean =
       (brackets eq null) && (i == 0 || {
@@ -1781,9 +1781,11 @@ private[docs] object MarkdownHtml {
         isWhitespace(before) || before == '*' || before == '_' || before == '~' || before == '('
       })
 
-    /** A bare URL at [[i]], starting with `http://`, `https://` or `www.`, written as a link. It
-      * ends at whitespace or `<`. Trailing punctuation, an unbalanced `)` and a character reference
-      * at the end are left out, as GFM says. Without a valid domain, the first character is text.
+    /** Parses a bare URL at [[i]], which starts with `http://`, `https://` or `www.`, and writes it
+      * as a link. Without a valid domain, the first character is text.
+      *
+      * The URL ends at whitespace or `<`. As GFM requires, trailing punctuation, an unbalanced `)`
+      * and a character reference at the end are not part of the URL.
       */
     private def bareUrl(i: Int): Int = {
       val www = text.startsWith("www.", i)
@@ -1837,7 +1839,8 @@ private[docs] object MarkdownHtml {
       end
     }
 
-    /** A bare email address around the `@` at [[i]], written as a `mailto` link, as GFM says.
+    /** Parses a bare email address around the `@` at [[i]], and writes it as a `mailto` link, as
+      * GFM requires.
       *
       * | Part       | What it is                                                                  |
       * |:-----------|:----------------------------------------------------------------------------|
@@ -1879,8 +1882,9 @@ private[docs] object MarkdownHtml {
     private def isEmailLocal(c: Char): Boolean =
       isAsciiLetterOrDigit(c) || c == '.' || c == '_' || c == '+' || c == '-'
 
-    /** Whether the text from [[from]] to [[to]] is a domain as GFM's bare URLs need: segments
-      * separated by dots, at least one dot, and no `_` in the last two segments.
+    /** Checks whether the text from [[from]] to [[to]] is a valid domain of a bare URL in GFM. It
+      * must have at least one dot, no empty segments between dots, and no `_` in the last two
+      * segments.
       */
     private def isValidDomain(from: Int, to: Int): Boolean = {
       var dots = 0

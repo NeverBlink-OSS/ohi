@@ -19,8 +19,8 @@ const $reverseOutput = $<HTMLButtonElement>("reverseOutput");
 export interface OutputView {
   /** Take the view off screen, and forget what it showed. */
   hide(): void;
-  /** What Copy copies while the view is on screen, or null to copy the text of the output editor.
-   * A promise when the text is made only once Copy is clicked. */
+  /** Returns the text to copy while the view is on screen, or null to copy the text of the output
+   * editor. Returns a promise if the text is generated only when Copy is clicked. */
   copyText(): string | null | Promise<string | null>;
 }
 
@@ -55,8 +55,8 @@ $copyOutput.addEventListener("click", async () => {
 
 /** Copy the text that `text` resolves to. Fails if it resolves to nothing.
  *
- * A `ClipboardItem` takes the promise, so the browser still counts the copy as part of the click.
- * Safari refuses `writeText` once the click is over. */
+ * A `ClipboardItem` accepts a promise, so the browser still counts the copy as part of the click.
+ * Safari rejects `writeText` after the click has ended. */
 async function copyLater(text: Promise<string | null>): Promise<void> {
   const made = text.then((t) => {
     if (!t) throw new Error("Nothing to copy");

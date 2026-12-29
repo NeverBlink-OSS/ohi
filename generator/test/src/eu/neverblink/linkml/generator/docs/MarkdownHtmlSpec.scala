@@ -3,9 +3,8 @@ package eu.neverblink.linkml.generator.docs
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
 
-/** Checks what [[MarkdownHtml]] does on purpose differently from CommonMark: what it keeps out of
-  * the page for safety, and its limits. `CommonMarkSpecSpec` checks the rest against the spec, on
-  * the JVM.
+/** Checks where [[MarkdownHtml]] differs from CommonMark on purpose: what it leaves out for safety,
+  * and its limits. `CommonMarkSpecSpec` checks the rest against the spec, on the JVM.
   */
 class MarkdownHtmlSpec extends AnyWordSpec, Matchers {
   import MarkdownHtml.{blocks, inlines}

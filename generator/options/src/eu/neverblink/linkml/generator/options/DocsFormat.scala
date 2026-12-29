@@ -21,9 +21,9 @@ object DocsFormat {
     */
   @named("markdown") case object Markdown extends DocsFormat
 
-  /** HTML, one file for each page, such as `classes/person.html`. A page has no `<html>` or
-    * `<body>`, so that it can go into a site's template. The Markdown in descriptions becomes HTML
-    * too.
+  /** HTML, with one file for each page, such as `classes/person.html`. A page has no `<html>` or
+    * `<body>`, so that it can go into a site's template. The Markdown in descriptions is converted
+    * to HTML.
     *
     * @see
     *   From schema: https://linkml.ohi.dev/model/converter/generator/docs

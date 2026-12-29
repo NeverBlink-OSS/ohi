@@ -3,32 +3,35 @@ package eu.neverblink.linkml.generator.docs
 import eu.neverblink.linkml.generator.options.{DocsFormat, DocsGeneratorOptions}
 import eu.neverblink.linkml.schemaview.SchemaView
 
-/** Generator for the documentation of a LinkML schema as HTML: [[DocsGenerator]] with
-  * [[DocsGeneratorOptions.format]] always `html`. A page has no `<html>` or `<body>`, so that it
-  * can go into a site's template, and starts with its title as `<h1>`.
+/** Generator for the documentation of a LinkML schema as HTML. It is [[DocsGenerator]] with
+  * [[DocsGeneratorOptions.format]] always set to `html`. A page has no `<html>` or `<body>`, so
+  * that it can go into a site's template. It starts with its title as `<h1>`.
   *
   * [[generateFiles]] writes `index.html` plus `classes/<name>.html` and so on. With
   * [[DocsGeneratorOptions.onlyFile]], it writes only that file, such as `classes/person.html`.
-  * Links follow [[DocsGeneratorOptions.linkStyle]]: `file` links to the `.html` files, and `folder`
-  * suits a site that serves each page as a folder, such as `/classes/person/`.
   *
-  * For a site that puts the pages in its own template, [[page]] gives a page's title apart from its
-  * content, and [[nav]] the links of a sidebar.
+  * [[DocsGeneratorOptions.linkStyle]] sets how the pages link to each other. `file` links to the
+  * `.html` files. `folder` links to folders, for a site that serves each page at a path such as
+  * `/classes/person/`.
   *
-  * The pages are always files of their own. [[DocsGeneratorOptions.singleFile]] and front matter
-  * are ignored. [[serialize]] fails with `IllegalArgumentException`.
+  * A site that shows titles and a sidebar in its own template can use [[page]], which returns the
+  * title separately from the content, and [[nav]], which returns the links of the sidebar.
+  *
+  * The pages are always separate files, so [[DocsGeneratorOptions.singleFile]] and
+  * [[DocsGeneratorOptions.pageTitle]] are ignored. [[serialize]] fails with
+  * `IllegalArgumentException`.
   */
 class HtmlDocsGenerator(using sv: SchemaView) extends DocsGenerator {
 
-  /** [[options]] with the format set to HTML. */
+  /** Sets the format of [[options]] to HTML. */
   override protected def pageOptions(options: DocsGeneratorOptions): DocsGeneratorOptions =
     super.pageOptions(options.copy(format = DocsFormat.Html))
 
-  /** The page at [[file]], such as `index.html` or `classes/person.html`, for a site that shows the
-    * title itself: the content has no title heading and no generated header. None if the schema has
-    * no such page.
+  /** Returns the page at [[file]], such as `index.html` or `classes/person.html`, for a site that
+    * shows the title itself. The content has no title heading and no generated header. Returns None
+    * if the schema has no such page.
     *
-    * The first page takes a pass over the whole schema. Each page after it takes much less, as long
+    * The first page takes a pass over the whole schema. Each page after it is much faster, as long
     * as the options stay the same. [[nav]] and [[generateFiles]] with
     * [[DocsGeneratorOptions.onlyFile]] share that pass. Threads can share the generator, but it
     * writes one page at a time.
@@ -42,8 +45,9 @@ class HtmlDocsGenerator(using sv: SchemaView) extends DocsGenerator {
   ): Option[HtmlDocsGenerator.Page] =
     untitledPage(options, file).map(p => HtmlDocsGenerator.Page(p.title, p.content))
 
-  /** The sidebar of the documentation: a group for each kind of element, such as Classes, with a
-    * link to the page of each, in the order of the index. Kinds without pages are left out.
+  /** Returns the sidebar of the documentation: a group for each kind of element, such as Classes,
+    * with a link to the page of each element. The order is the same as on the index. Kinds without
+    * pages are left out.
     *
     * @param options
     *   See [[page]]. Use the same options for both, so that the sidebar lists the pages that exist.
@@ -62,18 +66,22 @@ object HtmlDocsGenerator {
   /** A page of the documentation.
     *
     * @param title
-    *   Its title as plain text, such as `Class: Person`, or the schema's title for the index. Not
-    *   escaped.
+    *   The title as plain text, such as `Class: Person`. The title of the index is the schema's
+    *   title. It is not escaped, so escape it before you put it in HTML.
     * @param html
-    *   Its content, without the title
+    *   The content, without the title
     */
   final case class Page(title: String, html: String)
 
   /** A group of the sidebar, such as `Classes`, with a link to each page in it. */
   final case class NavGroup(label: String, pages: Seq[NavPage])
 
-  /** A link of the sidebar: the element's name, and the file of its page, such as
-    * `classes/person.html`.
+  /** A link of the sidebar.
+    *
+    * @param label
+    *   The name of the element
+    * @param file
+    *   The file of its page, such as `classes/person.html`
     */
   final case class NavPage(label: String, file: String)
 }

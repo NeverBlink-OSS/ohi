@@ -6,15 +6,15 @@ import eu.neverblink.linkml.rdf.io.CharSink
   * way.
   *
   * Block methods write headings, lists, tables and code blocks. Inline methods write text into the
-  * current block, and so does [[append]], which writes Markdown as it is. [[DocsSite.appendHref]]
-  * writes the targets of links with it.
+  * current block. [[append]] writes Markdown into the current block without escaping it.
+  * [[DocsSite.appendHref]] uses it for link targets.
   *
   * Headings are shifted down by [[headingOffset]] levels, so that the same page can be a file of
   * its own (offset 0) or a section of a single document (offset 1).
   *
   * In Markdown from the schema, a zero-width space after `<` or `]` turns tags other than
   * [[Markdown.safeTags]], and links with a scheme other than `http`, `https` or `mailto`, into
-  * text. So the playground can show the HTML as it is.
+  * text. This makes the rendered HTML safe to show.
   */
 final class Markdown private[docs] (sink: CharSink, headingOffset: Int)
     extends CharSink,
@@ -68,7 +68,7 @@ final class Markdown private[docs] (sink: CharSink, headingOffset: Int)
   def heading(level: Int, title: String): Unit = {
     startHeading(level)
     sink.append(title)
-    blockEnd()
+    endBlock()
   }
 
   /** Start a heading. Write its text with the inline methods, then call [[endHeading]]. */
@@ -81,14 +81,10 @@ final class Markdown private[docs] (sink: CharSink, headingOffset: Int)
     sink.append(' ')
   }
 
-  def endHeading(): Unit = blockEnd()
-
-  /** The old name of [[endHeading]], from before [[DocWriter]]. */
-  @deprecated("Use endHeading", "0.19.4")
-  def endBlock(): Unit = blockEnd()
+  def endHeading(): Unit = endBlock()
 
   /** End a heading, a paragraph, a note or a code block. */
-  private def blockEnd(): Unit = sink.append("\n\n")
+  private def endBlock(): Unit = sink.append("\n\n")
 
   /** A paragraph of Markdown from the schema, without the whitespace around it.
     *
@@ -102,7 +98,7 @@ final class Markdown private[docs] (sink: CharSink, headingOffset: Int)
       sink.append('\n')
       sink.append(fence)
     }
-    blockEnd()
+    endBlock()
   }
 
   /** A block quote that starts with a bold label, such as a deprecation notice. [[text]] is
@@ -114,7 +110,7 @@ final class Markdown private[docs] (sink: CharSink, headingOffset: Int)
     sink.append(label)
     sink.append(":** ")
     lines(text, ">")
-    blockEnd()
+    endBlock()
   }
 
   /** [[text]] without the whitespace around it, with [[prefix]] at the start of each line but the
@@ -191,16 +187,16 @@ final class Markdown private[docs] (sink: CharSink, headingOffset: Int)
     itemDepth = depth
   }
 
-  /** Start a top-level item, after a blank line if it isn't the first. With a blank line between
-    * any two items, CommonMark puts the text of every item of the list in paragraphs.
+  /** Start a top-level item, after a blank line if it isn't the first. With blank lines between the
+    * items, CommonMark puts the text of every item in paragraphs.
     */
   def startSpacedItem(): Unit = {
     if (listHasItems) sink.append('\n')
     startNestedItem(0)
   }
 
-  /** Start a paragraph of the current item. It is indented one level deeper than the item, as
-    * MkDocs needs.
+  /** Start a paragraph of the current item. It is indented one level deeper than the item, because
+    * MkDocs requires that.
     */
   def itemParagraph(): Unit = {
     sink.append("\n\n")
@@ -272,7 +268,7 @@ final class Markdown private[docs] (sink: CharSink, headingOffset: Int)
     sink.append(text)
     if (!text.endsWith("\n")) sink.append('\n')
     backticks(fence)
-    blockEnd()
+    endBlock()
   }
 
   /** Start an HTML anchor that a link can point to with `#id`. Write the id with [[append]], then
@@ -302,7 +298,7 @@ final class Markdown private[docs] (sink: CharSink, headingOffset: Int)
 
   def endEmphasis(): Unit = append('*')
 
-  /** [[text]] in emphasis, as Markdown has no badges. */
+  /** Write [[text]] in emphasis, because Markdown has no badges. */
   def badge(text: String): Unit = {
     startEmphasis()
     plain(text)
@@ -473,33 +469,21 @@ private object Markdown {
     */
   private val zeroWidthSpace = '\u200b'
 
+  /** The [[safeTags]] that have inline text in them. They are not blocks, so they can't break the
+    * structure of an HTML page.
+    */
+  private[docs] val inlineTags =
+    Array("b", "i", "em", "strong", "code", "sub", "sup", "s", "del", "u", "small", "mark", "kbd")
+
   /** The HTML tags that Markdown from the schema can have, for plain formatting. Schemas use them,
     * for example `<i>` and `<sub>` in names of electrical quantities.
     */
-  private val safeTags = Array(
-    "b",
-    "i",
-    "em",
-    "strong",
-    "code",
-    "sub",
-    "sup",
-    "s",
-    "del",
-    "u",
-    "small",
-    "mark",
-    "kbd",
-    "br",
-    "p",
-    "ul",
-    "ol",
-    "li",
-  )
+  private val safeTags = inlineTags ++ Array("br", "p", "ul", "ol", "li")
 
-  private def isAsciiLetter(c: Char): Boolean = (c | 0x20) >= 'a' && (c | 0x20) <= 'z'
+  private[docs] def isAsciiLetter(c: Char): Boolean = (c | 0x20) >= 'a' && (c | 0x20) <= 'z'
 
-  private def isAsciiLetterOrDigit(c: Char): Boolean = isAsciiLetter(c) || (c >= '0' && c <= '9')
+  private[docs] def isAsciiLetterOrDigit(c: Char): Boolean =
+    isAsciiLetter(c) || (c >= '0' && c <= '9')
 
   /** Whether the `<` at [[from]] of [[text]] starts one of [[safeTags]] without attributes, such as
     * `<b>`, `</b>` or `<br />`, or an autolink with a safe scheme (see [[isSafeScheme]]), such as
@@ -537,7 +521,7 @@ private object Markdown {
   /** Whether the characters from [[from]] to [[to]] of [[text]] are a scheme that a link can have:
     * `http`, `https` or `mailto`, in any case.
     */
-  private def isSafeScheme(text: String, from: Int, to: Int): Boolean = {
+  private[docs] def isSafeScheme(text: String, from: Int, to: Int): Boolean = {
     val length = to - from
     (length == 4 && text.regionMatches(true, from, "http", 0, 4)) ||
     (length == 5 && text.regionMatches(true, from, "https", 0, 5)) ||

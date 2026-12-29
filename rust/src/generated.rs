@@ -59,7 +59,8 @@ pub use crate::options::TypeScriptGeneratorOptions;
 impl Schema {
     /// Generate documentation in Markdown or HTML. The files are `index.md` plus a page for each
     /// class, slot, enum, type and function, such as `classes/<name>.md`, or only `docs.md` with
-    /// `single_file`. With `html`, they end in `.html`. With `only_file`, only that one file.
+    /// `single_file`. With the `html` format, the files end in `.html`. With `only_file`, only that
+    /// one file is written.
     pub fn docs(&self, options: &DocsGeneratorOptions) -> Result<BTreeMap<String, String>> {
         self.json("linkml_docs", options)
     }

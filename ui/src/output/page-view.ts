@@ -31,12 +31,12 @@ const pageView: OutputView = {
     pageScrollTop = 0;
     $outputEditorHost.hidden = false;
   },
-  // The Markdown of the page, as the Docs generator writes it without the playground. It is made
-  // only when Copy is clicked, because most pages are never copied.
+  // The Markdown of the page, the same as the CLI writes. It is generated only when Copy is
+  // clicked, because most pages are never copied.
   copyText: () => (shownPagePath === null ? null : pageFound ? pageMarkdown(markdownPage(shownPagePath)) : ""),
 };
 
-/** How Copy gets the Markdown of a page of the Docs target, such as `classes/person.md`. */
+/** Returns the Markdown of a page of the Docs target for Copy, such as `classes/person.md`. */
 let pageMarkdown: (path: string) => Promise<string | null> = () => Promise.resolve(null);
 
 export function onCopyPage(handler: (path: string) => Promise<string | null>): void {
@@ -120,8 +120,8 @@ export function showPage(path: string, html: string | null): void {
   if (html === null) {
     $pageView.replaceChildren(errorNotice("This documentation has no such page", path));
   } else {
-    // The HTML is safe to show as it is: the Docs generator keeps out tags and links that run code
-    // (see MarkdownHtml.scala).
+    // The HTML is safe to show as it is, because the Docs generator leaves out tags and links that
+    // run code (see MarkdownHtml.scala).
     $pageView.innerHTML = html;
     openOutside($pageView);
   }
@@ -132,15 +132,13 @@ export function showPage(path: string, html: string | null): void {
 }
 
 /** Make the links in `page` that leave the documentation open in a new tab, so that the playground
- * keeps the schema being edited. Such a link comes from the schema, and may lead to a domain that
- * has changed hands, so search engines should not follow it, and styles.css marks it as external. */
+ * keeps the schema being edited. The Docs generator already marks links to other sites as external
+ * (see `external` in Html.scala). */
 function openOutside(page: HTMLElement): void {
   for (const link of page.querySelectorAll<HTMLAnchorElement>("a[href]")) {
     const href = link.getAttribute("href")!;
     if (href.startsWith("#") || isPageLink(href)) continue;
-    link.classList.add("external");
     link.target = "_blank";
-    link.rel = "nofollow ugc noopener noreferrer";
   }
 }
 

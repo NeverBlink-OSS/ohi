@@ -23,7 +23,6 @@ import eu.neverblink.linkml.tests.ModelCatalogue
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
 
-import scala.annotation.nowarn
 import scala.collection.immutable.VectorMap
 
 class DocsGeneratorSpec extends AnyWordSpec, Matchers {
@@ -388,40 +387,40 @@ class DocsGeneratorSpec extends AnyWordSpec, Matchers {
       document should include("### Notes on ChildClass\n\n")
     }
 
-    "still call the deprecated hooks that take Markdown, on Markdown pages only" in {
-      val sv = ModelCatalogue.inheritance.model
-      // Overrides and calls the deprecated API on purpose
-      @nowarn("cat=deprecation")
-      trait OldHooks extends DocsGenerator {
-        override protected def indexSections(md: Markdown, site: DocsSite): Unit = {
-          md.startHeading(2)
-          md.text("Old index section")
-          md.endBlock()
+    "add the sections of a subclass to HTML pages" in {
+      val generator = new HtmlDocsGenerator(using ModelCatalogue.inheritance.model) {
+        override protected def indexSections(md: DocWriter, site: DocsSite): Unit = {
+          md.heading(2, "Diagram")
+          md.codeBlock("mermaid", "erDiagram")
         }
 
-        override protected def elementSections(
-            md: Markdown,
-            el: ElementView[?, ?],
-            site: DocsSite,
-        ): Unit = md.heading(2, "Old element section")
-
         override protected def elementTopSections(
-            md: Markdown,
+            md: DocWriter,
             el: ElementView[?, ?],
             site: DocsSite,
-        ): Unit = md.heading(2, "Old top section")
+        ): Unit = md.heading(2, "Overview")
+
+        override protected def elementSections(
+            md: DocWriter,
+            el: ElementView[?, ?],
+            site: DocsSite,
+        ): Unit = {
+          md.startHeading(2)
+          md.text("Notes on " + el.name)
+          md.endHeading()
+        }
       }
-      val markdown = (new DocsGenerator(using sv) with OldHooks).generateFiles()
-        .map(_.toTuple).toMap
-      markdown("index.md") should include("## Old index section\n\n")
-      markdown("classes/child_class.md") should include("## Old top section\n\n")
-      markdown("classes/child_class.md") should endWith("## Old element section\n\n")
-      val html = (new HtmlDocsGenerator(using sv) with OldHooks).generateFiles()
-      html.map(_.content).foreach { page =>
-        page should not include "Old index section"
-        page should not include "Old element section"
-        page should not include "Old top section"
-      }
+      val pages = generator.generateFiles().map(_.toTuple).toMap
+      pages("index.html") should endWith(
+        "<h2 id=\"diagram\">Diagram</h2>\n" +
+          "<pre><code class=\"language-mermaid\">erDiagram\n</code></pre>\n",
+      )
+      pages("classes/child_class.html") should include(
+        "</ul>\n<h2 id=\"overview\">Overview</h2>\n<h2 id=\"inheritance\">Inheritance</h2>\n",
+      )
+      pages("classes/child_class.html") should endWith(
+        "<h2 id=\"notes-on-childclass\">Notes on ChildClass</h2>\n",
+      )
     }
 
     "list the classes that have a slot on the slot's page" in {
