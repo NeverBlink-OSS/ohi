@@ -48,7 +48,7 @@ object `package` extends Module, NativeOptional {
         mvn"org.sangria-graphql::sangria:4.2.22",
         mvn"org.scala-lang::scala3-compiler:${v.scala}",
         mvn"io.github.edadma::markdown:${v.markdown}",
-        mvn"org.neo4j.spec.graph:ontology-graph-spec-java:3.0.1",
+        mvn"org.neo4j.spec.graph:ontology-graph-spec-java:3.1.0",
       )
 
       /** Fetch the linkml-benchmark-schemas datasets: the LinkML schemas in `benchmark_data` that
