@@ -3,17 +3,15 @@ title: Welcome to ohi LinkML
 description: A fast, cross-platform LinkML implementation - validate schemas and generate code, ontologies and more.
 ---
 
-[ohi LinkML](https://github.com/NeverBlink-OSS/ohi) is a [LinkML](https://linkml.io/) implementation that validates schemas and generates
-JSON Schema, OWL, Pydantic, TypeScript and more from them. It runs everywhere - as a CLI, on the
-JVM, in Node.js and the browser, and from Python, Rust, C and C++.
+[ohi LinkML](https://github.com/NeverBlink-OSS/ohi) is a fast implementation of [LinkML](https://linkml.io/) that can be run from the terminal, used as library or tried in your browser.
 
-[Install the CLI](https://ohi.dev/docs/getting-started/install/) or open the [playground](https://linkml.ohi.dev/playground/) to try it without installing anything.
+Open the [playground](https://linkml.ohi.dev/playground/) to try it without installing anything or [Install the CLI](https://ohi.dev/docs/getting-started/install/).
 
 ## Basic concepts
 
 ### Schema
 
-A LinkML schema defines the structure of your data: its classes, their slots and
+A LinkML schema defines the structure of your data: its classes (such as `Person`), their slots (the fields of a class, such as `name` and `age`) and
 the types those slots accept. You write it in YAML.
 
 ```yaml title="person.yaml"
@@ -49,7 +47,6 @@ ohi linkml to pydantic person.yaml
 ohi linkml to owl person.yaml
 ```
 
-No Python needed to run any of this - a single binary handles it all.
 See [all generators](/docs/generators/).
 
 ### Importer
