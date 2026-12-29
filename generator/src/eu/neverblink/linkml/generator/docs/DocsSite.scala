@@ -152,6 +152,17 @@ final class DocsSite private[docs] (
       cv.isConcrete && slotRowsOf(cv).exists(r => r.topLevel && r.attribute.slotView.name == s.name),
     )
 
+  /** The ranges of the inlined class slots of documented classes, not abstract nor mixins. */
+  private lazy val inlinedRanges: Set[String] =
+    classes.iterator
+      .filter(_.isConcrete)
+      .flatMap(slotRowsOf(_).iterator.map(_.attribute))
+      .collect { case a: ClassInlineAttributeView => a.classView.name }
+      .toSet
+
+  /** Whether [[placesOf]] has anything for [[cv]], without working out the places. */
+  def isPlaced(cv: ClassView): Boolean = cv.ancestorsWithSelf.exists(a => inlinedRanges(a.name))
+
   private val places = mutable.HashMap.empty[String, Seq[Place]]
 
   /** Where data can have an instance of [[cv]]: in the slots of documented classes, not abstract

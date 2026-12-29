@@ -797,14 +797,17 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
 
     /** Where data can have the slot [[s]]: the classes that have it, and where data has each of
       * them. A class that data has nowhere else is listed last, on one line with the others.
+      *
+      * In a schema where many classes link to each other this can be very long, so each list is cut
+      * short at one of the limits in [[DocsGenerator]], with a count of what is left out.
       */
     private def whereUsed(md: DocWriter, s: SlotView, from: Option[Page]): Unit = {
       val holders = site.classesWith(s)
       if (holders.nonEmpty) {
         md.heading(2, "Where you can use it")
         val isRoot = (cv: ClassView) => treeRoot.exists(_ eq cv)
-        val (placed, others) = holders.partition(cv => isRoot(cv) || site.placesOf(cv).nonEmpty)
-        placed.foreach { holder =>
+        val (placed, others) = holders.partition(cv => isRoot(cv) || site.isPlaced(cv))
+        placed.take(MaxUsageClasses).foreach { holder =>
           val places = site.placesOf(holder)
           md.startNestedItem(0)
           md.plain("In ")
@@ -812,9 +815,9 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
           if (isRoot(holder)) md.plain(", at the top level")
           if (places.nonEmpty) md.plain(if (isRoot(holder)) ", and under:" else ", under:")
           md.endItem()
-          places.foreach { place =>
+          places.take(MaxUsagePlaces).foreach { place =>
             md.startNestedItem(1)
-            orJoined(md, place.slots) { av =>
+            orJoinedAtMost(md, place.slots, MaxUsagePlaceItems, "slots") { av =>
               // The name the data has for the slot, linked to its page if it has one
               val name = av.slotView.name
               val page =
@@ -824,19 +827,54 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
               }
             }
             md.plain(" of ")
-            orJoined(md, place.classes)(cv => classLabelLink(md, cv, from))
+            orJoinedAtMost(md, place.classes, MaxUsagePlaceItems, "classes")(cv =>
+              classLabelLink(md, cv, from),
+            )
             md.endItem()
           }
+          if (places.size > MaxUsagePlaces) {
+            md.startNestedItem(1)
+            md.plain("and under ")
+            md.number(places.size - MaxUsagePlaces)
+            md.plain(" more slots of other classes")
+            md.endItem()
+          }
+        }
+        if (placed.size > MaxUsageClasses) {
+          md.startNestedItem(0)
+          md.plain("In ")
+          md.number(placed.size - MaxUsageClasses)
+          md.plain(" more classes that data has under other classes")
+          md.endItem()
         }
         if (others.nonEmpty) {
           md.startNestedItem(0)
           md.plain(if (placed.isEmpty) "In " else "Also in ")
-          joined(md, others)(cv => classLabelLink(md, cv, from))
+          joined(md, others.take(MaxUsageClasses))(cv => classLabelLink(md, cv, from))
+          if (others.size > MaxUsageClasses) {
+            md.plain(" and ")
+            md.number(others.size - MaxUsageClasses)
+            md.plain(" more classes")
+          }
           md.endItem()
         }
         md.endList()
       }
     }
+
+    /** At most [[max]] of [[items]], as in [[orJoined]]. If there are more, the last of them is
+      * followed by "or" and how many more [[noun]] there are.
+      */
+    private def orJoinedAtMost[A](md: DocWriter, items: Seq[A], max: Int, noun: String)(
+        write: A => Unit,
+    ): Unit =
+      if (items.size <= max) orJoined(md, items)(write)
+      else {
+        joined(md, items.take(max))(write)
+        md.plain(" or ")
+        md.number(items.size - max)
+        md.plain(s" more $noun")
+      }
 
     /** [[cv]] by its label from [[classLabel]] or its name, linked to its page. */
     private def classLabelLink(md: DocWriter, cv: ClassView, from: Option[Page]): Unit = {
@@ -1604,6 +1642,21 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
 }
 
 object DocsGenerator {
+
+  // Limits on the "Where you can use it" section of slot pages. Without them, a slot that many
+  // classes have, in a schema where those classes link to many others, gets a page of tens of
+  // megabytes. With them, the section has at most about 2,000 links.
+
+  /** The most classes listed in the section, both the ones listed with the slots that hold them and
+    * the ones listed on one line at the end.
+    */
+  private[docs] val MaxUsageClasses = 20
+
+  /** The most groups of slots listed under each class. */
+  private[docs] val MaxUsagePlaces = 10
+
+  /** The most slots, and the most classes, in one group of slots. */
+  private[docs] val MaxUsagePlaceItems = 5
 
   /** [[text]] as a YAML string in double quotes, for front matter. */
   private[generator] def yamlString(sink: CharSink, text: String): Unit = {
