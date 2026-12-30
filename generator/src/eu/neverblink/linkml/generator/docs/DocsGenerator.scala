@@ -807,7 +807,8 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
         md.heading(2, "Where you can use it")
         val isRoot = (cv: ClassView) => treeRoot.exists(_ eq cv)
         val (placed, others) = holders.partition(cv => isRoot(cv) || site.isPlaced(cv))
-        placed.take(MaxUsageClasses).foreach { holder =>
+        val placedShown = shown(placed.size, MaxUsageClasses)
+        placed.take(placedShown).foreach { holder =>
           val places = site.placesOf(holder)
           md.startNestedItem(0)
           md.plain("In ")
@@ -815,7 +816,8 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
           if (isRoot(holder)) md.plain(", at the top level")
           if (places.nonEmpty) md.plain(if (isRoot(holder)) ", and under:" else ", under:")
           md.endItem()
-          places.take(MaxUsagePlaces).foreach { place =>
+          val placesShown = shown(places.size, MaxUsagePlaces)
+          places.take(placesShown).foreach { place =>
             md.startNestedItem(1)
             orJoinedAtMost(md, place.slots, MaxUsagePlaceItems, "slots") { av =>
               // The name the data has for the slot, linked to its page if it has one
@@ -832,28 +834,29 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
             )
             md.endItem()
           }
-          if (places.size > MaxUsagePlaces) {
+          if (places.size > placesShown) {
             md.startNestedItem(1)
             md.plain("and ")
-            md.number(places.size - MaxUsagePlaces)
+            md.number(places.size - placesShown)
             md.plain(" more")
             md.endItem()
           }
         }
-        if (placed.size > MaxUsageClasses) {
+        if (placed.size > placedShown) {
           md.startNestedItem(0)
           md.plain("In ")
-          md.number(placed.size - MaxUsageClasses)
+          md.number(placed.size - placedShown)
           md.plain(" more classes")
           md.endItem()
         }
         if (others.nonEmpty) {
           md.startNestedItem(0)
           md.plain(if (placed.isEmpty) "In " else "Also in ")
-          joined(md, others.take(MaxUsageClasses))(cv => classLabelLink(md, cv, from))
-          if (others.size > MaxUsageClasses) {
+          val othersShown = shown(others.size, MaxUsageClasses)
+          joined(md, others.take(othersShown))(cv => classLabelLink(md, cv, from))
+          if (others.size > othersShown) {
             md.plain(" and ")
-            md.number(others.size - MaxUsageClasses)
+            md.number(others.size - othersShown)
             md.plain(" more classes")
           }
           md.endItem()
@@ -868,7 +871,7 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
     private def orJoinedAtMost[A](md: DocWriter, items: Seq[A], max: Int, noun: String)(
         write: A => Unit,
     ): Unit =
-      if (items.size <= max) orJoined(md, items)(write)
+      if (items.size <= shown(items.size, max)) orJoined(md, items)(write)
       else {
         joined(md, items.take(max))(write)
         md.plain(" or ")
@@ -1656,6 +1659,11 @@ object DocsGenerator {
 
   /** The most slots, and the most classes, in one group of slots. */
   private[docs] val MaxUsagePlaceItems = 5
+
+  /** Returns how many of [[size]] items to list, at most [[max]]. A list is cut short only when at
+    * least two items are left out, so that "1 more" never takes the place of a single item.
+    */
+  private def shown(size: Int, max: Int): Int = if (size <= max + 1) size else max
 
   /** [[text]] as a YAML string in double quotes, for front matter. */
   private[generator] def yamlString(sink: CharSink, text: String): Unit = {

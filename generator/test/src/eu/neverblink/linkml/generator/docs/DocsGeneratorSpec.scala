@@ -1015,6 +1015,31 @@ class DocsGeneratorSpec extends AnyWordSpec, Matchers {
       html should include(" and 30 more classes")
     }
 
+    "list where data can have a slot in full when only one item would be left out" in {
+      // Six classes hold each other in `items`: one more than the five a group lists
+      val classes = (0 until 6).map(i => s"""  A$i:
+        |    is_a: Base
+        |    attributes:
+        |      items: {range: Base, multivalued: true, inlined_as_list: true}""".stripMargin)
+      val sv = schemaOf(
+        s"""classes:
+           |  Base:
+           |    abstract: true
+           |    slots: [shared]
+           |${classes.mkString("\n")}
+           |slots:
+           |  shared: {}
+           |""".stripMargin,
+      )
+      val page = files(sv)("slots/shared.md")
+      page should include(
+        "    - `items` of [A0](../classes/a0.md), [A1](../classes/a1.md), " +
+          "[A2](../classes/a2.md), [A3](../classes/a3.md), [A4](../classes/a4.md) " +
+          "or [A5](../classes/a5.md)\n",
+      )
+      page should not include "more"
+    }
+
     "give each subset a page that lists its elements, and link to it" in {
       val sv = schemaOf(
         """subsets:
