@@ -5,13 +5,13 @@ description: A fast, cross-platform LinkML implementation - validate schemas and
 
 [ohi LinkML](https://github.com/NeverBlink-OSS/ohi) is a fast implementation of [LinkML](https://linkml.io/) that can be run from the terminal, used as library or tried in your browser.
 
-Open the [playground](https://linkml.ohi.dev/playground/) to try it without installing anything or [Install the CLI](https://ohi.dev/docs/getting-started/install/).
+Open the [playground](https://linkml.ohi.dev/playground/) to try it without installing anything or [install the CLI tool](https://ohi.dev/docs/getting-started/install/).
 
 ## Basic concepts
 
 ### Schema
 
-A LinkML schema defines the structure of your data: its classes (such as `Person`), their slots (the fields of a class, such as `name` and `age`) and
+A LinkML schema defines the meaning and structure of your data: its classes (such as `Person`), their slots (the fields of a class, such as `name` and `age`) and
 the types those slots accept. You write it in YAML.
 
 ```yaml title="person.yaml"
@@ -32,12 +32,12 @@ classes:
         range: integer
 ```
 
-ohi LinkML [validates](/docs/validation/) schemas for structural and logical problems before you
+ohi LinkML [validates](/docs/validation/) models for structural and logical problems before you
 generate anything from them.
 
 ### Generator
 
-A generator turns a LinkML schema into another format. For example, you can turn the schema above
+A generator turns a LinkML models into another format. For example, you can turn the model above
 into a JSON Schema, Python classes, TypeScript types, an OWL ontology or a SHACL shapes graph -
 all from the same source.
 
@@ -51,15 +51,15 @@ See [all generators](/docs/generators/).
 
 ### Importer
 
-An importer turns an existing ontology or schema into a LinkML schema.
-You can bring in OWL, SHACL, Apache Ossie and Neo4j ontology models.
+An importer turns an existing ontology or schema into a LinkML model.
+You can bring in OWL, SHACL, Apache Ossie and Neo4j files.
 See [all importers](/docs/importers/).
 
 ## Choose where to start
 
-- **[Schemas](/docs/validation/)** - validation, CURIEs, imports, slot inheritance and more.
-- **[Generators](/docs/generators/)** - JSON Schema, OWL, Pydantic, TypeScript, Java, Kotlin, Rust and more.
-- **[Importers](/docs/importers/)** - bring in OWL, SHACL, Ossie and Neo4j ontologies as LinkML.
-- **[Python bindings](/docs/python-bindings/)** - use ohi LinkML from Python, C and C++.
-- **[Implementation differences](/docs/implementation-differences/)** - where ohi LinkML differs from LinkML-Python.
-- **[Benchmarks](/docs/benchmarks/)** - how fast ohi LinkML is compared to LinkML-Python.
+- **[Schemas](/docs/validation/)** – validation, CURIEs, imports, slot inheritance and more.
+- **[Generators](/docs/generators/)** – JSON Schema, OWL, Pydantic, TypeScript, Java, Kotlin, Rust and more.
+- **[Importers](/docs/importers/)** – convert OWL, SHACL, Ossie and Neo4j models to LinkML.
+- **[Python bindings](/docs/python-bindings/)** – use ohi LinkML from Python, C and C++.
+- **[Implementation differences](/docs/implementation-differences/)** – where ohi LinkML differs from LinkML-Python.
+- **[Benchmarks](/docs/benchmarks/)** – how fast ohi LinkML is compared to LinkML-Python.
