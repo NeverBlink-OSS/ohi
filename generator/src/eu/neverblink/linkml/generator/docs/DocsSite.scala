@@ -81,15 +81,34 @@ final class DocsSite private[docs] (
   /** The rows of the slot table of each documented class, keyed by the class name. */
   private val slotRows = mutable.HashMap.empty[String, Seq[SlotRow]]
 
-  classes.foreach { cv =>
+  /** The documented classes, not abstract nor mixins, that have each top-level slot, their own or
+    * inherited, keyed by the slot's name. In the common order. For [[classesWith]].
+    */
+  private val concreteClassesBySlot = mutable.HashMap.empty[String, mutable.ListBuffer[ClassView]]
+
+  /** The inlined class slots of documented classes, not abstract nor mixins, keyed by the name of
+    * their range. In the order of the classes, then of their slot rows. For [[placesOf]].
+    */
+  private val inlinedByRange = mutable.HashMap.empty[String, mutable.ListBuffer[InlinedSlot]]
+
+  classes.zipWithIndex.foreach { (cv, classIndex) =>
     cv.cls.isA.foreachFast(parent => add(children, parent.value, cv))
     cv.cls.mixins.foreach(mixin => add(mixinUsers, mixin.value, cv))
     val declarers = declarersOf(cv)
     val rows = Vector.newBuilder[SlotRow]
-    cv.sortedAttributeViews.foreach { av =>
+    val concrete = cv.isConcrete
+    cv.sortedAttributeViews.zipWithIndex.foreach { (av, rowIndex) =>
       val name = av.slotView.name
       val topLevel = isTopLevelSlot(cv, name)
       if (topLevel) usedSlots.add(name)
+      if (concrete) {
+        if (topLevel) add(concreteClassesBySlot, name, cv)
+        av match {
+          case a: ClassInlineAttributeView =>
+            add(inlinedByRange, a.classView.name, InlinedSlot(classIndex, rowIndex, cv, a))
+          case _ =>
+        }
+      }
       val declarer = declarers.getOrElse(name, null)
       if ((declarer eq cv) || cv.cls.slotUsage.contains(name)) {
         val usage = Usage(cv, av)
@@ -148,44 +167,53 @@ final class DocsSite private[docs] (
     * [[s]], their own or inherited.
     */
   def classesWith(s: SlotView): Seq[ClassView] =
-    classes.filter(cv =>
-      cv.isConcrete && slotRowsOf(cv).exists(r => r.topLevel && r.attribute.slotView.name == s.name),
-    )
-
-  /** The ranges of the inlined class slots of documented classes, not abstract nor mixins. */
-  private lazy val inlinedRanges: Set[String] =
-    classes.iterator
-      .filter(_.isConcrete)
-      .flatMap(slotRowsOf(_).iterator.map(_.attribute))
-      .collect { case a: ClassInlineAttributeView => a.classView.name }
-      .toSet
+    concreteClassesBySlot.get(s.name).foldFast(Nil)(_.toList)
 
   /** Whether [[placesOf]] has anything for [[cv]], without working out the places. */
-  def isPlaced(cv: ClassView): Boolean = cv.ancestorsWithSelf.exists(a => inlinedRanges(a.name))
+  def isPlaced(cv: ClassView): Boolean =
+    cv.ancestorsWithSelf.exists(a => inlinedByRange.contains(a.name))
 
-  private val places = mutable.HashMap.empty[String, Seq[Place]]
+  /** The results of [[placesOf]], keyed by the ranges they come from: the class and those of its
+    * ancestors that are the range of an inlined slot, in [[inlinedByRange]]. Classes deep in a
+    * large hierarchy often share them, so their places are worked out once.
+    */
+  private val places = mutable.HashMap.empty[Seq[String], Seq[Place]]
 
   /** Where data can have an instance of [[cv]]: in the slots of documented classes, not abstract
     * nor mixins, whose range is [[cv]] or one of its ancestors and that have it inlined. Classes
     * that have it in the same slots are together.
     */
-  def placesOf(cv: ClassView): Seq[Place] = places.getOrElseUpdate(
-    cv.name, {
-      val ancestors = cv.ancestorsWithSelf.map(_.name).toSet
-      val slotsByOwner = classes.filter(_.isConcrete).flatMap { owner =>
-        val slots = slotRowsOf(owner).map(_.attribute).filter {
-          case a: ClassInlineAttributeView => ancestors(a.classView.name)
-          case _ => false
-        }
-        if (slots.isEmpty) None else Some((owner, slots))
+  def placesOf(cv: ClassView): Seq[Place] = {
+    val ranges =
+      cv.ancestorsWithSelf.iterator.map(_.name: String).filter(inlinedByRange.contains).toVector
+        .distinct.sorted
+    places.getOrElseUpdate(ranges, placesFrom(ranges))
+  }
+
+  /** The places of a class whose ancestors, itself included, are the range of the inlined slots in
+    * [[ranges]], as in [[placesOf]].
+    */
+  private def placesFrom(ranges: Seq[String]): Seq[Place] = {
+    // The slots, in the order of their classes and rows
+    val inlined = ranges.flatMap(inlinedByRange(_)).sortBy(i => (i.classIndex, i.rowIndex))
+    val slotsByOwner: Seq[(ClassView, Seq[AttributeView])] = {
+      val result = Vector.newBuilder[(ClassView, Seq[AttributeView])]
+      var i = 0
+      while (i < inlined.size) {
+        val owner = inlined(i).owner
+        var j = i
+        while (j < inlined.size && (inlined(j).owner eq owner)) j += 1
+        result.addOne((owner, inlined.slice(i, j).map(_.attribute)))
+        i = j
       }
-      val byNames = slotsByOwner.groupBy(_._2.map(_.slotView.name))
-      slotsByOwner.map(_._2.map(_.slotView.name)).distinct.map { names =>
-        val group = byNames(names)
-        Place(group.map(_._1), group.head._2)
-      }
-    },
-  )
+      result.result()
+    }
+    val byNames = slotsByOwner.groupBy(_._2.map(_.slotView.name))
+    slotsByOwner.map(_._2.map(_.slotView.name)).distinct.map { names =>
+      val group = byNames(names)
+      Place(group.map(_._1), group.head._2)
+    }
+  }
 
   private val renamer = DocsRenamer()
 
@@ -471,4 +499,12 @@ object DocsSite {
     *   The slots, as they are in the first of [[classes]]
     */
   final case class Place(classes: Seq[ClassView], slots: Seq[AttributeView])
+
+  /** An inlined class slot of a class, with where the class and the slot are in their orders. */
+  private final case class InlinedSlot(
+      classIndex: Int,
+      rowIndex: Int,
+      owner: ClassView,
+      attribute: ClassInlineAttributeView,
+  )
 }
