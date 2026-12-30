@@ -25,12 +25,15 @@ private[nativelib] final class MallocOutputStream extends OutputStream {
     length += 1
   }
 
-  override def write(bytes: Array[Byte], offset: Int, count: Int): Unit =
+  override def write(bytes: Array[Byte], offset: Int, count: Int): Unit = {
+    if offset < 0 || count < 0 || offset > bytes.length - count then
+      throw IndexOutOfBoundsException(s"offset $offset and count $count for ${bytes.length} bytes")
     if count > 0 then {
       ensure(count)
       string.memcpy(buffer + length, bytes.at(offset), count.toCSize)
       length += count
     }
+  }
 
   /** NUL-terminate and hand the buffer to the caller, who then owns it and must `linkml_free` it.
     */
@@ -53,20 +56,13 @@ private[nativelib] final class MallocOutputStream extends OutputStream {
       length = 0
     }
 
+  /** Makes room for `extra` more bytes. */
   private def ensure(extra: Int): Unit = {
-    val needed = length + extra
+    if buffer == null then throw IllegalStateException("the output buffer was already released")
+    // In 64 bits, as `length + extra` can be more than `Int.MaxValue`
+    val needed = length.toLong + extra
     if needed > capacity then {
-      var grown = capacity
-      while grown < needed do
-        grown =
-          if grown < MallocOutputStream.DoublingLimit then grown * 2
-          else if grown > MallocOutputStream.MaxCapacity - grown / 2 then
-            MallocOutputStream.MaxCapacity
-          else grown + grown / 2
-      if grown < needed then
-        throw OutOfMemoryError(
-          s"the generated document does not fit in ${MallocOutputStream.MaxCapacity} bytes",
-        )
+      val grown = MallocOutputStream.grown(capacity, needed)
       val moved = stdlib.realloc(buffer, grown)
       if moved == null then throw OutOfMemoryError("could not grow the output buffer")
       buffer = moved
@@ -84,4 +80,17 @@ private[nativelib] object MallocOutputStream {
   private val DoublingLimit = 8 * 1024 * 1024
 
   private val MaxCapacity = Int.MaxValue - 8
+
+  /** The capacity to grow a buffer of `capacity` bytes to, so that it holds `needed` bytes.
+    *
+    * @throws OutOfMemoryError
+    *   if `needed` is more than [[MaxCapacity]]
+    */
+  private def grown(capacity: Int, needed: Long): Int = {
+    if needed > MaxCapacity then
+      throw OutOfMemoryError(s"the generated document does not fit in $MaxCapacity bytes")
+    var grown = math.max(capacity.toLong, InitialCapacity.toLong)
+    while grown < needed do grown = if grown < DoublingLimit then grown * 2 else grown + grown / 2
+    math.min(grown, MaxCapacity.toLong).toInt
+  }
 }
