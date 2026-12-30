@@ -21,7 +21,7 @@ the ncname of the source of the name
 ## Where you can use it
 
 - In [local_name](../../classes/local_name/), under:
-    - [`local_names`](../local_names/) of [the schema](../../classes/schema_definition/), [a class](../../classes/class_definition/), [a slot](../../classes/slot_definition/), [a type](../../classes/type_definition/), [an enum](../../classes/enum_definition/) or 2 more classes
+    - [`local_names`](../local_names/) of [the schema](../../classes/schema_definition/), [a class](../../classes/class_definition/), [a slot](../../classes/slot_definition/), [a type](../../classes/type_definition/), [an enum](../../classes/enum_definition/), [a subset](../../classes/subset_definition/) or [function_definition](../../classes/function_definition/)
 
 ## Classes
 
