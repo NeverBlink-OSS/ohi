@@ -985,16 +985,16 @@ class DocsGeneratorSpec extends AnyWordSpec, Matchers {
         DocsGeneratorOptions(format = DocsFormat.Html, onlyFile = Some("slots/shared.html")),
       ).apply("slots/shared.html")
 
-      // About 20 classes × (10 groups × up to 10 links each), plus the rest of the page
+      // About 20 classes × (20 + 9 links in their groups), plus the rest of the page
       "\\]\\(".r.findAllIn(markdown).size should be < 2500
       "<a ".r.findAllIn(html).size should be < 2500
 
       // The first class, with its first groups, the first one cut short
       markdown should include(
         "- In [A00](../classes/a00.md), under:\n" +
-          "    - `items` of [A00](../classes/a00.md), [A01](../classes/a01.md), " +
-          "[A02](../classes/a02.md), [A03](../classes/a03.md), [A04](../classes/a04.md) " +
-          "or 45 more classes\n" +
+          "    - `items` of " +
+          (0 until 20).map(i => f"[A$i%02d](../classes/a$i%02d.md)").mkString(", ") +
+          " or 30 more classes\n" +
           "    - `in_b00` of [B00](../classes/b00.md)\n",
       )
       // 51 groups, 10 of them listed
@@ -1009,15 +1009,16 @@ class DocsGeneratorSpec extends AnyWordSpec, Matchers {
       // The Classes table further down lists every class that declares the slot
       markdown.split("\n## Classes\n").head should not include "[C20]"
 
-      html should include(" or 45 more classes")
+      html should include(" or 30 more classes")
       html should include("<li>and 41 more</li>")
       html should include("<li>In 80 more classes</li>")
       html should include(" and 30 more classes")
     }
 
     "list where data can have a slot in full when only one item would be left out" in {
-      // Six classes hold each other in `items`: one more than the five a group lists
-      val classes = (0 until 6).map(i => s"""  A$i:
+      // 21 classes hold each other in `items`: one more than the 20 a group lists
+      val names = (0 until 21).map(i => f"A$i%02d")
+      val classes = names.map(c => s"""  $c:
         |    is_a: Base
         |    attributes:
         |      items: {range: Base, multivalued: true, inlined_as_list: true}""".stripMargin)
@@ -1032,10 +1033,9 @@ class DocsGeneratorSpec extends AnyWordSpec, Matchers {
            |""".stripMargin,
       )
       val page = files(sv)("slots/shared.md")
+      val links = names.map(c => s"[$c](../classes/${c.toLowerCase}.md)")
       page should include(
-        "    - `items` of [A0](../classes/a0.md), [A1](../classes/a1.md), " +
-          "[A2](../classes/a2.md), [A3](../classes/a3.md), [A4](../classes/a4.md) " +
-          "or [A5](../classes/a5.md)\n",
+        s"    - `items` of ${links.init.mkString(", ")} or ${links.last}\n",
       )
       page should not include "more"
     }

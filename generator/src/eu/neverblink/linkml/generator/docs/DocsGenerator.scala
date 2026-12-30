@@ -819,7 +819,7 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
           val placesShown = shown(places.size, MaxUsagePlaces)
           places.take(placesShown).foreach { place =>
             md.startNestedItem(1)
-            orJoinedAtMost(md, place.slots, MaxUsagePlaceItems, "slots") { av =>
+            orJoinedAtMost(md, place.slots, MaxUsagePlaceSlots, "slots") { av =>
               // The name the data has for the slot, linked to its page if it has one
               val name = av.slotView.name
               val page =
@@ -829,7 +829,7 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
               }
             }
             md.plain(" of ")
-            orJoinedAtMost(md, place.classes, MaxUsagePlaceItems, "classes")(cv =>
+            orJoinedAtMost(md, place.classes, MaxUsagePlaceClasses, "classes")(cv =>
               classLabelLink(md, cv, from),
             )
             md.endItem()
@@ -1657,8 +1657,11 @@ object DocsGenerator {
   /** The most groups of slots listed under each class. */
   private[docs] val MaxUsagePlaces = 10
 
-  /** The most slots, and the most classes, in one group of slots. */
-  private[docs] val MaxUsagePlaceItems = 5
+  /** The most slots in one group of slots. */
+  private[docs] val MaxUsagePlaceSlots = 5
+
+  /** The most classes in one group of slots. */
+  private[docs] val MaxUsagePlaceClasses = 20
 
   /** Returns how many of [[size]] items to list, at most [[max]]. A list is cut short only when at
     * least two items are left out, so that "1 more" never takes the place of a single item.
