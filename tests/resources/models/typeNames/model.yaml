@@ -21,186 +21,186 @@ classes:
   Container:
     tree_root: true
     attributes:
-      full_iri_ref: {range: FullIri}
-      full_iri_refs: {range: FullIri, multivalued: true}
-      full_iri_object: {range: FullIri, inlined: true}
-      full_iri_list: {range: FullIri, multivalued: true, inlined_as_list: true}
-      full_iri_dict: {range: FullIri, multivalued: true, inlined: true}
-      map_ref: {range: Map}
-      map_refs: {range: Map, multivalued: true}
-      map_object: {range: Map, inlined: true}
-      map_list: {range: Map, multivalued: true, inlined_as_list: true}
-      map_dict: {range: Map, multivalued: true, inlined: true}
-      multilingual_text_ref: {range: MultilingualText}
-      multilingual_text_refs: {range: MultilingualText, multivalued: true}
-      multilingual_text_object: {range: MultilingualText, inlined: true}
-      multilingual_text_list: {range: MultilingualText, multivalued: true, inlined_as_list: true}
-      multilingual_text_dict: {range: MultilingualText, multivalued: true, inlined: true}
-      none_ref: {range: None}
-      none_refs: {range: None, multivalued: true}
-      none_object: {range: None, inlined: true}
-      none_list: {range: None, multivalued: true, inlined_as_list: true}
-      none_dict: {range: None, multivalued: true, inlined: true}
-      plain_text_ref: {range: PlainText}
-      plain_text_refs: {range: PlainText, multivalued: true}
-      plain_text_object: {range: PlainText, inlined: true}
-      plain_text_list: {range: PlainText, multivalued: true, inlined_as_list: true}
-      plain_text_dict: {range: PlainText, multivalued: true, inlined: true}
-      prefix_map_ref: {range: PrefixMap}
-      prefix_map_refs: {range: PrefixMap, multivalued: true}
-      prefix_map_object: {range: PrefixMap, inlined: true}
-      prefix_map_list: {range: PrefixMap, multivalued: true, inlined_as_list: true}
-      prefix_map_dict: {range: PrefixMap, multivalued: true, inlined: true}
-      reference_ref: {range: Reference}
-      reference_refs: {range: Reference, multivalued: true}
-      reference_object: {range: Reference, inlined: true}
-      reference_list: {range: Reference, multivalued: true, inlined_as_list: true}
-      reference_dict: {range: Reference, multivalued: true, inlined: true}
-      runtime_exception_ref: {range: RuntimeException}
-      runtime_exception_refs: {range: RuntimeException, multivalued: true}
-      runtime_exception_object: {range: RuntimeException, inlined: true}
-      runtime_exception_list: {range: RuntimeException, multivalued: true, inlined_as_list: true}
-      runtime_exception_dict: {range: RuntimeException, multivalued: true, inlined: true}
-      seq_ref: {range: Seq}
-      seq_refs: {range: Seq, multivalued: true}
-      seq_object: {range: Seq, inlined: true}
-      seq_list: {range: Seq, multivalued: true, inlined_as_list: true}
-      seq_dict: {range: Seq, multivalued: true, inlined: true}
-      some_ref: {range: Some}
-      some_refs: {range: Some, multivalued: true}
-      some_object: {range: Some, inlined: true}
-      some_list: {range: Some, multivalued: true, inlined_as_list: true}
-      some_dict: {range: Some, multivalued: true, inlined: true}
-      stringify_ref: {range: Stringify}
-      stringify_refs: {range: Stringify, multivalued: true}
-      stringify_object: {range: Stringify, inlined: true}
-      stringify_list: {range: Stringify, multivalued: true, inlined_as_list: true}
-      stringify_dict: {range: Stringify, multivalued: true, inlined: true}
-      list_ref: {range: List}
-      list_refs: {range: List, multivalued: true}
-      list_object: {range: List, inlined: true}
-      list_list: {range: List, multivalued: true, inlined_as_list: true}
-      list_dict: {range: List, multivalued: true, inlined: true}
-      nothing_ref: {range: Nothing}
-      nothing_refs: {range: Nothing, multivalued: true}
-      nothing_object: {range: Nothing, inlined: true}
-      nothing_list: {range: Nothing, multivalued: true, inlined_as_list: true}
-      nothing_dict: {range: Nothing, multivalued: true, inlined: true}
-      nulls_ref: {range: Nulls}
-      nulls_refs: {range: Nulls, multivalued: true}
-      nulls_object: {range: Nulls, inlined: true}
-      nulls_list: {range: Nulls, multivalued: true, inlined_as_list: true}
-      nulls_dict: {range: Nulls, multivalued: true, inlined: true}
-      object_ref: {range: Object}
-      object_refs: {range: Object, multivalued: true}
-      object_object: {range: Object, inlined: true}
-      object_list: {range: Object, multivalued: true, inlined_as_list: true}
-      object_dict: {range: Object, multivalued: true, inlined: true}
-      override_ref: {range: Override}
-      override_refs: {range: Override, multivalued: true}
-      override_object: {range: Override, inlined: true}
-      override_list: {range: Override, multivalued: true, inlined_as_list: true}
-      override_dict: {range: Override, multivalued: true, inlined: true}
-      serializable_ref: {range: Serializable}
-      serializable_refs: {range: Serializable, multivalued: true}
-      serializable_object: {range: Serializable, inlined: true}
-      serializable_list: {range: Serializable, multivalued: true, inlined_as_list: true}
-      serializable_dict: {range: Serializable, multivalued: true, inlined: true}
-      array_ref: {range: Array}
-      array_refs: {range: Array, multivalued: true}
-      array_object: {range: Array, inlined: true}
-      array_list: {range: Array, multivalued: true, inlined_as_list: true}
-      array_dict: {range: Array, multivalued: true, inlined: true}
-      partial_ref: {range: Partial}
-      partial_refs: {range: Partial, multivalued: true}
-      partial_object: {range: Partial, inlined: true}
-      partial_list: {range: Partial, multivalued: true, inlined_as_list: true}
-      partial_dict: {range: Partial, multivalued: true, inlined: true}
-      record_ref: {range: Record}
-      record_refs: {range: Record, multivalued: true}
-      record_object: {range: Record, inlined: true}
-      record_list: {range: Record, multivalued: true, inlined_as_list: true}
-      record_dict: {range: Record, multivalued: true, inlined: true}
-      base_model_ref: {range: BaseModel}
-      base_model_refs: {range: BaseModel, multivalued: true}
-      base_model_object: {range: BaseModel, inlined: true}
-      base_model_list: {range: BaseModel, multivalued: true, inlined_as_list: true}
-      base_model_dict: {range: BaseModel, multivalued: true, inlined: true}
-      field_ref: {range: Field}
-      field_refs: {range: Field, multivalued: true}
-      field_object: {range: Field, inlined: true}
-      field_list: {range: Field, multivalued: true, inlined_as_list: true}
-      field_dict: {range: Field, multivalued: true, inlined: true}
-      literal_ref: {range: Literal}
-      literal_refs: {range: Literal, multivalued: true}
-      literal_object: {range: Literal, inlined: true}
-      literal_list: {range: Literal, multivalued: true, inlined_as_list: true}
-      literal_dict: {range: Literal, multivalued: true, inlined: true}
-      optional_ref: {range: Optional}
-      optional_refs: {range: Optional, multivalued: true}
-      optional_object: {range: Optional, inlined: true}
-      optional_list: {range: Optional, multivalued: true, inlined_as_list: true}
-      optional_dict: {range: Optional, multivalued: true, inlined: true}
-      clone_ref: {range: Clone}
-      clone_refs: {range: Clone, multivalued: true}
-      clone_object: {range: Clone, inlined: true}
-      clone_list: {range: Clone, multivalued: true, inlined_as_list: true}
-      clone_dict: {range: Clone, multivalued: true, inlined: true}
-      debug_ref: {range: Debug}
-      debug_refs: {range: Debug, multivalued: true}
-      debug_object: {range: Debug, inlined: true}
-      debug_list: {range: Debug, multivalued: true, inlined_as_list: true}
-      debug_dict: {range: Debug, multivalued: true, inlined: true}
-      partial_eq_ref: {range: PartialEq}
-      partial_eq_refs: {range: PartialEq, multivalued: true}
-      partial_eq_object: {range: PartialEq, inlined: true}
-      partial_eq_list: {range: PartialEq, multivalued: true, inlined_as_list: true}
-      partial_eq_dict: {range: PartialEq, multivalued: true, inlined: true}
-      option_ref: {range: Option}
-      option_refs: {range: Option, multivalued: true}
-      option_object: {range: Option, inlined: true}
-      option_list: {range: Option, multivalued: true, inlined_as_list: true}
-      option_dict: {range: Option, multivalued: true, inlined: true}
-      default_ref: {range: Default}
-      default_refs: {range: Default, multivalued: true}
-      default_object: {range: Default, inlined: true}
-      default_list: {range: Default, multivalued: true, inlined_as_list: true}
-      default_dict: {range: Default, multivalued: true, inlined: true}
-      from_ref: {range: From}
-      from_refs: {range: From, multivalued: true}
-      from_object: {range: From, inlined: true}
-      from_list: {range: From, multivalued: true, inlined_as_list: true}
-      from_dict: {range: From, multivalued: true, inlined: true}
-      hash_map_ref: {range: HashMap}
-      hash_map_refs: {range: HashMap, multivalued: true}
-      hash_map_object: {range: HashMap, inlined: true}
-      hash_map_list: {range: HashMap, multivalued: true, inlined_as_list: true}
-      hash_map_dict: {range: HashMap, multivalued: true, inlined: true}
-      value_ref: {range: Value}
-      value_refs: {range: Value, multivalued: true}
-      value_object: {range: Value, inlined: true}
-      value_list: {range: Value, multivalued: true, inlined_as_list: true}
-      value_dict: {range: Value, multivalued: true, inlined: true}
-      vec_ref: {range: Vec}
-      vec_refs: {range: Vec, multivalued: true}
-      vec_object: {range: Vec, inlined: true}
-      vec_list: {range: Vec, multivalued: true, inlined_as_list: true}
-      vec_dict: {range: Vec, multivalued: true, inlined: true}
+      full_iri_ref: {rank: 1, range: FullIri}
+      full_iri_refs: {rank: 2, range: FullIri, multivalued: true}
+      full_iri_object: {rank: 3, range: FullIri, inlined: true}
+      full_iri_list: {rank: 4, range: FullIri, multivalued: true, inlined_as_list: true}
+      full_iri_dict: {rank: 5, range: FullIri, multivalued: true, inlined: true}
+      map_ref: {rank: 6, range: Map}
+      map_refs: {rank: 7, range: Map, multivalued: true}
+      map_object: {rank: 8, range: Map, inlined: true}
+      map_list: {rank: 9, range: Map, multivalued: true, inlined_as_list: true}
+      map_dict: {rank: 10, range: Map, multivalued: true, inlined: true}
+      multilingual_text_ref: {rank: 11, range: MultilingualText}
+      multilingual_text_refs: {rank: 12, range: MultilingualText, multivalued: true}
+      multilingual_text_object: {rank: 13, range: MultilingualText, inlined: true}
+      multilingual_text_list: {rank: 14, range: MultilingualText, multivalued: true, inlined_as_list: true}
+      multilingual_text_dict: {rank: 15, range: MultilingualText, multivalued: true, inlined: true}
+      none_ref: {rank: 16, range: None}
+      none_refs: {rank: 17, range: None, multivalued: true}
+      none_object: {rank: 18, range: None, inlined: true}
+      none_list: {rank: 19, range: None, multivalued: true, inlined_as_list: true}
+      none_dict: {rank: 20, range: None, multivalued: true, inlined: true}
+      plain_text_ref: {rank: 21, range: PlainText}
+      plain_text_refs: {rank: 22, range: PlainText, multivalued: true}
+      plain_text_object: {rank: 23, range: PlainText, inlined: true}
+      plain_text_list: {rank: 24, range: PlainText, multivalued: true, inlined_as_list: true}
+      plain_text_dict: {rank: 25, range: PlainText, multivalued: true, inlined: true}
+      prefix_map_ref: {rank: 26, range: PrefixMap}
+      prefix_map_refs: {rank: 27, range: PrefixMap, multivalued: true}
+      prefix_map_object: {rank: 28, range: PrefixMap, inlined: true}
+      prefix_map_list: {rank: 29, range: PrefixMap, multivalued: true, inlined_as_list: true}
+      prefix_map_dict: {rank: 30, range: PrefixMap, multivalued: true, inlined: true}
+      reference_ref: {rank: 31, range: Reference}
+      reference_refs: {rank: 32, range: Reference, multivalued: true}
+      reference_object: {rank: 33, range: Reference, inlined: true}
+      reference_list: {rank: 34, range: Reference, multivalued: true, inlined_as_list: true}
+      reference_dict: {rank: 35, range: Reference, multivalued: true, inlined: true}
+      runtime_exception_ref: {rank: 36, range: RuntimeException}
+      runtime_exception_refs: {rank: 37, range: RuntimeException, multivalued: true}
+      runtime_exception_object: {rank: 38, range: RuntimeException, inlined: true}
+      runtime_exception_list: {rank: 39, range: RuntimeException, multivalued: true, inlined_as_list: true}
+      runtime_exception_dict: {rank: 40, range: RuntimeException, multivalued: true, inlined: true}
+      seq_ref: {rank: 41, range: Seq}
+      seq_refs: {rank: 42, range: Seq, multivalued: true}
+      seq_object: {rank: 43, range: Seq, inlined: true}
+      seq_list: {rank: 44, range: Seq, multivalued: true, inlined_as_list: true}
+      seq_dict: {rank: 45, range: Seq, multivalued: true, inlined: true}
+      some_ref: {rank: 46, range: Some}
+      some_refs: {rank: 47, range: Some, multivalued: true}
+      some_object: {rank: 48, range: Some, inlined: true}
+      some_list: {rank: 49, range: Some, multivalued: true, inlined_as_list: true}
+      some_dict: {rank: 50, range: Some, multivalued: true, inlined: true}
+      stringify_ref: {rank: 51, range: Stringify}
+      stringify_refs: {rank: 52, range: Stringify, multivalued: true}
+      stringify_object: {rank: 53, range: Stringify, inlined: true}
+      stringify_list: {rank: 54, range: Stringify, multivalued: true, inlined_as_list: true}
+      stringify_dict: {rank: 55, range: Stringify, multivalued: true, inlined: true}
+      list_ref: {rank: 56, range: List}
+      list_refs: {rank: 57, range: List, multivalued: true}
+      list_object: {rank: 58, range: List, inlined: true}
+      list_list: {rank: 59, range: List, multivalued: true, inlined_as_list: true}
+      list_dict: {rank: 60, range: List, multivalued: true, inlined: true}
+      nothing_ref: {rank: 61, range: Nothing}
+      nothing_refs: {rank: 62, range: Nothing, multivalued: true}
+      nothing_object: {rank: 63, range: Nothing, inlined: true}
+      nothing_list: {rank: 64, range: Nothing, multivalued: true, inlined_as_list: true}
+      nothing_dict: {rank: 65, range: Nothing, multivalued: true, inlined: true}
+      nulls_ref: {rank: 66, range: Nulls}
+      nulls_refs: {rank: 67, range: Nulls, multivalued: true}
+      nulls_object: {rank: 68, range: Nulls, inlined: true}
+      nulls_list: {rank: 69, range: Nulls, multivalued: true, inlined_as_list: true}
+      nulls_dict: {rank: 70, range: Nulls, multivalued: true, inlined: true}
+      object_ref: {rank: 71, range: Object}
+      object_refs: {rank: 72, range: Object, multivalued: true}
+      object_object: {rank: 73, range: Object, inlined: true}
+      object_list: {rank: 74, range: Object, multivalued: true, inlined_as_list: true}
+      object_dict: {rank: 75, range: Object, multivalued: true, inlined: true}
+      override_ref: {rank: 76, range: Override}
+      override_refs: {rank: 77, range: Override, multivalued: true}
+      override_object: {rank: 78, range: Override, inlined: true}
+      override_list: {rank: 79, range: Override, multivalued: true, inlined_as_list: true}
+      override_dict: {rank: 80, range: Override, multivalued: true, inlined: true}
+      serializable_ref: {rank: 81, range: Serializable}
+      serializable_refs: {rank: 82, range: Serializable, multivalued: true}
+      serializable_object: {rank: 83, range: Serializable, inlined: true}
+      serializable_list: {rank: 84, range: Serializable, multivalued: true, inlined_as_list: true}
+      serializable_dict: {rank: 85, range: Serializable, multivalued: true, inlined: true}
+      array_ref: {rank: 86, range: Array}
+      array_refs: {rank: 87, range: Array, multivalued: true}
+      array_object: {rank: 88, range: Array, inlined: true}
+      array_list: {rank: 89, range: Array, multivalued: true, inlined_as_list: true}
+      array_dict: {rank: 90, range: Array, multivalued: true, inlined: true}
+      partial_ref: {rank: 91, range: Partial}
+      partial_refs: {rank: 92, range: Partial, multivalued: true}
+      partial_object: {rank: 93, range: Partial, inlined: true}
+      partial_list: {rank: 94, range: Partial, multivalued: true, inlined_as_list: true}
+      partial_dict: {rank: 95, range: Partial, multivalued: true, inlined: true}
+      record_ref: {rank: 96, range: Record}
+      record_refs: {rank: 97, range: Record, multivalued: true}
+      record_object: {rank: 98, range: Record, inlined: true}
+      record_list: {rank: 99, range: Record, multivalued: true, inlined_as_list: true}
+      record_dict: {rank: 100, range: Record, multivalued: true, inlined: true}
+      base_model_ref: {rank: 101, range: BaseModel}
+      base_model_refs: {rank: 102, range: BaseModel, multivalued: true}
+      base_model_object: {rank: 103, range: BaseModel, inlined: true}
+      base_model_list: {rank: 104, range: BaseModel, multivalued: true, inlined_as_list: true}
+      base_model_dict: {rank: 105, range: BaseModel, multivalued: true, inlined: true}
+      field_ref: {rank: 106, range: Field}
+      field_refs: {rank: 107, range: Field, multivalued: true}
+      field_object: {rank: 108, range: Field, inlined: true}
+      field_list: {rank: 109, range: Field, multivalued: true, inlined_as_list: true}
+      field_dict: {rank: 110, range: Field, multivalued: true, inlined: true}
+      literal_ref: {rank: 111, range: Literal}
+      literal_refs: {rank: 112, range: Literal, multivalued: true}
+      literal_object: {rank: 113, range: Literal, inlined: true}
+      literal_list: {rank: 114, range: Literal, multivalued: true, inlined_as_list: true}
+      literal_dict: {rank: 115, range: Literal, multivalued: true, inlined: true}
+      optional_ref: {rank: 116, range: Optional}
+      optional_refs: {rank: 117, range: Optional, multivalued: true}
+      optional_object: {rank: 118, range: Optional, inlined: true}
+      optional_list: {rank: 119, range: Optional, multivalued: true, inlined_as_list: true}
+      optional_dict: {rank: 120, range: Optional, multivalued: true, inlined: true}
+      clone_ref: {rank: 121, range: Clone}
+      clone_refs: {rank: 122, range: Clone, multivalued: true}
+      clone_object: {rank: 123, range: Clone, inlined: true}
+      clone_list: {rank: 124, range: Clone, multivalued: true, inlined_as_list: true}
+      clone_dict: {rank: 125, range: Clone, multivalued: true, inlined: true}
+      debug_ref: {rank: 126, range: Debug}
+      debug_refs: {rank: 127, range: Debug, multivalued: true}
+      debug_object: {rank: 128, range: Debug, inlined: true}
+      debug_list: {rank: 129, range: Debug, multivalued: true, inlined_as_list: true}
+      debug_dict: {rank: 130, range: Debug, multivalued: true, inlined: true}
+      partial_eq_ref: {rank: 131, range: PartialEq}
+      partial_eq_refs: {rank: 132, range: PartialEq, multivalued: true}
+      partial_eq_object: {rank: 133, range: PartialEq, inlined: true}
+      partial_eq_list: {rank: 134, range: PartialEq, multivalued: true, inlined_as_list: true}
+      partial_eq_dict: {rank: 135, range: PartialEq, multivalued: true, inlined: true}
+      option_ref: {rank: 136, range: Option}
+      option_refs: {rank: 137, range: Option, multivalued: true}
+      option_object: {rank: 138, range: Option, inlined: true}
+      option_list: {rank: 139, range: Option, multivalued: true, inlined_as_list: true}
+      option_dict: {rank: 140, range: Option, multivalued: true, inlined: true}
+      default_ref: {rank: 141, range: Default}
+      default_refs: {rank: 142, range: Default, multivalued: true}
+      default_object: {rank: 143, range: Default, inlined: true}
+      default_list: {rank: 144, range: Default, multivalued: true, inlined_as_list: true}
+      default_dict: {rank: 145, range: Default, multivalued: true, inlined: true}
+      from_ref: {rank: 146, range: From}
+      from_refs: {rank: 147, range: From, multivalued: true}
+      from_object: {rank: 148, range: From, inlined: true}
+      from_list: {rank: 149, range: From, multivalued: true, inlined_as_list: true}
+      from_dict: {rank: 150, range: From, multivalued: true, inlined: true}
+      hash_map_ref: {rank: 151, range: HashMap}
+      hash_map_refs: {rank: 152, range: HashMap, multivalued: true}
+      hash_map_object: {rank: 153, range: HashMap, inlined: true}
+      hash_map_list: {rank: 154, range: HashMap, multivalued: true, inlined_as_list: true}
+      hash_map_dict: {rank: 155, range: HashMap, multivalued: true, inlined: true}
+      value_ref: {rank: 156, range: Value}
+      value_refs: {rank: 157, range: Value, multivalued: true}
+      value_object: {rank: 158, range: Value, inlined: true}
+      value_list: {rank: 159, range: Value, multivalued: true, inlined_as_list: true}
+      value_dict: {rank: 160, range: Value, multivalued: true, inlined: true}
+      vec_ref: {rank: 161, range: Vec}
+      vec_refs: {rank: 162, range: Vec, multivalued: true}
+      vec_object: {rank: 163, range: Vec, inlined: true}
+      vec_list: {rank: 164, range: Vec, multivalued: true, inlined_as_list: true}
+      vec_dict: {rank: 165, range: Vec, multivalued: true, inlined: true}
       # Top-level packages
-      com:
-      eu:
-      java:
-      kotlin:
-      kotlinx:
-      scala:
-      std:
-      typing:
-      either: {range: Either, ifabsent: Either(left)}
-      eithers: {range: Either, multivalued: true}
-      unit: {range: Unit}
-      units: {range: Unit, multivalued: true}
-      flag: {range: bool}
-      core_text: {range: core}
+      com: {rank: 166}
+      eu: {rank: 167}
+      java: {rank: 168}
+      kotlin: {rank: 169}
+      kotlinx: {rank: 170}
+      scala: {rank: 171}
+      std: {rank: 172}
+      typing: {rank: 173}
+      either: {rank: 174, range: Either, ifabsent: Either(left)}
+      eithers: {rank: 175, range: Either, multivalued: true}
+      unit: {rank: 176, range: Unit}
+      units: {rank: 177, range: Unit, multivalued: true}
+      flag: {rank: 178, range: bool}
+      core_text: {rank: 179, range: core}
 
   # Scala and the Scala runtime
   Option: {slots: [id, label, note]}
