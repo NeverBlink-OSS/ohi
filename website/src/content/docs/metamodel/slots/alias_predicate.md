@@ -22,7 +22,7 @@ The relationship between an element and its alias.
 ## Where you can use it
 
 - In [structured_alias](../../classes/structured_alias/), under:
-    - [`structured_aliases`](../structured_aliases/) of [the schema](../../classes/schema_definition/), [a class](../../classes/class_definition/), [a slot](../../classes/slot_definition/), [a type](../../classes/type_definition/), [an enum](../../classes/enum_definition/), [a subset](../../classes/subset_definition/), [a permissible value](../../classes/permissible_value/), [unique_key](../../classes/unique_key/), [type_mapping](../../classes/type_mapping/), [a class expression](../../classes/anonymous_class_expression/), [a slot expression](../../classes/anonymous_slot_expression/), [array_expression](../../classes/array_expression/), [class_rule](../../classes/class_rule/), [dimension_expression](../../classes/dimension_expression/), [enum_binding](../../classes/enum_binding/), [function_definition](../../classes/function_definition/), [import_expression](../../classes/import_expression/), [path_expression](../../classes/path_expression/), [pattern_expression](../../classes/pattern_expression/) or [structured_alias](../../classes/structured_alias/)
+    - [`structured_aliases`](../structured_aliases/) of [the schema](../../classes/schema_definition/), [a class](../../classes/class_definition/), [a slot](../../classes/slot_definition/), [a type](../../classes/type_definition/), [an enum](../../classes/enum_definition/) or 15 more classes
 
 ## Classes
 
