@@ -5,7 +5,7 @@ description: A fast, cross-platform LinkML implementation - validate schemas and
 
 [ohi LinkML](https://github.com/NeverBlink-OSS/ohi) is a fast implementation of [LinkML](https://linkml.io/) that can be run from the terminal, used as library or tried in your browser.
 
-Open the [playground](https://linkml.ohi.dev/playground/) to try it without installing anything or [Install the CLI](https://ohi.dev/docs/getting-started/install/).
+Open the [playground](https://linkml.ohi.dev/playground/) to try it without installing anything or [install ohi LinkML](/docs/getting-started/install/).
 
 ## Basic concepts
 
