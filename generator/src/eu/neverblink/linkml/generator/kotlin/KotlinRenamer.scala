@@ -60,6 +60,15 @@ final class KotlinRenamer(using SchemaView) extends Renamer {
     */
   def documentTypeName: TargetName =
     identifier(Case.base(sv.root.name.concat("_document")))
+
+  /** Names of all types generated from the schema. */
+  private[kotlin] lazy val definedNames: Set[String] =
+    (sv.classes.values.filterNot(_.isAny).flatMap(c => Seq(className(c), implName(c))) ++
+      sv.enums.values.filter(KotlinGenerator.definesEnum).map(enumName) ++
+      Seq(documentTypeName)).toSet
+
+  /** The serializer object inside an interface. Its name must differ from all schema classes. */
+  lazy val serializerName: TargetName = Renamer.helper("Serializer", definedNames)
 }
 
 object KotlinRenamer {
@@ -96,69 +105,25 @@ object KotlinRenamer {
     "while",
   )
 
-  /** Type names that the generated file uses without a package: the default imports, the imports
-    * and the helpers in the file. A class or enum of the schema with one of these names would hide
-    * it.
-    */
-  val typeNames: Set[String] = Set(
-    // kotlin and kotlin.collections
-    "Any",
-    "Boolean",
-    "Double",
-    "IllegalArgumentException",
-    "Int",
-    "List",
-    "Long",
-    "Map",
-    "Nothing",
-    "OptIn",
-    "Regex",
-    "String",
-    "Unit",
-    // imports
-    "DeserializationStrategy",
-    "Decoder",
-    "EncodeDefault",
-    "Encoder",
-    "ExperimentalSerializationApi",
-    "Instant",
-    "JsonContentPolymorphicSerializer",
-    "JsonDecoder",
-    "JsonElement",
-    "JsonEncoder",
-    "JsonNull",
-    "JsonObject",
-    "JsonPrimitive",
-    "JsonUnquotedLiteral",
-    "KSerializer",
-    "ListSerializer",
-    "LocalDate",
-    "MapSerializer",
-    "PrimitiveKind",
-    "PrimitiveSerialDescriptor",
-    "SerialDescriptor",
-    "SerialName",
-    "Serializable",
-    "SerializationException",
-    "UseSerializers",
-    // the helpers in the generated file
-    "Decimal",
-    "LinkMLBoolean",
-    "LinkMLDict",
-    "LinkMLDouble",
-    "LinkMLLong",
-    "LinkMLString",
+  /** Kotlin types that need no import, with their full names. */
+  val defaultTypes: Map[String, String] = Map(
+    "Any" -> "kotlin.Any",
+    "Boolean" -> "kotlin.Boolean",
+    "Double" -> "kotlin.Double",
+    "Int" -> "kotlin.Int",
+    "List" -> "kotlin.collections.List",
+    "Long" -> "kotlin.Long",
+    "Map" -> "kotlin.collections.Map",
+    "OptIn" -> "kotlin.OptIn",
+    "Regex" -> "kotlin.text.Regex",
+    "String" -> "kotlin.String",
   )
 
   /** Turn a base name into a `PascalCase` Kotlin identifier. A leading digit gets an underscore in
-    * front, and a name that the generated file already uses gets one at the end.
+    * front.
     */
   def identifier(baseName: BaseName): TargetName =
-    unreserved(Renamer.validStart(Case.baseToPascal(baseName), "__"))
-
-  /** A type name that the generated file already uses gets an underscore at the end. */
-  def unreserved(name: String): TargetName =
-    TargetName(if typeNames(name) then name.concat("_") else name)
+    Renamer.validStart(Case.baseToPascal(baseName), "__")
 
   /** The Kotlin name of a property with the given JSON key: the key in `camelCase`. A leading digit
     * gets an underscore in front, and a keyword gets one at the end.

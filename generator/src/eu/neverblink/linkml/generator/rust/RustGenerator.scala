@@ -2,6 +2,7 @@ package eu.neverblink.linkml.generator.rust
 
 import eu.neverblink.linkml.generator.CharDocumentGenerator
 import eu.neverblink.linkml.generator.options.RustGeneratorOptions
+import eu.neverblink.linkml.generator.util.OutsideNames
 import eu.neverblink.linkml.rdf.io.CharSink
 import eu.neverblink.linkml.schemaview.*
 
@@ -23,6 +24,21 @@ import scala.collection.mutable
 final class RustGenerator(using sv: SchemaView)
     extends CharDocumentGenerator[RustGeneratorOptions] {
   import RustGenerator.*
+
+  /** Library and helper names, in full if they clash with the schema. */
+  private given names: OutsideNames = {
+    val renamer: RustRenamer = RustRenamer()
+    OutsideNames(
+      RustRenamer.outsideNames,
+      Set(RustSupport.localizedTextName),
+      sv.types.values.iterator.map(renamer.typeName) ++
+        sv.enums.values.iterator.map(renamer.enumName) ++
+        sv.classes.values.iterator
+          .flatMap(c => Iterator(renamer.className(c), renamer.subtypeEnumName(c))) ++
+        sv.slotDefinitions.values.iterator.map(renamer.subpropertyEnumName),
+      OutsideNames.Syntax(importWord = "use"),
+    )
+  }
 
   override protected def defaultOptions: RustGeneratorOptions = RustGeneratorOptions()
 
@@ -49,9 +65,12 @@ final class RustGenerator(using sv: SchemaView)
     val crate = CrateBuilder(options).crate(crateName(options))
     val taken = itemNames(crate)
     checkFields(crate)
-    // The alias of a slot is only a convenience, so a slot gets none if another item has its name,
-    // such as a slot named like the type `date`
-    crate.copy(slots = crate.slots.filterNot((_, a) => taken(a.name)).distinctBy(_._2.name))
+    // Slot aliases are optional, so skip those with a name that is already used, such as `date`
+    val free = crate.slots.filterNot { (_, a) =>
+      taken(a.name) || a.name == RustSupport.localizedTextName ||
+      RustRenamer.outsideNames.contains(a.name)
+    }
+    crate.copy(slots = free.distinctBy(_._2.name))
   }
 
   /** The names of the items of the crate, except the aliases of slots.
@@ -150,28 +169,8 @@ object RustGenerator {
   /** Whether an enum becomes a Rust enum. An enum without permissible values becomes a `String`. */
   def definesEnum(ev: EnumView): Boolean = ev._enum.permissibleValues.nonEmpty
 
-  /** Names that the generated code imports or uses without a path, so no item can have them. */
+  /** Modules of the generated crate. Items can't have these names. */
   private val reservedNames: Seq[String] = Seq(
-    "String",
-    "Vec",
-    "Option",
-    "Box",
-    "Result",
-    "bool",
-    "f64",
-    "i64",
-    "str",
-    "HashMap",
-    "BTreeMap",
-    "Value",
-    "Serialize",
-    "Deserialize",
-    "FromPyObject",
-    "Merge",
-    "NaiveDate",
-    "DateTime",
-    "FixedOffset",
-    RustSupport.localizedTextName,
     "serde_utils",
     "poly",
     "poly_containers",

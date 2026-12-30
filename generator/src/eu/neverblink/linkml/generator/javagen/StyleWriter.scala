@@ -1,6 +1,7 @@
 package eu.neverblink.linkml.generator.javagen
 
 import eu.neverblink.linkml.generator.javagen.JavaGenerator.Code
+import eu.neverblink.linkml.generator.util.{code, OutsideNames}
 
 /** The parts of the generated Java that depend on the
   * [[eu.neverblink.linkml.generator.options.JavaStyle style]]: how the classes are read from JSON
@@ -38,16 +39,17 @@ private[javagen] object StyleWriter {
     * `value`, and the argument to pass to the field's setter. None if the field's type doesn't
     * allow this.
     */
-  def bareParameter(tpe: FieldType): Option[(String, String)] = tpe match {
-    case FieldType.Strict(_, Reader.Of(scalar), false) =>
-      Some(scalar match {
-        case Scalar.Str | Scalar.Text => "String" -> "value"
-        case Scalar.Int => "long" -> "value"
-        case Scalar.Num => "double" -> "value"
-        case Scalar.Bool => "boolean" -> "value"
-        case Scalar.Date | Scalar.DateTime | Scalar.Time =>
-          "String" -> s"LinkMLJson.${scalar.read}(value)"
-      })
-    case _ => None
-  }
+  def bareParameter(tpe: FieldType)(using names: OutsideNames): Option[(String, String)] =
+    tpe match {
+      case FieldType.Strict(_, Reader.Of(scalar), false) =>
+        Some(scalar match {
+          case Scalar.Str | Scalar.Text => names("String") -> "value"
+          case Scalar.Int => "long" -> "value"
+          case Scalar.Num => "double" -> "value"
+          case Scalar.Bool => "boolean" -> "value"
+          case Scalar.Date | Scalar.DateTime | Scalar.Time =>
+            names("String") -> code"LinkMLJson.${scalar.read}(value)"
+        })
+      case _ => None
+    }
 }

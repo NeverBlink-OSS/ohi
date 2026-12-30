@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.scala
 
+import eu.neverblink.linkml.generator.ClashingNames
 import eu.neverblink.linkml.generator.options.{ScalaErrorHandling, ScalaGeneratorOptions}
 import eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}
 import eu.neverblink.linkml.tests.{ModelCatalogue, ModelCatalogueSpec}
@@ -146,6 +147,28 @@ class ScalaGeneratorCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpe
         ScalaGeneratorOptions(skipLeafInterfaces = skipLeafInterfaces),
         before = () => sv.validationProblems should not be empty,
       )
+
+    // Names that clash with the runtime or with types used in generated code
+    for errorHandling <- Seq(ScalaErrorHandling.Annotation, ScalaErrorHandling.Either) do {
+      val options = ScalaGeneratorOptions(errorHandling = errorHandling)
+      val models = ClashingNames.catalogue(
+        sv => ScalaGenerator(using sv).generate(options).map(_._2),
+        ScalaWords.runtimeTypes,
+        // Two generated types can't have the same name
+        generated = Set("Prefixes"),
+        types = true,
+      )
+      // The error handling only matters for functions
+      for
+        model <- models
+        if errorHandling == ScalaErrorHandling.Annotation || model.sv.functions.nonEmpty
+      do
+        compiles(
+          s"generate compilable code for '${model.name}' ($errorHandling)",
+          model.sv,
+          options,
+        )
+    }
 
     // Text from the schema that would end a comment or a string. If any of it got out, the code
     // would call `pwned`, which doesn't exist, or have a comment that never ends.

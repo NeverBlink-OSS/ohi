@@ -1,6 +1,5 @@
 package eu.neverblink.linkml.generator.javagen
 
-import java.util.Locale
 import eu.neverblink.linkml.generator.util.{DataName, Renamer, TargetName}
 import eu.neverblink.linkml.metamodel.PermissibleValue
 import eu.neverblink.linkml.schemaview.{
@@ -23,7 +22,22 @@ final class JavaRenamer(using SchemaView) extends Renamer {
   override def className(el: ClassView): TargetName = identifier(el.baseName)
 
   /** The name of a field, which its getter and setter are named after. */
-  override def slotName(el: SlotView): TargetName = field(slotDataName(el))
+  override def slotName(el: SlotView): TargetName = {
+    val name = field(slotDataName(el))
+    if rootPackages(name) && usesFullNames then TargetName(name.concat("_")) else name
+  }
+
+  /** Names of all generated types. */
+  private[generator] lazy val definedNames: Set[String] =
+    (sv.classes.values.filterNot(_.isAny).map(className) ++
+      sv.enums.values.filter(JavaGenerator.definesEnum).map(enumName) ++
+      sv.functions.values.flatMap(_.errors).map(errorName) ++
+      Seq(functionsInterfaceName, documentTypeName)).toSet
+
+  /** Whether the generated code uses full names, such as `java.util.List`. A field named `java`
+    * would break them.
+    */
+  private lazy val usesFullNames: Boolean = definedNames.exists(outsideTypes.contains)
 
   /** The name of a parameter of a function. */
   def parameterName(el: SlotView): TargetName = member(Case.baseToCamel(el.baseName))
@@ -41,16 +55,14 @@ final class JavaRenamer(using SchemaView) extends Renamer {
     * for a schema named `search`.
     */
   def functionsInterfaceName: TargetName =
-    unreserved(identifier(Case.base(sv.root.name)).concat("Functions"))
+    TargetName(identifier(Case.base(sv.root.name)).concat("Functions"))
 
-  /** The name of the type of a whole document, such as `ZooDocument` for a schema named `zoo`. Only
-    * the whole name is checked for reserved words, so a schema named `list` gives `ListDocument`.
-    */
+  /** The whole-document type, such as `ZooDocument` for a schema named `zoo`. */
   def documentTypeName: TargetName =
     identifier(Case.base(sv.root.name.concat("_document")))
 
   /** The name of the exception class for an error class. */
-  def errorName(el: ClassView): TargetName = unreserved(className(el).concat("Error"))
+  def errorName(el: ClassView): TargetName = TargetName(className(el).concat("Error"))
 }
 
 object JavaRenamer {
@@ -113,90 +125,36 @@ object JavaRenamer {
     "while",
   )
 
-  /** Type names that the generated files use without a package: `java.lang`, the imports and the
-    * helper class. A class or enum of the schema with one of these names would hide it.
-    */
-  val typeNames: Set[String] = Set(
-    // java.lang
+  /** Java types used in generated code, with their full names. */
+  val outsideTypes: Map[String, String] = (Seq(
+    "ArithmeticException",
     "Boolean",
     "Byte",
-    "Character",
-    "Class",
-    "Deprecated",
     "Double",
-    "Enum",
     "Exception",
-    "Float",
     "IllegalArgumentException",
     "Integer",
-    "Iterable",
     "Long",
-    "Math",
     "Number",
     "Object",
     "Override",
-    "Record",
-    "Runnable",
-    "RuntimeException",
     "SafeVarargs",
     "Short",
     "String",
-    "StringBuilder",
     "SuppressWarnings",
-    "System",
-    "Throwable",
-    "Void",
-    // imports
-    "BigDecimal",
-    "BigInteger",
-    "BiConsumer",
-    "DateTimeFormatter",
-    "DateTimeParseException",
-    "ArrayList",
-    "Function",
-    "LinkedHashMap",
-    "List",
-    "LocalDate",
-    "Map",
-    "Objects",
-    "OffsetDateTime",
-    "OffsetTime",
-    "Pattern",
-    "Supplier",
-    "JsonAnyGetter",
-    "JsonAnySetter",
-    "JsonAutoDetect",
-    "JsonCreator",
-    "JsonGetter",
-    "JsonIgnoreProperties",
-    "JsonInclude",
-    "JsonProperty",
-    "JsonPropertyOrder",
-    "JsonSetter",
-    "JsonSubTypes",
-    "JsonTypeInfo",
-    "JsonValue",
-    "Visibility",
-    // the helper class in the generated package
-    "LinkMLJson",
-  )
+  ).map(t => t -> s"java.lang.$t") ++ JavaGenerator.imports).toMap
+
+  /** Top-level packages of [[outsideTypes]], such as `java`. */
+  private val rootPackages: Set[String] = Set("com", "java")
 
   /** Names of fields and methods that the generated classes declare themselves. */
   val memberNames: Set[String] = Set("extraProperties")
 
   /** Turn a base name into a `PascalCase` Java identifier. A leading digit gets an underscore in
-    * front, and a name that the generated files already use gets one at the end.
+    * front.
     */
   def identifier(baseName: BaseName): TargetName =
-    unreserved(Renamer.validStart(Case.baseToPascal(baseName), "__"))
-
-  private lazy val lowerTypeNames = typeNames.map(_.toLowerCase(Locale.ROOT))
-
-  /** A type name that the generated files already use gets an underscore at the end. Names are
-    * compared ignoring case, as macOS and Windows compare file names.
-    */
-  def unreserved(name: String): TargetName =
-    TargetName(if lowerTypeNames(name.toLowerCase(Locale.ROOT)) then name.concat("_") else name)
+    Renamer.validStart(Case.baseToPascal(baseName), "__")
 
   /** The Java name of a field with the given JSON key: the key in `camelCase`. A leading digit gets
     * an underscore in front, and a keyword or a name that the classes already use gets one at the

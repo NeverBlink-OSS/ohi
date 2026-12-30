@@ -2,6 +2,7 @@ package eu.neverblink.linkml.generator.javagen
 
 import com.networknt.schema.Schema
 import eu.neverblink.linkml.generator.DumpChecks.*
+import eu.neverblink.linkml.generator.ClashingNames
 import eu.neverblink.linkml.generator.DocumentModels.*
 import eu.neverblink.linkml.generator.options.{JavaGeneratorOptions, JsonSchemaGeneratorOptions}
 import eu.neverblink.linkml.cli.Validate
@@ -101,7 +102,12 @@ class JavaRoundTripSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
     ),
   )
 
-  private val models: Seq[Model] = catalogue ++ documentForms
+  /** Models with names that clash with types used in generated code. */
+  private val clashing: Seq[Model] = ClashingNames.catalogue(sv =>
+    JavaGenerator(using sv).generate(JavaGeneratorOptions(strict = true)).map(_._2),
+  )
+
+  private val models: Seq[Model] = catalogue ++ documentForms ++ clashing
 
   private lazy val outDir: os.Path = os.temp.dir(prefix = "linkml-java-")
 
@@ -268,6 +274,8 @@ class JavaRoundTripSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
                 checkInvalid(variant, entry.name, instance.name, instance.json.get)
               }
           }
+
+        for model <- clashing do s"model '${model.name}'" in modelClasses(variant, model.name)
 
         for model <- documentForms do
           s"load a document of model '${model.name}'" when {

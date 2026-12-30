@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.rust
 
+import eu.neverblink.linkml.generator.ClashingNames
 import eu.neverblink.linkml.generator.DumpChecks.*
 import eu.neverblink.linkml.generator.options.{RustGeneratorOptions, RustPython}
 import eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}
@@ -46,6 +47,7 @@ class RustCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
   /** Valid instances that load and dump to different JSON with the same content. */
   private val notExact: Map[(String, String), String] = Map(
     "identifierAlias" -> "withKey" -> "An entry that repeats its key is reserialized without it",
+    "typeNames" -> "provided" -> "An entry of a compact dict is written with its key",
   )
 
   /** Valid instances that the generated code can't load, and invalid ones that it loads. The
@@ -199,6 +201,16 @@ class RustCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
     crate(name, entry.model, tests)
   }
 
+  /** Crates with names that clash with types used in generated code. */
+  private lazy val clashingCrates: Seq[Crate] = ClashingNames.catalogue(
+    sv => rustFiles(sv).map(_._2),
+    types = true,
+  ).map(m => crate(catalogueCrateName(m.name), m.sv, Nil))
+
+  private def rustFiles(sv: SchemaView): Seq[(String, String)] = RustGenerator(using sv)
+    .generateFiles(RustGeneratorOptions(python = RustPython.Pyo3Stubs))
+    .filter((path, _) => path == "src/lib.rs" || path == "src/poly.rs")
+
   /** The crate of the metamodel, with a test that loads the schema of each catalogue model. */
   private lazy val metamodelCrate: Crate = {
     val functions = ModelCatalogue.all.map { entry =>
@@ -248,7 +260,7 @@ class RustCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
   }
 
   private lazy val crates: Seq[Crate] =
-    catalogueCrates ++ (metamodelCrate +: singleFileCrate +: featureCrates)
+    catalogueCrates ++ clashingCrates ++ (metamodelCrate +: singleFileCrate +: featureCrates)
 
   /** The errors of `cargo check` by crate, the result of each Rust test by name, and the output of
     * both commands.
@@ -398,6 +410,8 @@ class RustCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
             }
           }
       }
+
+    for c <- clashingCrates do s"generate a compiling crate for '${c.name}'" in checkCompiles(c)
 
     "generate a compiling crate of the metamodel" which {
       "compiles" in checkCompiles(metamodelCrate)

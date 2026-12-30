@@ -7,8 +7,10 @@ import eu.neverblink.linkml.generator.util.{
   DocLines,
   GeneratedHeader,
   Literals,
+  OutsideNames,
   TreeRootDocument,
-  margin,
+  code,
+  codeMargin,
 }
 import eu.neverblink.linkml.generator.util.Pruning.pruning
 import eu.neverblink.linkml.generator.util.metadataLanguage
@@ -26,9 +28,18 @@ import scala.collection.mutable
 final class PydanticGenerator(using sv: SchemaView)
     extends CharDocumentGenerator[PydanticGeneratorOptions] {
   import PydanticGenerator.*
+  import PydanticRenamer.{builtinTypes, moduleOf, outsideTypes}
 
-  private val renamer = PydanticRenamer()
+  private val renamer: PydanticRenamer = PydanticRenamer()
   import renamer.*
+
+  /** Library and helper names, in full if they clash with the schema. */
+  private given names: OutsideNames = OutsideNames(
+    outsideTypes,
+    PydanticRenamer.helpers,
+    definedNames,
+    OutsideNames.Syntax(lineComment = "#", blockComments = false),
+  )
 
   override protected def defaultOptions: PydanticGeneratorOptions = PydanticGeneratorOptions()
 
@@ -100,7 +111,7 @@ final class PydanticGenerator(using sv: SchemaView)
           pyString(slotDataName(cls.attributeViews(value).slotView))
       case _ => pyString(slotDataName(cls.attributeViews(form.key).slotView))
     }
-    s"Annotated[dict[str, $ref], _with_keys($args), _without_keys($dumpArgs)]"
+    code"Annotated[dict[str, $ref], _with_keys($args), _without_keys($dumpArgs)]"
   }
 
   /** Python type of a type range, with the constraints of the slot and the type. */
@@ -125,7 +136,7 @@ final class PydanticGenerator(using sv: SchemaView)
       if allowed.isEmpty then runtime
       else {
         ctx.imports.typing("Literal")
-        allowed.map(pyString).mkString("Literal[", ", ", "]")
+        allowed.map(pyString).mkString(code"Literal[", ", ", "]")
       }
     val constraints = mutable.ListBuffer.empty[String]
     if base == "str" then {
@@ -133,7 +144,7 @@ final class PydanticGenerator(using sv: SchemaView)
       tav.minimumLength.foreachFast(n => constraints.addOne("min_length=" + n))
       tav.maximumLength.foreachFast(n => constraints.addOne("max_length=" + n))
     }
-    if numericTypes(base) then {
+    if numericTypes.exists(names(_) == base) then {
       Literals.decimal(tav.minimumValue).foreachFast(v => constraints.addOne("ge=".concat(v)))
       Literals.decimal(tav.maximumValue).foreachFast(v => constraints.addOne("le=".concat(v)))
     }
@@ -142,43 +153,43 @@ final class PydanticGenerator(using sv: SchemaView)
       else {
         ctx.imports.typing("Annotated")
         ctx.imports.pydantic("Field")
-        s"Annotated[$base, Field(${constraints.mkString(", ")})]"
+        code"Annotated[$base, Field(${constraints.mkString(", ")})]"
       }
     if (tav.typeView.runtimeType eq LocalizedTextType) {
       ctx.imports.typing("Annotated")
       ctx.imports.pydantic("Field")
-      s"$text | Annotated[dict[str, $text], Field(min_length=1)]"
+      code"$text | Annotated[dict[str, $text], Field(min_length=1)]"
     } else text
   }
 
   private def runtimeType(tv: TypeView, ctx: Context): String = tv.runtimeType match {
     case IntegerType =>
       ctx.imports.pydantic("StrictInt")
-      "StrictInt"
+      names("StrictInt")
     case FloatType | DoubleType =>
       ctx.imports.pydantic("StrictFloat")
-      "StrictFloat"
+      names("StrictFloat")
     case BooleanType =>
       ctx.imports.pydantic("StrictBool")
-      "StrictBool"
+      names("StrictBool")
     case DecimalType =>
       ctx.uses(Helper.decimal)
-      "JsonDecimal"
+      names("JsonDecimal")
     case DateType =>
       ctx.uses(Helper.iso)
       ctx.uses(Helper.date)
-      "JsonDate"
+      names("JsonDate")
     case DateTimeType =>
       ctx.uses(Helper.iso)
       ctx.uses(Helper.dateTime)
-      "JsonDateTime"
+      names("JsonDateTime")
     case TimeType =>
       ctx.uses(Helper.iso)
       ctx.uses(Helper.time)
-      "JsonTime"
+      names("JsonTime")
     case AnyType | UnknownType =>
       ctx.imports.typing("Any")
-      "Any"
+      names("Any")
     // [[constrainedType]] adds the dict form of LocalizedText
     case StringType | UriOrCurieType | UriType | CurieType | NcNameType | LocalizedTextType => "str"
   }
@@ -199,7 +210,7 @@ final class PydanticGenerator(using sv: SchemaView)
     val tpe = attribute match {
       case _: AnyView =>
         ctx.imports.typing("Any")
-        listIf(multivalued, "Any")
+        listIf(multivalued, names("Any"))
       case ClassInlineAttributeView(_, _, classView, inlineType) =>
         inlinedType(classView, inlineType, ctx)
       case ClassReferenceAttributeView(_, _, _, identifierView) =>
@@ -210,7 +221,7 @@ final class PydanticGenerator(using sv: SchemaView)
           if literals.isEmpty then scalarType(tav, ctx)
           else {
             ctx.imports.typing("Literal")
-            literals.map(pyString).mkString("Literal[", ", ", "]")
+            literals.map(pyString).mkString(code"Literal[", ", ", "]")
           }
         listIf(multivalued, base)
       case EnumAttributeView(_, _, enumView) =>
@@ -274,7 +285,7 @@ final class PydanticGenerator(using sv: SchemaView)
         sink.append(args.head)
       else {
         ctx.imports.pydantic("Field")
-        sink.append("Field(")
+        sink.append(code"Field(")
         sink.append(args.mkString(", "))
         sink.append(')')
       }
@@ -331,7 +342,8 @@ final class PydanticGenerator(using sv: SchemaView)
     sink.append("class ")
     sink.append(className(cls))
     sink.append('(')
-    sink.append(if parents.isEmpty then "LinkMLModel" else parents.map(className).mkString(", "))
+    sink.append(if parents.isEmpty then names("LinkMLModel")
+    else parents.map(className).mkString(", "))
     sink.append("):\n")
     val doc = DocLines(cls.cls)
     writeDoc(sink, doc, "    ")
@@ -345,7 +357,7 @@ final class PydanticGenerator(using sv: SchemaView)
       else None
     extra.foreachFast { value =>
       if doc.nonEmpty then sink.append('\n')
-      sink.append(s"    model_config = ConfigDict(extra=${pyString(value)})\n")
+      sink.append(code"    model_config = ConfigDict(extra=${pyString(value)})\n")
     }
     val attributes = cls.sortedNarrowedAttributeViews
     if (doc.nonEmpty || extra.isDefined) && attributes.nonEmpty then sink.append('\n')
@@ -379,7 +391,7 @@ final class PydanticGenerator(using sv: SchemaView)
     ctx.imports.typing("Any")
     ctx.imports.pydantic("model_validator")
     sink.append(
-      margin"""
+      codeMargin"""
          |    @model_validator(mode="before")
          |    @classmethod
          |    def _reject_parent_keys(cls, data: Any) -> Any:
@@ -401,7 +413,7 @@ final class PydanticGenerator(using sv: SchemaView)
     val member = cls.typeDesignatorMembers.head
     val field = fieldNames(member, ctx)(slotDataName(member.derivedAttributes(designator.name)))
     sink.append(name)
-    sink.append(" = Annotated[\n    Union[")
+    sink.append(code" = Annotated[\n    Union[")
     val members = cls.typeDesignatorMembers.map(className)
     if members.map(_.length + 2).sum + 10 <= 100 then sink.append(members.mkString(", "))
     else {
@@ -412,7 +424,7 @@ final class PydanticGenerator(using sv: SchemaView)
       }
       sink.append("\n    ")
     }
-    sink.append("],\n    Field(discriminator=")
+    sink.append(code"],\n    Field(discriminator=")
     sink.append(pyString(field))
     sink.append("),\n]\n")
     val what =
@@ -429,7 +441,7 @@ final class PydanticGenerator(using sv: SchemaView)
     ctx.imports.add("enum", "Enum")
     sink.append("class ")
     sink.append(enumName(ev))
-    sink.append("(str, Enum):\n")
+    sink.append(code"(str, Enum):\n")
     val doc = DocLines(ev._enum)
     writeDoc(sink, doc, "    ")
     if doc.nonEmpty then sink.append('\n')
@@ -453,7 +465,7 @@ final class PydanticGenerator(using sv: SchemaView)
   ): Unit = {
     sink.append("class ")
     sink.append(errorName(cls))
-    sink.append("(Exception):\n")
+    sink.append(code"(Exception):\n")
     writeDoc(sink, Seq(s"Raised when a function fails with `${cls.name}`."), "    ")
     sink.append("\n    def __init__(self, error: ")
     sink.append(className(cls))
@@ -468,7 +480,7 @@ final class PydanticGenerator(using sv: SchemaView)
     ctx.imports.typing("Protocol")
     sink.append("class ")
     sink.append(functionsProtocolName)
-    sink.append("(Protocol):\n")
+    sink.append(code"(Protocol):\n")
     writeDoc(sink, Seq(s"The functions of the `${sv.root.name}` schema."), "    ")
     functions.foreach { fv =>
       sink.append('\n')
@@ -501,13 +513,13 @@ final class PydanticGenerator(using sv: SchemaView)
       case cv: ClassView =>
         if cv.isAny then {
           ctx.imports.typing("Any")
-          "Any"
+          names("Any")
         } else classRef(cv)
       case tv: TypeView => runtimeType(tv, ctx)
       case ev: EnumView => enumType(ev)
       case _ =>
         ctx.imports.typing("Any")
-        "Any"
+        names("Any")
     }
     sink.append("    def ")
     sink.append(functionName(fv))
@@ -597,7 +609,7 @@ final class PydanticGenerator(using sv: SchemaView)
     val classes = defs.classes
     val enums = defs.enums
     val root = defs.document.map(_._1)
-    val ctx = Context(options)
+    val ctx = Context(options, names)
     val functions = defs.functions
     val errors = functions.flatMap(_.errors).distinctBy(_.name)
       .sortBy(cls => sv.elementOrder(cls.cls))
@@ -640,7 +652,7 @@ final class PydanticGenerator(using sv: SchemaView)
         ctx.imports.pydantic("RootModel")
         body.append("\n\nclass ")
         body.append(documentTypeName)
-        body.append("(RootModel[")
+        body.append(code"(RootModel[")
         body.append(tpe)
         body.append("]):\n")
         writeDoc(body, Seq(TreeRootDocument.description(r, r.treeRootInlineType(None))), "    ")
@@ -654,22 +666,40 @@ final class PydanticGenerator(using sv: SchemaView)
       if ctx.helpers(h) then {
         h.imports.foreach((module, name) => ctx.imports.add(module, name))
         helpers.append("\n\n")
-        helpers.append(h.code)
+        helpers.append(names.in(h.code))
       }
     }
 
     sink.append(GeneratedHeader("#"))
     sink.append("from __future__ import annotations\n")
+    val hidingBuiltins = classes.map(className).filter(builtinTypes)
+    if hidingBuiltins.nonEmpty then {
+      ctx.imports.module("typing")
+      writeForwardReferences(helpers, hidingBuiltins)
+    }
+
+    names.rewritten.foreach(name => moduleOf(name).foreach(ctx.imports.module))
     ctx.imports.write(sink)
     sink.append(helpers.result)
     sink.append(body.result)
+  }
+
+  /** Hides builtins that share a name with a schema class. Otherwise, pydantic uses the builtin if
+    * the class is defined later in the module.
+    */
+  private def writeForwardReferences(sink: CharSink, classes: Seq[String]): Unit = {
+    sink.append("\n\nif not _typing.TYPE_CHECKING:\n")
+    sink.append("    # Hide the builtins until the classes with these names are defined\n")
+    classes.foreach(c => sink.append(s"    $c = _typing.ForwardRef(\"_undefined\")\n"))
   }
 
   private def writeBase(sink: CharSink, ctx: Context): Unit = {
     val im = ctx.imports
     Seq("BaseModel", "ConfigDict", "model_serializer").foreach(im.pydantic)
     im.typing("Any")
-    sink.append(
+    // Strings and comments never span two parts
+    def append(text: String): Unit = sink.append(names.in(text))
+    append(
       """
         |
         |class LinkMLModel(BaseModel):
@@ -679,8 +709,8 @@ final class PydanticGenerator(using sv: SchemaView)
         |    model_config = ConfigDict(
         |""".stripMargin.replace("'''", "\"\"\""),
     )
-    sink.append(s"        extra=${pyString(if ctx.options.open then "allow" else "forbid")},\n")
-    sink.append(
+    append(s"        extra=${pyString(if ctx.options.open then "allow" else "forbid")},\n")
+    append(
       """        protected_namespaces=(),
         |        regex_engine="python-re",
         |        serialize_by_alias=True,
@@ -690,7 +720,7 @@ final class PydanticGenerator(using sv: SchemaView)
         |""".stripMargin.replace("'''", "\"\"\""),
     )
     if ctx.options.includeNull then
-      sink.append(
+      append(
         """
           |    @model_serializer(mode="wrap")
           |    def _skip_unset(self, handler: Any) -> Any:
@@ -706,7 +736,7 @@ final class PydanticGenerator(using sv: SchemaView)
           |""".stripMargin,
       )
     else
-      sink.append(
+      append(
         """
           |    @model_serializer(mode="wrap")
           |    def _skip_none(self, handler: Any) -> Any:
@@ -753,8 +783,8 @@ object PydanticGenerator {
   )
 
   /** Mutable state of one generator run. */
-  private final case class Context(options: PydanticGeneratorOptions) {
-    val imports: Imports = Imports()
+  private final case class Context(options: PydanticGeneratorOptions, names: OutsideNames) {
+    val imports: Imports = Imports(names)
     val helpers: mutable.Set[Helper] = mutable.Set.empty
     val fieldNames: mutable.HashMap[ClassName, Map[DataName, TargetName]] = mutable.HashMap.empty
 
@@ -762,14 +792,21 @@ object PydanticGenerator {
   }
 
   /** The names to import, by module. */
-  private final class Imports {
+  private final class Imports(outside: OutsideNames) {
     private val names = mutable.TreeMap.empty[String, mutable.TreeSet[String]]
+    private val modules = mutable.TreeSet.empty[String]
 
-    /** Import `name` from `module`, or the module itself if `name` is empty. */
-    def add(module: String, name: String): Unit = {
-      val set = names.getOrElseUpdate(module, mutable.TreeSet.empty)
-      if name.nonEmpty then set.add(name)
-    }
+    /** Import `name` from `module`, or the module itself if `name` is empty. Skips names that clash
+      * with the schema: the code uses their full names.
+      */
+    def add(module: String, name: String): Unit =
+      if !outside.clashes(name) then {
+        val set = names.getOrElseUpdate(module, mutable.TreeSet.empty)
+        if name.nonEmpty then set.add(name)
+      }
+
+    /** Import a module with a `_` prefix, such as `import typing as _typing`. */
+    def module(name: String): Unit = modules.add(name)
 
     def typing(name: String): Unit = add("typing", name)
 
@@ -801,6 +838,8 @@ object PydanticGenerator {
       // The standard library first, then pydantic
       group(names.keys.filter(_ != "pydantic").toSeq.sortBy(m => (names(m).nonEmpty, m)))
       group(names.keys.filter(_ == "pydantic"))
+      if modules.nonEmpty then sink.append('\n')
+      modules.foreach(m => sink.append(s"import $m as _$m\n"))
     }
   }
 

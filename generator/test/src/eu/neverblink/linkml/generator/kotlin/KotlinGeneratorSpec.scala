@@ -339,16 +339,18 @@ class KotlinGeneratorSpec extends AnyWordSpec, Matchers {
       ) should include("Regex(\"a\\$\")")
     }
 
-    "rename names that are keywords or that the file uses" in {
+    "rename keywords, and keep names that clash with Kotlin types" in {
       val code = generate(
         """classes:
           |  List:
           |    attributes:
           |      in:
+          |      many: {multivalued: true}
           |""".stripMargin,
       )
-      code should include("data class List_(")
+      code should include("data class List(")
       code should include("    @SerialName(\"in\")\n    val in_: String? = null,")
+      code should include("val many: kotlin.collections.List<String>? = null,")
     }
 
     "reject an invalid package name" in {

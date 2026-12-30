@@ -1,19 +1,22 @@
 package eu.neverblink.linkml.generator.rust
 
 import eu.neverblink.linkml.generator.options.{RustDateType, RustGeneratorOptions, RustPython}
-import eu.neverblink.linkml.generator.util.{metadataLanguage, DocLines}
+import eu.neverblink.linkml.generator.util.{code, metadataLanguage, DocLines, OutsideNames}
 import eu.neverblink.linkml.metamodel.CommonMetadata
 import eu.neverblink.linkml.schemaview.*
 
 import scala.collection.mutable
 
 /** Builds the model of a crate from a schema. */
-private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: SchemaView) {
+private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using
+    sv: SchemaView,
+    names: OutsideNames,
+) {
   import CrateBuilder.*
 
   private given RustGeneratorOptions = options
 
-  private val renamer = RustRenamer()
+  private val renamer: RustRenamer = RustRenamer()
 
   /** The doc comment text of an element: its title and description, or `None` if it has neither. */
   private def docText(element: CommonMetadata): Option[String] =
@@ -26,7 +29,7 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
       val target = rustType(ElementName.of(s.derivedRange))
       s -> TypeAlias(
         renamer.slotName(s),
-        if s.slot.multivalued then s"Vec<$target>" else target,
+        if s.slot.multivalued then code"Vec<$target>" else target,
       )
     }
     val classes = sv.sortedClasses.map(c => c -> rustClass(c))
@@ -53,7 +56,7 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
       baseImports(options.python == RustPython.Pyo3Stubs, merge, chronoTypes.nonEmpty) ++
         Option.when(chronoTypes.nonEmpty)(chrono.copy(objects = chronoTypes)),
       rootStruct,
-      used(RustSupport.localizedTextName),
+      used(names(RustSupport.localizedTextName)),
     )
   }
 
@@ -82,19 +85,19 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
 
   /** The Rust types of dates and datetimes, which the `date_type` option decides. */
   private val (date, dateTime) = options.dateType match {
-    case RustDateType.Chrono => ("NaiveDate", "DateTime<FixedOffset>")
-    case RustDateType._String => ("String", "String")
+    case RustDateType.Chrono => (names("NaiveDate"), names.in("DateTime<FixedOffset>"))
+    case RustDateType.String => (names("String"), names("String"))
   }
 
   /** The Rust type of the runtime type of [[t]], if it has one. */
   private def baseType(t: TypeView): Option[String] = t.runtimeType match {
-    case StringType => Some("String")
-    case IntegerType => Some("i64")
-    case FloatType | DoubleType | DecimalType => Some("f64")
-    case BooleanType => Some("bool")
+    case StringType => Some(names("String"))
+    case IntegerType => Some(names("i64"))
+    case FloatType | DoubleType | DecimalType => Some(names("f64"))
+    case BooleanType => Some(names("bool"))
     case DateType => Some(date)
     case DateTimeType => Some(dateTime)
-    case LocalizedTextType => Some(RustSupport.localizedTextName)
+    case LocalizedTextType => Some(names(RustSupport.localizedTextName))
     case _ => None
   }
 
@@ -111,14 +114,14 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
   private def aliasTarget(t: TypeView): String = baseType(t).getOrElse(parentTarget(t))
 
   private def parentTarget(t: TypeView): String =
-    t._type.typeof.flatMap(p => sv.types.get(TypeName.of(p))).fold("String")(typeTarget)
+    t._type.typeof.flatMap(p => sv.types.get(TypeName.of(p))).fold(names("String"))(typeTarget)
 
   /** The Rust type of a value of [[range]], which names a type, an enum or a class. */
   private def rustType(range: ElementName): String =
     sv.types.get(TypeName.narrow(range)).map(typeTarget)
       .orElse(sv.enums.get(EnumName.narrow(range)).map(renamer.enumName))
       .orElse(classRange(range).map(renamer.className))
-      .getOrElse("String")
+      .getOrElse(names("String"))
 
   /** The class that [[range]] names, or None if it names a type or an enum. */
   private def classRange(range: ElementName): Option[ClassView] =
@@ -130,7 +133,7 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
     * defined elsewhere, for example with `reachable_from`.
     */
   private def rustEnum(e: EnumView): RustEnum | TypeAlias =
-    if !RustGenerator.definesEnum(e) then TypeAlias(renamer.enumName(e), "String")
+    if !RustGenerator.definesEnum(e) then TypeAlias(renamer.enumName(e), names("String"))
     else {
       val values = e._enum.permissibleValues.values.toSeq.map { pv =>
         renamer.permissibleValueName(e, pv) -> renamer.permissibleValueDataName(e, pv)
@@ -266,10 +269,12 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
     // variant. The variant of a class with subclasses contains its `OrSubtype` enum, as the fields
     // with that class as their range do.
     val variants = slotRanges.map(r => rustType(r) -> classRange(r).exists(_.children.nonEmpty))
-      .map((t, subtypes) => t -> (if subtypes then RustRenamer.subtypeEnumOf(t) else t))
+      .map((t, subtypes) =>
+        RustRange.variantOf(t) -> (if subtypes then RustRenamer.subtypeEnumOf(t) else t),
+      )
     val getterVariants =
       if !traitSlots(cls).exists(_.name == slot.name) then Nil
-      else traitRange(cls, slot).members.map(m => m.typeName -> m.valueType)
+      else traitRange(cls, slot).members.map(m => m.variant -> m.valueType)
     val all = (variants ++ getterVariants).distinctBy(_._1)
     Option.when(all.sizeIs > 1)(SlotUnion(renamer.slotName(slot), all))
   }
@@ -313,9 +318,9 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
         }
       }
       enumValue.orElse(sv.types.get(TypeName(name)).flatMap(slot.ifAbsent(_)).collect {
-        case s: String if range.tpe == "String" => RustWriter.rustString(s) + ".to_owned()"
-        case i: Int if range.tpe == "i64" => i.toString
-        case b: Boolean if range.tpe == "bool" => b.toString
+        case s: String if range.tpe == names("String") => RustWriter.rustString(s) + ".to_owned()"
+        case i: Int if range.tpe == names("i64") => i.toString
+        case b: Boolean if range.tpe == names("bool") => b.toString
       })
     }
 
@@ -401,7 +406,7 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
     classes.flatMap(classRange).flatMap(_.identifier)
       .map(i => rustType(ElementName.of(i.derivedRange))).distinct match {
       case Seq(t) => t
-      case _ => "String"
+      case _ => names("String")
     }
 
   /** The path of the union enum of a slot, in the module of its class. */
@@ -605,8 +610,7 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
             isReference = false,
             boxNeeded = false,
             hasClassSubtypes = false,
-            members =
-              (unionMembers(promoted) ++ fields.flatMap(unionMembers)).distinctBy(_.typeName),
+            members = (unionMembers(promoted) ++ fields.flatMap(unionMembers)).distinctBy(_.variant),
           )
       },
     )
@@ -616,8 +620,8 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
     */
   private def holds(getter: RustRange, field: RustRange): Boolean =
     field.container != getter.container || {
-      val names = getter.members.map(_.typeName).toSet
-      if getter.isUnion then unionMembers(field).forall(m => names(m.typeName))
+      val names = getter.members.map(_.variant).toSet
+      if getter.isUnion then unionMembers(field).forall(m => names(m.variant))
       else !field.isUnion && field.valueType == getter.valueType
     }
 
@@ -669,7 +673,7 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
           unionType(cls, slot),
           optional,
           container,
-          members = types.map((_, t) => RustRange(t, isClassRange = !primitives(t))),
+          members = types.map((_, t) => RustRange(t, isClassRange = !isPrimitive(t))),
         )
       else
         types.headOption.fold(rangeOf(cls, slot)) { (range, t) =>
@@ -677,7 +681,7 @@ private[rust] final class CrateBuilder(options: RustGeneratorOptions)(using sv: 
             t,
             optional,
             container,
-            isClassRange = !primitives(t),
+            isClassRange = !isPrimitive(t),
             hasClassSubtypes = classRange(range).exists(_.children.nonEmpty),
           )
         }
@@ -742,8 +746,9 @@ private object CrateBuilder {
       "0.0.0",
     )
 
-  /** The Rust types that the trait getters don't treat as classes. */
-  private val primitives: Set[String] = Set("String", "bool", "f64", "i64")
+  /** Whether trait getters treat this as a plain Rust type, not a class. */
+  private def isPrimitive(tpe: String)(using names: OutsideNames): Boolean =
+    Seq("String", "bool", "f64", "i64").exists(names(_) == tpe)
 
   /** The strongly connected component of each node of the graph of [[edges]] that can be reached
     * from [[nodes]], as a number. This is Tarjan's algorithm, with a stack of its own rather than

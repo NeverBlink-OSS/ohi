@@ -160,7 +160,7 @@ class RustGeneratorSpec extends AnyWordSpec, Matchers {
     }
 
     "use strings for dates and times with date_type string" in {
-      val strings = files(person, RustGeneratorOptions(dateType = RustDateType._String))
+      val strings = files(person, RustGeneratorOptions(dateType = RustDateType.String))
       strings("Cargo.toml") should not include "chrono"
       strings("src/lib.rs") should include("pub born: Option<String>")
       strings("src/lib.rs") should include("pub type datetime = String;\n")
@@ -545,9 +545,22 @@ class RustGeneratorSpec extends AnyWordSpec, Matchers {
           |""".stripMargin,
       ) should have message "enum 'my_enum' and enum 'My Enum' both map to the Rust name " +
         "'MyEnum'. Rename one of them to generate Rust."
-      the[IllegalArgumentException] thrownBy lib("classes:\n  HashMap:\n") should have message
-        "class 'HashMap' and the generated code both map to the Rust name 'HashMap'. " +
-        "Rename one of them to generate Rust."
+    }
+
+    "use the full name of a type that clashes with a class" in {
+      val code = lib(
+        """classes:
+          |  Option:
+          |    attributes:
+          |      id: {identifier: true}
+          |      other: {range: Option, inlined: true}
+          |      others: {range: Option, multivalued: true}
+          |""".stripMargin,
+      )
+      code should include("pub struct Option {")
+      code should include("pub other: ::std::option::Option<Box<Option>>,")
+      code should include("pub others: ::std::option::Option<Vec<String>>")
+      code should include("skip_serializing_if = \"::std::option::Option::is_none\"")
     }
 
     "write a permissible value with an alias under the alias" in {

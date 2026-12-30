@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.typescript
 
+import eu.neverblink.linkml.generator.ClashingNames
 import eu.neverblink.linkml.generator.DocumentModels.*
 import eu.neverblink.linkml.generator.options.{TypeScriptErrorHandling, TypeScriptGeneratorOptions}
 import eu.neverblink.linkml.schemaview.{ClassView, SchemaView}
@@ -102,12 +103,20 @@ class TypeScriptCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
       instanceFiles: Map[(Boolean, String), String],
   )
 
-  private val functionModels: Seq[Model] = catalogue.filter(_.sv.root.functions.nonEmpty)
+  private val resultOptions =
+    TypeScriptGeneratorOptions(errorHandling = TypeScriptErrorHandling.Result)
+
+  /** Models with names that clash with types used in generated code. */
+  private val clashing: Seq[Model] =
+    ClashingNames.catalogue(sv => Seq(TypeScriptGenerator(using sv).serialize(resultOptions)))
+
+  private val functionModels: Seq[Model] =
+    (catalogue ++ clashing).filter(_.sv.root.functions.nonEmpty)
 
   private lazy val outDir: os.Path = os.temp.dir(prefix = "linkml-ts-")
 
   private lazy val generated: Map[String, Generated] =
-    (catalogue ++ documentForms).map { entry =>
+    (catalogue ++ documentForms ++ clashing).map { entry =>
       val dir = safeName(entry.name)
       val modelFile = s"$dir/model.ts"
       val model = Try(TypeScriptGenerator(using entry.sv).serialize())
@@ -144,9 +153,7 @@ class TypeScriptCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
       val file = s"${safeName(entry.name)}/model_result.ts"
       os.write.over(
         outDir / os.RelPath(file),
-        TypeScriptGenerator(using entry.sv).serialize(
-          TypeScriptGeneratorOptions(errorHandling = TypeScriptErrorHandling.Result),
-        ),
+        TypeScriptGenerator(using entry.sv).serialize(resultOptions),
         createFolders = true,
       )
       entry.name -> file
@@ -224,6 +231,14 @@ class TypeScriptCompileSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
             if valid then errors shouldBe empty
             else errors should not be empty
           }
+      }
+
+    for model <- clashing do
+      s"generate TypeScript for '${model.name}'" in {
+        requireCompiler()
+        val gen = generated(model.name)
+        gen.model.get
+        errorsIn(gen.modelFile, 0) shouldBe empty
       }
 
     for model <- documentForms do

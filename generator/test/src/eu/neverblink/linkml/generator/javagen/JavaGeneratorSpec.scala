@@ -618,16 +618,22 @@ class JavaGeneratorSpec extends AnyWordSpec, Matchers {
       code should include("/** Ein C. */")
     }
 
-    "rename class names that are not valid or that the files use" in {
+    "rename invalid class names, and keep names that clash with Java types" in {
       val files = generate(
         """classes:
           |  List:
+          |    attributes:
+          |      java: {multivalued: true}
+          |      day: {range: date}
           |  1st:
           |  LinkMLJson:
           |""".stripMargin,
       )
-      files.keySet should contain allOf ("List_.java", "_1st.java", "LinkMlJson_.java")
-      files("List_.java") should include("public class List_ {")
+      // Some file systems ignore case, so the helper can't be `LinkMLJson.java`
+      files.keySet shouldBe Set("List.java", "_1st.java", "LinkMlJson.java", "LinkMLJson_.java")
+      files("List.java") should include("public class List {")
+      // A field `java` would hide the package `java`
+      files("List.java") should include("private java.util.List<String> java_;")
     }
 
     "reject an invalid package name" in {

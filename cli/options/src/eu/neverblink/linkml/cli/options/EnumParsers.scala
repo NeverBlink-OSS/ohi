@@ -64,7 +64,7 @@ object EnumParsers {
   given ArgParser[KotlinDateType] = parser(
     "kotlin date type",
     Seq(
-      KotlinDateType._String -> Seq("string"),
+      KotlinDateType.String -> Seq("string"),
       KotlinDateType.KotlinxDatetime -> Seq("kotlinx_datetime"),
     ),
   )
@@ -140,7 +140,7 @@ object EnumParsers {
     "rust date type",
     Seq(
       RustDateType.Chrono -> Seq("chrono"),
-      RustDateType._String -> Seq("string"),
+      RustDateType.String -> Seq("string"),
     ),
   )
 

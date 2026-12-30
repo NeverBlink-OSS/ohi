@@ -31,7 +31,7 @@ import eu.neverblink.linkml.runtime.*
 final case class KotlinGeneratorOptions(
     @named("date_type")
     @serializeDefault
-    dateType: KotlinDateType = KotlinDateType._String,
+    dateType: KotlinDateType = KotlinDateType.String,
     @named("metadata_language")
     @serializeDefault
     metadataLanguage: String = "en",

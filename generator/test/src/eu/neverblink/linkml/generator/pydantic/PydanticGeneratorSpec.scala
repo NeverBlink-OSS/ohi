@@ -114,11 +114,13 @@ class PydanticGeneratorSpec extends AnyWordSpec, Matchers {
       code should include(":param self_: What to work on.")
     }
 
-    "prefix an error class name that the module already uses" in {
+    "use the full name of a builtin that clashes with an error class" in {
       val code = generate(
         """classes:
           |  Value:
           |  Thing:
+          |    attributes:
+          |      day: {range: date}
           |functions:
           |  go:
           |    returns: Thing
@@ -127,7 +129,9 @@ class PydanticGeneratorSpec extends AnyWordSpec, Matchers {
           |""".stripMargin,
       )
       // the generated validators raise the builtin ValueError
-      code should include("class _ValueError(Exception):")
+      code should include("class ValueError(Exception):")
+      code should include("import builtins as _builtins\n")
+      code should include("raise _builtins.ValueError(")
       code should include("class Value(LinkMLModel):")
     }
 
@@ -704,7 +708,7 @@ class PydanticGeneratorSpec extends AnyWordSpec, Matchers {
       py should include("class C(LinkMLModel):\n    \"\"\"Klasse: A description.\"\"\"\n")
     }
 
-    "prefix class names that are not valid or are reserved" in {
+    "prefix invalid class names, and keep names that clash with Python types" in {
       val py = generate(
         """classes:
           |  Decimal:
@@ -724,9 +728,9 @@ class PydanticGeneratorSpec extends AnyWordSpec, Matchers {
           |      a: {range: string}
           |""".stripMargin,
       )
-      py should include("class _Decimal(LinkMLModel):")
-      py should include("class _Protocol(LinkMLModel):")
-      py should include("class _Exception(LinkMLModel):")
+      py should include("class Decimal(LinkMLModel):")
+      py should include("class Protocol(LinkMLModel):")
+      py should include("class Exception(LinkMLModel):")
       py should include("class _3d(LinkMLModel):")
       py should include("class _None(LinkMLModel):")
     }

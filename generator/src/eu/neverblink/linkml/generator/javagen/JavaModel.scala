@@ -1,10 +1,12 @@
 package eu.neverblink.linkml.generator.javagen
 
-import eu.neverblink.linkml.generator.util.{DataName, TargetName}
+import eu.neverblink.linkml.generator.util.{code, DataName, OutsideNames, TargetName}
 import eu.neverblink.linkml.schemaview.{ClassView, LinkmlPattern}
 
 /** A JSON value that the generated code can read itself.
   *
+  * @param java
+  *   The short Java type name
   * @param read
   *   The method of the helper class that reads it
   * @param expected
@@ -73,11 +75,11 @@ enum FieldType {
       bare: Boolean,
   )
 
-  def javaType: String = this match {
+  def javaType(using OutsideNames): String = this match {
     case Native(java) => java
-    case NativeList(item) => s"List<$item>"
-    case Strict(java, _, multivalued) => if multivalued then s"List<$java>" else java
-    case Dict(valueClass, _, _, _, _) => s"Map<String, $valueClass>"
+    case NativeList(item) => code"List<$item>"
+    case Strict(java, _, multivalued) => if multivalued then code"List<$java>" else java
+    case Dict(valueClass, _, _, _, _) => code"Map<String, $valueClass>"
   }
 }
 

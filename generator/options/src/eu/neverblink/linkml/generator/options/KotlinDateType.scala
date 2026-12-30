@@ -19,7 +19,7 @@ object KotlinDateType {
     * @see
     *   From schema: https://linkml.ohi.dev/model/converter/generator/kotlin
     */
-  @named("string") case object _String extends KotlinDateType
+  @named("string") case object String extends KotlinDateType
 
   /** `kotlinx.datetime.LocalDate` for `date` and `kotlin.time.Instant` for `datetime`, which drops
     * the offset. `time` stays a `String`: kotlinx-datetime has no time with an offset.

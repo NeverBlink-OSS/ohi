@@ -163,6 +163,48 @@ object RustRenamer {
     "yield",
   )
 
+  /** Rust types and crates used in generated code, with their full names. */
+  val outsideNames: Map[String, String] = Seq(
+    "::std::string::String",
+    "::std::vec::Vec",
+    "::std::option::Option",
+    "::std::option::Option::None",
+    "::std::option::Option::Some",
+    "::std::boxed::Box",
+    "::std::result::Result",
+    "::std::result::Result::Err",
+    "::std::result::Result::Ok",
+    "::std::collections::BTreeMap",
+    "::std::collections::HashMap",
+    "::core::clone::Clone",
+    "::core::convert::From",
+    "::core::default::Default",
+    "::core::primitive::bool",
+    "::core::primitive::f64",
+    "::core::primitive::i64",
+    "::core::primitive::str",
+    "::chrono::DateTime",
+    "::chrono::FixedOffset",
+    "::chrono::NaiveDate",
+    "::merge::Merge",
+    "::pyo3::Bound",
+    "::pyo3::FromPyObject",
+    "::pyo3::IntoPyObject",
+    "::pyo3::Py",
+    "::pyo3::PyAny",
+    "::pyo3::PyErr",
+    "::pyo3::PyResult",
+    "::pyo3::Python",
+    "::pyo3::types::PyModule",
+    "::serde::Deserialize",
+    "::serde::Serialize",
+    "::serde_json::Value",
+    "crate::poly_containers::MapRef",
+    "crate::poly_containers::SeqRef",
+  ).map(path => path.substring(path.lastIndexOf(':') + 1) -> path).toMap ++
+    Seq("chrono", "core", "merge", "pyo3", "serde", "serde_json", "std")
+      .map(crate => s"$crate::" -> s"::$crate::")
+
   /** The name of an enum variant for a permissible value or a slot. */
   def variantName(text: String): TargetName = pascal(Case.base(text))
 

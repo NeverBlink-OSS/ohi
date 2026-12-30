@@ -4,6 +4,7 @@ import eu.neverblink.linkml.generator.options.{JsonSchemaGeneratorOptions, Pydan
 import com.github.plokhotnyuk.jsoniter_scala.core.*
 import com.github.plokhotnyuk.jsoniter_scala.macros.{CodecMakerConfig, JsonCodecMaker}
 import eu.neverblink.linkml.cli.Validate
+import eu.neverblink.linkml.generator.ClashingNames
 import eu.neverblink.linkml.generator.DocumentModels.*
 import eu.neverblink.linkml.generator.PythonServer
 import eu.neverblink.linkml.generator.jsonschema.JsonSchemaGenerator
@@ -90,13 +91,19 @@ class PydanticRoundTripSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
     ("open", PydanticGeneratorOptions(open = true), JsonSchemaGeneratorOptions(open = true)),
   )
 
+  /** Models with names that clash with types used in generated code. */
+  private val clashing: Seq[Model] =
+    ClashingNames.catalogue(sv => Seq(PydanticGenerator(using sv).serialize()))
+
+  private val models: Seq[Model] = catalogue ++ documentForms ++ clashing
+
   private lazy val outDir: os.Path = os.temp.dir(prefix = "linkml-pydantic-")
 
   /** The models to check, by variant and model name. */
   private lazy val generated: Map[(String, String), Try[String]] =
     (for
       (variant, options, jsonOptions) <- variants
-      model <- catalogue ++ documentForms
+      model <- models
     yield {
       val dir = outDir / variant / safeName(model.name)
       val source = Try {
@@ -122,7 +129,7 @@ class PydanticRoundTripSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
     val py = python.getOrElse(throw IllegalStateException("no Python"))
     val manifest = for
       (variant, _, _) <- variants
-      model <- catalogue ++ documentForms
+      model <- models
       source <- generated((variant, model.name)).toOption.toSeq
     yield {
       val dir = outDir / variant / safeName(model.name)
@@ -220,6 +227,8 @@ class PydanticRoundTripSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
                 checkInvalid(variant, entry.name, instance.name)
               }
           }
+
+        for model <- clashing do s"model '${model.name}'" in modelResult(variant, model.name)
 
         for model <- documentForms do
           s"load a document of model '${model.name}'" when {

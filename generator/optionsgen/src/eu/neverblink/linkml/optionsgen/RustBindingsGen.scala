@@ -13,7 +13,7 @@ object RustBindingsGen {
 
   /** The structs and enums of the schema, as one file with the serde code. */
   def options(using SchemaView): String =
-    RustGenerator().serialize(RustGeneratorOptions(serde = true, dateType = RustDateType._String))
+    RustGenerator().serialize(RustGeneratorOptions(serde = true, dateType = RustDateType.String))
 
   /** @param serialize
     *   the options of `Schema::serialize`, which is not a function of the schema

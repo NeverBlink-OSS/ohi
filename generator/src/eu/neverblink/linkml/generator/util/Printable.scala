@@ -51,7 +51,7 @@ extension (sc: StringContext)
 /** The values of [[indent]]: each one stripped, and indented to the column it starts at if only
   * spaces, or spaces and a margin, come before it on its line.
   */
-private def indentedValues(sc: StringContext, args: Seq[PrintableOrSimple]): Seq[String] = {
+private[util] def indentedValues(sc: StringContext, args: Seq[PrintableOrSimple]): Seq[String] = {
   var first = true
   sc.parts.lazyZip(args).map { (part, arg) =>
     var i = part.length - 1

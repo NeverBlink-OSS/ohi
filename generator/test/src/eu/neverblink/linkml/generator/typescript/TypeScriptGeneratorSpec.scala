@@ -95,22 +95,22 @@ class TypeScriptGeneratorSpec extends AnyWordSpec, Matchers {
       code should not include "export type Result<"
     }
 
-    "refuse a class that takes the name of a Result helper" in {
-      val thrown = intercept[IllegalArgumentException] {
-        generate(
-          """classes:
-            |  Failure:
-            |  Book:
-            |functions:
-            |  lookup:
-            |    returns: Book
-            |    errors:
-            |      - Failure
-            |""".stripMargin,
-          resultMode,
-        )
-      }
-      thrown.getMessage should include("the Failure helper type")
+    "rename a Result helper that clashes with a class" in {
+      val code = generate(
+        """classes:
+          |  Failure:
+          |  Book:
+          |functions:
+          |  lookup:
+          |    returns: Book
+          |    errors:
+          |      - Failure
+          |""".stripMargin,
+        resultMode,
+      )
+      code should include("export interface Failure {")
+      code should include("lookup(): Result<Book, Failure_<\"Failure\", Failure>>;")
+      code should include("export type Failure_<K extends string, T> =")
     }
 
     "pass the parameters of a function as one object" in {
@@ -772,18 +772,26 @@ class TypeScriptGeneratorSpec extends AnyWordSpec, Matchers {
         TypeScriptGenerator.propertyKey(key) shouldBe TypeScriptGenerator.stringLiteral(key)
     }
 
-    "prefix names that are not valid or are reserved" in {
+    "prefix invalid names, and keep names that clash with global types" in {
       val ts = generate(
         """classes:
           |  Record:
           |    attributes:
           |      a: {range: string}
+          |      records: {range: Entry, multivalued: true, inlined: true}
+          |  Entry:
+          |    attributes:
+          |      id: {identifier: true}
+          |      b: {range: Record}
+          |      c: {range: string}
           |  3d:
           |    attributes:
           |      a: {range: string}
           |""".stripMargin,
       )
-      ts should include("export interface _Record {")
+      ts should include("export interface Record {")
+      ts should include("records?: globalThis.Record<string, KeyOptional<Entry, \"id\">>;")
+      ts should include("b?: Record;")
       ts should include("export interface _3d {")
     }
 

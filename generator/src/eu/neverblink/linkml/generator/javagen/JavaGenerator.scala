@@ -7,8 +7,10 @@ import eu.neverblink.linkml.generator.util.{
   DocLines,
   GeneratedHeader,
   Literals,
+  OutsideNames,
   PackageName,
   TreeRootDocument,
+  code,
 }
 import eu.neverblink.linkml.generator.util.Pruning.pruning
 import eu.neverblink.linkml.generator.util.metadataLanguage
@@ -23,10 +25,14 @@ import scala.collection.mutable
   */
 final class JavaGenerator(using sv: SchemaView) {
   import JavaGenerator.*
-  import JavaRenamer.keywords
+  import JavaRenamer.{keywords, outsideTypes}
 
-  private val renamer = JavaRenamer()
+  private val renamer: JavaRenamer = JavaRenamer()
   import renamer.*
+
+  /** Library and helper names, in full if they clash with the schema. */
+  private given names: OutsideNames =
+    OutsideNames(outsideTypes, Set(JacksonHelper.name), definedNames, ignoreCase = true)
 
   /** The generated files, by file name. */
   def generate(options: JavaGeneratorOptions = JavaGeneratorOptions()): Seq[(String, String)] = {
@@ -212,8 +218,8 @@ final class JavaGenerator(using sv: SchemaView) {
     }
     (read, declared) match {
       // Any single value can go into an Object
-      case (r, FieldType.Native("Object") | FieldType.Strict("Object", _, false)) if single(r) =>
-        true
+      case (r, FieldType.Native(java)) if java == names("Object") && single(r) => true
+      case (r, FieldType.Strict(java, _, false)) if java == names("Object") && single(r) => true
       case (FieldType.Native(c), FieldType.Native(p)) => subclass(c, p)
       case (FieldType.NativeList(c), FieldType.NativeList(p)) => subclass(c, p)
       case (c: FieldType.Dict, p: FieldType.Dict) =>
@@ -303,8 +309,8 @@ final class JavaGenerator(using sv: SchemaView) {
     if tv.isUnion then union(tv.unionAlternatives.map(m => typeValue(m)))
     else
       scalarOf(tv) match {
-        case Right(s) => Single.Read(s.java, Reader.Of(s))
-        case Left(java) => Single.Plain(java)
+        case Right(s) => Single.Read(names(s.java), Reader.Of(s))
+        case Left(java) => Single.Plain(names(java))
       }
 
   /** The type of a value that may have any of these types. */
@@ -318,26 +324,26 @@ final class JavaGenerator(using sv: SchemaView) {
       }
       if readers.sizeIs == distinct.size then
         Single.Read(
-          "Object",
+          names("Object"),
           Reader.AnyOf(readers.flatMap {
             case Reader.AnyOf(inner) => inner
             case r => Seq(r)
           }.distinct),
         )
-      else Single.Plain("Object")
+      else Single.Plain(names("Object"))
     }
   }
 
   /** The type of one value of an attribute's range, which can't be a dict. */
   private def single(attribute: AttributeView): Single = attribute match {
-    case _: AnyView => Single.Plain("Object")
+    case _: AnyView => Single.Plain(names("Object"))
     case ClassInlineAttributeView(_, _, classView, _) =>
-      if classView.isAny then Single.Plain("Object") else Single.Plain(className(classView))
+      if classView.isAny then Single.Plain(names("Object")) else Single.Plain(className(classView))
     case ClassReferenceAttributeView(_, _, _, identifierView) => typeValue(identifierView.typeView)
     case tav: TypeAttributeView => typeValue(tav.typeView)
     case EnumAttributeView(_, _, ev) =>
       if definesEnum(ev) then Single.Plain(enumName(ev), true)
-      else Single.Read("String", Reader.Of(Scalar.Str))
+      else Single.Read(names("String"), Reader.Of(Scalar.Str))
   }
 
   private def fieldType(attribute: AttributeView, ctx: Context): FieldType = {
@@ -393,13 +399,13 @@ final class JavaGenerator(using sv: SchemaView) {
     }
     if cls.open && !cls.parentOpen.contains(true) then {
       gap()
-      out.line(1, "private final Map<String, Object> extraProperties = new LinkedHashMap<>();")
+      out.line(1, code"private final Map<String, Object> extraProperties = new LinkedHashMap<>();")
     }
 
     cls.designator.foreachFast { (f, value) =>
       gap()
       // javac -Xlint warns about calling a non-final setter in a constructor
-      out.line(1, "@SuppressWarnings(\"this-escape\")")
+      out.line(1, code"@SuppressWarnings(\"this-escape\")")
       out.line(1, s"public ${cls.name}() {")
       out.line(2, s"${f.setter}(${javaString(value)});")
       out.line(1, "}")
@@ -419,7 +425,7 @@ final class JavaGenerator(using sv: SchemaView) {
     if cls.open && !cls.parentOpen.contains(true) then {
       out.blank()
       out.javadoc(Seq("The properties beyond the ones in the schema, by key."), 1)
-      out.line(1, "public Map<String, Object> getExtraProperties() {")
+      out.line(1, code"public Map<String, Object> getExtraProperties() {")
       out.line(2, "return extraProperties;")
       out.line(1, "}")
     }
@@ -436,8 +442,8 @@ final class JavaGenerator(using sv: SchemaView) {
     val ownsExtra = cls.open && !cls.parentOpen.contains(true)
     val compared = cls.fields.map(_.name) ++ Option.when(ownsExtra)("extraProperties")
     out.blank()
-    out.line(1, "@Override")
-    out.line(1, "public boolean equals(Object o) {")
+    out.line(1, code"@Override")
+    out.line(1, code"public boolean equals(Object o) {")
     out.line(2, "if (this == o) {")
     out.line(3, "return true;")
     out.line(2, "}")
@@ -453,23 +459,23 @@ final class JavaGenerator(using sv: SchemaView) {
     if compared.isEmpty then out.line(2, "return true;")
     else {
       out.line(2, s"${cls.name} other = (${cls.name}) o;")
-      val checks = compared.map(n => s"Objects.equals($n, other.$n)")
+      val checks = compared.map(n => code"Objects.equals($n, other.$n)")
       out.line(2, "return " + checks.mkString("\n" + indent(1) + "&& ") + ";")
     }
     out.line(1, "}")
     out.blank()
-    out.line(1, "@Override")
+    out.line(1, code"@Override")
     out.line(1, "public int hashCode() {")
     val hashed = Option.when(cls.parent.isDefined)("super.hashCode()").toSeq ++ compared
     if hashed.isEmpty then out.line(2, s"return ${javaString(cls.name)}.hashCode();")
-    else out.line(2, s"return Objects.hash(${hashed.mkString(", ")});")
+    else out.line(2, code"return Objects.hash(${hashed.mkString(", ")});")
     out.line(1, "}")
   }
 
   private def writeToString(cls: JavaClass, out: Code): Unit = {
     out.blank()
-    out.line(1, "@Override")
-    out.line(1, "public String toString() {")
+    out.line(1, code"@Override")
+    out.line(1, code"public String toString() {")
     val parts = cls.allFields.map(f => s"${f.name}=\" + ${f.getter}()") ++
       Option.when(cls.open)("extraProperties=\" + getExtraProperties()")
     if parts.isEmpty then out.line(2, s"return ${javaString(cls.name + "{}")};")
@@ -499,25 +505,25 @@ final class JavaGenerator(using sv: SchemaView) {
       out.line(1, s"$constant(${javaString(value)})${if i == values.size - 1 then ";" else ","}")
     }
     out.blank()
-    out.line(1, "private final String value;")
+    out.line(1, code"private final String value;")
     out.blank()
-    out.line(1, s"$name(String value) {")
+    out.line(1, code"$name(String value) {")
     out.line(2, "this.value = value;")
     out.line(1, "}")
     out.blank()
     out.javadoc(Seq("The value in the JSON data."), 1)
     writer.enumValueAnnotations.foreach(out.line(1, _))
-    out.line(1, "public String getValue() {")
+    out.line(1, code"public String getValue() {")
     out.line(2, "return value;")
     out.line(1, "}")
     out.blank()
     out.javadoc(
       Seq("The constant with the given value in the JSON data."),
       1,
-      tags = Seq("@throws IllegalArgumentException if no constant has it"),
+      tags = Seq(code"@throws IllegalArgumentException if no constant has it"),
     )
     writer.enumFactoryAnnotations.foreach(out.line(1, _))
-    out.line(1, s"public static $name fromValue(Object value) {")
+    out.line(1, code"public static $name fromValue(Object value) {")
     out.line(2, s"for ($name constant : values()) {")
     out.line(3, "if (constant.value.equals(value)) {")
     out.line(4, "return constant;")
@@ -525,12 +531,12 @@ final class JavaGenerator(using sv: SchemaView) {
     out.line(2, "}")
     out.line(
       2,
-      s"throw new IllegalArgumentException(${javaString(s"not a value of $name: ")} + value);",
+      code"throw new IllegalArgumentException(${javaString(s"not a value of $name: ")} + value);",
     )
     out.line(1, "}")
     out.blank()
-    out.line(1, "@Override")
-    out.line(1, "public String toString() {")
+    out.line(1, code"@Override")
+    out.line(1, code"public String toString() {")
     out.line(2, "return value;")
     out.line(1, "}")
     out.line(0, "}")
@@ -544,13 +550,13 @@ final class JavaGenerator(using sv: SchemaView) {
     val name = errorName(cls)
     val error = className(cls)
     out.javadoc(Seq(s"Thrown when a function fails with `${cls.name}`."), 0)
-    out.line(0, s"public class $name extends Exception {")
+    out.line(0, code"public class $name extends Exception {")
     out.line(1, "private static final long serialVersionUID = 1L;")
     out.blank()
     out.line(1, s"private final transient $error error;")
     out.blank()
     out.line(1, s"public $name($error error) {")
-    out.line(2, "super(String.valueOf(error));")
+    out.line(2, code"super(String.valueOf(error));")
     out.line(2, "this.error = error;")
     out.line(1, "}")
     out.blank()
@@ -585,14 +591,14 @@ final class JavaGenerator(using sv: SchemaView) {
       (name, fieldType(a, ctx).javaType, a)
     }
     val returned = fv.returns.foldFast("void") {
-      case cv: ClassView => if cv.isAny then "Object" else className(cv)
+      case cv: ClassView => if cv.isAny then names("Object") else className(cv)
       case tv: TypeView =>
         typeValue(tv) match {
           case Single.Plain(java, _) => java
           case Single.Read(java, _) => java
         }
-      case ev: EnumView => if definesEnum(ev) then enumName(ev) else "String"
-      case _ => "Object"
+      case ev: EnumView => if definesEnum(ev) then enumName(ev) else names("String")
+      case _ => names("Object")
     }
     val tags = parameters.map { (name, _, a) =>
       val text = DocLines(a.slotView.slot).mkString(" ")
@@ -690,8 +696,10 @@ object JavaGenerator {
   private def indent(level: Int): String = "    " * level
 
   /** A whole file, with the imports that [[body]] needs. */
-  private def file(header: String, pkg: String, body: String): String = {
-    val used = usedImports(body).toSeq.map(imports).sorted
+  private def file(header: String, pkg: String, body: String)(using
+      names: OutsideNames,
+  ): String = {
+    val used = usedImports(body).filterNot(names.clashes).toSeq.map(imports).sorted
     val (libraries, standard) = used.partition(!_.startsWith("java."))
     val sb = java.lang.StringBuilder(header)
     sb.append("package ").append(pkg).append(";\n\n")
@@ -726,7 +734,7 @@ object JavaGenerator {
   }
 
   /** The classes that generated code may use, by simple name. */
-  private val imports: Map[String, String] = (Seq(
+  private[javagen] val imports: Map[String, String] = (Seq(
     "java.math.BigDecimal",
     "java.math.BigInteger",
     "java.time.LocalDate",

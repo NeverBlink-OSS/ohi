@@ -1,6 +1,6 @@
 package eu.neverblink.linkml.generator.javagen
 
-import eu.neverblink.linkml.generator.util.margin
+import eu.neverblink.linkml.generator.util.{margin, OutsideNames}
 
 /** The `LinkMLJson` helper class, with only the members that the generated classes use. */
 private[javagen] object JacksonHelper {
@@ -11,7 +11,8 @@ private[javagen] object JacksonHelper {
   private final case class Member(name: String, uses: Seq[String], code: String)
 
   /** The helper with the members used by [[sources]]. None if they use none. */
-  def apply(sources: Iterable[String]): Option[String] = {
+  def apply(sources: Iterable[String])(using names: OutsideNames): Option[String] = {
+    val name = names(this.name)
     val used = sources.iterator
       .flatMap(s => s"""$name(?:\\.|::)(\\w+)""".r.findAllMatchIn(s).map(_.group(1)))
       .toSet
@@ -22,7 +23,8 @@ private[javagen] object JacksonHelper {
     }
     val needed = closure(used.filter(byName.contains))
     Option.when(needed.nonEmpty) {
-      val body = members.filter(m => needed(m.name)).map(_.code.stripMargin).mkString("\n")
+      val body =
+        members.filter(m => needed(m.name)).map(m => names.in(m.code.stripMargin)).mkString("\n")
       margin"""/**
          | * Reads and writes the JSON values of the generated classes, for Jackson. Its methods
          | * throw an {@link IllegalArgumentException} for a value they can't read, which Jackson

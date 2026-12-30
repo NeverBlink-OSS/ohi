@@ -2,7 +2,7 @@ package eu.neverblink.linkml.generator.rust
 
 import eu.neverblink.linkml.generator.options.{RustGeneratorOptions, RustPython}
 import eu.neverblink.linkml.generator.pydantic.PydanticGenerator.pyString
-import eu.neverblink.linkml.generator.util.{GeneratedHeader, margin}
+import eu.neverblink.linkml.generator.util.{code, codeMargin, margin, GeneratedHeader, OutsideNames}
 import eu.neverblink.linkml.schemaview.SchemaView
 
 import scala.collection.mutable
@@ -10,7 +10,8 @@ import scala.util.matching.Regex
 
 /** Writes the files of a [[Crate]]. */
 private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions)(using
-    SchemaView,
+    sv: SchemaView,
+    names: OutsideNames,
 ) {
   import RustWriter.*
 
@@ -102,7 +103,8 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
   private def lib(singleFile: Boolean, features: Map[String, Boolean]): String = {
     val body = StringBuilder("// Types\n\n")
     crate.types.foreach((_, t) => body ++= typeAlias(t))
-    if crate.usesLocalizedText then body ++= "\n" ++= resolved(RustSupport.localizedText, features)
+    if crate.usesLocalizedText then
+      body ++= "\n" ++= resolved(names.in(RustSupport.localizedText), features)
     if crate.slots.nonEmpty then {
       body ++= "\n/// A type alias for each slot.\npub mod slots {\n"
       body ++= "    #[allow(unused_imports)]\n    use super::*;\n\n"
@@ -111,16 +113,18 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
     }
     body ++= "\n// Enums\n\n"
     crate.enums.foreach {
-      case (_, e: RustEnum) => body ++= rustEnum(e) ++= "\n"
+      case (_, e: RustEnum) => body ++= rustEnum(e) ++= stubDefault(e.name) ++= "\n"
       case (_, t: TypeAlias) => body ++= typeAlias(t) ++= "\n"
     }
     crate.subpropertyEnums.foreach((_, e) => body ++= rustEnum(e) ++= "\n")
     body ++= "// Classes\n\n"
-    crate.classes.foreach((_, c) => body ++= rustClass(c, features) ++= "\n")
+    crate.classes.foreach((_, c) =>
+      body ++= rustClass(c, features) ++= stubDefault(c.name) ++= "\n",
+    )
     val structs = crate.classes.collect { case (_, s: RustClass.Struct) => s }
-    if structs.exists(_.merge) then body ++= RustSupport.overwriteExceptNone
+    if structs.exists(_.merge) then body ++= names.in(RustSupport.overwriteExceptNone)
     if structs.exists(_.properties.exists(p => p.merge && mergeStrategy(p) == optionMapMerge)) then
-      body ++= RustSupport.optionMapOverwrite
+      body ++= names.in(RustSupport.optionMapOverwrite)
     if stubgen then
       body ++= "\n#[cfg(feature = \"stubgen\")]\ndefine_stub_info_gatherer!(stub_info);\n"
     if pyo3 then body ++= pyModule(structs)
@@ -154,27 +158,35 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
     val module = i.module.replace('-', '_')
     val objects = i.objects.filter {
       case "prelude::*" => containsOutsideComments(code, "feature = \"pyo3\"")
-      case o => namesWithoutPath(code, o.split("::").last)
+      case o =>
+        val name = o.split("::").last
+        !names.clashes(name) && namesWithoutPath(code, name)
     }
+    // Calling a trait's methods needs an import, even if the code uses its full name
+    val traits = traitsWithMethods.getOrElse(module, Nil).filter(names.rewritten).map(t =>
+      featureGate(i.feature) + s"#[allow(unused_imports)]\nuse $module::$t as _;\n",
+    )
     val path = objects match {
       case Seq() => None
       case Seq(one) => Some(s"$module::$one")
       case many => Some(s"$module::{${many.mkString(", ")}}")
     }
-    path.fold("")(p => featureGate(i.feature) + s"use $p;\n")
+    path.fold("")(p => featureGate(i.feature) + s"use $p;\n") + traits.mkString
   }
 
-  private def typeAlias(t: TypeAlias): String = s"pub type ${t.name} = ${t.target};\n"
+  /** The type alias. Skips `Default` if there are type stubs. See: [[stubDefault]]. */
+  private def typeAlias(t: TypeAlias): String =
+    if stubgen && t.name == "Default" then "" else s"pub type ${t.name} = ${t.target};\n"
 
   private def pyModule(structs: Seq[RustClass.Struct]): String = {
     val signature =
       if options.handwrittenLib then
-        "pub fn register_pymodule(m: &Bound<'_, PyModule>) -> PyResult<()> {"
+        code"pub fn register_pymodule(m: &Bound<'_, PyModule>) -> PyResult<()> {"
       else
-        s"#[pymodule]\n#[pyo3(name = \"${crate.name}\")]\n" +
-          s"fn ${crate.name}(m: &Bound<'_, PyModule>) -> PyResult<()> {"
+        code"#[pymodule]\n#[pyo3(name = \"${crate.name}\")]\n" +
+          code"fn ${crate.name}(m: &Bound<'_, PyModule>) -> PyResult<()> {"
     val classes = structs.map(s => s"    m.add_class::<${s.name}>()?;\n").mkString
-    s"\n#[cfg(feature = \"pyo3\")]\n$signature\n$classes    Ok(())\n}\n"
+    code"\n#[cfg(feature = \"pyo3\")]\n$signature\n$classes    Ok(())\n}\n"
   }
 
   // Enums
@@ -183,7 +195,7 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
     val name = e.name
     val variants = e.values.map((v, text) =>
       doc(e.valueDescriptions.get(v), "    ") +
-        s"    #[cfg_attr(feature = \"serde\", serde(rename = ${rustString(text)}))]\n    $v,\n",
+        code"    #[cfg_attr(feature = \"serde\", serde(rename = ${rustString(text)}))]\n    $v,\n",
     ).mkString
     val display =
       e.values.map((v, text) => s"            $name::$v => f.write_str(${rustString(text)}),\n")
@@ -192,11 +204,11 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
       e.values.map((v, text) => s"            $name::$v => ${rustString(text)},\n").mkString
     val fromPython = e.values.map { (v, text) =>
       val pattern = Seq(text, v).distinct.map(rustString).mkString(" | ")
-      s"                $pattern => Ok($name::$v),\n"
+      code"                $pattern => Ok($name::$v),\n"
     }.mkString
     val stubType =
       rustString(e.values.map((_, text) => pyString(text)).mkString("typing.Literal[", ", ", "]"))
-    doc(e.description) + margin"""#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+    doc(e.description) + codeMargin"""#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
        |#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
        |pub enum $name {
        |$variants}
@@ -208,7 +220,7 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
        |    }
        |}
        |
-       |${when(pyo3)(margin"""#[cfg(feature = "pyo3")]
+       |${when(pyo3)(codeMargin"""#[cfg(feature = "pyo3")]
        |impl<'py> IntoPyObject<'py> for $name {
        |    type Target = PyAny;
        |    type Output = Bound<'py, PyAny>;
@@ -220,7 +232,7 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
        |    }
        |}
        |""")}
-       |${when(pyo3)(margin"""#[cfg(feature = "pyo3")]
+       |${when(pyo3)(codeMargin"""#[cfg(feature = "pyo3")]
        |impl<'a, 'py> FromPyObject<'a, 'py> for $name {
        |    type Error = PyErr;
        |    fn extract(ob: pyo3::Borrowed<'a, 'py, pyo3::types::PyAny>) -> pyo3::PyResult<Self> {
@@ -238,14 +250,14 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
        |    }
        |}
        |""")}
-       |${when(stubgen)(margin"""#[cfg(feature = "stubgen")]
+       |${when(stubgen)(codeMargin"""#[cfg(feature = "stubgen")]
        |impl ::pyo3_stub_gen::PyStubType for $name {
        |    fn type_output() -> ::pyo3_stub_gen::TypeInfo {
        |        ::pyo3_stub_gen::TypeInfo::with_module($stubType, "typing".into())
        |    }
        |}
        |""")}
-       |${when(stubgen)(margin"""#[cfg(feature = "stubgen")]
+       |${when(stubgen)(codeMargin"""#[cfg(feature = "stubgen")]
        |impl ::pyo3_stub_gen::runtime::PyRuntimeType for $name {
        |    fn runtime_type_object(py: pyo3::Python<'_>) -> pyo3::PyResult<pyo3::Bound<'_, pyo3::PyAny>> {
        |        // Enums are exposed to Python as plain strings.
@@ -274,22 +286,22 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
     val name = u.name
     val variants = u.ranges.map((v, t) => s"    $v($t),\n").mkString
     lazy val extract = u.ranges.map { (v, t) =>
-      margin"""        if let Ok(val) = ob.extract::<$t>() {
+      codeMargin"""        if let Ok(val) = ob.extract::<$t>() {
          |            return Ok($name::$v(val));
          |        }
          |"""
     }.mkString
     lazy val toPython = u.ranges.map { (v, _) =>
-      s"            $name::$v(val) => Ok(val.into_pyobject(py).map(move |b| " +
-        "<pyo3::Bound<'_, _> as Clone>::clone(&b).into_any())?),\n"
+      code"            $name::$v(val) => Ok(val.into_pyobject(py).map(move |b| " +
+        code"<pyo3::Bound<'_, _> as Clone>::clone(&b).into_any())?),\n"
     }.mkString
-    indent(margin"""#[derive(Debug, Clone, PartialEq)]
+    indent(codeMargin"""#[derive(Debug, Clone, PartialEq)]
        |#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
        |#[cfg_attr(feature = "serde", serde(untagged))]
        |pub enum $name {
        |$variants}
        |
-       |${when(pyo3)(margin"""#[cfg(feature = "pyo3")]
+       |${when(pyo3)(codeMargin"""#[cfg(feature = "pyo3")]
        |impl<'a, 'py> FromPyObject<'a, 'py> for $name {
        |    type Error = PyErr;
        |    fn extract(ob: pyo3::Borrowed<'a, 'py, pyo3::types::PyAny>) -> pyo3::PyResult<Self> {
@@ -299,7 +311,7 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
        |    }
        |}
        |""")}
-       |${when(pyo3)(margin"""#[cfg(feature = "pyo3")]
+       |${when(pyo3)(codeMargin"""#[cfg(feature = "pyo3")]
        |impl<'py> IntoPyObject<'py> for $name {
        |    type Target = PyAny;
        |    type Output = Bound<'py, PyAny>;
@@ -311,7 +323,7 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
        |    }
        |}
        |""")}${boxConversions(name, s"invalid ${u.slotName}")}
-       |${when(stubgen)(margin"""#[cfg(feature = "stubgen")]
+       |${when(stubgen)(codeMargin"""#[cfg(feature = "stubgen")]
        |::pyo3_stub_gen::impl_stub_type!($name = ${u.ranges.map(_._2).mkString(" | ")});
        |""")}""")
   }
@@ -323,14 +335,14 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
     // derived if every field is `None` in it.
     val defaults = s.properties.exists(_.default.isDefined)
     val hasDefault = s.properties.forall(p => p.range.optional || p.default.isDefined)
-    val derives = if hasDefault && !defaults then ", Default" else ""
-    out ++= s"#[derive(Debug, Clone, PartialEq$derives)]\n"
-    out ++= "#[cfg_attr(feature = \"serde\", derive(Serialize, Deserialize))]\n"
+    val derives = if hasDefault && !defaults then code", Default" else ""
+    out ++= code"#[derive(Debug, Clone, PartialEq$derives)]\n"
+    out ++= code"#[cfg_attr(feature = \"serde\", derive(Serialize, Deserialize))]\n"
     if stubgen then out ++= "#[cfg_attr(feature = \"stubgen\", gen_stub_pyclass)]\n"
     out ++= when(pyo3)(
       "#[cfg_attr(feature = \"pyo3\", pyclass(subclass, get_all, set_all, from_py_object))]\n",
     )
-    if s.merge then out ++= "#[derive(Merge)]\n"
+    if s.merge then out ++= code"#[derive(Merge)]\n"
     out ++= s"pub struct $name {\n"
     out ++= s.properties.map(p => indent(property(p, name))).mkString(",\n")
     out ++= (if s.properties.isEmpty then "}\n" else "\n}\n")
@@ -342,26 +354,35 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
       val params = s.properties.filterNot(_.range.optional) ++ s.properties.filter(_.range.optional)
       val signature =
         params.map(p => if p.range.optional then s"${p.name}=None" else p.name).mkString(", ")
-      val arguments = params.map(p => s"${p.name}: ${p.range.constructorType}").mkString(", ")
+      val scope = stubScope
+      // Imports in the scope hide schema elements with the same names
+      def inScope(tpe: String) =
+        if scope.contains(tpe) && names.clashes(tpe) then s"self::$tpe" else tpe
+      val arguments = params.map { p =>
+        s"${p.name}: ${p.range.copy(tpe = inScope(p.range.tpe)).constructorType}"
+      }.mkString(", ")
       val conversions = params.flatMap(p =>
         p.range.constructorConversion(p.name).map(c => s"        let ${p.name} = $c;\n"),
       ).mkString
       val stubMethods =
         if stubgen then "#[cfg_attr(feature = \"stubgen\", gen_stub_pymethods)]\n" else ""
-      out ++= margin"""
+      out ++= codeMargin"""
          |${when(pyo3)(margin"""#[cfg(feature = "pyo3")]
-         |$stubMethods#[pymethods]
-         |impl $name {
+         |${withScope(
+            scope,
+            margin"""$stubMethods#[pymethods]
+         |impl ${inScope(name)} {
          |    #[new]
          |    #[pyo3(signature = ($signature))]
          |    #[allow(clippy::too_many_arguments)]
          |    fn py_new($arguments) -> Self {
-         |$conversions        $name { ${params.map(_.name).mkString(", ")} }
+         |$conversions        ${inScope(name)} { ${params.map(_.name).mkString(", ")} }
          |    }
          |}
-         |""")}
+         |""",
+          )}""")}
          |${boxConversions(name, s"invalid $name")}         |"""
-      if s.merge then out ++= margin"""
+      if s.merge then out ++= codeMargin"""
          |impl $name {
          |    pub fn merge_with(&mut self, other: &$name) {
          |        self.merge(other.clone())
@@ -371,6 +392,36 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
     }
     out.result()
   }
+
+  /** Short names used by the `gen_stub_pymethods` macro that clash with the schema. */
+  private def stubScope: Seq[String] = {
+    val used = Seq("Option", "String")
+    if stubgen && used.exists(names.clashes) then used else Nil
+  }
+
+  /** Puts [[item]] in its own scope, where the names in [[scope]] are the Rust types. */
+  private def withScope(scope: Seq[String], item: String): String =
+    if scope.isEmpty then item
+    else {
+      val imports =
+        scope.map(n => s"#[allow(unused_imports)]\nuse ${RustRenamer.outsideNames(n)};\n").mkString
+      s"const _: () = {\n${indent(s"$imports\n$item")}};\n"
+    }
+
+  /** The `gen_stub_pyclass` macro calls `Default::default()`. If the schema has a struct or enum
+    * `Default`, this adds the function to it. Aliases can't have functions, so [[typeAlias]] skips
+    * an alias named `Default`.
+    */
+  private def stubDefault(name: String): String =
+    if name != "Default" then ""
+    else when(stubgen)("""
+        |#[cfg(feature = "stubgen")]
+        |impl Default {
+        |    pub(crate) fn default() -> ::pyo3_stub_gen::ModuleRef {
+        |        ::core::default::Default::default()
+        |    }
+        |}
+        |""".stripMargin)
 
   /** A `new` function that takes the required fields and sets the optional ones to their `ifabsent`
     * value or `None`.
@@ -391,7 +442,7 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
       if required.isEmpty then s"/// A `${s.name}` with all its fields set to $unset."
       else s"/// A `${s.name}` with the given required fields, and the optional ones set to $unset."
     val allow = if required.sizeIs > 7 then "    #[allow(clippy::too_many_arguments)]\n" else ""
-    margin"""
+    codeMargin"""
        |impl ${s.name} {
        |    $description
        |$allow    pub fn new($parameters) -> Self {
@@ -402,11 +453,12 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
   }
 
   /** The value of an optional field that the data leaves out. */
-  private def optionalDefault(p: RustProperty): String = p.default.fold("None")(d => s"Some($d)")
+  private def optionalDefault(p: RustProperty): String =
+    p.default.fold(code"None")(d => code"Some($d)")
 
   /** The value of a field with an `ifabsent` value that the data leaves out. */
   private def defaultValue(p: RustProperty): Option[String] =
-    if p.range.optional then p.default.map(d => s"Some($d)") else p.default
+    if p.range.optional then p.default.map(d => code"Some($d)") else p.default
 
   /** The name of the function that serde calls for a field that the data leaves out. */
   private def defaultFunction(p: RustProperty): String = s"default_${p.name.stripPrefix("r#")}"
@@ -420,14 +472,14 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
         s"    fn ${defaultFunction(p)}() -> ${p.range.fieldType} {\n        $value\n    }\n",
       ),
     )
-    s"\n#[cfg(feature = \"serde\")]\nimpl ${s.name} {\n${functions.mkString("\n")}}\n"
+    code"\n#[cfg(feature = \"serde\")]\nimpl ${s.name} {\n${functions.mkString("\n")}}\n"
   }
 
   /** The `Default` of a struct whose fields are all optional or have an `ifabsent` value. */
   private def defaultImpl(s: RustClass.Struct): String = {
     val fields =
-      s.properties.map(p => s"            ${p.name}: ${defaultValue(p).getOrElse("None")},\n")
-    margin"""
+      s.properties.map(p => s"            ${p.name}: ${defaultValue(p).getOrElse(code"None")},\n")
+    codeMargin"""
        |impl Default for ${s.name} {
        |    fn default() -> Self {
        |        ${s.name} {
@@ -439,10 +491,10 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
 
   private def property(p: RustProperty, struct: String): String = {
     val out = StringBuilder(doc(p.description))
-    if p.merge then out ++= s"#[merge(${mergeStrategy(p)})]\n"
+    if p.merge then out ++= s"#[merge(${names.in(mergeStrategy(p))})]\n"
     val optional = if p.range.optional then "_optional" else ""
     def serdeWith(helper: String) =
-      margin"""#[cfg_attr(feature = "serde", serde(
+      codeMargin"""#[cfg_attr(feature = "serde", serde(
          |    deserialize_with = "serde_utils::deserialize_$helper$optional",
          |    serialize_with = "serde_utils::serialize_$helper$optional"
          |))]
@@ -469,37 +521,40 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
     else if p.range.optional then out ++= serdeAttribute("default")
     p.rename.foreach(r => out ++= serdeAttribute(s"rename = ${rustString(r)}"))
     p.alias.foreach(a => out ++= serdeAttribute(s"alias = ${rustString(a)}"))
-    if p.range.optional then out ++= serdeAttribute("skip_serializing_if = \"Option::is_none\"")
+    if p.range.optional then
+      out ++= serdeAttribute(s"skip_serializing_if = \"${names("Option")}::is_none\"")
     out ++= s"pub ${p.name}: ${p.range.fieldType}"
     out.result()
   }
 
   private def serdeAttribute(attribute: String): String =
-    s"#[cfg_attr(feature = \"serde\", serde($attribute))]\n"
+    code"#[cfg_attr(feature = \"serde\", serde($attribute))]\n"
 
   private def keyValue(name: String, kv: KeyValue): String = {
-    def insertKey = margin"""        let key_value = serde_json::to_value(&k)
+    def insertKey = codeMargin"""        let key_value = serde_json::to_value(&k)
        |            .map_err(|e| format!("unable to serialize key: {}", e))?;
        |        map.insert(${rustString(kv.keySerdeName)}.into(), key_value);
        |"""
-    val deserialize = "        Self::deserialize(Value::Object(map)).map_err(|e| e.to_string())\n"
+    val deserialize =
+      code"        Self::deserialize(Value::Object(map)).map_err(|e| e.to_string())\n"
     val keyed = (kv.keySerdeName +: kv.keyAliases)
       .map(k => s"map.contains_key(${rustString(k)})").mkString(" || ")
     val fromSimple = kv.simpleValue match {
       case Some(value) =>
-        margin"""    fn from_pair_simple(k: Self::Key, v: Value) -> Result<Self, Self::Error> {
+        codeMargin"""    fn from_pair_simple(k: Self::Key, v: Value) -> Result<Self, Self::Error> {
            |        let mut map = serde_json::Map::new();
            |$insertKey        map.insert(${rustString(value.serdeName)}.into(), v);
            |$deserialize    }
            |
            |    fn simple_value(&self) -> Option<&Self::Value> {
            |        ${
-            if value.optional then s"self.${value.name}.as_ref()" else s"Some(&self.${value.name})"
+            if value.optional then s"self.${value.name}.as_ref()"
+            else code"Some(&self.${value.name})"
           }
            |    }
            |"""
       case None if kv.fromEmpty =>
-        margin"""    fn from_pair_simple(k: Self::Key, v: Value) -> Result<Self, Self::Error> {
+        codeMargin"""    fn from_pair_simple(k: Self::Key, v: Value) -> Result<Self, Self::Error> {
            |        // Only `key:`, with no value, is an entry without content
            |        if !v.is_null() {
            |            return Err(format!("expected a mapping or nothing, found {v}"));
@@ -508,16 +563,16 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
            |$insertKey$deserialize    }
            |"""
       case None =>
-        margin"""    fn from_pair_simple(_k: Self::Key, _v: Value) -> Result<Self, Self::Error> {
+        codeMargin"""    fn from_pair_simple(_k: Self::Key, _v: Value) -> Result<Self, Self::Error> {
            |        Err("Cannot create a $name from a primitive value!".into())
            |    }
            |"""
     }
-    margin"""
+    codeMargin"""
        |#[cfg(feature = "serde")]
        |impl serde_utils::InlinedPair for $name {
        |    type Key = ${kv.keyType};
-       |    type Value = ${kv.simpleValue.fold("Value")(_.tpe)};
+       |    type $pairValue = ${kv.simpleValue.fold(names("Value"))(_.tpe)};
        |    type Error = String;
        |
        |    fn extract_key(&self) -> &Self::Key {
@@ -553,18 +608,18 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
 
   private def subtypeEnum(e: SubtypeEnum): String = {
     val name = e.name
-    val out = StringBuilder("\n#[derive(Debug, Clone, PartialEq)]\n")
+    val out = StringBuilder(code"\n#[derive(Debug, Clone, PartialEq)]\n")
     if e.designator.isEmpty then
-      out ++= "#[cfg_attr(feature = \"serde\", derive(Serialize, Deserialize))]\n" ++=
+      out ++= code"#[cfg_attr(feature = \"serde\", derive(Serialize, Deserialize))]\n" ++=
         "#[cfg_attr(feature = \"serde\", serde(untagged))]\n"
-    out ++= s"pub enum $name {\n${e.variants.map(v => s"    $v($v),\n").mkString}}\n"
+    out ++= s"pub enum $name {\n${e.variants.map(v => code"    $v($v),\n").mkString}}\n"
     e.designator.foreach(designator => out ++= designatorSerde(e, designator))
     out ++= "\n"
     e.variants.foreach(v =>
-      out ++= s"impl From<$v> for $name {\n    fn from(x: $v) -> Self {\n        Self::$v(x)\n    }\n}\n",
+      out ++= code"impl From<$v> for $name {\n    fn from(x: $v) -> Self {\n        Self::$v(x)\n    }\n}\n",
     )
     lazy val extract = e.variants.map { v =>
-      margin"""        if let Ok(val) = ob.extract::<$v>() {
+      codeMargin"""        if let Ok(val) = ob.extract::<$v>() {
          |            return Ok($name::$v(val));
          |        }
          |"""
@@ -574,8 +629,8 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
         s"            $name::$v(val) => val.into_pyobject(py).map(move |b| b.into_any()),\n",
       )
       .mkString
-    out ++= margin"""
-       |${when(pyo3)(margin"""#[cfg(feature = "pyo3")]
+    out ++= codeMargin"""
+       |${when(pyo3)(codeMargin"""#[cfg(feature = "pyo3")]
        |impl<'a, 'py> FromPyObject<'a, 'py> for $name {
        |    type Error = PyErr;
        |    fn extract(ob: pyo3::Borrowed<'a, 'py, pyo3::types::PyAny>) -> pyo3::PyResult<Self> {
@@ -585,7 +640,7 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
        |    }
        |}
        |""")}
-       |${when(pyo3)(margin"""#[cfg(feature = "pyo3")]
+       |${when(pyo3)(codeMargin"""#[cfg(feature = "pyo3")]
        |impl<'py> IntoPyObject<'py> for $name {
        |    type Target = PyAny;
        |    type Output = Bound<'py, PyAny>;
@@ -599,7 +654,7 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
        |""")}${boxConversions(name, s"invalid $name")}"""
     e.keyType.foreach { keyType =>
       def tryVariants(method: String) = e.variants.map { v =>
-        margin"""        if let Ok(x) = $v::$method(k.clone(), v.clone()) {
+        codeMargin"""        if let Ok(x) = $v::$method(k.clone(), v.clone()) {
            |            return Ok($name::$v(x));
            |        }
            |"""
@@ -608,11 +663,11 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
       val fromSimple = tryVariants("from_pair_simple")
       val keys =
         e.variants.map(v => s"            $name::$v(inner) => inner.extract_key(),\n").mkString
-      out ++= margin"""
+      out ++= codeMargin"""
          |#[cfg(feature = "serde")]
          |impl serde_utils::InlinedPair for $name {
          |    type Key = $keyType;
-         |    type Value = Value;
+         |    type $pairValue = Value;
          |    type Error = String;
          |
          |    fn from_pair_mapping(k: $keyType, v: Value) -> Result<Self, String> {
@@ -646,14 +701,14 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
       e.variants.flatMap(e.designatorValues).map(v => s"            ${rustString(v)},\n").mkString
     val arms = e.variants.map { v =>
       val values = e.designatorValues(v).map(rustString).mkString(" | ")
-      margin"""            $values => $v::deserialize(value).map($name::$v).map_err(D::Error::custom),
+      codeMargin"""            $values => $v::deserialize(value).map($name::$v).map_err(D::Error::custom),
          |"""
     }.mkString
     val serialize =
       e.variants.map(v =>
         s"            $name::$v(inner) => inner.serialize(serializer),\n",
       ).mkString
-    margin"""
+    codeMargin"""
        |#[cfg(feature = "serde")]
        |impl Serialize for $name {
        |    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
@@ -688,8 +743,8 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
   }
 
   private def boxConversions(name: String, error: String): String =
-    margin"""
-       |${when(pyo3)(margin"""#[cfg(feature = "pyo3")]
+    codeMargin"""
+       |${when(pyo3)(codeMargin"""#[cfg(feature = "pyo3")]
        |impl<'py> IntoPyObject<'py> for Box<$name> {
        |    type Target = PyAny;
        |    type Output = Bound<'py, Self::Target>;
@@ -699,7 +754,7 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
        |    }
        |}
        |""")}
-       |${when(pyo3)(margin"""#[cfg(feature = "pyo3")]
+       |${when(pyo3)(codeMargin"""#[cfg(feature = "pyo3")]
        |impl<'a, 'py> FromPyObject<'a, 'py> for Box<$name> {
        |    type Error = PyErr;
        |    fn extract(ob: pyo3::Borrowed<'a, 'py, pyo3::types::PyAny>) -> pyo3::PyResult<Self> {
@@ -718,6 +773,9 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
   private def poly: String = {
     val out = StringBuilder(header)
     out ++= "\n#![allow(non_camel_case_types)]\n\nuse crate::*;\nuse crate::poly_containers::*;\n"
+    // Schema traits can have the same names
+    Seq("MapRef", "SeqRef").filter(names.clashes)
+      .foreach(t => out ++= s"#[allow(unused_imports)]\nuse crate::poly_containers::$t as _;\n")
     crate.traits.foreach { t =>
       val supertraits =
         if t.supertraits.isEmpty then "" else t.supertraits.mkString(": ", " + ", "")
@@ -782,11 +840,11 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
     // Converts a value of the field into the trait's union: puts it into the variant of its type,
     // or, if the field is a union itself, moves its content into the variant of the same name
     def convert(value: String, reference: String): String =
-      if !range.isUnion then s"$union::${range.typeName}($value.clone())"
+      if !range.isUnion then s"$union::${range.variant}($value.clone())"
       else if sameUnion then s"$value.clone()"
       else {
         val arms = range.members.map { m =>
-          s"                ${range.tpe}::${m.typeName}(x) => $union::${m.typeName}(x.clone()),\n"
+          s"                ${range.tpe}::${m.variant}(x) => $union::${m.variant}(x.clone()),\n"
         }.mkString
         s"match $reference {\n$arms            }"
       }
@@ -808,7 +866,7 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
           else (field, s"&$field", s"$field.as_ref()")
         if range.optional then
           if sameUnion then s"$optional.cloned()" else s"$optional.map(|v| ${convert("v", "v")})"
-        else if promoted.optional then s"Some(${convert(value, reference)})"
+        else if promoted.optional then code"Some(${convert(value, reference)})"
         else convert(value, reference)
     }
     s"        $expression\n"
@@ -828,22 +886,23 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
             else s"poly_containers::MapView::new(&$field)"
           case None =>
             if range.optional then s"$field.as_deref()"
-            else if promoted.optional then s"Some(&*$field)"
+            else if promoted.optional then code"Some(&*$field)"
             else s"&*$field"
         }
       else if range.optional then
-        if getterType == "Option<&str>" || getterType == "Option<&'a str>" then s"$field.as_deref()"
-        else if getterType == "Option<String>" then s"$field.as_ref().map(|x| x.to_string())"
+        if getterType == code"Option<&str>" || getterType == code"Option<&'a str>" then
+          s"$field.as_deref()"
+        else if getterType == code"Option<String>" then s"$field.as_ref().map(|x| x.to_string())"
         else if range.container.isEmpty && range.isCopy then field
         else s"$field.as_ref()"
       else if promoted.optional then
-        if getterType == "Option<String>" then s"Some($field.to_string())"
-        else if range.isCopy then s"Some($field)"
-        else if getterType == "Option<&'a str>" then s"Some(&$field[..])"
-        else s"Some(&$field)"
+        if getterType == code"Option<String>" then code"Some($field.to_string())"
+        else if range.isCopy then code"Some($field)"
+        else if getterType == code"Option<&'a str>" then code"Some(&$field[..])"
+        else code"Some(&$field)"
       else if range.container.isDefined then s"&$field"
       else if range.isCopy then field
-      else if getterType == "&'a str" || getterType == "&str" then s"&$field[..]"
+      else if getterType == code"&'a str" || getterType == code"&str" then s"&$field[..]"
       else s"&$field"
     s"        return $expression;\n"
   }
@@ -919,10 +978,10 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
   /** The `lib.rs` of a crate with `handwritten_lib`, which the user may change. */
   private def libShim: String = {
     val chrono = crate.imports.find(_.crate == "chrono").fold("")(
-      _.objects.map(o => s"pub use chrono::$o;\n").mkString,
+      _.objects.filterNot(names.clashes).map(o => s"pub use chrono::$o;\n").mkString,
     )
     val loader = crate.rootStruct.fold("") { case RootStruct(root, function) =>
-      margin"""
+      codeMargin"""
          |#[cfg(feature = "serde")]
          |/// Loads a YAML document into the root class. Edit or extend as needed.
          |pub fn $function<P>(
@@ -949,13 +1008,13 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
       if !pyo3 then ""
       else {
         val addLoader = crate.rootStruct.fold("") { root =>
-          margin"""    #[cfg(all(feature = "serde", feature = "pyo3"))]
+          codeMargin"""    #[cfg(all(feature = "serde", feature = "pyo3"))]
              |    {
              |        m.add_function(wrap_pyfunction!(${root.loader}_py, m)?)?;
              |    }
              |"""
         }
-        margin"""
+        codeMargin"""
            |#[cfg(feature = "pyo3")]
            |use pyo3::prelude::*;
            |#[cfg(all(feature = "pyo3", feature = "serde"))]
@@ -970,7 +1029,7 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
            |}
            |"""
       }
-    margin"""//! This file is generated only once, so you can change it. The other generated files are
+    codeMargin"""//! This file is generated only once, so you can change it. The other generated files are
        |//! replaced each time. To generate it again, delete it and run the generator.
        |
        |pub mod generated;
@@ -981,6 +1040,16 @@ private[rust] final class RustWriter(crate: Crate, options: RustGeneratorOptions
 }
 
 private object RustWriter {
+
+  /** Traits with methods called in generated code, by module. */
+  private val traitsWithMethods: Map[String, Seq[String]] = Map(
+    "merge" -> Seq("Merge"),
+    "pyo3" -> Seq("IntoPyObject"),
+    "serde" -> Seq("Serialize", "Deserialize"),
+  )
+
+  /** The associated type of `serde_utils::InlinedPair`, not `serde_json::Value`. */
+  private val pairValue = "Value"
 
   private val word = """\S+""".r
 

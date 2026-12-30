@@ -12,7 +12,7 @@ final case class KotlinCliOptions(
     @HelpMessage(
       "The Kotlin types for `date`, `datetime` and `time` values. `string`: `String`, with the text from the data, unchecked. No kotlinx-datetime dependency. `kotlinx_datetime`: `kotlinx.datetime.LocalDate` for `date` and `kotlin.time.Instant` for `datetime`, which drops the offset. `time` stays a `String`: kotlinx-datetime has no time with an offset. Default: string",
     )
-    dateType: KotlinDateType = KotlinDateType._String,
+    dateType: KotlinDateType = KotlinDateType.String,
     @HelpMessage(
       "The language of the titles and descriptions in the output, for schemas with text in more than one language. Default: en",
     )
