@@ -1,6 +1,6 @@
 ---
 title: Welcome to ohi LinkML
-description: A fast, cross-platform LinkML implementation - validate schemas and generate code, ontologies and more.
+description: A fast, cross-platform LinkML implementation – validate schemas and generate code, ontologies and more.
 ---
 
 [ohi LinkML](https://github.com/NeverBlink-OSS/ohi) is a fast implementation of [LinkML](https://linkml.io/) that can be run from the terminal, used as library or tried in your browser.
