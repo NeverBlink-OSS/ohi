@@ -834,9 +834,9 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
           }
           if (places.size > MaxUsagePlaces) {
             md.startNestedItem(1)
-            md.plain("and under ")
+            md.plain("and ")
             md.number(places.size - MaxUsagePlaces)
-            md.plain(" more slots of other classes")
+            md.plain(" more")
             md.endItem()
           }
         }
@@ -844,7 +844,7 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
           md.startNestedItem(0)
           md.plain("In ")
           md.number(placed.size - MaxUsageClasses)
-          md.plain(" more classes that data has under other classes")
+          md.plain(" more classes")
           md.endItem()
         }
         if (others.nonEmpty) {
@@ -1643,9 +1643,8 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
 
 object DocsGenerator {
 
-  // Limits on the "Where you can use it" section of slot pages. Without them, a slot that many
-  // classes have, in a schema where those classes link to many others, gets a page of tens of
-  // megabytes. With them, the section has at most about 2,000 links.
+  // Limits on the "Where you can use it" section of slot pages, which can otherwise grow to tens of
+  // megabytes in a densely linked schema.
 
   /** The most classes listed in the section, both the ones listed with the slots that hold them and
     * the ones listed on one line at the end.

@@ -82,12 +82,12 @@ final class DocsSite private[docs] (
   private val slotRows = mutable.HashMap.empty[String, Seq[SlotRow]]
 
   /** The documented classes, not abstract nor mixins, that have each top-level slot, their own or
-    * inherited, keyed by the slot's name. In the common order. For [[classesWith]].
+    * inherited, keyed by the slot's name, in the order of [[classes]].
     */
   private val concreteClassesBySlot = mutable.HashMap.empty[String, mutable.ListBuffer[ClassView]]
 
   /** The inlined class slots of documented classes, not abstract nor mixins, keyed by the name of
-    * their range. In the order of the classes, then of their slot rows. For [[placesOf]].
+    * their range, in the order of [[classes]], then of their slot rows.
     */
   private val inlinedByRange = mutable.HashMap.empty[String, mutable.ListBuffer[InlinedSlot]]
 
@@ -169,7 +169,7 @@ final class DocsSite private[docs] (
   def classesWith(s: SlotView): Seq[ClassView] =
     concreteClassesBySlot.get(s.name).foldFast(Nil)(_.toList)
 
-  /** Whether [[placesOf]] has anything for [[cv]], without working out the places. */
+  /** Returns true if [[placesOf]] is not empty for [[cv]], without working out the places. */
   def isPlaced(cv: ClassView): Boolean =
     cv.ancestorsWithSelf.exists(a => inlinedByRange.contains(a.name))
 
@@ -190,8 +190,8 @@ final class DocsSite private[docs] (
     places.getOrElseUpdate(ranges, placesFrom(ranges))
   }
 
-  /** The places of a class whose ancestors, itself included, are the range of the inlined slots in
-    * [[ranges]], as in [[placesOf]].
+  /** Returns the places, as in [[placesOf]], of a class whose ancestors that are the range of an
+    * inlined slot, itself included, are [[ranges]].
     */
   private def placesFrom(ranges: Seq[String]): Seq[Place] = {
     // The slots, in the order of their classes and rows
@@ -500,7 +500,9 @@ object DocsSite {
     */
   final case class Place(classes: Seq[ClassView], slots: Seq[AttributeView])
 
-  /** An inlined class slot of a class, with where the class and the slot are in their orders. */
+  /** An inlined class slot of [[owner]], with the index of the owner in the documented classes and
+    * of the slot in its slot rows.
+    */
   private final case class InlinedSlot(
       classIndex: Int,
       rowIndex: Int,

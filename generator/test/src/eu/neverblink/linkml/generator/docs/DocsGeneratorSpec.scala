@@ -998,20 +998,20 @@ class DocsGeneratorSpec extends AnyWordSpec, Matchers {
           "    - `in_b00` of [B00](../classes/b00.md)\n",
       )
       // 51 groups, 10 of them listed
-      markdown should include("    - and under 41 more slots of other classes\n")
+      markdown should include("    - and 41 more\n")
       markdown should not include "in_b10"
       // 100 classes that data has under others, 20 of them listed
       markdown should include("- In [A19](../classes/a19.md), under:\n")
       markdown should not include "- In [A20]"
-      markdown should include("- In 80 more classes that data has under other classes\n")
+      markdown should include("- In 80 more classes\n")
       // 50 classes that data has nowhere, 20 of them listed
       markdown should include("[C19](../classes/c19.md) and 30 more classes\n")
       // The Classes table further down lists every class that declares the slot
       markdown.split("\n## Classes\n").head should not include "[C20]"
 
       html should include(" or 45 more classes")
-      html should include("and under 41 more slots of other classes")
-      html should include("In 80 more classes that data has under other classes")
+      html should include("<li>and 41 more</li>")
+      html should include("<li>In 80 more classes</li>")
       html should include(" and 30 more classes")
     }
 
