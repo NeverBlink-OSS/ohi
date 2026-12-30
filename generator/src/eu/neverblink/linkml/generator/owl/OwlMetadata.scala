@@ -1,7 +1,8 @@
 package eu.neverblink.linkml.generator.owl
 
 import eu.neverblink.linkml.metamodel.{Annotation as _, *}
-import eu.neverblink.linkml.rdf.{Iri, LanguageLiteral, Literal, Node, XmlSchema}
+import eu.neverblink.linkml.generator.util.LanguageTags
+import eu.neverblink.linkml.rdf.{Iri, Literal, Node, XmlSchema}
 import eu.neverblink.linkml.runtime.*
 
 /** The documentation and provenance metaslots that OWL supports. These are the ones whose
@@ -527,7 +528,7 @@ object Metadata {
   def inLanguage(node: Node, language: Option[String]): Node = node match {
     case l: Literal =>
       if (language.isDefined && l.datatype == XmlSchema.string)
-        LanguageLiteral(l.value, language.get)
+        LanguageTags.literal(l.value, language.get)
       else node
     case _ => node
   }
@@ -542,7 +543,7 @@ object Metadata {
       case t: MultilingualText =>
         val languages = t.mapping.keysIterator.toArray
         java.util.Arrays.sort(languages, Ordering.String)
-        languages.foreach(l => f(LanguageLiteral(t.mapping(l), l)))
+        languages.foreach(l => f(LanguageTags.literal(t.mapping(l), l)))
       case v: UriOrCurie =>
         val uri = v.original
         f(if (kind == Kind.Reference) Iri(uri) else Literal(uri))

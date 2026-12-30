@@ -1,6 +1,7 @@
 package eu.neverblink.linkml.generator.jsonldcontext
 
 import eu.neverblink.linkml.generator.WarningGenerator
+import eu.neverblink.linkml.generator.owl.OwlImporter
 import eu.neverblink.linkml.generator.options.{GeneratorWarning, JsonLdContextGeneratorOptions}
 import eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}
 import io.circe.Json
@@ -11,7 +12,8 @@ import org.eclipse.rdf4j.rio.{RDFFormat, Rio}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
 
-import java.io.StringReader
+import java.io.{ByteArrayInputStream, StringReader}
+import java.nio.charset.StandardCharsets.UTF_8
 
 /** Cases the model catalogue doesn't cover. */
 class JsonLdContextGeneratorSpec extends AnyWordSpec, Matchers {
@@ -161,6 +163,57 @@ class JsonLdContextGeneratorSpec extends AnyWordSpec, Matchers {
       )
       contextOf(summon[SchemaView]).hcursor.downField("other").downField("@id").as[String] shouldBe
         Right("ex:other")
+    }
+
+    "leave out a prefix that would be a keyword" in {
+      given SchemaView = schemaOf(
+        """  Thing:
+          |    tree_root: true
+          |""".stripMargin,
+        prefixes = """  "@import": https://example.org/remote/
+                     |  "@vocab": https://example.org/vocab/
+                     |  "@base": https://example.org/base/""".stripMargin,
+      )
+      warnings should contain(
+        "Prefix that isn't a valid term (3): @import, @vocab, @base",
+      )
+      contextOf(summon[SchemaView]).hcursor.keys.get.filter(_.startsWith("@")) shouldBe
+        Seq("@version")
+    }
+
+    "leave out a prefix that would be a keyword from emit_prefixes, with full_uris" in {
+      given SchemaView = schemaOf(
+        """  Thing:
+          |    tree_root: true
+          |""".stripMargin,
+        prefixes = """  "@import": https://example.org/remote/""",
+        extra = "emit_prefixes:\n  - \"@import\"",
+      )
+      val serialized =
+        JsonLdContextGenerator().serialize(JsonLdContextGeneratorOptions(fullUris = true))
+      parse(serialized).fold(throw _, identity).hcursor.downField(
+        "@context",
+      ).keys.get.toSet shouldBe
+        Set("@version")
+    }
+
+    "leave out a prefix that would be a keyword, read from sh:declare by the OWL importer" in {
+      val ontology =
+        """@prefix owl: <http://www.w3.org/2002/07/owl#> .
+          |@prefix sh: <http://www.w3.org/ns/shacl#> .
+          |@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+          |<https://example.org/o> a owl:Ontology ;
+          |  sh:declare [ sh:prefix "@import" ; sh:namespace "https://example.org/remote/"^^xsd:anyURI ] ,
+          |    [ sh:prefix "@vocab" ; sh:namespace "https://example.org/vocab/"^^xsd:anyURI ] .
+          |<https://example.org/remote/A> a owl:Class .
+          |<https://example.org/vocab/B> a owl:Class .
+          |""".stripMargin
+      val imported = OwlImporter().importSchema(ByteArrayInputStream(ontology.getBytes(UTF_8)))
+      imported.prefixes.keySet should contain allOf ("@import", "@vocab")
+      given SchemaView = SchemaIssues.orThrow(SchemaView.loadSchemaView(imported))
+      warnings should contain("Prefix that isn't a valid term (2): @import, @vocab")
+      contextOf(summon[SchemaView]).hcursor.keys.get.filter(_.startsWith("@")) shouldBe
+        Seq("@version")
     }
 
     "add the prefixes from default_curi_maps that the terms use" in {

@@ -58,7 +58,7 @@ object LinkmlYamlCodec {
       LinkmlAny.apply(node match {
         case s: Node.ScalarNode
             if (if (s.tag == Tag.str) !PlainScalar.needsQuotes(s.value)
-                else s.tag != Tag.nullTag) =>
+                else s.tag != Tag.nullTag && PlainScalar.readsAs(s.value, s.tag)) =>
           plainText(s.value)
         case n => NodeYaml.write(n)
       })

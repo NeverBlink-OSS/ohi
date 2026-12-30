@@ -558,6 +558,14 @@ class TurtleWriterSpec extends AnyWordSpec, Matchers {
         "<http://example.org/s> <http://example.org/p> \"bonjour\"@fr-BE .\n"
     }
 
+    "not make a language literal with a tag that RDF can't have" in {
+      Seq("en", "en-GB", "x-private-1", "zh-Hant-TW").foreach(LanguageLiteral("a", _))
+      Seq("", "-en", "en-", "en--GB", "en_GB", "1en", "en . <s> <p> <o>", "en\n").foreach { tag =>
+        val e = the[IllegalArgumentException] thrownBy LanguageLiteral("a", tag)
+        e.getMessage should include(s"Invalid language tag '$tag'")
+      }
+    }
+
     "keep the datatype of anything else" in {
       turtle { sink =>
         sink.namespace("xsd", "http://www.w3.org/2001/XMLSchema#")

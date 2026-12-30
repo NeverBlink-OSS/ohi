@@ -8,11 +8,12 @@ import scala.annotation.switch
 object PlainScalar {
 
   /** Whether `s` would read back as something other than the same string if written plain. The same
-    * check as scala-yaml's `PresenterImpl.requiresDoubleQuoting`.
+    * check as scala-yaml's `PresenterImpl.requiresDoubleQuoting`, and also true for `<<` and `=`,
+    * which PyYAML reads as a merge key and a value key.
     */
   def needsQuotes(s: String): Boolean = {
     val len = s.length
-    if (len == 0) return true
+    if (len == 0 || s == "<<" || s == "=") return true
     var c = s.charAt(0)
     val cLast = s.charAt(len - 1)
     if (cLast == ':' || Character.isWhitespace(cLast)) return true
@@ -73,9 +74,37 @@ object PlainScalar {
     false
   }
 
+  /** Whether `c` must be escaped in a double-quoted string. Besides control characters, these are
+    * U+2028 and U+2029, which PyYAML reads as line breaks, and the byte order mark U+FEFF.
+    */
   def isNonPrintable(c: Char): Boolean =
     c <= '\u001F' || // C0 control block
       c == '\u007F' ||
       c >= '\u0080' && c <= '\u009F' || // C1 control block
+      c == '\u2028' || c == '\u2029' || c == '\uFEFF' ||
       c == '￾' || c == '￿'
+
+  /** Whether YAML 1.1, which PyYAML reads, takes `s` written plain as other than a string, such as
+    * `yes` for `true` or `1_000` for `1000`. As a key, it could then be the same key as another
+    * one.
+    */
+  def isYaml11NonString(s: String): Boolean = yaml11NonString.pattern.matcher(s).matches
+
+  /** The implicit types of PyYAML: bool, float, int, merge, null, timestamp and value. */
+  private val yaml11NonString = Seq(
+    "yes|Yes|YES|no|No|NO|true|True|TRUE|false|False|FALSE|on|On|ON|off|Off|OFF",
+    "[-+]?(?:[0-9][0-9_]*)\\.[0-9_]*(?:[eE][-+][0-9]+)?|\\.[0-9][0-9_]*(?:[eE][-+][0-9]+)?" +
+      "|[-+]?[0-9][0-9_]*(?::[0-5]?[0-9])+\\.[0-9_]*|[-+]?\\.(?:inf|Inf|INF)|\\.(?:nan|NaN|NAN)",
+    "[-+]?0b[0-1_]+|[-+]?0[0-7_]+|[-+]?(?:0|[1-9][0-9_]*)|[-+]?0x[0-9a-fA-F_]+" +
+      "|[-+]?[1-9][0-9_]*(?::[0-5]?[0-9])+",
+    "<<",
+    "~|null|Null|NULL|",
+    "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]" +
+      "|[0-9][0-9][0-9][0-9]-[0-9][0-9]?-[0-9][0-9]?(?:[Tt]|[ \\t]+)[0-9][0-9]?:[0-9][0-9]:[0-9][0-9]" +
+      "(?:\\.[0-9]*)?(?:[ \\t]*(?:Z|[-+][0-9][0-9]?(?::[0-9][0-9])?))?",
+    "=",
+  ).mkString("(?:", "|", ")").r
+
+  /** Whether `s`, written plain, reads back as a value with `tag`, such as `12` for `!!int`. */
+  def readsAs(s: String, tag: Tag): Boolean = Tag.resolveTag(s) == tag
 }

@@ -1,6 +1,6 @@
 package eu.neverblink.linkml.yaml
 
-import org.virtuslab.yaml.{PlainScalar, Tag}
+import org.virtuslab.yaml.{CustomTag, PlainScalar, Tag}
 
 import java.io.Writer
 import scala.annotation.switch
@@ -34,7 +34,9 @@ final class YamlWriter(out: Writer, bufferSize: Int = 8 * 1024) extends NodeSink
   override def scalar(value: String, tag: Tag): Unit =
     if (parent == MapKey) {
       keyPadding()
-      writeScalar(value, tag)
+      // PyYAML would read such a key as a bool, number or date, which can be the same as another key
+      if (tag == Tag.str && PlainScalar.isYaml11NonString(value)) doubleQuoted(value)
+      else writeScalar(value, tag)
       put(':')
       frames(depth - 1) = MapValue
     } else {
@@ -99,11 +101,21 @@ final class YamlWriter(out: Writer, bufferSize: Int = 8 * 1024) extends NodeSink
       afterSequence = true
     }
 
+  /** Writes `value`. A value with a tag other than `!!str` is written plain if it reads back with
+    * the same tag. Otherwise a core tag such as `!!int` is written before the quoted value, and
+    * other tags are left out.
+    */
   private def writeScalar(value: String, tag: Tag): Unit =
-    if (tag == Tag.str) {
+    if (tag == Tag.str || tag.isInstanceOf[CustomTag]) {
       if (PlainScalar.needsQuotes(value)) doubleQuoted(value) else put(value)
     } else if (tag == Tag.nullTag) put("!!null")
-    else put(value)
+    else if (PlainScalar.readsAs(value, tag)) put(value)
+    else {
+      put("!!")
+      put(tag.value.substring(tag.value.lastIndexOf(':') + 1))
+      put(' ')
+      doubleQuoted(value)
+    }
 
   private def doubleQuoted(s: String): Unit = {
     put('"')

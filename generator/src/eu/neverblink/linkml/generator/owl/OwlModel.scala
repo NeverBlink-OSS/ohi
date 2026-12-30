@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.owl
 
+import eu.neverblink.linkml.generator.util.LanguageTags
 import eu.neverblink.linkml.rdf.{Iri, LanguageLiteral, Literal, Node}
 import eu.neverblink.linkml.runtime.FullIri
 
@@ -26,7 +27,7 @@ final case class Annotation(property: FullIri, value: Node)
 
 object Annotation {
   def text(property: FullIri, value: String, language: Option[String] = None): Annotation =
-    Annotation(property, language.fold(Literal(value))(LanguageLiteral(value, _)))
+    Annotation(property, language.fold(Literal(value))(LanguageTags.literal(value, _)))
 }
 
 enum EntityKind:

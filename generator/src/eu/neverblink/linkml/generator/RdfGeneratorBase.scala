@@ -1,6 +1,7 @@
 package eu.neverblink.linkml.generator
 
 import eu.neverblink.linkml.generator.options.{RdfFormat, RdfOptions}
+import eu.neverblink.linkml.generator.util.LanguageTags
 import eu.neverblink.linkml.rdf.*
 import eu.neverblink.linkml.rdf.io.{CharSink, StringSink, Utf8ByteSink}
 import eu.neverblink.linkml.runtime.FastUtils.foreachFast
@@ -101,11 +102,11 @@ abstract class RdfGeneratorBase[O <: RdfOptions] extends DocumentGenerator[O] {
         sink.triple(
           subject,
           predicate,
-          language.fold(Literal(plain.value))(LanguageLiteral(plain.value, _)),
+          language.fold(Literal(plain.value))(LanguageTags.literal(plain.value, _)),
         )
       case lang: MultilingualText =>
         lang.mapping.foreach { (tag, value) =>
-          sink.triple(subject, predicate, LanguageLiteral(value, tag))
+          sink.triple(subject, predicate, LanguageTags.literal(value, tag))
         }
     }
 

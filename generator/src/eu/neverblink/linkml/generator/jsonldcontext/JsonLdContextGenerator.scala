@@ -572,15 +572,20 @@ private final class JsonLdContextBuilder(options: JsonLdContextGeneratorOptions)
     (emittedPrefixes ++ used).filterNot((prefix, _) => declared.contains(prefix)).distinctBy(_._1)
   }
 
-  // With full URIs, only the prefixes the schema asks for, for CURIEs in the data
+  // With full URIs, only the prefixes the schema asks for, for CURIEs in the data. A prefix such as
+  // `@import` or `@vocab` would be a keyword, so it is left out.
   private val prefixes: Seq[(String, String)] = {
     val keys = terms.map(_._1).toSet ++ versions.keySet
     val all = if options.fullUris then emittedPrefixes else declaredPrefixes ++ undeclaredPrefixes
     all.filter { (prefix, _) =>
-      !keys.contains(prefix) || {
-        warn(prefix, "Prefix that is also a key")
+      if prefix.isEmpty || prefix.startsWith("@") then {
+        warn(prefix, "Prefix that isn't a valid term")
         false
-      }
+      } else
+        !keys.contains(prefix) || {
+          warn(prefix, "Prefix that is also a key")
+          false
+        }
     }.sortBy(_._1)
   }
 

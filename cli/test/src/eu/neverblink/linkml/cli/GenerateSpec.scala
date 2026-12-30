@@ -730,6 +730,26 @@ class GenerateSpec extends AnyWordSpec, Matchers {
       }
     }
 
+    "given a language tag that RDF can't have" should {
+      "print the reason without a stack trace" in {
+        val schema =
+          """id: https://neverblink.eu/test/
+            |name: test
+            |classes:
+            |  Person:
+            |    description:
+            |      "en . <https://neverblink.eu/test/Person> <http://www.w3.org/ns/shacl#deactivated> true": A person
+            |""".stripMargin
+        withSchemas(1, schema) { paths =>
+          val (out, err, code) =
+            Shacl.runTestCommandWithExitCode(List("generate", "shacl") ++ paths)
+          err should include("Invalid language tag 'en . <https://neverblink.eu/test/Person>")
+          out should not include "deactivated"
+          code shouldBe 1
+        }
+      }
+    }
+
     "given more than one input file" should {
       "refuse to run" in {
         withSchemas(2) { paths =>
