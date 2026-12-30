@@ -407,4 +407,47 @@ class ProjectLockSpec extends AnyWordSpec, Matchers {
     }
 
   }
+
+  "requireOhiDev" should {
+    def lock(urls: String*): Lock = Lock(
+      files = urls.map(url =>
+        LockedFile(
+          Uri(url.substring(0, url.lastIndexOf('/') + 1)),
+          "owl-turtle",
+          Uri(url),
+          Some("0" * 64),
+        ),
+      ),
+      formatVersion = 2,
+      selections = Seq.empty,
+    )
+    val path = java.nio.file.Path.of("ohi.lock.json")
+
+    "accept a lock with only ohi.dev files" in {
+      ProjectLock.requireOhiDev(
+        lock("https://api.ohi.dev/files/packages/w3c/prov-o/2013/prov-o.ttl"),
+        path,
+      )
+    }
+
+    "reject other hosts, plain HTTP and look-alikes, listing each host once" in {
+      Seq(
+        "http://api.ohi.dev/files/packages/w3c/prov-o/2013/prov-o.ttl",
+        "https://api.ohi.dev.example/files/packages/w3c/prov-o/2013/prov-o.ttl",
+        "https://api.ohi.dev@example.org/files/packages/w3c/prov-o/2013/prov-o.ttl",
+        "https://api.ohi.dev:8443/files/packages/w3c/prov-o/2013/prov-o.ttl",
+        "https://example.org/files/packages/w3c/prov-o/2013/prov-o.ttl",
+      ).foreach { url =>
+        val failure = intercept[ProjectException](
+          ProjectLock.requireOhiDev(
+            lock("https://api.ohi.dev/files/packages/a/b/1/b.ttl", url),
+            path,
+          ),
+        )
+        failure.code shouldBe ProjectErrorCode.InvalidProject
+        failure.getMessage should include(url.split("/", 4).take(3).mkString("/") + ".")
+        failure.getMessage should include("--trust-lock-hosts")
+      }
+    }
+  }
 }

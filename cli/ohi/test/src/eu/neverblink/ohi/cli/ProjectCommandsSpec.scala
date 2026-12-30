@@ -108,6 +108,7 @@ class ProjectCommandsSpec extends AnyWordSpec, Matchers {
   private def runAdd(base: String, args: String*): (String, String, Int) = {
     val command = new AddCommand {
       override protected def client(): CatalogClient = catalog(base)
+      override protected def environment = Map("OHI_TRUST_LOCK_HOSTS" -> "1")
     }
     command.runTestCommandWithExitCode(args.toList, values => command.main("ohi add", values))
   }
@@ -115,6 +116,7 @@ class ProjectCommandsSpec extends AnyWordSpec, Matchers {
   private def runLock(base: String, project: os.Path): (String, String, Int) = {
     val command = new LockCommand {
       override protected def client(): CatalogClient = catalog(base)
+      override protected def environment = Map("OHI_TRUST_LOCK_HOSTS" -> "1")
     }
     command.runTestCommandWithExitCode(
       List("--project", project.toString, "--json"),
@@ -122,8 +124,17 @@ class ProjectCommandsSpec extends AnyWordSpec, Matchers {
     )
   }
 
-  private def runSync(base: String, project: os.Path, args: String*): (String, String, Int) = {
+  private def runSync(base: String, project: os.Path, args: String*): (String, String, Int) =
+    runSyncWith(base, project, Map("OHI_TRUST_LOCK_HOSTS" -> "1"), args*)
+
+  private def runSyncWith(
+      base: String,
+      project: os.Path,
+      env: Map[String, String],
+      args: String*,
+  ): (String, String, Int) = {
     val command = new SyncCommand {
+      override protected def environment = env
       override protected def client(options: SyncOptions): CatalogClient = {
         options.timeoutMs shouldBe Some(1234)
         catalog(base)
@@ -794,6 +805,37 @@ class ProjectCommandsSpec extends AnyWordSpec, Matchers {
         error("message").str should include("ohi init")
         error("message").str should include("ohi add")
         os.list(project) shouldBe empty
+      }
+    }
+
+    "refuse a lock outside ohi.dev before any request unless its hosts are trusted" in {
+      withDirectory { project =>
+        withServer(_ => Map("/files/packages/test/example/1/source.ttl" -> (200 -> "one\n"))) {
+          (base, requests) =>
+            val release = base + "/files/packages/test/example/1/"
+            val supplied = s"""{
+            "format_version":2,
+            "selections":[{"base_url":"$release","url":"${release}source.ttl"}],
+            "files":[{"base_url":"$release","url":"${release}source.ttl","format":"owl-turtle","sha256":"2c8b08da5ce60398e1f19af0e5dccc744df274b826abe585eaba68c525434806"}]
+          }"""
+            os.write(project / "ohi.lock.json", supplied)
+            val error = unchangedError(
+              failed(runSyncWith(base, project, Map.empty)),
+              "SYNC",
+              project,
+              "INVALID_PROJECT",
+            )
+            error("message").str should include(s"outside ohi.dev, on $base.")
+            error("message").str should include("--trust-lock-hosts")
+            requests shouldBe empty
+            os.read(project / "ohi.lock.json") shouldBe supplied
+            os.exists(project / ".ohi") shouldBe false
+
+            successful(runSyncWith(base, project, Map.empty, "--trust-lock-hosts"))
+            os.read(
+              project / ".ohi" / "test" / "example" / "1" / "example.owl.ttl",
+            ) shouldBe "one\n"
+        }
       }
     }
 

@@ -52,7 +52,7 @@ abstract class OhiCommand[T: {Parser, Help}] extends BaseCommand[T] {
   ): Nothing = {
     val prefix = if invalid then CliFormatting.styled("Error:", "1;31", errorColored) + " " else ""
     err(
-      prefix + message + (if detail.isEmpty then "" else "\n\n" + detail) +
+      prefix + CliFormatting.clean(message) + (if detail.isEmpty then "" else "\n\n" + detail) +
         s"\n\nRun 'ohi $commandName --help' for all options.",
     )
   }
@@ -109,9 +109,14 @@ abstract class OhiCommand[T: {Parser, Help}] extends BaseCommand[T] {
         case OntologyReference.Problem.Ambiguous(message, _, files) =>
           correction(
             message,
-            "Files\n" + files.map(a => "  " + a.url.original).mkString("\n") +
+            "Files\n" + files.map(a => "  " + CliFormatting.clean(a.url.original)).mkString("\n") +
               "\n\nChoose a file URL, without --format. For example:\n  " +
-              example(invocation(Seq("--format" -> None), Some(Seq(files.head.url.original)))),
+              example(
+                invocation(
+                  Seq("--format" -> None),
+                  Some(Seq(CliFormatting.clean(files.head.url.original))),
+                ),
+              ),
             invalid = false,
           )
       },

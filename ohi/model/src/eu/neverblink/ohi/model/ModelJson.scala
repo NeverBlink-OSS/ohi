@@ -1,7 +1,7 @@
 package eu.neverblink.ohi.model
 
 import eu.neverblink.linkml.yaml.{DecodeError, LinkmlYamlCodec, NodeJson}
-import org.virtuslab.yaml.{Node, ParseError, Range, ScannerError, Tag, YamlError, parseYaml}
+import org.virtuslab.yaml.{Node, NodeParser, ParseError, Range, ScannerError, Tag, YamlError}
 import scala.util.control.NonFatal
 
 /** JSON text through the codecs of the generated classes. */
@@ -11,7 +11,7 @@ private[ohi] object ModelJson {
   def parse(text: String): Node = {
     // YAML ignores a leading byte order mark, but JSON text must not have one.
     require(!text.startsWith("﻿"), "JSON text must not start with a byte order mark")
-    parseYaml(text).fold(
+    NodeParser.parse(text, positions = true, aliases = false).fold(
       error => throw new IllegalArgumentException(message(error), error),
       identity,
     )

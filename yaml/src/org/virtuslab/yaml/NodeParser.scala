@@ -14,8 +14,11 @@ import scala.collection.mutable
   */
 object NodeParser {
 
-  def parse(text: String, positions: Boolean): Either[YamlError, Node] =
-    try new Right(Composer(ParserImpl(Tokenizer.make(text)), positions).document())
+  /** Without `aliases`, fails on anchors and aliases, as JSON has neither. A few aliases can stand
+    * for a tree too large to walk.
+    */
+  def parse(text: String, positions: Boolean, aliases: Boolean = true): Either[YamlError, Node] =
+    try new Right(Composer(ParserImpl(Tokenizer.make(text)), positions, aliases).document())
     catch { case e: YamlError => new Left(e) }
 
   /** Scalars at most this long are shared within a document. Longer ones rarely repeat. */
@@ -25,7 +28,7 @@ object NodeParser {
   final val MaxDepth = 1000
 
   /** A copy of scala-yaml's `ComposerImpl`, reading from the parser. */
-  private final class Composer(parser: ParserImpl, positions: Boolean) {
+  private final class Composer(parser: ParserImpl, positions: Boolean, allowAliases: Boolean) {
     private var aliases: java.util.HashMap[Anchor, Node] = null
 
     // Repeated keys and values share one string, which the decoded document then keeps
@@ -56,6 +59,7 @@ object NodeParser {
     private def pos(e: Event): Option[Range] = if (positions) e.pos else None
 
     private def addAlias(anchor: Option[Anchor], n: Node): Unit = if (anchor.isDefined) {
+      if (!allowAliases) throw new ComposerError("YAML anchors are not allowed here")
       if (aliases eq null) aliases = java.util.HashMap[Anchor, Node]()
       aliases.put(anchor.get, n)
     }
@@ -73,6 +77,7 @@ object NodeParser {
       case s: EventKind.SequenceStart => sequence(s.metadata.anchor)
       case m: EventKind.MappingStart => mapping(m.metadata.anchor)
       case a: EventKind.Alias =>
+        if (!allowAliases) throw new ComposerError("YAML aliases are not allowed here")
         val n = if (aliases eq null) null else aliases.get(a.id)
         if (n eq null) throw new ComposerError(s"There is no anchor for ${a.id} alias")
         n

@@ -155,6 +155,7 @@ class ProjectSpec extends AnyWordSpec, Matchers {
         val project = new Project(
           directory.toNIO,
           ProjectOperation.Add,
+          trustLockHosts = true,
           writeDeclaration = (_, _) =>
             throw new ProjectException(
               ProjectErrorCode.StorageError,
@@ -194,6 +195,7 @@ class ProjectSpec extends AnyWordSpec, Matchers {
         val project = new Project(
           directory.toNIO,
           ProjectOperation.Add,
+          trustLockHosts = true,
           writeLock = (_, _) => throw new LockException(owned),
         )
         val failure = intercept[LockException] {
@@ -215,7 +217,7 @@ class ProjectSpec extends AnyWordSpec, Matchers {
         human should include("https://ohi.dev/docs/guides/projects/")
         val savedDeclaration = os.read(directory / "ohi.yaml")
         val resumedRequests = ArrayBuffer.empty[String]
-        val resumed = new Project(directory.toNIO, ProjectOperation.Add)
+        val resumed = new Project(directory.toNIO, ProjectOperation.Add, trustLockHosts = true)
           .add(
             base,
             Some(url),
@@ -248,6 +250,7 @@ class ProjectSpec extends AnyWordSpec, Matchers {
         val project = new Project(
           directory.toNIO,
           ProjectOperation.Add,
+          trustLockHosts = true,
           writeLock = (_, _) => throw new LockException(owned),
         )
         val failure = intercept[LockException] {
@@ -268,7 +271,7 @@ class ProjectSpec extends AnyWordSpec, Matchers {
         human should not include "Created an ohi project"
         val savedDeclaration = os.read(directory / "ohi.yaml")
         val resumedRequests = ArrayBuffer.empty[String]
-        val resumed = new Project(directory.toNIO, ProjectOperation.Add)
+        val resumed = new Project(directory.toNIO, ProjectOperation.Add, trustLockHosts = true)
           .add(
             base,
             Some(url),
@@ -292,7 +295,7 @@ class ProjectSpec extends AnyWordSpec, Matchers {
       withDirectory { directory =>
         val root = directory / ".ohi"
         val target = root / "test" / "example" / "1" / "example.owl.ttl"
-        val project = new Project(directory.toNIO, ProjectOperation.Add)
+        val project = new Project(directory.toNIO, ProjectOperation.Add, trustLockHosts = true)
         val failure = intercept[LockDownload.InstallationException] {
           project.add(
             base,
@@ -316,7 +319,7 @@ class ProjectSpec extends AnyWordSpec, Matchers {
         data.obj.contains("lock_error") shouldBe false
         data.obj.contains("catalog_error") shouldBe false
         project.recoveryCommand(failure, retry) shouldBe
-          s"ohi sync --project '$directory'"
+          s"ohi sync --project '$directory' --trust-lock-hosts"
         ujson.read(os.read(directory / "ohi.lock.json")) shouldBe ujson.read(
           s"""{"format_version":2,"selections":[{"base_url":"$base","url":"$url"}],"files":[{"base_url":"$base","url":"$url","format":"owl-turtle","sha256":"$sha"}]}""",
         )
@@ -332,6 +335,7 @@ class ProjectSpec extends AnyWordSpec, Matchers {
         val project = new Project(
           directory.toNIO,
           ProjectOperation.Add,
+          trustLockHosts = true,
           writeLock = (path, value) => {
             LockFiles.write(path, value)
             os.makeDir.all(directory / ".ohi" / ".gitignore")
@@ -351,7 +355,7 @@ class ProjectSpec extends AnyWordSpec, Matchers {
         val savedDeclaration = os.read(directory / "ohi.yaml")
         os.remove(directory / ".ohi" / ".gitignore")
         val requests = ArrayBuffer.empty[String]
-        val resumed = new Project(directory.toNIO, ProjectOperation.Add)
+        val resumed = new Project(directory.toNIO, ProjectOperation.Add, trustLockHosts = true)
           .add(
             base,
             Some(url),
@@ -373,7 +377,7 @@ class ProjectSpec extends AnyWordSpec, Matchers {
     "retain completed outputs and their original cause, then reuse them on repeated add" in {
       withDirectory { directory =>
         val root = directory / ".ohi"
-        val project = new Project(directory.toNIO, ProjectOperation.Add)
+        val project = new Project(directory.toNIO, ProjectOperation.Add, trustLockHosts = true)
         val owned = FileDelivery.failure(
           CliFileErrorCode.FileWriteFailed,
           "injected retrieval failure",
@@ -401,7 +405,7 @@ class ProjectSpec extends AnyWordSpec, Matchers {
         ).toSeq shouldBe Seq(url, dependencyUrl)
         val savedDeclaration = os.read(directory / "ohi.yaml")
         val requested = ArrayBuffer.empty[String]
-        val result = new Project(directory.toNIO, ProjectOperation.Add)
+        val result = new Project(directory.toNIO, ProjectOperation.Add, trustLockHosts = true)
           .add(base, Some(url), None, graph, value => { requested += value; bytes })
         requested.toSeq shouldBe Seq(dependencyUrl)
         result.declarationChanged shouldBe false
@@ -418,7 +422,7 @@ class ProjectSpec extends AnyWordSpec, Matchers {
       withDirectory { directory =>
         os.write(directory / "ohi.yaml", selectedDeclaration)
         os.write(directory / "ohi.lock.json", oldLock)
-        val project = new Project(directory.toNIO, ProjectOperation.Lock)
+        val project = new Project(directory.toNIO, ProjectOperation.Lock, trustLockHosts = true)
         val requests = ArrayBuffer.empty[String]
         val failure = intercept[ProjectException] {
           project.refresh(requested => {
@@ -457,7 +461,7 @@ class ProjectSpec extends AnyWordSpec, Matchers {
           Seq(schemaUrl -> Format.LinkmlYaml),
           sha256 = "5c828d0c6395ddd93c159992066f6f9822a717402aa9b91fe4d82b77912abc66",
         )
-        val result = new Project(directory.toNIO, ProjectOperation.Add).add(
+        val result = new Project(directory.toNIO, ProjectOperation.Add, trustLockHosts = true).add(
           "test/a%41@1",
           None,
           None,
@@ -497,7 +501,9 @@ class ProjectSpec extends AnyWordSpec, Matchers {
       withDirectory { directory =>
         os.write(directory / "ohi.yaml", emptyDeclaration)
         val result =
-          new Project(directory.toNIO, ProjectOperation.Lock).refresh(noInspect)
+          new Project(directory.toNIO, ProjectOperation.Lock, trustLockHosts = true).refresh(
+            noInspect,
+          )
         result.declarationChanged shouldBe false
         result.declarationCreated shouldBe false
         result.lockChanged shouldBe true
@@ -515,7 +521,10 @@ class ProjectSpec extends AnyWordSpec, Matchers {
         os.write(directory / "ohi.yaml", selectedDeclaration)
         os.write(directory / "ohi.lock.json", currentLock)
         val result =
-          new Project(directory.toNIO, ProjectOperation.Lock).refresh(noInspect, check = true)
+          new Project(directory.toNIO, ProjectOperation.Lock, trustLockHosts = true).refresh(
+            noInspect,
+            check = true,
+          )
         result.lockChanged shouldBe false
         os.read(directory / "ohi.lock.json") shouldBe currentLock
       }
@@ -544,7 +553,7 @@ class ProjectSpec extends AnyWordSpec, Matchers {
       withDirectory { directory =>
         os.write(directory / "ohi.yaml", selectedDeclaration)
         os.write(directory / "ohi.lock.json", currentLock)
-        val result = new Project(directory.toNIO, ProjectOperation.Sync)
+        val result = new Project(directory.toNIO, ProjectOperation.Sync, trustLockHosts = true)
           .sync(noInspect, _ => bytes, mode = Project.LockMode.Locked)
         result.lockChanged shouldBe false
         result.files.map(_.url.original) shouldBe Seq(url)
@@ -557,7 +566,7 @@ class ProjectSpec extends AnyWordSpec, Matchers {
         withDirectory { directory =>
           os.write(directory / "ohi.yaml", selectedDeclaration)
           lock.foreach(os.write(directory / "ohi.lock.json", _))
-          val project = new Project(directory.toNIO, ProjectOperation.Sync)
+          val project = new Project(directory.toNIO, ProjectOperation.Sync, trustLockHosts = true)
           val failure = intercept[ProjectException](
             project.sync(noInspect, noFetch, mode = Project.LockMode.Locked),
           )
@@ -574,7 +583,7 @@ class ProjectSpec extends AnyWordSpec, Matchers {
       withDirectory { directory =>
         os.write(directory / "ohi.yaml", emptyDeclaration)
         os.write(directory / "ohi.lock.json", currentLock)
-        val result = new Project(directory.toNIO, ProjectOperation.Sync)
+        val result = new Project(directory.toNIO, ProjectOperation.Sync, trustLockHosts = true)
           .sync(noInspect, _ => bytes, mode = Project.LockMode.Frozen)
         result.lockChanged shouldBe false
         result.files.map(_.url.original) shouldBe Seq(url)
@@ -586,7 +595,7 @@ class ProjectSpec extends AnyWordSpec, Matchers {
     "refuse a missing lock with --frozen" in {
       withDirectory { directory =>
         os.write(directory / "ohi.yaml", selectedDeclaration)
-        val project = new Project(directory.toNIO, ProjectOperation.Sync)
+        val project = new Project(directory.toNIO, ProjectOperation.Sync, trustLockHosts = true)
         val failure = intercept[ProjectException](
           project.sync(noInspect, noFetch, mode = Project.LockMode.Frozen),
         )
@@ -600,7 +609,7 @@ class ProjectSpec extends AnyWordSpec, Matchers {
       s"create a declaration from the lock with --init in mode $mode" in {
         withDirectory { directory =>
           os.write(directory / "ohi.lock.json", emptyLock)
-          val result = new Project(directory.toNIO, ProjectOperation.Sync)
+          val result = new Project(directory.toNIO, ProjectOperation.Sync, trustLockHosts = true)
             .sync(noInspect, noFetch, init = true, mode = mode)
           result.declarationCreated shouldBe true
           result.lockChanged shouldBe false
@@ -624,7 +633,7 @@ class ProjectSpec extends AnyWordSpec, Matchers {
         os.write(directory / "ohi.yaml", declaration)
         os.write(directory / "ohi.lock.json", adoptionLock)
         val requests = ArrayBuffer.empty[String]
-        val result = new Project(directory.toNIO, ProjectOperation.Sync)
+        val result = new Project(directory.toNIO, ProjectOperation.Sync, trustLockHosts = true)
           .sync(noInspect, value => { requests += value; bytes })
         result.declarationChanged shouldBe false
         result.declarationCreated shouldBe false
@@ -654,7 +663,7 @@ class ProjectSpec extends AnyWordSpec, Matchers {
         os.write(directory / "ohi.lock.json", currentLock)
         val target = directory / ".ohi" / "test" / "example" / "1" / "example.owl.ttl"
         os.write(target, bytes, createFolders = true)
-        val result = new Project(directory.toNIO, ProjectOperation.Sync)
+        val result = new Project(directory.toNIO, ProjectOperation.Sync, trustLockHosts = true)
           .sync(noInspect, noFetch, init = true)
         result.declarationChanged shouldBe false
         result.declarationCreated shouldBe false
@@ -671,7 +680,7 @@ class ProjectSpec extends AnyWordSpec, Matchers {
       withDirectory { directory =>
         os.write(directory / "ohi.yaml", selectedDeclaration)
         val requests = ArrayBuffer.empty[String]
-        val result = new Project(directory.toNIO, ProjectOperation.Sync)
+        val result = new Project(directory.toNIO, ProjectOperation.Sync, trustLockHosts = true)
           .sync(
             value => { requests += value; metadata },
             value => { requests += value; bytes },
@@ -690,7 +699,7 @@ class ProjectSpec extends AnyWordSpec, Matchers {
     "preserve YAML with --init while creating its missing empty lock" in {
       withDirectory { directory =>
         os.write(directory / "ohi.yaml", emptyDeclaration)
-        val result = new Project(directory.toNIO, ProjectOperation.Sync)
+        val result = new Project(directory.toNIO, ProjectOperation.Sync, trustLockHosts = true)
           .sync(noInspect, noFetch, init = true)
         result.declarationChanged shouldBe false
         result.declarationCreated shouldBe false
@@ -705,7 +714,7 @@ class ProjectSpec extends AnyWordSpec, Matchers {
     "adopt only direct selections in their supplied order and formats after preflight" in {
       withDirectory { directory =>
         os.write(directory / "ohi.lock.json", adoptionLock)
-        val result = new Project(directory.toNIO, ProjectOperation.Sync)
+        val result = new Project(directory.toNIO, ProjectOperation.Sync, trustLockHosts = true)
           .sync(noInspect, _ => bytes, init = true)
         result.declarationChanged shouldBe true
         result.declarationCreated shouldBe true
@@ -731,7 +740,7 @@ class ProjectSpec extends AnyWordSpec, Matchers {
     "accept an empty lock without creating YAML or a download directory" in {
       withDirectory { directory =>
         os.write(directory / "ohi.lock.json", emptyLock)
-        val result = new Project(directory.toNIO, ProjectOperation.Sync)
+        val result = new Project(directory.toNIO, ProjectOperation.Sync, trustLockHosts = true)
           .sync(noInspect, noFetch)
         result.declarationChanged shouldBe false
         result.declarationCreated shouldBe false
@@ -745,7 +754,7 @@ class ProjectSpec extends AnyWordSpec, Matchers {
     "adopt an empty lock without creating a download directory" in {
       withDirectory { directory =>
         os.write(directory / "ohi.lock.json", emptyLock)
-        val result = new Project(directory.toNIO, ProjectOperation.Sync)
+        val result = new Project(directory.toNIO, ProjectOperation.Sync, trustLockHosts = true)
           .sync(noInspect, noFetch, init = true)
         result.declarationChanged shouldBe true
         result.declarationCreated shouldBe true
@@ -763,7 +772,7 @@ class ProjectSpec extends AnyWordSpec, Matchers {
       withDirectory { directory =>
         os.write(directory / "ohi.yaml", selectedDeclaration)
         os.write(directory / "ohi.lock.json", emptyLock)
-        val result = new Project(directory.toNIO, ProjectOperation.Sync)
+        val result = new Project(directory.toNIO, ProjectOperation.Sync, trustLockHosts = true)
           .sync(_ => metadata, _ => bytes)
         result.lockChanged shouldBe true
         result.files.map(_.url.original) shouldBe Seq(url)
@@ -781,13 +790,14 @@ class ProjectSpec extends AnyWordSpec, Matchers {
         os.write(directory / "ohi.lock.json", currentLock)
         val previous = directory / ".ohi" / "test" / "example" / "1" / "example.owl.ttl"
         os.write(previous, "retained", createFolders = true)
-        val result = new Project(directory.toNIO, ProjectOperation.Sync).sync(
-          requested => {
-            requested shouldBe "test/example@2"
-            ProjectTestData.publication(nextBase, Seq(nextUrl -> Format.OwlTurtle), sha256 = sha)
-          },
-          requested => { requested shouldBe nextUrl; bytes },
-        )
+        val result =
+          new Project(directory.toNIO, ProjectOperation.Sync, trustLockHosts = true).sync(
+            requested => {
+              requested shouldBe "test/example@2"
+              ProjectTestData.publication(nextBase, Seq(nextUrl -> Format.OwlTurtle), sha256 = sha)
+            },
+            requested => { requested shouldBe nextUrl; bytes },
+          )
         result.lockChanged shouldBe true
         result.files.map(_.path) shouldBe Seq(
           (directory / ".ohi" / "test" / "example" / "2" / "example.owl.ttl").toString,
@@ -805,10 +815,12 @@ class ProjectSpec extends AnyWordSpec, Matchers {
         val changedUrl = base + "file.owl"
         os.write(directory / "ohi.yaml", selectedDeclaration.replace("owl-turtle", "owl-rdfxml"))
         os.write(directory / "ohi.lock.json", currentLock)
-        val result = new Project(directory.toNIO, ProjectOperation.Sync).sync(
-          _ => ProjectTestData.publication(base, Seq(changedUrl -> Format.OwlRdfxml), sha256 = sha),
-          requested => { requested shouldBe changedUrl; bytes },
-        )
+        val result =
+          new Project(directory.toNIO, ProjectOperation.Sync, trustLockHosts = true).sync(
+            _ =>
+              ProjectTestData.publication(base, Seq(changedUrl -> Format.OwlRdfxml), sha256 = sha),
+            requested => { requested shouldBe changedUrl; bytes },
+          )
         result.lockChanged shouldBe true
         result.files.map(_.path) shouldBe Seq(
           (directory / ".ohi" / "test" / "example" / "1" / "example.owl").toString,
@@ -825,7 +837,7 @@ class ProjectSpec extends AnyWordSpec, Matchers {
         os.write(directory / "ohi.lock.json", graphLock)
         val previous = directory / ".ohi" / "test" / "example" / "1" / "example.owl.ttl"
         os.write(previous, "retained", createFolders = true)
-        val result = new Project(directory.toNIO, ProjectOperation.Sync)
+        val result = new Project(directory.toNIO, ProjectOperation.Sync, trustLockHosts = true)
           .sync(noInspect, noFetch)
         result.lockChanged shouldBe true
         result.files shouldBe empty
@@ -850,7 +862,7 @@ class ProjectSpec extends AnyWordSpec, Matchers {
         )
         os.write(directory / "ohi.yaml", selectedDeclaration)
         os.write(directory / "ohi.lock.json", supplied.toString)
-        val result = new Project(directory.toNIO, ProjectOperation.Sync)
+        val result = new Project(directory.toNIO, ProjectOperation.Sync, trustLockHosts = true)
           .sync(_ => metadata, _ => bytes)
         result.lockChanged shouldBe true
         result.files.map(_.url.original) shouldBe Seq(url)
@@ -862,7 +874,7 @@ class ProjectSpec extends AnyWordSpec, Matchers {
       withDirectory { directory =>
         os.write(directory / "ohi.yaml", "dependencies: [")
         os.write(directory / "ohi.lock.json", currentLock)
-        val project = new Project(directory.toNIO, ProjectOperation.Sync)
+        val project = new Project(directory.toNIO, ProjectOperation.Sync, trustLockHosts = true)
         val failure = intercept[ProjectException](project.sync(noInspect, noFetch))
         failure.code shouldBe ProjectErrorCode.InvalidDeclaration
         error(project, failure, declaration = false, lock = false)("files").arr shouldBe empty
@@ -876,7 +888,7 @@ class ProjectSpec extends AnyWordSpec, Matchers {
       withDirectory { directory =>
         val supplied = currentLock.replace("test/example/1/", "test/example/1+draft/")
         os.write(directory / "ohi.lock.json", supplied)
-        val project = new Project(directory.toNIO, ProjectOperation.Sync)
+        val project = new Project(directory.toNIO, ProjectOperation.Sync, trustLockHosts = true)
         val failure = intercept[ProjectException](
           project.sync(noInspect, noFetch, init = true),
         )
@@ -890,7 +902,11 @@ class ProjectSpec extends AnyWordSpec, Matchers {
     "install a locked file in a format this version of ohi does not know, named after its URL" in {
       withDirectory { directory =>
         os.write(directory / "ohi.lock.json", currentLock.replace("owl-turtle", "future-format"))
-        val result = new Project(directory.toNIO, ProjectOperation.Sync).sync(noInspect, _ => bytes)
+        val result = new Project(
+          directory.toNIO,
+          ProjectOperation.Sync,
+          trustLockHosts = true,
+        ).sync(noInspect, _ => bytes)
         result.files.map(_.status.toString) shouldBe Seq("Downloaded")
         os.read.bytes(directory / ".ohi" / "test" / "example" / "1" / "file.ttl") shouldBe bytes
       }
@@ -900,7 +916,11 @@ class ProjectSpec extends AnyWordSpec, Matchers {
       withDirectory { directory =>
         os.write(directory / "ohi.lock.json", currentLock.replace("owl-turtle", "future-format"))
         val failure = intercept[ProjectException](
-          new Project(directory.toNIO, ProjectOperation.Sync).sync(noInspect, noFetch, init = true),
+          new Project(directory.toNIO, ProjectOperation.Sync, trustLockHosts = true).sync(
+            noInspect,
+            noFetch,
+            init = true,
+          ),
         )
         failure.code shouldBe ProjectErrorCode.InvalidDeclaration
         failure.getMessage should include("Upgrade ohi")
@@ -914,6 +934,7 @@ class ProjectSpec extends AnyWordSpec, Matchers {
         val project = new Project(
           directory.toNIO,
           ProjectOperation.Sync,
+          trustLockHosts = true,
           createDeclaration = (_, _) =>
             throw new ProjectException(ProjectErrorCode.StorageError, "injected create failure"),
         )
@@ -933,7 +954,7 @@ class ProjectSpec extends AnyWordSpec, Matchers {
     "report the created declaration when adoption later fails to retrieve an artifact" in {
       withDirectory { directory =>
         os.write(directory / "ohi.lock.json", currentLock)
-        val project = new Project(directory.toNIO, ProjectOperation.Sync)
+        val project = new Project(directory.toNIO, ProjectOperation.Sync, trustLockHosts = true)
         val cause = FileDelivery.failure(
           CliFileErrorCode.FileWriteFailed,
           "injected retrieval failure",
@@ -947,7 +968,7 @@ class ProjectSpec extends AnyWordSpec, Matchers {
         data("files").arr shouldBe empty
         data("file_error")("url").str shouldBe url
         project.recoveryCommand(failure, "ohi sync --init") shouldBe
-          s"ohi sync --project '$directory'"
+          s"ohi sync --project '$directory' --trust-lock-hosts"
         os.read(directory / "ohi.yaml") should include("ontology: test/example@1")
         os.read(directory / "ohi.lock.json") shouldBe currentLock
         os.read(directory / ".ohi" / ".gitignore") shouldBe "*\n"
@@ -975,7 +996,7 @@ class ProjectSpec extends AnyWordSpec, Matchers {
       withDirectory { directory =>
         os.write(directory / "ohi.yaml", emptyDeclaration)
         // The SDK resolves test/example@1 to its latest revision
-        new Project(directory.toNIO, ProjectOperation.Add).add(
+        new Project(directory.toNIO, ProjectOperation.Add, trustLockHosts = true).add(
           "test/example@1",
           None,
           Some("owl-turtle"),
@@ -990,7 +1011,7 @@ class ProjectSpec extends AnyWordSpec, Matchers {
     "record an explicitly requested revision exactly" in {
       withDirectory { directory =>
         os.write(directory / "ohi.yaml", emptyDeclaration)
-        new Project(directory.toNIO, ProjectOperation.Add).add(
+        new Project(directory.toNIO, ProjectOperation.Add, trustLockHosts = true).add(
           "test/example@1-revision-2",
           None,
           Some("owl-turtle"),
@@ -1005,7 +1026,7 @@ class ProjectSpec extends AnyWordSpec, Matchers {
     "record the URL and file of a revision as that exact revision" in {
       withDirectory { directory =>
         os.write(directory / "ohi.yaml", emptyDeclaration)
-        new Project(directory.toNIO, ProjectOperation.Add).add(
+        new Project(directory.toNIO, ProjectOperation.Add, trustLockHosts = true).add(
           revisionBase,
           Some(revisionUrl),
           None,
@@ -1021,7 +1042,7 @@ class ProjectSpec extends AnyWordSpec, Matchers {
       withDirectory { directory =>
         os.write(directory / "ohi.yaml", emptyDeclaration)
         // test/example@1 would resolve to the revision, which is not the file asked for
-        new Project(directory.toNIO, ProjectOperation.Add).add(
+        new Project(directory.toNIO, ProjectOperation.Add, trustLockHosts = true).add(
           base,
           Some(url),
           None,
@@ -1040,7 +1061,7 @@ class ProjectSpec extends AnyWordSpec, Matchers {
     "record a version without its revisions as requested and lock that version" in {
       withDirectory { directory =>
         os.write(directory / "ohi.yaml", emptyDeclaration)
-        new Project(directory.toNIO, ProjectOperation.Add).add(
+        new Project(directory.toNIO, ProjectOperation.Add, trustLockHosts = true).add(
           "test/example@1-no-revision",
           None,
           Some("owl-turtle"),
@@ -1050,7 +1071,7 @@ class ProjectSpec extends AnyWordSpec, Matchers {
         os.read(directory / "ohi.yaml") should include("ontology: test/example@1-no-revision\n")
         selected(directory) shouldBe base
         // The lock of version 1 satisfies it, so syncing looks nothing up
-        new Project(directory.toNIO, ProjectOperation.Sync)
+        new Project(directory.toNIO, ProjectOperation.Sync, trustLockHosts = true)
           .sync(noInspect, _ => bytes, mode = Project.LockMode.Locked)
           .lockChanged shouldBe false
       }
@@ -1060,11 +1081,14 @@ class ProjectSpec extends AnyWordSpec, Matchers {
       withDirectory { directory =>
         os.write(directory / "ohi.yaml", selectedDeclaration)
         os.write(directory / "ohi.lock.json", revisionLock)
-        val result = new Project(directory.toNIO, ProjectOperation.Sync)
+        val result = new Project(directory.toNIO, ProjectOperation.Sync, trustLockHosts = true)
           .sync(noInspect, _ => bytes, mode = Project.LockMode.Locked)
         result.lockChanged shouldBe false
         result.files.map(_.url.original) shouldBe Seq(revisionUrl)
-        new Project(directory.toNIO, ProjectOperation.Lock).refresh(noInspect, check = true)
+        new Project(directory.toNIO, ProjectOperation.Lock, trustLockHosts = true).refresh(
+          noInspect,
+          check = true,
+        )
         os.read(directory / "ohi.lock.json") shouldBe revisionLock
       }
     }
@@ -1075,9 +1099,12 @@ class ProjectSpec extends AnyWordSpec, Matchers {
         os.write(directory / "ohi.lock.json", revisionLock)
         // A newer revision of test/example@1 is published since the lock was made
         val catalog = Map("test/example@1" -> newer, revisionBase -> revision, newerBase -> newer)
-        new Project(directory.toNIO, ProjectOperation.Lock).refresh(catalog)
+        new Project(directory.toNIO, ProjectOperation.Lock, trustLockHosts = true).refresh(catalog)
         selected(directory) shouldBe revisionBase
-        new Project(directory.toNIO, ProjectOperation.Lock).refresh(catalog, upgrade = true)
+        new Project(directory.toNIO, ProjectOperation.Lock, trustLockHosts = true).refresh(
+          catalog,
+          upgrade = true,
+        )
         selected(directory) shouldBe newerBase
       }
     }
@@ -1092,7 +1119,7 @@ class ProjectSpec extends AnyWordSpec, Matchers {
         )
         os.write(directory / "ohi.yaml", selectedDeclaration)
         os.write(directory / "ohi.lock.json", revisionLock)
-        new Project(directory.toNIO, ProjectOperation.Add).add(
+        new Project(directory.toNIO, ProjectOperation.Add, trustLockHosts = true).add(
           "test/other@5",
           None,
           Some("owl-turtle"),
@@ -1157,7 +1184,7 @@ class ProjectSpec extends AnyWordSpec, Matchers {
         os.write(directory / "ohi.lock.json", oldLock)
         val target = directory / ".ohi" / "test" / "dep" / "2" / "dep.owl.ttl"
         os.write(target, "different bytes", createFolders = true)
-        val project = new Project(directory.toNIO, ProjectOperation.Add)
+        val project = new Project(directory.toNIO, ProjectOperation.Add, trustLockHosts = true)
         val failure = intercept[CliFileException] {
           project.add(base, Some(url), None, graph, noFetch)
         }
@@ -1178,7 +1205,7 @@ class ProjectSpec extends AnyWordSpec, Matchers {
         os.write(directory / "ohi.lock.json", graphLock)
         val target = directory / ".ohi" / "test" / "dep" / "2" / "dep.owl.ttl"
         os.write(target, "different bytes", createFolders = true)
-        val project = new Project(directory.toNIO, ProjectOperation.Sync)
+        val project = new Project(directory.toNIO, ProjectOperation.Sync, trustLockHosts = true)
         val failure = intercept[CliFileException] {
           project.sync(noInspect, noFetch)
         }
@@ -1198,7 +1225,7 @@ class ProjectSpec extends AnyWordSpec, Matchers {
         os.write(directory / "ohi.lock.json", graphLock)
         val target = directory / ".ohi" / "test" / "dep" / "2" / "dep.owl.ttl"
         os.write(target, "different bytes", createFolders = true)
-        val project = new Project(directory.toNIO, ProjectOperation.Sync)
+        val project = new Project(directory.toNIO, ProjectOperation.Sync, trustLockHosts = true)
         val failure = intercept[CliFileException](
           project.sync(noInspect, noFetch, init = true),
         )
@@ -1221,7 +1248,7 @@ class ProjectSpec extends AnyWordSpec, Matchers {
           (directory / "ohi.lock.json").toNIO,
           (directory / "referent").toNIO,
         )
-        val project = new Project(directory.toNIO, ProjectOperation.Lock)
+        val project = new Project(directory.toNIO, ProjectOperation.Lock, trustLockHosts = true)
         val failure = intercept[ProjectException](project.refresh(noInspect))
         error(project, failure, declaration = false, lock = false)(
           "code",

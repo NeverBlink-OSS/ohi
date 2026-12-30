@@ -1106,7 +1106,7 @@ class CatalogCommandsSpec extends AnyWordSpec, Matchers {
             Files.getLastModifiedTime(
               (directory / ".ohi" / "example" / "m" / "2.0" / "m.owl.ttl").toNIO,
             )
-          val args = Seq("sync", "--project", directory.toString, "--json")
+          val args = Seq("sync", "--project", directory.toString, "--json", "--trust-lock-hosts")
           val error = json(failed(Sync, args*))
           keys(error) shouldBe Set(
             "code",

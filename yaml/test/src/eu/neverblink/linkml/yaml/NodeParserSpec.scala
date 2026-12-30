@@ -100,6 +100,18 @@ class NodeParserSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyChecks {
     }
   }
 
+  "NodeParser without aliases" should {
+    "parse JSON as before" in {
+      val json = "{\"a\": [1, 2.5, null, true, \"&x *x\"]}"
+      NodeParser.parse(json, positions = true, aliases = false) shouldBe parseYaml(json)
+    }
+
+    "reject anchors and aliases" in {
+      for (doc <- Seq("a: &x b\n", "{\"a\": &x [1], \"b\": *x}", "a: *x\n"))
+        NodeParser.parse(doc, positions = true, aliases = false).isLeft shouldBe true
+    }
+  }
+
   "YamlInput.decode" should {
     "give a decode error its position" in {
       val error = intercept[DecodeError] {

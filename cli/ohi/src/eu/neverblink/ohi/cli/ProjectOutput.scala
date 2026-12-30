@@ -1,7 +1,6 @@
 package eu.neverblink.ohi.cli
 
 import eu.neverblink.linkml.generator.util.JsonUtil
-import eu.neverblink.linkml.cli.TerminalOutput
 import eu.neverblink.linkml.runtime.stringify
 import eu.neverblink.linkml.yaml.LinkmlYamlCodec
 import eu.neverblink.ohi.catalog.CatalogException
@@ -154,7 +153,7 @@ private[cli] object ProjectOutput {
         else displayPath(directory)
         (s"${CliFormatting.styled("Error:", "1;31", colored)} $summary\n" +
           s"Path: ${CliFormatting.styled(location, "36", colored)}\n" +
-          s"Details: ${TerminalOutput.withoutAnsi(causeMessage.getOrElse(error.message))}") ->
+          s"Details: ${CliFormatting.clean(causeMessage.getOrElse(error.message))}") ->
           (if error.operation == ProjectOperation.Init && error.code == ProjectErrorCode.InvalidDeclaration
            then
              "Correct ohi.yaml using format_version: 1, default_format, download_dir and dependencies, then run:"

@@ -115,6 +115,20 @@ class ErrorOutputSpec extends AnyWordSpec, Matchers {
       diagnostic shouldBe "Error: The service rejected the request.\nDetails: Unknown filter field 'topic'"
     }
 
+    "remove terminal control sequences from the URL" in {
+      val url = "https://example.org/release/\u001b]52;c;cHduZWQ=\u0007\u001b[2J"
+      val (diagnostic, _) = ErrorOutput.catalog(
+        "HTTP_ERROR",
+        "GET",
+        s"HTTP 404 for $url",
+        Some(url),
+        Some(404),
+        None,
+        timeoutOption = true,
+      )
+      diagnostic shouldBe "Error: File not found.\nURL: https://example.org/release/]52;c;cHduZWQ="
+    }
+
     "offer the timeout option only to commands that support it" in {
       def recovery(supported: Boolean) = ErrorOutput.catalog(
         "TIMEOUT",

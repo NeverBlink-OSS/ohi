@@ -56,6 +56,11 @@ when the dependencies in `ohi.yaml` change.
 Each file entry records its release URL (`base_url`), download URL (`url`), `format` and
 SHA-256 checksum (`sha256`).
 
+ohi uses a lock only if all its URLs start with `https://api.ohi.dev/files/packages/`. Whoever
+edits the lock chooses both the URLs and the checksums, so review changes to it like code. If you
+trust a lock with other URLs, run `add`, `sync` or `lock` with `--trust-lock-hosts`, or set
+`OHI_TRUST_LOCK_HOSTS=1`.
+
 Dependencies use the same format as the ontology you selected. For example, DCAT 3 in Turtle
 also requires Turtle files for Dublin Core Terms, SKOS and PROV-O.
 

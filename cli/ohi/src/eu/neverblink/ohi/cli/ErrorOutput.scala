@@ -13,7 +13,7 @@ private[cli] object ErrorOutput {
     s"${CliFormatting.styled("Error:", "1;31", colored)} ${CliFormatting.clean(message)}"
 
   private def field(label: String, value: String, colored: Boolean): String =
-    s"$label: ${CliFormatting.styled(value, "36", colored)}"
+    s"$label: ${CliFormatting.styled(CliFormatting.clean(value), "36", colored)}"
 
   /** Returns the human diagnostic and recovery separately so callers can insert completed effects.
     */

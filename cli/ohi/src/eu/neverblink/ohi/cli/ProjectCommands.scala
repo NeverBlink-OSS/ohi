@@ -11,6 +11,7 @@ import java.nio.file.{InvalidPathException, Path}
 
 trait ProjectOptions {
   def json: Boolean
+  def trustLockHosts: Boolean = false
 }
 
 /** Base class of the `init`, `add`, `sync` and `lock` commands. Prints the command's result, or its
@@ -24,6 +25,8 @@ abstract class ProjectCommand[T <: ProjectOptions: {Parser, Help}] extends OhiCo
   override protected def commandName: String = operation.toString.toLowerCase(Locale.ROOT)
 
   override final def names: List[List[String]] = List(List(commandName))
+
+  protected def environment: Map[String, String] = sys.env
 
   override final def run(options: T, remainingArgs: RemainingArgs): Unit = {
     val inputs = remainingArgs.all
@@ -46,7 +49,12 @@ abstract class ProjectCommand[T <: ProjectOptions: {Parser, Help}] extends OhiCo
           s"Invalid project directory: ${cause.getMessage}.",
         )
     }
-    val project = new Project(path, operation)
+    val project = new Project(
+      path,
+      operation,
+      trustLockHosts =
+        options.trustLockHosts || environment.get("OHI_TRUST_LOCK_HOSTS").contains("1"),
+    )
     try {
       val result = execute(options, inputs, project)
       printLine(
@@ -130,6 +138,10 @@ final case class AddOptions(
     @HelpMessage("Existing project directory. Default: current directory.")
     @ValueDescription("<directory>")
     project: String = ".",
+    @HelpMessage(
+      "Trust the hosts in ohi.lock.json, not only ohi.dev\nSame as OHI_TRUST_LOCK_HOSTS=1",
+    )
+    override val trustLockHosts: Boolean = false,
     @HelpMessage("Write JSON output")
     json: Boolean = false,
 ) extends ProjectOptions
@@ -202,6 +214,10 @@ final case class LockOptions(
       "Resolve every dependency again, to the latest revision of its version\nDefault: keep the locked revisions",
     )
     upgrade: Boolean = false,
+    @HelpMessage(
+      "Trust the hosts in ohi.lock.json, not only ohi.dev\nSame as OHI_TRUST_LOCK_HOSTS=1",
+    )
+    override val trustLockHosts: Boolean = false,
     @HelpMessage("Write JSON output")
     json: Boolean = false,
 ) extends ProjectOptions
@@ -247,6 +263,10 @@ final case class SyncOptions(
     @HelpMessage("Color human output. Default: auto")
     @ValueDescription("<auto|never>")
     color: CliColor = CliColor.Auto,
+    @HelpMessage(
+      "Trust the hosts in ohi.lock.json, not only ohi.dev\nSame as OHI_TRUST_LOCK_HOSTS=1",
+    )
+    override val trustLockHosts: Boolean = false,
     @HelpMessage("Write JSON output")
     json: Boolean = false,
 ) extends ProjectOptions

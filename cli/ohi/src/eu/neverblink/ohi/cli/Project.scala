@@ -19,6 +19,7 @@ private[cli] final class Project(
     createDeclaration: (Path, Declaration) => Unit = DeclarationFiles.create,
     writeDeclaration: (Path, Declaration) => Unit = DeclarationFiles.write,
     writeLock: (Path, Lock) => Unit = LockFiles.write,
+    trustLockHosts: Boolean = false,
 ) {
   private val declarationPath = directory.resolve("ohi.yaml")
   private val lockPath = directory.resolve("ohi.lock.json")
@@ -234,12 +235,19 @@ private[cli] final class Project(
         s" Update it with '$lockCommand'" + option.fold(".")(value => s", or run without $value."),
     )
 
-  private def lockCommand: String = s"ohi lock --project ${CliFormatting.quote(directory.toString)}"
+  private def lockCommand: String =
+    s"ohi lock --project ${CliFormatting.quote(directory.toString)}$trustOption"
+
+  private def trustOption: String = if trustLockHosts then " --trust-lock-hosts" else ""
 
   private def prepare(selected: DownloadDestination, complete: Lock): LockDownload.Plan = {
     destination = Some(selected)
+    requireTrusted(complete)
     LockDownload.prepare(complete.files, selected.directory, selected.managed)
   }
+
+  private def requireTrusted(complete: Lock): Unit =
+    if !trustLockHosts then ProjectLock.requireOhiDev(complete, lockPath)
 
   /** The version that requests exactly this release, see [[VersionTag]]. */
   private def exactVersion(publication: Publication): String =
@@ -309,7 +317,7 @@ private[cli] final class Project(
     */
   def recoveryCommand(cause: Throwable, retry: String): String = cause match {
     case _: LockDownload.InstallationException =>
-      s"ohi sync --project ${CliFormatting.quote(directory.toString)}"
+      s"ohi sync --project ${CliFormatting.quote(directory.toString)}$trustOption"
     case failure: ProjectException if failure.code == ProjectErrorCode.LockOutdated => lockCommand
     case _ => retry
   }
@@ -342,6 +350,7 @@ private[cli] final class Project(
     refuseSymlink(lockPath)
     val declaration = DeclarationFiles.readIfPresent(directory)
     val complete = if exists(lockPath) then Some(LockFiles.read(lockPath)) else None
+    complete.foreach(requireTrusted)
     declaration -> complete
   }
 

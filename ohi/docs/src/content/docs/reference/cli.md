@@ -25,6 +25,7 @@ Run `ohi --help` for the command overview, or `ohi <command> --help` for a comma
 | `-h`, `--help` | All commands | Show help. |
 | `--json` | `search`, `inspect`, `domains`, `get`, `init`, `add`, `sync`, `lock` | Write JSON output. |
 | `--timeout-ms <number>` | `search`, `inspect`, `domains`, `get`, `sync` | Positive request timeout in milliseconds. Default `30000`. |
+| `--trust-lock-hosts` | `add`, `sync`, `lock` | Use an `ohi.lock.json` with files outside ohi.dev. Same as `OHI_TRUST_LOCK_HOSTS=1`. See [ohi.lock.json](/docs/reference/project-files/#ohilockjson). |
 
 ## Ontology references and formats
 

@@ -7,6 +7,24 @@ import scala.collection.mutable
 
 private[cli] object ProjectLock {
 
+  /** Where ohi.dev serves releases. Locks with other URLs need explicit trust. */
+  val OhiDevFiles = "https://api.ohi.dev/files/packages/"
+
+  /** Throws [[ProjectException]] if a URL of the lock is not on ohi.dev, before any request to it.
+    * The lock is project data, so whoever edits it could otherwise choose the hosts and hashes.
+    */
+  def requireOhiDev(complete: Lock, path: java.nio.file.Path): Unit = {
+    val urls = complete.files.flatMap(file => Seq(file.baseUrl, file.url)) ++
+      complete.selections.flatMap(selection => Seq(selection.baseUrl, selection.url))
+    val others = urls.map(_.original).filterNot(_.startsWith(OhiDevFiles))
+      .map(_.split("/", 4).take(3).mkString("/")).distinct
+    if others.nonEmpty then
+      throw new ProjectException(
+        ProjectErrorCode.InvalidProject,
+        s"Lock '$path' has files outside ohi.dev, on ${others.mkString(", ")}. If you trust the project files, rerun with --trust-lock-hosts or set OHI_TRUST_LOCK_HOSTS=1.",
+      )
+  }
+
   /** Reconstructs direct requirements in selection order from a validated lock, without metadata
     * requests. Hub identities must be canonical. Declaration validation remains the caller's job.
     * Throws [[ProjectException]] for a selection in a format this version of ohi does not know.

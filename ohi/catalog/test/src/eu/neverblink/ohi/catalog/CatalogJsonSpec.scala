@@ -192,6 +192,14 @@ class CatalogJsonSpec extends AnyWordSpec, Matchers {
       }
     }
 
+    "reject aliases, which can stand for a tree too large to walk" in {
+      val text = (1 until 30).foldLeft("""{"a0": &a0 ["lol", "lol"]""")((text, i) =>
+        text + s""", "a$i": &a$i [*a${i - 1}, *a${i - 1}]""",
+      ) + "}"
+      intercept[IllegalArgumentException](CatalogClient.decodeSearch(text, 1, 2))
+      CatalogClient.responseObject(text) shouldBe None
+    }
+
     for (count <- Seq(0.5d, 2147483648d)) {
       s"reject unrepresentable facet count $count" in {
         val raw = response()
