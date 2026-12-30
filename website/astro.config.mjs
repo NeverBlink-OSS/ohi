@@ -15,7 +15,7 @@ import starlightLlmsTxt from 'starlight-llms-txt';
 const repoUrl = 'https://github.com/NeverBlink-OSS/ohi';
 
 const sidebar = [
-  { label: 'Overview', link: '/' },
+  { label: 'Welcome', link: '/' },
   { label: 'Schemas', items: ['validation', 'curies', 'import-maps', 'slot-usage-inheritance', 'property-graphs'] },
   { label: 'Using ohi LinkML', items: ['python-bindings', 'rust-bindings', 'chaining', 'verifying-downloads'] },
   {
