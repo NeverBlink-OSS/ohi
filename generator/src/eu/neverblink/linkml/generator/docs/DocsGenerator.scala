@@ -797,9 +797,6 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
 
     /** Where data can have the slot [[s]]: the classes that have it, and where data has each of
       * them. A class that data has nowhere else is listed last, on one line with the others.
-      *
-      * In a schema where many classes link to each other this can be very long, so each list is cut
-      * short at one of the limits in [[DocsGenerator]], with a count of what is left out.
       */
     private def whereUsed(md: DocWriter, s: SlotView, from: Option[Page]): Unit = {
       val holders = site.classesWith(s)
@@ -865,9 +862,7 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
       }
     }
 
-    /** At most [[max]] of [[items]], as in [[orJoined]]. If there are more, the last of them is
-      * followed by "or" and how many more [[noun]] there are.
-      */
+    /** Like [[orJoined]], but lists at most [[max]] items and then the count of the rest. */
     private def orJoinedAtMost[A](md: DocWriter, items: Seq[A], max: Int, noun: String)(
         write: A => Unit,
     ): Unit =
@@ -1646,26 +1641,14 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
 
 object DocsGenerator {
 
-  // Limits on the "Where you can use it" section of slot pages, which can otherwise grow to tens of
-  // megabytes in a densely linked schema.
-
-  /** The most classes listed in the section, both the ones listed with the slots that hold them and
-    * the ones listed on one line at the end.
-    */
+  // Limits on the "Where you can use it" section of slot pages, which can be huge in a densely
+  // linked schema. A place is a group of slots under a class.
   private[docs] val MaxUsageClasses = 20
-
-  /** The most groups of slots listed under each class. */
   private[docs] val MaxUsagePlaces = 10
-
-  /** The most slots in one group of slots. */
   private[docs] val MaxUsagePlaceSlots = 5
-
-  /** The most classes in one group of slots. */
   private[docs] val MaxUsagePlaceClasses = 20
 
-  /** Returns how many of [[size]] items to list, at most [[max]]. A list is cut short only when at
-    * least two items are left out, so that "1 more" never takes the place of a single item.
-    */
+  /** How many of [[size]] items to list. Never cuts off just one item, to avoid "1 more". */
   private def shown(size: Int, max: Int): Int = if (size <= max + 1) size else max
 
   /** [[text]] as a YAML string in double quotes, for front matter. */

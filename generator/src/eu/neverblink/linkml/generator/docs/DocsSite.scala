@@ -81,14 +81,10 @@ final class DocsSite private[docs] (
   /** The rows of the slot table of each documented class, keyed by the class name. */
   private val slotRows = mutable.HashMap.empty[String, Seq[SlotRow]]
 
-  /** The documented classes, not abstract nor mixins, that have each top-level slot, their own or
-    * inherited, keyed by the slot's name, in the order of [[classes]].
-    */
+  /** The concrete classes that have each top-level slot, keyed by the slot's name. */
   private val concreteClassesBySlot = mutable.HashMap.empty[String, mutable.ListBuffer[ClassView]]
 
-  /** The inlined class slots of documented classes, not abstract nor mixins, keyed by the name of
-    * their range, in the order of [[classes]], then of their slot rows.
-    */
+  /** The inlined class slots of concrete classes, keyed by the name of their range. */
   private val inlinedByRange = mutable.HashMap.empty[String, mutable.ListBuffer[InlinedSlot]]
 
   classes.zipWithIndex.foreach { (cv, classIndex) =>
@@ -169,14 +165,11 @@ final class DocsSite private[docs] (
   def classesWith(s: SlotView): Seq[ClassView] =
     concreteClassesBySlot.get(s.name).foldFast(Nil)(_.toList)
 
-  /** Returns true if [[placesOf]] is not empty for [[cv]], without working out the places. */
+  /** Whether [[placesOf]] is not empty for [[cv]], without working out the places. */
   def isPlaced(cv: ClassView): Boolean =
     cv.ancestorsWithSelf.exists(a => inlinedByRange.contains(a.name))
 
-  /** The results of [[placesOf]], keyed by the ranges they come from: the class and those of its
-    * ancestors that are the range of an inlined slot, in [[inlinedByRange]]. Classes deep in a
-    * large hierarchy often share them, so their places are worked out once.
-    */
+  /** The results of [[placesOf]], keyed by the ranges they come from, which many classes share. */
   private val places = mutable.HashMap.empty[Seq[String], Seq[Place]]
 
   /** Where data can have an instance of [[cv]]: in the slots of documented classes, not abstract
@@ -190,11 +183,7 @@ final class DocsSite private[docs] (
     places.getOrElseUpdate(ranges, placesFrom(ranges))
   }
 
-  /** Returns the places, as in [[placesOf]], of a class whose ancestors that are the range of an
-    * inlined slot, itself included, are [[ranges]].
-    */
   private def placesFrom(ranges: Seq[String]): Seq[Place] = {
-    // The slots, in the order of their classes and rows
     val inlined = ranges.flatMap(inlinedByRange(_)).sortBy(i => (i.classIndex, i.rowIndex))
     val slotsByOwner: Seq[(ClassView, Seq[AttributeView])] = {
       val result = Vector.newBuilder[(ClassView, Seq[AttributeView])]
@@ -500,9 +489,6 @@ object DocsSite {
     */
   final case class Place(classes: Seq[ClassView], slots: Seq[AttributeView])
 
-  /** An inlined class slot of [[owner]], with the index of the owner in the documented classes and
-    * of the slot in its slot rows.
-    */
   private final case class InlinedSlot(
       classIndex: Int,
       rowIndex: Int,

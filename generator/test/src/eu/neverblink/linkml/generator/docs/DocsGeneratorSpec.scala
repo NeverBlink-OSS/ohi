@@ -950,10 +950,7 @@ class DocsGeneratorSpec extends AnyWordSpec, Matchers {
     }
 
     "cut the lists of where data can have a slot short in a densely linked schema" in {
-      // Every class has the slot `shared`. The A classes hold any of the A and B classes in a slot
-      // of the same name, so they make one group of 50 classes under each class. The B classes
-      // each hold them in a slot of their own, so they make 50 groups of one class. The C classes
-      // are held nowhere. Listed in full, the section would have about 10,000 links.
+      // A: one shared slot, B: a slot each, C: held nowhere
       val n = 50
       def names(prefix: String) = (0 until n).map(i => f"$prefix$i%02d")
       val a = names("A").map(c => s"""  $c:
@@ -985,11 +982,9 @@ class DocsGeneratorSpec extends AnyWordSpec, Matchers {
         DocsGeneratorOptions(format = DocsFormat.Html, onlyFile = Some("slots/shared.html")),
       ).apply("slots/shared.html")
 
-      // About 20 classes × (20 + 9 links in their groups), plus the rest of the page
       "\\]\\(".r.findAllIn(markdown).size should be < 2500
       "<a ".r.findAllIn(html).size should be < 2500
 
-      // The first class, with its first groups, the first one cut short
       markdown should include(
         "- In [A00](../classes/a00.md), under:\n" +
           "    - `items` of " +
@@ -997,16 +992,12 @@ class DocsGeneratorSpec extends AnyWordSpec, Matchers {
           " or 30 more classes\n" +
           "    - `in_b00` of [B00](../classes/b00.md)\n",
       )
-      // 51 groups, 10 of them listed
       markdown should include("    - and 41 more\n")
       markdown should not include "in_b10"
-      // 100 classes that data has under others, 20 of them listed
       markdown should include("- In [A19](../classes/a19.md), under:\n")
       markdown should not include "- In [A20]"
       markdown should include("- In 80 more classes\n")
-      // 50 classes that data has nowhere, 20 of them listed
       markdown should include("[C19](../classes/c19.md) and 30 more classes\n")
-      // The Classes table further down lists every class that declares the slot
       markdown.split("\n## Classes\n").head should not include "[C20]"
 
       html should include(" or 30 more classes")
@@ -1016,7 +1007,6 @@ class DocsGeneratorSpec extends AnyWordSpec, Matchers {
     }
 
     "list where data can have a slot in full when only one item would be left out" in {
-      // 21 classes hold each other in `items`: one more than the 20 a group lists
       val names = (0 until 21).map(i => f"A$i%02d")
       val classes = names.map(c => s"""  $c:
         |    is_a: Base
