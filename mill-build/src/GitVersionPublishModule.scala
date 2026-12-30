@@ -45,16 +45,17 @@ trait GitVersionPublishModule extends PublishModule {
 
   final def publishVersion = Task { gitVersion().mavenVersion }
 
-  private def describeVersion(): GitVersion =
+  private def describeVersion()(using mill.api.TaskCtx.Env): GitVersion =
     try describeVersionUnsafe()
     catch {
       // No tags, shallow clone or not a git checkout
       case _: os.SubprocessException => GitVersion.Unknown("0.0.0")
     }
 
-  private def describeVersionUnsafe(): GitVersion = {
-    val gitOutput = os.proc("git", "describe", "--tags", "--long", "--match", "v*")
-      .call(cwd = moduleDir, stderr = os.Pipe)
+  private def describeVersionUnsafe()(using mill.api.TaskCtx.Env): GitVersion = {
+    val git = Tools.git
+    val gitOutput = git
+      .call(("describe", "--tags", "--long", "--match", "v*"), cwd = moduleDir, stderr = os.Pipe)
       .out
       .trim()
     val GitDescribeRegex = """v(.*)-(\d+)-g([0-9a-fA-F]+)""".r
@@ -62,10 +63,10 @@ trait GitVersionPublishModule extends PublishModule {
       case GitDescribeRegex(tag, commitCount, shortHash) =>
         if (commitCount == "0") GitVersion.Release(tag)
         else {
-          val targetCommit = os.proc("git", "rev-parse", s"HEAD~$commitCount")
-            .call(cwd = moduleDir).out.trim()
-          val tagsAtCommit = os.proc("git", "tag", "--points-at", targetCommit)
-            .call(cwd = moduleDir).out.trim().linesIterator.toList
+          val targetCommit = git.call(("rev-parse", s"HEAD~$commitCount"), cwd = moduleDir)
+            .out.trim()
+          val tagsAtCommit = git.call(("tag", "--points-at", targetCommit), cwd = moduleDir)
+            .out.trim().linesIterator.toList
           val latestTag = tagsAtCommit
             .filter(_.startsWith("v"))
             .map(_.stripPrefix("v"))

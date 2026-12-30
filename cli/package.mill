@@ -26,20 +26,28 @@ object `package` extends Module {
       PathRef(home, quick = true)
     }
 
-    def nativeImageOptions = Seq(
-      "-O3", // Optimized for throughput
-      "--no-fallback",
-      "--initialize-at-build-time",
-      // os.pwd is a val, must not be initialized at build time, or we get bad PWD on runtime.
-      // See: https://github.com/com-lihaoyi/os-lib/issues/318
-      "--initialize-at-run-time=os.package$",
-      "-H:+UnlockExperimentalVMOptions",
-      "-H:+RemoveSaturatedTypeFlows",
-      "-H:IncludeLocales=en",
-      "-H:-GenLoopSafepoints",
-      "-H:-ParseRuntimeOptions",
-      "-H:-IncludeMethodData",
-    ) ++ macosTarget
+    def nativeImageOptions = Task {
+      Seq(
+        "-O3", // Optimized for throughput
+        "--no-fallback",
+        "--initialize-at-build-time",
+        // os.pwd is a val, must not be initialized at build time, or we get bad PWD on runtime.
+        // See: https://github.com/com-lihaoyi/os-lib/issues/318
+        "--initialize-at-run-time=os.package$",
+        "-H:+UnlockExperimentalVMOptions",
+        "-H:+RemoveSaturatedTypeFlows",
+        "-H:IncludeLocales=en",
+        "-H:-GenLoopSafepoints",
+        "-H:-ParseRuntimeOptions",
+        "-H:-IncludeMethodData",
+      ) ++ macosTarget ++ nativeCompiler(build.toolbox.cc())
+    }
+
+    /** The C compiler of the toolbox, which native-image would otherwise look up on the PATH of
+      * the Mill daemon. Without one, native-image says what is missing.
+      */
+    private def nativeCompiler(cc: Tool): Seq[String] =
+      Option.when(cc.available)(s"--native-compiler-path=${cc.path}").toSeq
 
     /** Check that the native executable works. On macOS, also check that it runs on macOS 13 and
       * later. CI runs it for both executables.
@@ -47,7 +55,7 @@ object `package` extends Module {
     def checkNativeImage(args: String*) = Task.Command {
       val executable = nativeImage().path
       if _root_.scala.util.Properties.isMac then {
-        val loadCommands = os.call(("otool", "-l", executable)).out.lines()
+        val loadCommands = build.toolbox.otool().call(("-l", executable)).out.lines()
         val start = loadCommands.indexWhere(_.contains("LC_BUILD_VERSION"))
         val buildVersion = loadCommands.slice(start, start + 5)
         println(buildVersion.mkString("\n"))
@@ -80,7 +88,7 @@ object `package` extends Module {
     override def checkNativeImage(args: String*) = Task.Command {
       super.checkNativeImage(args*)()
       val model = build.tests.moduleDir / "resources" / "models" / "basic" / "model.yaml"
-      val output = os.call((nativeImage().path, "validate", model)).out.text()
+      val output = Tool.at(nativeImage().path).call(("validate", model)).out.text()
       print(output)
       if !output.contains("Schema is valid.") then Task.fail("linkml-scala did not validate the model")
     }
@@ -137,16 +145,17 @@ object `package` extends Module {
       val ohi = build.cli.ohi.jvm.runner()
       val current = jsonSchemas().path
       val python = runner()
+      val gitTool = build.toolbox.git()
       def git(args: String*) =
-        os.call("git" +: args, cwd = moduleDir).out.trim()
+        gitTool.call(args, cwd = moduleDir).out.trim()
       // Tags with a - are pre-releases.
       val latest = git("describe", "--tags", "--abbrev=0", "--match", "v[0-9]*", "--exclude", "*-*")
       for release <- Seq(s"v${baseline()}", latest).distinct do {
         val checkout = Task.dest / release
         os.makeDir.all(checkout)
         val archive = Task.dest / s"$release.tar"
-        os.call(("git", "archive", "--output", archive, release, "model/ohi"), cwd = build.moduleDir)
-        os.call(("tar", "-xf", archive, "-C", checkout))
+        gitTool.call(("archive", "--output", archive, release, "model/ohi"), cwd = build.moduleDir)
+        build.toolbox.tar().call(("-xf", archive, "-C", checkout))
         // Releases before the move keep the contract schemas in model/ohi.
         val released = Seq(checkout / "model" / "ohi" / "v2", checkout / "model" / "ohi")
           .find(os.isDir).get
@@ -178,8 +187,8 @@ object `package` extends Module {
 
     /** The ohi executable of `baseline`, installed with `install.sh`, which is what users run. */
     def baselineExecutable = Task {
-      os.call(
-        ("bash", build.cli.moduleDir / "install.sh"),
+      build.toolbox.bash().call(
+        build.cli.moduleDir / "install.sh",
         env = Map(
           "LINKML_SCALA_VERSION" -> s"v${baseline()}",
           "LINKML_SCALA_INSTALL_DIR" -> Task.dest.toString,

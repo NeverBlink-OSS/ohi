@@ -1,11 +1,15 @@
 package millbuild
 
 import mill.*
+import mill.api.TaskCtx
 
 /** A module that is an npm project of its own, with its `package.json` in its [[moduleDir]], like
   * the playground (`ui`) and the docs sites. Requires Node.js and npm on the PATH.
   */
 trait NpmModule extends Module {
+
+  /** npm, from the PATH of the shell that runs `./mill`. */
+  def npmTool: T[Tool] = Task.Input { Tools.npm }
 
   /** Environment variables for the npm scripts of this module, like the paths of Mill outputs that
     * they need. [[runNpm]] passes them to every script.
@@ -15,12 +19,12 @@ trait NpmModule extends Module {
   /** Install the npm dependencies with `npm ci` when they are missing, or older than
     * `package-lock.json`.
     */
-  def npmInstall(): Unit = {
+  def npmInstall(npm: Tool)(using TaskCtx.Env): Unit = {
     // npm writes this file on every install
     val installed = moduleDir / "node_modules" / ".package-lock.json"
     val lockFile = moduleDir / "package-lock.json"
     if !os.exists(installed) || os.mtime(lockFile) > os.mtime(installed) then
-      os.call(("npm", "ci"), cwd = moduleDir, stdout = os.Inherit, stderr = os.Inherit)
+      npm.call("ci", cwd = moduleDir, stdout = os.Inherit, stderr = os.Inherit)
   }
 
   /** Work to do before the npm scripts of this module run, like copying files into it. [[runNpm]]
@@ -38,11 +42,12 @@ trait NpmModule extends Module {
     */
   def runNpm(scripts: String*): Task[Unit] = Task.Anon {
     val env = npmEnv()
-    npmInstall()
+    val npm = npmTool()
+    npmInstall(npm)
     beforeNpm()
     for script <- scripts do
-      os.call(
-        ("npm", "run", script),
+      npm.call(
+        ("run", script),
         cwd = moduleDir,
         env = env,
         stdout = os.Inherit,

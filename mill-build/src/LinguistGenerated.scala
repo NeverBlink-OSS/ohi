@@ -2,6 +2,8 @@ package millbuild
 
 import java.nio.charset.StandardCharsets.UTF_8
 
+import mill.api.TaskCtx
+
 /** Checks that `.gitattributes` marks exactly the generated files as `linguist-generated`, so
   * GitHub collapses them in pull request diffs and shows the hand-written files in full.
   *
@@ -22,11 +24,11 @@ object LinguistGenerated {
 
   private val marker = """(?i)\s*(//|#|/\*|\*|<!--)[^"]*do not edit.*""".r
 
-  def check(repoRoot: os.Path): Unit = {
-    val files = trackedFiles(repoRoot)
+  def check(repoRoot: os.Path, git: Tool)(using TaskCtx.Env): Unit = {
+    val files = trackedFiles(repoRoot, git)
     val generated = files.filter(file => isGenerated(repoRoot / os.RelPath(file))).toSet ++
       generatedJson.filter(files.contains)
-    val marked = markedFiles(repoRoot, files)
+    val marked = markedFiles(repoRoot, git, files)
 
     val unmarked = (generated -- marked).toSeq.sorted
     val wronglyMarked = (marked -- generated).toSeq.sorted
@@ -47,8 +49,8 @@ object LinguistGenerated {
   /** Tracked files and new files git doesn't ignore, so a new file is checked before `git add`.
     * Files deleted in the working tree are still listed by git, hence the `isFile` check.
     */
-  private def trackedFiles(repoRoot: os.Path): Seq[String] =
-    os.call(("git", "ls-files", "--cached", "--others", "--exclude-standard"), cwd = repoRoot)
+  private def trackedFiles(repoRoot: os.Path, git: Tool)(using TaskCtx.Env): Seq[String] =
+    git.call(("ls-files", "--cached", "--others", "--exclude-standard"), cwd = repoRoot)
       .out
       .lines()
       .distinct
@@ -62,9 +64,11 @@ object LinguistGenerated {
     new String(start, UTF_8).linesIterator.take(headerLines).exists(marker.matches)
   }
 
-  private def markedFiles(repoRoot: os.Path, files: Seq[String]): Set[String] =
-    os.call(
-      ("git", "check-attr", "-z", "--stdin", "linguist-generated"),
+  private def markedFiles(repoRoot: os.Path, git: Tool, files: Seq[String])(using
+      TaskCtx.Env,
+  ): Set[String] =
+    git.call(
+      ("check-attr", "-z", "--stdin", "linguist-generated"),
       cwd = repoRoot,
       stdin = files.map(_ + "\u0000").mkString,
     ).out

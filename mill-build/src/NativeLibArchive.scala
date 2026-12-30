@@ -2,6 +2,8 @@ package millbuild
 
 import java.util.zip.{ZipEntry, ZipInputStream, ZipOutputStream}
 
+import mill.api.TaskCtx
+
 /** The release archive of the shared library, in the layout that C, C++ and Rust users expect:
   *
   * {{{
@@ -39,15 +41,17 @@ object NativeLibArchive {
 
   /** Pack the shared library build in `build` (the output of `nativelib.native.sharedLibrary`, or a
     * CI artifact of it) into an archive in `outDir`, staging it in `staging`. Returns the archive.
+    * `tar` packs the archives of the platforms other than Windows.
     */
   def pack(
+      tar: Tool,
       version: String,
       platform: String,
       build: os.Path,
       license: os.Path,
       staging: os.Path,
       outDir: os.Path,
-  ): os.Path = {
+  )(using TaskCtx.Env): os.Path = {
     val prefix = staging / prefixName(version, platform)
     os.remove.all(prefix)
     // Windows keeps DLLs in bin/ and the import library in lib/. Everywhere else the shared object
@@ -81,13 +85,13 @@ object NativeLibArchive {
       archive
     } else {
       val archive = outDir / s"ohi-linkml-lib-$platform.tar.gz"
-      os.call(("tar", "-czf", archive, "-C", staging, prefix.last))
+      tar.call(("-czf", archive, "-C", staging, prefix.last))
       archive
     }
   }
 
   /** Unpack an archive made by [[pack]] into `dest`. Returns the folder in it. */
-  def unpack(archive: os.Path, dest: os.Path): os.Path = {
+  def unpack(tar: Tool, archive: os.Path, dest: os.Path)(using TaskCtx.Env): os.Path = {
     os.makeDir.all(dest)
     if archive.ext == "zip" then {
       val in = new ZipInputStream(os.read.inputStream(archive))
@@ -98,7 +102,7 @@ object NativeLibArchive {
             os.write(dest / os.RelPath(entry.getName), in.readAllBytes(), createFolders = true)
         }
       finally in.close()
-    } else os.call(("tar", "-xzf", archive, "-C", dest))
+    } else tar.call(("-xzf", archive, "-C", dest))
     os.list(dest).filter(os.isDir) match {
       case Seq(prefix) => prefix
       case found => sys.error(s"Expected one folder in $archive, found ${found.map(_.last)}")
@@ -107,9 +111,11 @@ object NativeLibArchive {
 
   /** Check that an archive unpacked into `prefix` is usable from C on this platform: compile each
     * C program of `programs` against it, as a C user would, then run it in the folder given with
-    * it. Builds in `work`. Needs cc, or cl on Windows (with the MSVC environment set up).
+    * it. Builds in `work` with `cc`, which is cl on Windows (with the MSVC environment set up).
     */
-  def checkFromC(prefix: os.Path, programs: Seq[(os.Path, os.Path)], work: os.Path): Unit = {
+  def checkFromC(cc: Tool, prefix: os.Path, programs: Seq[(os.Path, os.Path)], work: os.Path)(using
+      TaskCtx.Env,
+  ): Unit = {
     val include = prefix / "include"
     if !os.isDir(include) then sys.error(s"$prefix has no include folder")
     val windows = scala.util.Properties.isWin
@@ -128,17 +134,15 @@ object NativeLibArchive {
         val program = work / s"${source.baseName}.exe"
         // _CRT_SECURE_NO_WARNINGS: MSVC deprecates sscanf, which smoke.c uses to read the handle
         // back.
-        os.call(
-          ("cl", "-nologo", "-D_CRT_SECURE_NO_WARNINGS", s"-I$include", source, s"-Fe:$program",
+        cc.call(
+          ("-nologo", "-D_CRT_SECURE_NO_WARNINGS", s"-I$include", source, s"-Fe:$program",
             "-link", importLibrary),
           stdout = os.Inherit,
           stderr = os.Inherit,
         )
-        // The loader finds a DLL through PATH. System.getenv, unlike sys.env, ignores the case of
-        // the name, which Windows doesn't keep the same.
-        val path = s"$runtimeDir${java.io.File.pathSeparator}${System.getenv("PATH")}"
-        os.call(
-          program,
+        // The loader finds a DLL through PATH.
+        val path = s"$runtimeDir${java.io.File.pathSeparator}${Toolbox.shellPath(mill.Task.env)}"
+        Tool.at(program).call(
           cwd = cwd,
           env = Map("PATH" -> path),
           stdout = os.Inherit,
@@ -148,14 +152,14 @@ object NativeLibArchive {
         val program = work / source.baseName
         // An rpath rather than LD_LIBRARY_PATH/DYLD_LIBRARY_PATH: it is baked into the program, so
         // it runs from anywhere, and it survives macOS stripping DYLD_* from protected processes.
-        os.call(
-          ("cc", source, "-o", program, s"-I$include", s"-L$runtimeDir", "-lohi_linkml",
+        cc.call(
+          (source, "-o", program, s"-I$include", s"-L$runtimeDir", "-lohi_linkml",
             s"-Wl,-rpath,$runtimeDir"),
           stdout = os.Inherit,
           stderr = os.Inherit,
         )
         // Deliberately no library path in the environment: if this runs, the rpath is right.
-        os.call(program, cwd = cwd, stdout = os.Inherit, stderr = os.Inherit)
+        Tool.at(program).call(cwd = cwd, stdout = os.Inherit, stderr = os.Inherit)
       }
     }
   }

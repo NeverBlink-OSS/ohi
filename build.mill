@@ -41,6 +41,15 @@ object `package` extends Module {
     */
   def license = Task.Source("LICENSE")
 
+  /** The external programs the build runs, like `build.toolbox.git()`. See [[ToolboxModule]]. */
+  object toolbox extends ToolboxModule
+
+  /** Fails if a build file starts a process other than through the toolbox. See [[ToolboxCheck]].
+    */
+  def checkToolbox() = Task.Command {
+    ToolboxCheck.check(build.moduleDir)
+  }
+
   // The Scala Native modules are hidden unless LINKML_NATIVE=1 (see NativeOptional), because
   // Scala Native has a slow toolchain. `./mill-native` sets it, like
   // `./mill-native runtime.native.test.testForked`.
@@ -50,7 +59,7 @@ object `package` extends Module {
       val platforms =
         Seq("__.jvm.__", "__.js.__") ++ Option.when(NativeOptional.nativeEnabled)("__.native.__")
       val scala = (platforms :+ "agents.__").flatMap(p => Seq(s"$p.fix", s"$p.reformat"))
-      alias((scala :+ "yamllint.run" :+ "checkLinguistGenerated")*)
+      alias((scala :+ "yamllint.run" :+ "checkLinguistGenerated" :+ "checkToolbox")*)
     }
 
     /** Regenerate every checked-in source generated from a LinkML model. */
@@ -85,7 +94,7 @@ object `package` extends Module {
     override def pythonDeps = Task { Seq(s"yamllint==${YamlLint.version}") }
 
     override def run(args: mill.api.Args) = Task.Command {
-      YamlLint.run(build.moduleDir, pythonExe().path, args.value)
+      YamlLint.run(build.moduleDir, build.toolbox.git(), Tool.at(pythonExe().path), args.value)
     }
   }
 
@@ -93,7 +102,7 @@ object `package` extends Module {
     * [[LinguistGenerated]].
     */
   def checkLinguistGenerated() = Task.Command {
-    LinguistGenerated.check(build.moduleDir)
+    LinguistGenerated.check(build.moduleDir, build.toolbox.git())
   }
 
   def regenerate(ev: Evaluator, args: String*) = Task.Command(exclusive = true) {

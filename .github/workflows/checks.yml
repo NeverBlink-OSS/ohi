@@ -58,3 +58,8 @@ jobs:
           ./mill --no-server __.jvm.__.fix --check
           ./mill --no-server generator.js.fix --check + schemaview.js.__.fix --check
           ./mill-native schemaview.native.__.fix --check + nativelib.native.fix --check
+
+      # Fails when a build file starts a process other than through build.toolbox, which finds
+      # programs on the PATH of the shell rather than on the one of the Mill daemon.
+      - name: Check processes go through the toolbox
+        run: ./mill --no-server checkToolbox

@@ -1,10 +1,11 @@
 package millbuild
 
-/** Helper functions for Python packaging and testing.
+import mill.api.TaskCtx
+
+/** Helper functions for Python packaging and testing. Each takes the Python to use, which is
+  * `build.toolbox.python`.
   */
 object Python {
-  def executable: String =
-    sys.env.getOrElse("PYTHON", if scala.util.Properties.isWin then "python" else "python3")
 
   /** Copy a native-image build, headers and all, into where the package looks for the library.
     */
@@ -14,9 +15,9 @@ object Python {
   }
 
   /** Run the binding test suite, against whichever library is installed in the package. */
-  def runTests(repoRoot: os.Path): Unit =
-    os.call(
-      (executable, "-m", "unittest", "discover", "-s", "python", "-v"),
+  def runTests(python: Tool, repoRoot: os.Path)(using TaskCtx.Env): Unit =
+    python.call(
+      ("-m", "unittest", "discover", "-s", "python", "-v"),
       cwd = repoRoot,
       stdout = os.Inherit,
       stderr = os.Inherit,
@@ -34,12 +35,13 @@ object Python {
     *   the wheel's version, in the PEP 440 format
     */
   def buildWheel(
+      python: Tool,
       dest: os.Path,
       built: os.Path,
       source: os.Path,
       license: os.Path,
       version: String,
-  ): os.Path = {
+  )(using TaskCtx.Env): os.Path = {
     val staging = dest / "package"
     val dist = dest / "dist"
 
@@ -66,8 +68,8 @@ object Python {
     os.copy.into(library, staging / "ohi_linkml" / "_lib")
 
     println(s"Building the ${PyPackage.name} $version wheel from ${library.last}")
-    os.call(
-      (executable, "-m", "build", "--wheel", "--outdir", dist.toString, staging.toString),
+    python.call(
+      ("-m", "build", "--wheel", "--outdir", dist.toString, staging.toString),
       stdout = os.Inherit,
       stderr = os.Inherit,
     )
@@ -80,25 +82,28 @@ object Python {
     * @param source
     *   the repository's `python/` directory, holding `test_bindings.py`
     */
-  def testWheel(dest: os.Path, dist: os.Path, source: os.Path, repoRoot: os.Path): Unit = {
+  def testWheel(python: Tool, dest: os.Path, dist: os.Path, source: os.Path, repoRoot: os.Path)(
+      using TaskCtx.Env,
+  ): Unit = {
     val wheel = os.list(dist).find(_.ext == "whl").getOrElse(
       throw new Exception(s"no wheel was built in $dist"),
     )
 
     val venv = dest / "venv"
-    os.call((executable, "-m", "venv", venv.toString), stdout = os.Inherit, stderr = os.Inherit)
-    val venvPython =
+    python.call(("-m", "venv", venv.toString), stdout = os.Inherit, stderr = os.Inherit)
+    val venvPython = python.at(
       if scala.util.Properties.isWin then venv / "Scripts" / "python.exe"
-      else venv / "bin" / "python"
+      else venv / "bin" / "python",
+    )
 
-    os.call(
-      (venvPython.toString, "-m", "pip", "install", "--quiet", wheel.toString),
+    venvPython.call(
+      ("-m", "pip", "install", "--quiet", wheel.toString),
       stdout = os.Inherit,
       stderr = os.Inherit,
     )
 
-    val importedFrom = os.call(
-      (venvPython.toString, "-c", "import ohi_linkml; print(ohi_linkml.__file__)"),
+    val importedFrom = venvPython.call(
+      ("-c", "import ohi_linkml; print(ohi_linkml.__file__)"),
       cwd = dest,
     ).out.trim()
     // Compared as paths: on Windows, Python prints `\` and `venv` may be written with `/`.
@@ -106,8 +111,8 @@ object Python {
       throw new Exception(s"ohi_linkml was imported from $importedFrom, not from $venv")
 
     os.copy.over(source / "test_bindings.py", dest / "test_bindings.py")
-    os.call(
-      (venvPython.toString, "-m", "unittest", "test_bindings", "-v"),
+    venvPython.call(
+      ("-m", "unittest", "test_bindings", "-v"),
       cwd = dest,
       env = Map("LINKML_SCALA_REPO" -> repoRoot.toString),
       stdout = os.Inherit,
@@ -164,9 +169,9 @@ object Python {
   /** Build a source distribution from a tree prepared by `layOutSdist`. Returns the directory
     * holding it.
     */
-  def buildSdist(dest: os.Path, tree: os.Path): os.Path = {
-    os.call(
-      (executable, "-m", "build", "--sdist", "--outdir", dest.toString, tree.toString),
+  def buildSdist(python: Tool, dest: os.Path, tree: os.Path)(using TaskCtx.Env): os.Path = {
+    python.call(
+      ("-m", "build", "--sdist", "--outdir", dest.toString, tree.toString),
       stdout = os.Inherit,
       stderr = os.Inherit,
     )
@@ -176,27 +181,30 @@ object Python {
   /** Install a source distribution from `dist` into a throwaway virtualenv and run the test suite
     * against it.
     */
-  def testSdist(dest: os.Path, dist: os.Path, repoRoot: os.Path): Unit = {
+  def testSdist(python: Tool, dest: os.Path, dist: os.Path, repoRoot: os.Path)(using
+      TaskCtx.Env,
+  ): Unit = {
     val sdist = os.list(dist).find(_.ext == "gz").getOrElse(
       throw new Exception(s"no source distribution was built in $dist"),
     )
 
     val venv = dest / "venv"
-    os.call((executable, "-m", "venv", venv.toString), stdout = os.Inherit, stderr = os.Inherit)
-    val venvPython =
+    python.call(("-m", "venv", venv.toString), stdout = os.Inherit, stderr = os.Inherit)
+    val venvPython = python.at(
       if scala.util.Properties.isWin then venv / "Scripts" / "python.exe"
-      else venv / "bin" / "python"
+      else venv / "bin" / "python",
+    )
 
-    os.call(
-      (venvPython.toString, "-m", "pip", "install", sdist.toString),
+    venvPython.call(
+      ("-m", "pip", "install", sdist.toString),
       stdout = os.Inherit,
       stderr = os.Inherit,
     )
 
     // From a directory with no ohi_linkml in it, so the installed package is what gets imported.
     os.copy.over(repoRoot / "python" / "test_bindings.py", dest / "test_bindings.py")
-    os.call(
-      (venvPython.toString, "-m", "unittest", "test_bindings", "-v"),
+    venvPython.call(
+      ("-m", "unittest", "test_bindings", "-v"),
       cwd = dest,
       env = Map("LINKML_SCALA_REPO" -> repoRoot.toString),
       stdout = os.Inherit,

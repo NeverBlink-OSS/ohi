@@ -59,9 +59,8 @@ object `package` extends Module, NativeOptional {
       def benchmarkSchemas = Task(persistent = true) {
         if Task.offline then Task.fail("Can't fetch linkml-benchmark-schemas offline")
         val cloneDir = os.temp.dir()
-        os.call(
+        build.toolbox.git().call(
           (
-            "git",
             "clone",
             "--depth=1",
             "https://github.com/NeverBlink-labs/linkml-benchmark-schemas",
@@ -86,27 +85,19 @@ object `package` extends Module, NativeOptional {
         override def pythonRequirementFiles = Task { Seq(requirements()) }
       }
 
-      /** The version of npm on the PATH, if there is one. Checked on every run, so that the npm
-        * projects below are installed once Node.js is.
-        */
-      def npmVersion = Task.Input {
-        scala.util.Try(os.call(("npm", "--version")).out.trim()).toOption
-      }
-
       /** Copy the files of an npm project into `dest` and install its dependencies there with
         * `npm ci`. Without npm, only the files are copied, so the tests that need the project are
         * cancelled, or fail in CI, rather than every test of the module.
         */
       private def installNpmProject(
           files: Seq[PathRef],
-          npm: Option[String],
+          npm: Tool,
           dest: os.Path,
           log: mill.api.Logger,
-      ): PathRef = {
+      )(using mill.api.TaskCtx.Env): PathRef = {
         files.foreach(f => os.copy.into(f.path, dest))
-        if npm.isDefined then
-          os.call(("npm", "ci"), cwd = dest, stdout = os.Inherit, stderr = os.Inherit)
-        else log.warn(s"npm is not on the PATH, so ${dest.last} is not installed")
+        if npm.available then npm.call("ci", cwd = dest, stdout = os.Inherit, stderr = os.Inherit)
+        else log.warn(s"${npm.missing} So ${dest.last} is not installed.")
         // `quick`, so that Mill checks node_modules by modification times, not by hashing it
         PathRef(dest, quick = true)
       }
@@ -122,7 +113,7 @@ object `package` extends Module, NativeOptional {
         * `validate.mjs`. Requires Node.js 18+ and npm on the PATH.
         */
       def mermaidValidator = Task {
-        installNpmProject(mermaidProject(), npmVersion(), Task.dest, Task.log)
+        installNpmProject(mermaidProject(), build.toolbox.npm(), Task.dest, Task.log)
       }
 
       /** The npm project with the pinned TypeScript compiler that `TypeScriptCompileSpec` checks
@@ -136,7 +127,7 @@ object `package` extends Module, NativeOptional {
         * on the PATH.
         */
       def typescriptCompiler = Task {
-        installNpmProject(typescriptProject(), npmVersion(), Task.dest, Task.log)
+        installNpmProject(typescriptProject(), build.toolbox.npm(), Task.dest, Task.log)
       }
 
       /** The apache/ossie commit `ossieRepo` checks out. Its validator only accepts its own spec
@@ -149,7 +140,8 @@ object `package` extends Module, NativeOptional {
         * runs, and only fetched again when [[ossieCommit]] changes.
         */
       def ossieRepo = Task(persistent = true) {
-        checkout(Task.dest, "https://github.com/apache/ossie", ossieCommit, Task.offline)
+        val url = "https://github.com/apache/ossie"
+        checkout(build.toolbox.git(), Task.dest, url, ossieCommit, Task.offline)
         PathRef(Task.dest)
       }
 
@@ -197,39 +189,30 @@ object `package` extends Module, NativeOptional {
         )
       }
 
-      /** cargo on the PATH, or in `~/.cargo/bin` where rustup puts it. */
-      def cargoPath = Task.Input {
-        val home = os.Path(System.getProperty("user.home")) / ".cargo" / "bin" / "cargo"
-        if scala.util.Try(os.call(("cargo", "--version"))).isSuccess then Some("cargo")
-        else Option.when(os.isFile(home))(home.toString)
-      }
-
       /** The version of the `okf` crate that `okfCli` installs. */
       def okfVersion = "0.3.0"
 
       /** The OKF v0.3 validator and linter (https://github.com/W4G1/okf). */
       def okfCli = Task(persistent = true) {
-        cargoPath() match {
-          case Some(cargo) =>
-            os.call(
-              (
-                cargo,
-                "install",
-                "okf",
-                "--version",
-                okfVersion,
-                "--locked",
-                "--root",
-                Task.dest,
-                "--no-default-features",
-                "--features",
-                "validator",
-              ),
-              stdout = os.Inherit,
-              stderr = os.Inherit,
-            )
-          case None => Task.log.warn("cargo is not on the PATH, so the okf CLI is not installed")
-        }
+        val cargo = build.toolbox.cargo()
+        if cargo.available then
+          cargo.call(
+            (
+              "install",
+              "okf",
+              "--version",
+              okfVersion,
+              "--locked",
+              "--root",
+              Task.dest,
+              "--no-default-features",
+              "--features",
+              "validator",
+            ),
+            stdout = os.Inherit,
+            stderr = os.Inherit,
+          )
+        else Task.log.warn(s"${cargo.missing} So the okf CLI is not installed.")
         PathRef(Task.dest, quick = true)
       }
 
@@ -239,6 +222,7 @@ object `package` extends Module, NativeOptional {
       /** neo4j/ontology-graph-spec, for `Neo4jOntologyIntegrationSpec`. */
       def neo4jSpecRepo = Task(persistent = true) {
         checkout(
+          build.toolbox.git(),
           Task.dest,
           "https://github.com/neo4j/ontology-graph-spec",
           neo4jSpecCommit,
@@ -253,6 +237,7 @@ object `package` extends Module, NativeOptional {
       /** commonmark/commonmark-spec. `CommonMarkSpecSpec` runs the examples in its `spec.txt`. */
       def commonmarkSpecRepo = Task(persistent = true) {
         checkout(
+          build.toolbox.git(),
           Task.dest,
           "https://github.com/commonmark/commonmark-spec",
           commonmarkSpecCommit,
@@ -268,17 +253,24 @@ object `package` extends Module, NativeOptional {
         * `test/spec.txt`.
         */
       def gfmSpecRepo = Task(persistent = true) {
-        checkout(Task.dest, "https://github.com/github/cmark-gfm", gfmSpecCommit, Task.offline)
+        val url = "https://github.com/github/cmark-gfm"
+        checkout(build.toolbox.git(), Task.dest, url, gfmSpecCommit, Task.offline)
         PathRef(Task.dest)
       }
 
-      private def checkout(dir: os.Path, url: String, commit: String, offline: Boolean): Unit = {
+      private def checkout(
+          gitTool: Tool,
+          dir: os.Path,
+          url: String,
+          commit: String,
+          offline: Boolean,
+      )(using mill.api.TaskCtx.Env): Unit = {
         def git(args: String*) =
-          os.call("git" +: args, cwd = dir, stdout = os.Inherit, stderr = os.Inherit)
+          gitTool.call(args, cwd = dir, stdout = os.Inherit, stderr = os.Inherit)
         // Only ask git in a checkout of its own: in an empty folder, git would answer for the
         // repository around out/
         val head = Option.when(os.exists(dir / ".git"))(
-          os.call(("git", "rev-parse", "HEAD"), cwd = dir, check = false).out.trim(),
+          gitTool.call(("rev-parse", "HEAD"), cwd = dir, check = false).out.trim(),
         )
         if !head.contains(commit) then
           if offline then throw Exception(s"Can't fetch $url offline")
@@ -373,8 +365,8 @@ object `package` extends Module, NativeOptional {
       val usageSample = npmMetadata().path / "usage.test.ts"
       val snippets = npmMetadata().path / "snippets.test.mjs"
       val examples = build.moduleDir / "model" / "converter" / "examples"
-      os.call(
-        ("node", script.toString, pkg.toString, usageSample.toString, snippets, examples),
+      build.toolbox.node().call(
+        (script.toString, pkg.toString, usageSample.toString, snippets, examples),
         stdout = os.Inherit,
         stderr = os.Inherit,
       )

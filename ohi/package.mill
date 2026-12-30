@@ -90,12 +90,13 @@ object `package` extends Module {
       Seq("package.json", "README.md").foreach(f => os.copy(files(f), staged / f))
       os.copy(build.license().path, staged / "LICENSE")
       // Compiled straight into the package, so that nothing is read from ohi/typescript/dist
-      npmInstall()
-      os.call(("npm", "run", "build", "--", "--outDir", staged / "dist"), cwd = moduleDir, env = npmEnv())
+      val npm = npmTool()
+      npmInstall(npm)
+      npm.call(("run", "build", "--", "--outDir", staged / "dist"), cwd = moduleDir, env = npmEnv())
       val version = packageVersion()
       if version != PackageFiles.developmentVersion then
-        os.call(("npm", "version", version, "--no-git-tag-version", "--ignore-scripts"), cwd = staged)
-      os.call(("npm", "pack", "--pack-destination", Task.dest), cwd = staged)
+        npm.call(("version", version, "--no-git-tag-version", "--ignore-scripts"), cwd = staged)
+      npm.call(("pack", "--pack-destination", Task.dest), cwd = staged)
       PathRef(os.list(Task.dest).find(_.ext == "tgz").get)
     }
 
@@ -106,16 +107,18 @@ object `package` extends Module {
       runNpm("test", "test:browser")()
       val consumer = Task.dest / "consumer"
       os.makeDir.all(consumer)
-      os.call(("npm", "init", "--yes"), cwd = consumer)
-      os.call(("npm", "install", pack().path), cwd = consumer, stdout = os.Inherit)
+      val npm = npmTool()
+      npm.call(("init", "--yes"), cwd = consumer)
+      npm.call(("install", pack().path), cwd = consumer, stdout = os.Inherit)
       // From a copy, so that the import resolves to the installed package and not to this folder
       os.copy(moduleDir / "test" / "consumer.mjs", consumer / "consumer.mjs")
       val publication = build.ohi.moduleDir / "examples" / "sensors-package.json"
-      os.call(("node", consumer / "consumer.mjs", publication), cwd = consumer, stdout = os.Inherit)
+      build.toolbox.node()
+        .call((consumer / "consumer.mjs", publication), cwd = consumer, stdout = os.Inherit)
     }
   }
 
-  /** The Rust SDK, the ohi-sdk crate. Requires cargo on the PATH. */
+  /** The Rust SDK, the ohi-sdk crate. Requires cargo. */
   object rust extends Module {
     def crateFiles = Task.Sources("Cargo.toml", "Cargo.lock", "README.md", "src")
 
@@ -130,8 +133,8 @@ object `package` extends Module {
       crateFiles().foreach(f => os.copy(f.path, crate / f.path.last, createFolders = true))
       os.copy(build.license().path, crate / "LICENSE")
       PackageFiles.setVersion(crate / "Cargo.toml", crateVersion())
-      os.call(
-        ("cargo", "package", "--manifest-path", crate / "Cargo.toml", "--target-dir", Task.dest / "target"),
+      build.toolbox.cargo().call(
+        ("package", "--manifest-path", crate / "Cargo.toml", "--target-dir", Task.dest / "target"),
         stdout = os.Inherit,
       )
       PathRef(crate)
@@ -141,8 +144,9 @@ object `package` extends Module {
       * neither.
       */
     def check() = Task.Command {
+      val cargoTool = build.toolbox.cargo()
       def cargo(args: String*) =
-        os.call("cargo" +: args, cwd = moduleDir, stdout = os.Inherit, stderr = os.Inherit)
+        cargoTool.call(args, cwd = moduleDir, stdout = os.Inherit, stderr = os.Inherit)
       cargo("fmt", "--check")
       for features <- Seq(Seq("--all-features"), Seq("--no-default-features", "--features", "serde")) do {
         cargo(Seq("clippy", "--locked", "--all-targets") ++ features ++ Seq("--", "-D", "warnings")*)

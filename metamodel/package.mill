@@ -17,18 +17,17 @@ object `package` extends Module, NativeOptional, LinkMlModelModule {
 
   def definitionsRepo: T[PathRef] = Task(persistent = true) {
     if os.list(Task.dest).isEmpty && Task.offline then Task.fail("Can't fetch linkml-model offline")
+    val git = build.toolbox.git()
     if os.list(Task.dest).isEmpty then
-      os.call(
+      git.call(
         (
-          "git",
           "clone",
           "https://github.com/NeverBlink-OSS/linkml-model",
           Task.dest,
         ),
       )
-    os.call(
+    git.call(
       (
-        "git",
         "fetch",
         "--depth=1",
         "origin",
@@ -36,7 +35,7 @@ object `package` extends Module, NativeOptional, LinkMlModelModule {
       ),
       cwd = Task.dest,
     )
-    os.call(("git", "reset", "--hard", s"origin/${definitionsBranch()}"), cwd = Task.dest)
+    git.call(("reset", "--hard", s"origin/${definitionsBranch()}"), cwd = Task.dest)
     PathRef(Task.dest)
   }
 

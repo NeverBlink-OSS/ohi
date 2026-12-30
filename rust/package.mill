@@ -10,7 +10,7 @@ object `package` extends Module {
   def crateFiles = Task.Sources("Cargo.toml", "Cargo.lock", "README.md", "build.rs", "src")
 
   /** Lay out the crate of a release, ready for `cargo publish`, like
-    * `./mill rust.crate 0.13.2 SHA256SUMS`. Requires cargo on the PATH.
+    * `./mill rust.crate 0.13.2 SHA256SUMS`. Requires cargo.
     *
     *   - `version`: the crate version, like 0.13.2 (no leading v)
     *   - `sums`: the SHA256SUMS of the release whose library archives build.rs downloads
@@ -35,9 +35,9 @@ object `package` extends Module {
     os.write(crate / "checksums.txt", archives.mkString("", "\n", "\n"))
     os.write(crate / "library-release.txt", s"v${if libraryVersion.isEmpty then version else libraryVersion}\n")
 
-    os.call(
+    build.toolbox.cargo().call(
       (
-        "cargo", "package", "--allow-dirty", "--manifest-path", crate / "Cargo.toml", "--target-dir",
+        "package", "--allow-dirty", "--manifest-path", crate / "Cargo.toml", "--target-dir",
         Task.dest / "target",
       ),
       // The library must come from the release, not from the environment

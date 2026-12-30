@@ -67,11 +67,14 @@ object `package` extends NpmModule {
   }
 
   /** The release the landing page shows install lines for: the latest `v*` tag, without the `v`. */
-  private def releaseVersion(): Option[String] =
+  private def releaseVersion(git: Tool)(using mill.api.TaskCtx.Env): Option[String] =
     try
       Some(
-        os.proc("git", "describe", "--tags", "--abbrev=0", "--match", "v*")
-          .call(cwd = moduleDir, stderr = os.Pipe).out.trim().stripPrefix("v"),
+        git.call(
+          ("describe", "--tags", "--abbrev=0", "--match", "v*"),
+          cwd = moduleDir,
+          stderr = os.Pipe,
+        ).out.trim().stripPrefix("v"),
       )
     catch { case _: os.SubprocessException => None }
 
@@ -98,7 +101,7 @@ object `package` extends NpmModule {
     runNpm("build")()
     build.website.runNpm("build")()
 
-    val version = releaseVersion().getOrElse(
+    val version = releaseVersion(build.toolbox.git()).getOrElse(
       Task.fail("No v* tag to take the release version from. Fetch them with `git fetch --tags`."),
     )
     for ((path, source) <- siteFiles)
@@ -113,7 +116,7 @@ object `package` extends NpmModule {
     runNpm("build")()
     build.website.runNpm("build")()
 
-    val version = releaseVersion().getOrElse("0.0.0-SNAPSHOT")
+    val version = releaseVersion(build.toolbox.git()).getOrElse("0.0.0-SNAPSHOT")
 
     def respond(exchange: HttpExchange, contentType: String, body: Array[Byte]): Unit = {
       exchange.getResponseHeaders.set("Content-Type", contentType)

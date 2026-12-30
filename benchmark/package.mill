@@ -95,8 +95,8 @@ object `package` extends ScalaModule, ScalafmtModule, ScalafixModule, JmhModule 
     * `src/cli_bench.sh`, on the schemas that the generator tests fetch. Needs hyperfine.
     */
   def cliBench(args: String*) = Task.Command(exclusive = true) {
-    os.call(
-      ("bash", moduleDir / "src" / "cli_bench.sh", args),
+    build.toolbox.bash().call(
+      (moduleDir / "src" / "cli_bench.sh", args),
       env = Map(
         "MODELS_DIR" -> benchmarkModels().toString,
         "NATIVE_IMAGE" -> build.cli.jvm.nativeImage().path.toString,

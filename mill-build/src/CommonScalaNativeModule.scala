@@ -8,7 +8,11 @@ import mill.*
   * random crashes.
   */
 trait CommonScalaNativeModule
-    extends ScalaNativeModule, SingleThreadedNative, JvmDocsOnly, mill.api.DynamicModule {
+    extends ScalaNativeModule,
+      NativeToolchain,
+      SingleThreadedNative,
+      JvmDocsOnly,
+      mill.api.DynamicModule {
   def scalaNativeVersion = Version.scalaNative
 
   override def javaHome = Task {

@@ -85,10 +85,10 @@ object Screenshots {
       env: Map[String, String],
       extraTools: Seq[String] = Seq.empty,
       warmUp: Seq[Seq[String]] = Seq.empty,
-  ): Unit = {
-    val missing = (Seq("vhs", "ttyd", "ffmpeg") ++ extraTools).filterNot { tool =>
-      os.proc("sh", "-c", s"command -v $tool").call(check = false, env = env).exitCode == 0
-    }
+  )(using mill.api.TaskCtx.Env): Unit = {
+    val tools = (Seq(Tools.vhs, Tools.ttyd, Tools.ffmpeg) ++ extraTools.map(Toolbox.find(_)))
+      .map(tool => tool.name -> tool).toMap
+    val missing = tools.values.filterNot(_.available).map(_.name).toSeq.sorted
     if missing.nonEmpty then
       throw new Exception(s"Install ${missing.mkString(", ")} first. vhs: https://github.com/charmbracelet/vhs")
 
@@ -100,17 +100,19 @@ object Screenshots {
 
     // By their path in `bin`: Java looks a program up on its own PATH, not on the one it passes on
     for command <- warmUp do
-      os.proc(bin / command.head, command.tail).call(cwd = website / "examples", env = withBin, check = false)
+      Tool.at(bin / command.head)
+        .call(command.tail, cwd = website / "examples", env = withBin, check = false)
 
     os.makeDir.all(website / "src" / "assets")
     // A tape that uses tmux starts a server of its own, so start and end without one
     def killTmux() =
-      if extraTools.contains("tmux") then
-        os.proc("tmux", "kill-server").call(check = false, stderr = os.Pipe)
+      tools.get("tmux").foreach(_.call("kill-server", check = false, stderr = os.Pipe))
     for tape <- tapes do {
       println(s"Rendering ${tape.relativeTo(website)}")
       killTmux()
-      try os.call(("vhs", tape), cwd = website, env = withBin, stdout = os.Inherit, stderr = os.Inherit)
+      try
+        tools("vhs")
+          .call(tape, cwd = website, env = withBin, stdout = os.Inherit, stderr = os.Inherit)
       finally killTmux()
     }
   }

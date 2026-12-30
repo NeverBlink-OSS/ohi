@@ -47,6 +47,7 @@ object `package` extends Module, NativeOptional {
     for spec <- builds yield spec.split("=", 2) match {
       case Array(platform, folder) =>
         val archive = NativeLibArchive.pack(
+          build.toolbox.tar(),
           version,
           platform,
           PackageFiles.argumentPath(folder, build.moduleDir),
@@ -60,7 +61,7 @@ object `package` extends Module, NativeOptional {
     }
   }
 
-  object native extends ScalaNativeModule, ScalafmtModule, ScalafixModule {
+  object native extends ScalaNativeModule, NativeToolchain, ScalafmtModule, ScalafixModule {
     override def moduleDir = super.moduleDir / os.up
 
     def scalaVersion = Version.scala
@@ -201,13 +202,14 @@ object `package` extends Module, NativeOptional {
     /** Run the Python binding's test suite against a freshly installed library. */
     def pythonTest(args: String*) = Task.Command(exclusive = true) {
       installPythonLib()()
-      Python.runTests(build.moduleDir)
+      Python.runTests(build.toolbox.python(), build.moduleDir)
     }
 
     /** Build the `neverblink-linkml` wheel for this platform. */
     def pythonWheel = Task {
       PathRef(
         Python.buildWheel(
+          build.toolbox.python(),
           Task.dest,
           sharedLibrary().path,
           pythonDir().path,
@@ -226,6 +228,7 @@ object `package` extends Module, NativeOptional {
       */
     def pythonWheelTest(args: String*) = Task.Command(exclusive = true) {
       Python.testWheel(
+        build.toolbox.python(),
         Task.dest,
         pythonWheel().path,
         pythonDir().path,
@@ -239,6 +242,7 @@ object `package` extends Module, NativeOptional {
     def libraryArchive = Task {
       PathRef(
         NativeLibArchive.pack(
+          build.toolbox.tar(),
           build.generator.jvm.publishVersion(),
           NativeLibArchive.currentPlatform,
           sharedLibrary().path,
@@ -258,7 +262,8 @@ object `package` extends Module, NativeOptional {
       * Needs a C compiler: cc, or cl on Windows. Returns the unpacked folder.
       */
     def checkArchive(args: String*) = Task.Command(exclusive = true) {
-      val prefix = NativeLibArchive.unpack(libraryArchive().path, Task.dest / "unpacked")
+      val prefix =
+        NativeLibArchive.unpack(build.toolbox.tar(), libraryArchive().path, Task.dest / "unpacked")
       // The examples of the docs read their files from a copy of model/converter/examples
       val examples = Task.dest / "examples"
       os.copy(build.moduleDir / "model" / "converter" / "examples", examples)
@@ -266,7 +271,7 @@ object `package` extends Module, NativeOptional {
         // smoke runs from the root folder, so that it can only find the library through the rpath
         source -> (if source.last == "snippets.c" then examples else os.root)
       }
-      NativeLibArchive.checkFromC(prefix, programs, Task.dest / "build")
+      NativeLibArchive.checkFromC(build.toolbox.cc(), prefix, programs, Task.dest / "build")
       PathRef(prefix)
     }
 
@@ -275,11 +280,11 @@ object `package` extends Module, NativeOptional {
     /** Run the Rust binding's tests in `rust/` against a freshly built library. Needs `cargo`.
       *
       * Cargo gets the environment of the mill command, not of the daemon, which may have been
-      * started with another PATH.
+      * started with another one.
       */
     def rustTest(args: String*) = Task.Command(exclusive = true) {
-      os.call(
-        Seq("cargo", "test", "--locked") ++ args,
+      build.toolbox.cargo().call(
+        Seq("test", "--locked") ++ args,
         cwd = build.rust.moduleDir,
         env = Task.env + ("LINKML_SCALA_LIB" -> sharedLibrary().path.toString),
         stdout = os.Inherit,
@@ -319,14 +324,14 @@ object `package` extends Module, NativeOptional {
 
     /** Build the source distribution. Requires Python with `build` installed. */
     def sdist = Task {
-      PathRef(Python.buildSdist(Task.dest, sdistTree().path))
+      PathRef(Python.buildSdist(build.toolbox.python(), Task.dest, sdistTree().path))
     }
 
     /** Install the source distribution into a throwaway virtualenv, which links the library on the
       * way in, and run the test suite against the result.
       */
     def sdistTest(args: String*) = Task.Command(exclusive = true) {
-      Python.testSdist(Task.dest, sdist().path, build.moduleDir)
+      Python.testSdist(build.toolbox.python(), Task.dest, sdist().path, build.moduleDir)
     }
   }
 }
