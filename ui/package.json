@@ -21,7 +21,6 @@
     "@lezer/highlight": "^1.2.1",
     "@neverblink/ohi": "^0.19.1",
     "@plausible-analytics/tracker": "^0.4.7",
-    "marked": "^18.1.0",
     "mermaid": "^12.4.0"
   },
   "devDependencies": {

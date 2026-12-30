@@ -6,16 +6,19 @@ import eu.neverblink.linkml.rdf.io.CharSink
   * way.
   *
   * Block methods write headings, lists, tables and code blocks. Inline methods write text into the
-  * current block, and so does [[append]], which writes Markdown as it is.
+  * current block. [[append]] writes Markdown into the current block without escaping it.
+  * [[DocsSite.appendHref]] uses it for link targets.
   *
   * Headings are shifted down by [[headingOffset]] levels, so that the same page can be a file of
   * its own (offset 0) or a section of a single document (offset 1).
   *
   * In Markdown from the schema, a zero-width space after `<` or `]` turns tags other than
   * [[Markdown.safeTags]], and links with a scheme other than `http`, `https` or `mailto`, into
-  * text. So the playground can show the HTML as it is.
+  * text. This makes the rendered HTML safe to show.
   */
-final class Markdown private[docs] (sink: CharSink, headingOffset: Int) extends CharSink {
+final class Markdown private[docs] (sink: CharSink, headingOffset: Int)
+    extends CharSink,
+      DocWriter {
 
   /** Whether a table row is being written. A `|` in a cell would end the cell, even inside a code
     * span, so in a row each `|` that is not escaped yet gets a backslash.
@@ -26,6 +29,15 @@ final class Markdown private[docs] (sink: CharSink, headingOffset: Int) extends 
     * of them is escaped already.
     */
   private var backslashes = 0
+
+  /** Whether the current list has an item yet. [[startSpacedItem]] puts a blank line before every
+    * item but the first.
+    */
+  private var listHasItems = false
+
+  /** The depth of the current list item. [[itemParagraph]] indents its paragraph one level deeper.
+    */
+  private var itemDepth = 0
 
   def append(c: Char): Unit = {
     if (inRow) {
@@ -59,7 +71,7 @@ final class Markdown private[docs] (sink: CharSink, headingOffset: Int) extends 
     endBlock()
   }
 
-  /** Start a heading. Write its text with the inline methods, then call [[endBlock]]. */
+  /** Start a heading. Write its text with the inline methods, then call [[endHeading]]. */
   def startHeading(level: Int): Unit = {
     var i = level + headingOffset
     while (i > 0) {
@@ -69,8 +81,10 @@ final class Markdown private[docs] (sink: CharSink, headingOffset: Int) extends 
     sink.append(' ')
   }
 
-  /** End a heading, a paragraph or a note. */
-  def endBlock(): Unit = sink.append("\n\n")
+  def endHeading(): Unit = endBlock()
+
+  /** End a heading, a paragraph, a note or a code block. */
+  private def endBlock(): Unit = sink.append("\n\n")
 
   /** A paragraph of Markdown from the schema, without the whitespace around it.
     *
@@ -145,16 +159,17 @@ final class Markdown private[docs] (sink: CharSink, headingOffset: Int) extends 
     * after the last item.
     */
   def item(label: String, value: String): Unit = {
-    startItem(label)
+    startItem(label, 0)
     sink.append(value)
     endItem()
   }
 
-  /** Start an item of a bullet list with a bold label. Write its value with the inline methods,
-    * then call [[endItem]].
+  /** Start an item of a bullet list with a bold label, indented by [[depth]] levels. Write its
+    * value with the inline methods, then call [[endItem]].
     */
-  def startItem(label: String): Unit = {
-    sink.append("- **")
+  def startItem(label: String, depth: Int): Unit = {
+    startNestedItem(depth)
+    sink.append("**")
     sink.append(label)
     sink.append(":** ")
   }
@@ -166,21 +181,47 @@ final class Markdown private[docs] (sink: CharSink, headingOffset: Int) extends 
     * other CommonMark tools read them the same way as 2.
     */
   def startNestedItem(depth: Int): Unit = {
+    indent(depth)
+    sink.append("- ")
+    listHasItems = true
+    itemDepth = depth
+  }
+
+  /** Start a top-level item, after a blank line if it isn't the first. With blank lines between the
+    * items, CommonMark puts the text of every item in paragraphs.
+    */
+  def startSpacedItem(): Unit = {
+    if (listHasItems) sink.append('\n')
+    startNestedItem(0)
+  }
+
+  /** Start a paragraph of the current item. It is indented one level deeper than the item, because
+    * MkDocs requires that.
+    */
+  def itemParagraph(): Unit = {
+    sink.append("\n\n")
+    indent(itemDepth + 1)
+  }
+
+  def startNestedList(): Unit = sink.append("\n\n")
+
+  private def indent(depth: Int): Unit = {
     var i = depth
     while (i > 0) {
       sink.append("    ")
       i -= 1
     }
-    sink.append("- ")
   }
 
   def endItem(): Unit = sink.append('\n')
 
-  /** End a bullet list, or a table. */
-  def endList(): Unit = sink.append('\n')
+  def endList(): Unit = {
+    sink.append('\n')
+    listHasItems = false
+  }
 
   /** The header row of a table. Write the rows with [[startRow]] and end the table with
-    * [[endList]].
+    * [[endTable]].
     */
   def tableHeader(columns: String*): Unit = {
     sink.append('|')
@@ -213,6 +254,8 @@ final class Markdown private[docs] (sink: CharSink, headingOffset: Int) extends 
     inRow = false
   }
 
+  def endTable(): Unit = sink.append('\n')
+
   /** A fenced code block of [[text]] in [[language]], such as `mermaid` for a diagram. The text is
     * written as it is. Its fence is longer than any run of backticks in it, so a line of the text
     * cannot end the block early.
@@ -236,6 +279,31 @@ final class Markdown private[docs] (sink: CharSink, headingOffset: Int) extends 
   def endAnchor(): Unit = sink.append("\"></a>\n\n")
 
   // Inline text
+
+  def plain(text: String): Unit = append(text)
+
+  def link(href: CharSink => Unit)(label: => Unit): Unit = {
+    append('[')
+    label
+    append("](")
+    href(this)
+    append(')')
+  }
+
+  def startStrong(): Unit = append("**")
+
+  def endStrong(): Unit = append("**")
+
+  def startEmphasis(): Unit = append('*')
+
+  def endEmphasis(): Unit = append('*')
+
+  /** Write [[text]] in emphasis, because Markdown has no badges. */
+  def badge(text: String): Unit = {
+    startEmphasis()
+    plain(text)
+    endEmphasis()
+  }
 
   /** [[value]] as inline Markdown that shows exactly as written.
     *
@@ -401,33 +469,21 @@ private object Markdown {
     */
   private val zeroWidthSpace = '\u200b'
 
+  /** The [[safeTags]] that have inline text in them. They are not blocks, so they can't break the
+    * structure of an HTML page.
+    */
+  private[docs] val inlineTags =
+    Array("b", "i", "em", "strong", "code", "sub", "sup", "s", "del", "u", "small", "mark", "kbd")
+
   /** The HTML tags that Markdown from the schema can have, for plain formatting. Schemas use them,
     * for example `<i>` and `<sub>` in names of electrical quantities.
     */
-  private val safeTags = Array(
-    "b",
-    "i",
-    "em",
-    "strong",
-    "code",
-    "sub",
-    "sup",
-    "s",
-    "del",
-    "u",
-    "small",
-    "mark",
-    "kbd",
-    "br",
-    "p",
-    "ul",
-    "ol",
-    "li",
-  )
+  private val safeTags = inlineTags ++ Array("br", "p", "ul", "ol", "li")
 
-  private def isAsciiLetter(c: Char): Boolean = (c | 0x20) >= 'a' && (c | 0x20) <= 'z'
+  private[docs] def isAsciiLetter(c: Char): Boolean = (c | 0x20) >= 'a' && (c | 0x20) <= 'z'
 
-  private def isAsciiLetterOrDigit(c: Char): Boolean = isAsciiLetter(c) || (c >= '0' && c <= '9')
+  private[docs] def isAsciiLetterOrDigit(c: Char): Boolean =
+    isAsciiLetter(c) || (c >= '0' && c <= '9')
 
   /** Whether the `<` at [[from]] of [[text]] starts one of [[safeTags]] without attributes, such as
     * `<b>`, `</b>` or `<br />`, or an autolink with a safe scheme (see [[isSafeScheme]]), such as
@@ -465,7 +521,7 @@ private object Markdown {
   /** Whether the characters from [[from]] to [[to]] of [[text]] are a scheme that a link can have:
     * `http`, `https` or `mailto`, in any case.
     */
-  private def isSafeScheme(text: String, from: Int, to: Int): Boolean = {
+  private[docs] def isSafeScheme(text: String, from: Int, to: Int): Boolean = {
     val length = to - from
     (length == 4 && text.regionMatches(true, from, "http", 0, 4)) ||
     (length == 5 && text.regionMatches(true, from, "https", 0, 5)) ||

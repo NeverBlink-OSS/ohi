@@ -60,15 +60,15 @@ export interface Step {
 /** A generator: LinkML in, something else out. */
 export interface Target extends Step {
   /** How to display what `call` returns. Defaults to text, or the file tabs for a `Record`.
-   * `diagram` renders the result with Mermaid, behind a Diagram/Code tab pair. `page` renders it
-   * as Markdown, with Home, Back and Forward buttons. `stats` renders the statistics as tables. */
+   * `diagram` renders the result with Mermaid, behind a Diagram/Code tab pair. `page` shows it as
+   * an HTML page, with Home, Back and Forward buttons. `stats` renders the statistics as tables. */
   view?: "report" | "diagram" | "page" | "stats";
   /** Whether `call` returns a `GeneratedDocument`: the text, and what the generator could not
    * express, which the panel lists above it. */
   warns?: boolean;
   /** Runs in the worker only. `api` is injected rather than imported so this module stays free of
    * the multi-MB Scala.js bundle, which the UI thread never loads. For a `page`, `page` is the path
-   * of the page to show, such as `index.md`. */
+   * of the page to write, such as `index.html`. */
   call: (api: LinkMLApi, view: SchemaView, o: OptionValues, page: string) => TargetResult;
 }
 

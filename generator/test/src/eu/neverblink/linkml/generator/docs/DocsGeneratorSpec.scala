@@ -338,7 +338,7 @@ class DocsGeneratorSpec extends AnyWordSpec, Matchers {
       val sv = ModelCatalogue.inheritance.model
       val generator = new DocsGenerator(using sv) {
         override protected def elementTopSections(
-            md: Markdown,
+            md: DocWriter,
             el: ElementView[?, ?],
             site: DocsSite,
         ): Unit = {
@@ -359,7 +359,7 @@ class DocsGeneratorSpec extends AnyWordSpec, Matchers {
     "add the sections of a subclass at the end of the pages" in {
       val sv = ModelCatalogue.inheritance.model
       val generator = new DocsGenerator(using sv) {
-        override protected def indexSections(md: Markdown, site: DocsSite): Unit = {
+        override protected def indexSections(md: DocWriter, site: DocsSite): Unit = {
           md.heading(2, "Diagram")
           md.codeBlock(
             "mermaid",
@@ -368,13 +368,13 @@ class DocsGeneratorSpec extends AnyWordSpec, Matchers {
         }
 
         override protected def elementSections(
-            md: Markdown,
+            md: DocWriter,
             el: ElementView[?, ?],
             site: DocsSite,
         ): Unit = {
           md.startHeading(2)
           md.text("Notes on " + el.name)
-          md.endBlock()
+          md.endHeading()
         }
       }
       val pages = generator.generateFiles().map(_.toTuple).toMap
@@ -385,6 +385,42 @@ class DocsGeneratorSpec extends AnyWordSpec, Matchers {
       val document = generator.serialize()
       document should include("## Diagram\n\n```mermaid\n")
       document should include("### Notes on ChildClass\n\n")
+    }
+
+    "add the sections of a subclass to HTML pages" in {
+      val generator = new HtmlDocsGenerator(using ModelCatalogue.inheritance.model) {
+        override protected def indexSections(md: DocWriter, site: DocsSite): Unit = {
+          md.heading(2, "Diagram")
+          md.codeBlock("mermaid", "erDiagram")
+        }
+
+        override protected def elementTopSections(
+            md: DocWriter,
+            el: ElementView[?, ?],
+            site: DocsSite,
+        ): Unit = md.heading(2, "Overview")
+
+        override protected def elementSections(
+            md: DocWriter,
+            el: ElementView[?, ?],
+            site: DocsSite,
+        ): Unit = {
+          md.startHeading(2)
+          md.text("Notes on " + el.name)
+          md.endHeading()
+        }
+      }
+      val pages = generator.generateFiles().map(_.toTuple).toMap
+      pages("index.html") should endWith(
+        "<h2 id=\"diagram\">Diagram</h2>\n" +
+          "<pre><code class=\"language-mermaid\">erDiagram\n</code></pre>\n",
+      )
+      pages("classes/child_class.html") should include(
+        "</ul>\n<h2 id=\"overview\">Overview</h2>\n<h2 id=\"inheritance\">Inheritance</h2>\n",
+      )
+      pages("classes/child_class.html") should endWith(
+        "<h2 id=\"notes-on-childclass\">Notes on ChildClass</h2>\n",
+      )
     }
 
     "list the classes that have a slot on the slot's page" in {

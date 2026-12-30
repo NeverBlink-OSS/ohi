@@ -16,7 +16,7 @@ import eu.neverblink.linkml.generator.okf.OkfGenerator
 import eu.neverblink.linkml.generator.neo4j.Neo4jOntologyGenerator
 import eu.neverblink.linkml.generator.ossie.OssieGenerator
 import eu.neverblink.linkml.generator.owl.OwlGenerator
-import eu.neverblink.linkml.generator.options.JsonOutputFormat
+import eu.neverblink.linkml.generator.options.{DocsFormat, JsonOutputFormat}
 import eu.neverblink.linkml.generator.util.GeneratedHeader
 import eu.neverblink.linkml.generator.WarningGenerator
 import eu.neverblink.linkml.generator.rdfs.RdfsGenerator
@@ -33,6 +33,7 @@ import eu.neverblink.linkml.schemaview.SchemaView
 
 import java.io.OutputStream
 import java.nio.charset.StandardCharsets
+import java.util.Locale
 
 // Scala
 
@@ -534,10 +535,12 @@ object Translation extends StreamGenerate[TranslationOptions] {
 // Documentation
 
 @HelpMessage(
-  "Generate Markdown documentation\n" +
+  "Generate documentation in Markdown or HTML\n" +
     "If --to is a directory, the documentation is written as index.md plus one page per class, " +
     "slot, enum, type and function, in the classes/, slots/, enums/, types/ and functions/ " +
-    "folders. If --to is a .md file, or with no --to at all, it is written as a single document.",
+    "folders. If --to is a .md file, or with no --to at all, it is written as a single document. " +
+    "With --format html, the pages are .html files, and --to must be a directory. With " +
+    "--only-file, --to can also be an .html file.",
 )
 @ArgsName("<input-file>")
 final case class DocsOptions(
@@ -552,29 +555,41 @@ object Docs extends SplitGenerate[DocsOptions] {
 
   override protected def singleFileExtension: String = ".md"
 
-  /** The pages in the folders of each kind of element that start with the generated header, so that
-    * the pages of elements no longer in the schema do not linger. Other files are kept. None when
-    * only one page is written, as the others are still up to date.
+  /** With `--format html`, a `--to` that ends in `.html` is also a single file, for the page in
+    * `--only-file`. Without `--only-file`, [[generateSingle]] fails, because HTML can't be written
+    * as one document.
+    */
+  override protected[cli] def writesFiles(options: DocsOptions): Boolean =
+    super.writesFiles(options) && !(options.generator.format == DocsFormat.Html &&
+      options.common.to.exists(_.toLowerCase(Locale.ROOT).endsWith(".html")))
+
+  /** Returns the pages of an earlier run, which are deleted before writing. These are the index and
+    * the pages in the folder of each kind of element, in Markdown or HTML, that start with the
+    * generated header. Other files are kept.
+    *
+    * This removes the pages of elements that are no longer in the schema. It also removes the pages
+    * of the other format when a folder switches between Markdown and HTML. With `--only-file`,
+    * nothing is deleted, because the other pages are still up to date.
     */
   override protected[cli] def staleFiles(options: DocsOptions, dir: os.Path): Iterable[os.Path] =
     if (options.generator.onlyFile.isDefined) Nil
-    else
-      DocsSite.PageKind.values.toSeq.flatMap { kind =>
+    else {
+      val pages = DocsSite.PageKind.values.toSeq.flatMap { kind =>
         val folder = dir / kind.dir
-        if (os.isDir(folder))
-          os.list(folder).filter { file =>
-            os.isFile(file) && file.ext == "md" && {
-              // With `page_title: front_matter`, the header comes after the front matter
-              val lines = os.read.lines.stream(file).take(10).toSeq
-              val body =
-                if (lines.headOption.contains("---"))
-                  lines.drop(1).dropWhile(_ != "---").drop(1).dropWhile(_.isEmpty)
-                else lines
-              body.headOption.exists(GeneratedHeader.startsHeader(_, "<!--"))
-            }
-          }
-        else Nil
+        if (os.isDir(folder)) os.list(folder) else Nil
       }
+      (Seq(dir / "index.md", dir / "index.html") ++ pages).filter { file =>
+        os.isFile(file) && (file.ext == "md" || file.ext == "html") && {
+          // With `page_title: front_matter`, the header comes after the front matter
+          val lines = os.read.lines.stream(file).take(10).toSeq
+          val body =
+            if (lines.headOption.contains("---"))
+              lines.drop(1).dropWhile(_ != "---").drop(1).dropWhile(_.isEmpty)
+            else lines
+          body.headOption.exists(GeneratedHeader.startsHeader(_, "<!--"))
+        }
+      }
+    }
 
   override protected[cli] def generateSingle(options: DocsOptions, out: OutputStream)(using
       SchemaView,
@@ -586,6 +601,12 @@ object Docs extends SplitGenerate[DocsOptions] {
         val page = DocsGenerator().generateFiles(generatorOptions.copy(singleFile = false))
           .headOption.getOrElse(throw SchemaConversionException(s"There is no page $path."))
         out.write(page.content.getBytes(StandardCharsets.UTF_8))
+      case _ if generatorOptions.format == DocsFormat.Html =>
+        throw SchemaConversionException(
+          "HTML documentation can only be generated as a separate file for each page. " +
+            "Write the entire documentation to a directory with --to, " +
+            "or generate a single page with --only-file.",
+        )
       case _ => DocsGenerator().writeTo(out, generatorOptions)
     }
   }
