@@ -9,14 +9,28 @@ import eu.neverblink.linkml.runtime.FastUtils.*
 import eu.neverblink.linkml.schemaview.*
 import eu.neverblink.linkml.schemaview.expression.StringInterpolationExpression
 import fastparse.Parsed
+
 import java.lang
+import java.util.Locale
+import scala.collection.mutable
 
 final class ScalaGenerator(using sv: SchemaView) {
   import ScalaGenerator.*
   import CombineFunction.*
 
-  private val renamer = ScalaRenamer()
+  private val renamer: ScalaRenamer = ScalaRenamer()
   import renamer.*
+
+  /** Library and helper names, in full if they clash with the schema. */
+  private given names: OutsideNames = OutsideNames(
+    ScalaWords.outsideTypes,
+    Set.empty,
+    sv.classes.values.iterator.filterNot(_.isAny)
+      .flatMap(c => Iterator(className(c), implName(c), exceptionName(c))) ++
+      sv.enums.values.iterator.filter(ScalaGenerator.definesEnum).map(enumName) ++
+      sv.types.values.iterator.filterNot(_.isPrimitive).map(typeName) ++
+      Iterator(functionsTraitName, documentTypeName, prefixesName),
+  )
 
   /** Whether a class is generated as a single case class named after it, with no separate interface
     * and `...Impl` case class. Only concrete classes without children qualify, and only when
@@ -49,8 +63,8 @@ final class ScalaGenerator(using sv: SchemaView) {
             members.map { member =>
               val impl = implOf(member, options)
               def withValues(args: String) = s"typeDesignator.Member(classOf[$impl], $args),"
-              def uri(v: String) = s"Uri(${scalaStringLiteral(v)})"
-              def curie(v: String) = s"Curie(${scalaStringLiteral(v)})"
+              def uri(v: String) = code"Uri(${scalaStringLiteral(v)})"
+              def curie(v: String) = code"Curie(${scalaStringLiteral(v)})"
               val range = designator match {
                 case tav: TypeAttributeView => tav.typeView.runtimeType
                 case _ => null
@@ -87,6 +101,7 @@ final class ScalaGenerator(using sv: SchemaView) {
       options: ScalaGeneratorOptions = ScalaGeneratorOptions(),
   ): Iterable[(String, String)] = {
     PackageName.check(options.`package`, PackageName.Language.Scala)
+    checkNames(options)
     val header = GeneratedHeader("//") + "\n"
     val files = Vector.newBuilder[(String, String)]
     def add(file: (String, String)): Unit = files.addOne((file._1, header.concat(file._2)))
@@ -103,6 +118,48 @@ final class ScalaGenerator(using sv: SchemaView) {
     }
     files.result()
   }
+
+  /** Fails if two generated types have the same name. Ignores case, because file names on macOS and
+    * Windows do.
+    */
+  private def checkNames(options: ScalaGeneratorOptions): Unit = {
+    val seen = mutable.HashMap.empty[String, String]
+    def claim(name: String, owner: String): Unit =
+      seen.put(name.toLowerCase(Locale.ROOT), owner).foreachFast { other =>
+        throw new IllegalArgumentException(
+          s"$owner and $other both map to the Scala name '$name'. " +
+            "Rename one of them to generate Scala.",
+        )
+      }
+    sv.classes.values.foreach { cv =>
+      if (!cv.isAny) {
+        claim(className(cv), s"class '${cv.name}'")
+        if (cv.isConcrete && !isCaseClassOnly(cv, options))
+          claim(implName(cv), s"the case class of class '${cv.name}'")
+      }
+    }
+    sv.enums.values.foreach { ev =>
+      if (ScalaGenerator.definesEnum(ev)) claim(enumName(ev), s"enum '${ev.name}'")
+    }
+    sv.types.values.foreach { tv =>
+      if (!tv.isPrimitive) claim(typeName(tv), s"type '${tv.name}'")
+    }
+    if (sv.functions.nonEmpty) {
+      claim(functionsTraitName, "the functions of the schema")
+      errorClasses(options).foreach(cv =>
+        claim(exceptionName(cv), s"the exception of class '${cv.name}'"),
+      )
+    }
+    if (options.generateEmitPrefixes && sv.root.emitPrefixes.nonEmpty)
+      claim(prefixesName, "the object with the emitted prefixes")
+  }
+
+  /** Classes listed in the `errors` of a function. Each gets an exception. */
+  private def errorClasses(options: ScalaGeneratorOptions): Vector[ClassView] =
+    if (options.errorHandling != ScalaErrorHandling.Annotation) Vector.empty
+    else
+      sv.functions.values.toVector.flatMap(_.errors).distinctBy(_.name)
+        .sortBy(cv => sv.elementOrder(cv.cls))
 
   /** Generates the file with the type of a whole document: an `Option` or `Seq` of the class that
     * holds the tree root's instances, or a class with one `Map` field of them, marked with the dict
@@ -124,8 +181,8 @@ final class ScalaGenerator(using sv: SchemaView) {
     val inlineType = root.treeRootInlineType(None)
     val collection = inlineType match {
       case _: InlineType.plain.type => return null
-      case _: InlineType.optional.type => "Option["
-      case _: InlineType.list.type => "Seq["
+      case _: InlineType.optional.type => code"Option["
+      case _: InlineType.list.type => code"Seq["
       case _ => null
     }
     // The codec can read the interface only if it has `@typeDesignator`
@@ -136,7 +193,7 @@ final class ScalaGenerator(using sv: SchemaView) {
       else return null
     val sb = java.lang.StringBuilder(256)
     sb.append("package ").append(options.`package`).append("\n\n")
-    if (collection eq null) sb.append("import eu.neverblink.linkml.runtime.*\n\n")
+    if (collection eq null) sb.append(runtimeImport).append("\n\n")
     val description = docText(TreeRootDocument.description(root, inlineType))
     sb.append("/** ").append(description).append(" */\n")
     if (collection ne null) {
@@ -149,7 +206,7 @@ final class ScalaGenerator(using sv: SchemaView) {
         case _ => "@compactDict"
       }
       sb.append("@flatten\nfinal case class ").append(name).append('(').append(form)
-        .append(" entries: Map[String, ").append(element).append("])\n")
+        .append(code" entries: Map[String, ").append(element).append("])\n")
     }
     sb.toString
   }
@@ -245,10 +302,7 @@ final class ScalaGenerator(using sv: SchemaView) {
     if (sv.functions.isEmpty) return None
     val functions = sv.functions.values.toVector.sortBy(fv => sv.elementOrder(fv.function))
     val name = functionsTraitName
-    val errorClasses =
-      if (options.errorHandling != ScalaErrorHandling.Annotation) Vector.empty
-      else functions.flatMap(_.errors).distinctBy(_.name).sortBy(cv => sv.elementOrder(cv.cls))
-    val exceptions = errorClasses.map { cv =>
+    val exceptions = errorClasses(options).map { cv =>
       val doc = ScalaDoc(
         s"The error `${cv.name}`, thrown by a function that lists it in its `errors`.",
         Seq("From schema: ".concat(cv.definingSchema.id.original)),
@@ -257,7 +311,7 @@ final class ScalaGenerator(using sv: SchemaView) {
         Nil,
       )
       s"${doc.print}final case class ${exceptionName(cv)}(error: ${valueType(cv)})\n" +
-        "    extends RuntimeException"
+        code"    extends RuntimeException"
     }
     val traitDoc = ScalaDoc(
       s"The functions of the `${sv.root.name}` schema.",
@@ -271,7 +325,7 @@ final class ScalaGenerator(using sv: SchemaView) {
     Some(
       name.concat(".scala") -> margin"""package ${options.`package`}
          |
-         |import eu.neverblink.linkml.runtime.*
+         |$runtimeImport
          |
          |$body
          |""",
@@ -288,16 +342,16 @@ final class ScalaGenerator(using sv: SchemaView) {
         s"${field.name}: ${field.typeName} = $d",
       )
     }
-    val valueReturned = fv.returns.foldFast("Unit") {
+    val valueReturned = fv.returns.foldFast(names("Unit")) {
       case cv: ClassView => valueType(cv)
       case tv: TypeView => if (tv.isPrimitive) typeToRuntime(tv) else typeName(tv)
-      case ev: EnumView => if (ScalaGenerator.definesEnum(ev)) enumName(ev) else "String"
-      case _ => "LinkmlAny" // should not happen
+      case ev: EnumView => if (ScalaGenerator.definesEnum(ev)) enumName(ev) else names("String")
+      case _ => names("LinkmlAny") // should not happen
     }
     val onEither = options.errorHandling == ScalaErrorHandling.Either && fv.errors.nonEmpty
     val returnType =
       if (!onEither) valueReturned
-      else s"Either[${fv.errors.map(valueType).mkString(" | ")}, $valueReturned]"
+      else code"Either[${fv.errors.map(valueType).mkString(" | ")}, $valueReturned]"
     val doc = ScalaDoc(fv.function, fv.definingSchema.id, options)
       .withParams(parameters.map(field => (field.name, field.doc.main)))
     val throws =
@@ -316,7 +370,7 @@ final class ScalaGenerator(using sv: SchemaView) {
     * return type.
     */
   private def valueType(cv: ClassView): String =
-    if (cv.isAny) "LinkmlAny" else className(cv)
+    if (cv.isAny) names("LinkmlAny") else className(cv)
 
   private def generateEmitPrefixes(pkg: String): Option[(String, String)] = {
     if sv.root.emitPrefixes.isEmpty then return None
@@ -329,12 +383,12 @@ final class ScalaGenerator(using sv: SchemaView) {
     }
     val prefixes = sb.toString
     Some(
-      "Prefixes.scala" ->
-        indentMargin"""package $pkg
+      prefixesName.concat(".scala") ->
+        codeIndentMargin"""package $pkg
            |
            |/** Prefixes emitted from the `emit_prefixes` schema slot.
            |  */
-           |object Prefixes {
+           |object $prefixesName {
            |  val map: Map[String, String] = Map(
            |    $prefixes
            |  )
@@ -374,7 +428,7 @@ final class ScalaGenerator(using sv: SchemaView) {
   private def typeDef(pkg: String, typeName: String, typeRange: String, doc: ScalaDoc): String = {
     margin"""package $pkg
        |
-       |import eu.neverblink.linkml.runtime.*
+       |$runtimeImport
        |${doc.print}
        |type $typeName = $typeRange
        |"""
@@ -388,24 +442,24 @@ final class ScalaGenerator(using sv: SchemaView) {
     else nonUnionTypeToRuntime(tv)
 
   private def nonUnionTypeToRuntime(tv: TypeView): String = tv.runtimeType match {
-    case StringType => "String"
-    case IntegerType => "Int"
-    case FloatType => "Float"
-    case DoubleType => "Double"
-    case BooleanType => "Boolean"
-    case DecimalType => "BigDecimal"
-    case AnyType => "LinkmlAny"
+    case StringType => names("String")
+    case IntegerType => names("Int")
+    case FloatType => names("Float")
+    case DoubleType => names("Double")
+    case BooleanType => names("Boolean")
+    case DecimalType => names("BigDecimal")
+    case AnyType => names("LinkmlAny")
 
-    case DateType => "LinkmlDate"
-    case DateTimeType => "LinkmlDateTime"
-    case TimeType => "LinkmlTime"
+    case DateType => names("LinkmlDate")
+    case DateTimeType => names("LinkmlDateTime")
+    case TimeType => names("LinkmlTime")
 
-    case UriOrCurieType => "UriOrCurie"
-    case UriType => "Uri"
-    case CurieType => "Curie"
-    case NcNameType => "NcName"
-    case LocalizedTextType => "LocalizedText"
-    case UnknownType => tv.derivedType.base.getOrElseFast("Unknown")
+    case UriOrCurieType => names("UriOrCurie")
+    case UriType => names("Uri")
+    case CurieType => names("Curie")
+    case NcNameType => names("NcName")
+    case LocalizedTextType => names("LocalizedText")
+    case UnknownType => tv.derivedType.base.getOrElseFast(names("Unknown"))
   }
 
   /** Translates an attribute's resolved range to the appropriate Scala type.
@@ -424,7 +478,7 @@ final class ScalaGenerator(using sv: SchemaView) {
       // From https://linkml.io/linkml/schemas/advanced.html#linkml-any-type
       // "but any class in the schema can take on this roll be being declared as linkml:Any using class_uri"
       case AnyView(_, _) =>
-        ("LinkmlAny", None)
+        (names("LinkmlAny"), None)
       case ClassInlineAttributeView(_, _, classView, _) =>
         // Abstract classes and mixins have no case class, so the slot uses the interface type.
         // A type designator union also uses the interface type, so that the slot can hold any
@@ -437,7 +491,7 @@ final class ScalaGenerator(using sv: SchemaView) {
         )
       case ClassReferenceAttributeView(_, _, classView, _) =>
         val name = className(classView)
-        (s"Reference[$name]", None)
+        (code"Reference[$name]", None)
       case TypeAttributeView(slotView, _, typeView) =>
         val scalaType = if typeView.isPrimitive then typeToRuntime(typeView) else typeName(typeView)
         val default = slotView.ifAbsent(typeView).mapFast {
@@ -447,7 +501,7 @@ final class ScalaGenerator(using sv: SchemaView) {
         (scalaType, default)
       case EnumAttributeView(slotView, _, enumView) =>
         if (!ScalaGenerator.definesEnum(enumView))
-          ("String", None) // fallback to String for dynamic enums
+          (names("String"), None) // fallback to String for dynamic enums
         else {
           val name = enumName(enumView)
           val default: Option[PermissibleValue] = slotView.ifAbsent(enumView)
@@ -492,17 +546,17 @@ final class ScalaGenerator(using sv: SchemaView) {
         )
       case InlineType.optional =>
         TypedDefault(
-          s"Option[$scalaType]",
-          s"Option[$defType]",
-          default = Some(defaultValue.foldFast("None")(v => s"Some($v)")),
+          code"Option[$scalaType]",
+          code"Option[$defType]",
+          default = Some(defaultValue.foldFast(names("None"))(v => code"Some($v)")),
           annotations = ifAbsentAnnotation.concat(requiredAnnotation),
           combineFunc = combineOption(combineFallback),
         )
       case InlineType.list =>
         TypedDefault(
-          s"Seq[$scalaType]",
-          s"Seq[$defType]",
-          default = if shape.slot.required then None else Some("Seq()"),
+          code"Seq[$scalaType]",
+          code"Seq[$defType]",
+          default = if shape.slot.required then None else Some(code"Seq()"),
           annotations = requiredAnnotation,
           combineFunc = combineSeq,
         )
@@ -512,9 +566,9 @@ final class ScalaGenerator(using sv: SchemaView) {
           case _: CollectionForm.CompactDict => "@compactDict"
         }
         TypedDefault(
-          s"Map[String, $scalaType]",
-          s"Map[String, $defType]",
-          default = if shape.slot.required then None else Some("Map()"),
+          code"Map[String, $scalaType]",
+          code"Map[String, $defType]",
+          default = if shape.slot.required then None else Some(code"Map()"),
           annotations = annotation +: requiredAnnotation,
           combineFunc = combineMap,
         )
@@ -563,8 +617,8 @@ final class ScalaGenerator(using sv: SchemaView) {
         typeView.runtimeType match {
           case StringType => Some(scalaStringLiteral(owner.cls.name))
           // A `uriorcurie` value is a URI once it is read, so it is a `Uri` too
-          case UriType | UriOrCurieType => Some(s"Uri(${scalaStringLiteral(owner.uriStr)})")
-          case CurieType => Some(s"Curie(${scalaStringLiteral(owner.compactUri)})")
+          case UriType | UriOrCurieType => Some(code"Uri(${scalaStringLiteral(owner.uriStr)})")
+          case CurieType => Some(code"Curie(${scalaStringLiteral(owner.compactUri)})")
           case _ => None
         }
       case _ => None
@@ -574,7 +628,7 @@ final class ScalaGenerator(using sv: SchemaView) {
         case InlineType.plain =>
           fromRange.copy(default = Some(value), annotations = Seq("@serializeDefault"))
         case InlineType.optional =>
-          fromRange.copy(default = Some(s"Some($value)"), annotations = Seq("@serializeDefault"))
+          fromRange.copy(default = Some(code"Some($value)"), annotations = Seq("@serializeDefault"))
         case _ => fromRange
       }
     }
@@ -655,7 +709,7 @@ final class ScalaGenerator(using sv: SchemaView) {
     * with `allowed: false` it forbids it.
     */
   private def isPlainBoolean(slot: SlotView, scalaType: String): Boolean =
-    scalaType == "Boolean" && slot.uriStr != "https://w3id.org/linkml/allowed"
+    scalaType == names("Boolean") && slot.uriStr != "https://w3id.org/linkml/allowed"
 
   /** Build the [[InferredField]]s for a class – one per in-scope slot that has an
     * `equals_expression`.
@@ -785,6 +839,13 @@ final class ScalaGenerator(using sv: SchemaView) {
 
 object ScalaGenerator {
 
+  /** Imports the runtime, except for types that clash with the schema. */
+  private def runtimeImport(using names: OutsideNames): String = {
+    val hidden = ScalaWords.runtimeTypes.toSeq.filter(names.clashes).sorted.map(_ + " as _, ")
+    if (hidden.isEmpty) "import eu.neverblink.linkml.runtime.*"
+    else s"import eu.neverblink.linkml.runtime.{${hidden.mkString}*}"
+  }
+
   /** Quote and escape a string so it can be emitted as a Scala string literal. */
   private[scala] def scalaStringLiteral(value: String): String = {
     val escaped = value
@@ -856,7 +917,8 @@ object ScalaGenerator {
       extraSlotsAllowed: Boolean,
       typeDesignator: Option[String],
       docs: ScalaDoc,
-  ) extends Printable:
+  )(using OutsideNames)
+      extends Printable:
     /** Builds the Scala representation of a LinkML [[ClassDefinition]]
       * @return
       *   Generated Scala code
@@ -867,7 +929,7 @@ object ScalaGenerator {
       val header =
         margin"""package $pkg
            |
-           |import eu.neverblink.linkml.runtime.*
+           |$runtimeImport
            |"""
       sb.append(header)
       if caseClassOnly then {
@@ -965,7 +1027,7 @@ object ScalaGenerator {
         if !generateSlotCombining then ""
         else {
           val combineRange =
-            "combineRange: (Reference[Element], Reference[Element]) => Reference[Element]"
+            code"combineRange: (Reference[Element], Reference[Element]) => Reference[Element]"
           indentMargin"""
           |/** Unfolded slot combining procedure `for metaslot in metaslots` from the spec. This variant
           |  * merges ALL SlotDefinition slots.
@@ -990,7 +1052,7 @@ object ScalaGenerator {
           |  ${generateCombining(fields.filter(_.inherited))}
           |"""
         }
-      indentMargin"""
+      codeIndentMargin"""
       |{
       |  $combining
       |  $inferMethod
@@ -1052,7 +1114,7 @@ object ScalaGenerator {
       sealedInterface: Boolean,
       traitInterface: Boolean,
       docs: ScalaDoc,
-  ):
+  )(using OutsideNames):
     /** Builds the Scala representation of a LinkML [[EnumDefinition]]
       * @return
       *   Generated Scala code
@@ -1068,12 +1130,12 @@ object ScalaGenerator {
 
       val kind = extensibleKind + baseKind
       val declaration =
-        if (sealedInterface) s"$kind $name derives Stringify"
+        if (sealedInterface) code"$kind $name derives Stringify"
         else s"$kind $name"
 
       indentMargin"""package $pkg
          |
-         |import eu.neverblink.linkml.runtime.*
+         |$runtimeImport
          |
          |$docs
          |$declaration
@@ -1220,7 +1282,8 @@ object ScalaGenerator {
       * `same` (`eq`) is enough, and `==` is used for values of primitive types.
       */
     def generateUnchangedCheck: String =
-      if (ScalaField.primitiveTypes.contains(typeName)) s"$combinedName == this.$name"
+      if (ScalaField.primitiveTypes.contains(typeName.stripPrefix("_root_.scala.")))
+        s"$combinedName == this.$name"
       else s"same($combinedName, this.$name)"
 
   private object ScalaField {

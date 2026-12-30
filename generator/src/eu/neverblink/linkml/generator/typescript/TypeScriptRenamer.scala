@@ -39,19 +39,14 @@ final class TypeScriptRenamer(using SchemaView) extends JsonRenamer {
   def functionsInterfaceName: TargetName =
     TargetName(identifier(Case.base(sv.root.name)).concat("Functions"))
 
-  /** The name of the type of a whole document, such as `ZooDocument` for a schema named `zoo`. Only
-    * the whole name is checked for reserved words, so a schema named `record` gives
-    * `RecordDocument`.
-    */
+  /** The whole-document type, such as `ZooDocument` for a schema named `zoo`. */
   def documentTypeName: TargetName =
     identifier(Case.base(sv.root.name.concat("_document")))
 }
 
 object TypeScriptRenamer {
 
-  /** Names that a generated type must not take: TypeScript reserved words and predefined types, and
-    * the global utility types the generated code uses.
-    */
+  /** TypeScript reserved words and predefined types. Generated types can't have these names. */
   val reserved: Set[String] = Set(
     // reserved words
     "break",
@@ -111,12 +106,14 @@ object TypeScriptRenamer {
     "symbol",
     "undefined",
     "unknown",
-    // global types used in the generated code
-    "Omit",
-    "Partial",
-    "Pick",
-    "Record",
   )
+
+  /** Global types used in generated code, with their full names. */
+  val outsideTypes: Map[String, String] =
+    Seq("Omit", "Partial", "Pick", "Record").map(t => t -> s"globalThis.$t").toMap
+
+  /** Helper types defined in the generated code. */
+  val helpers: Set[String] = Set("KeyOptional", "Result", "Failure")
 
   /** Turn a base name into a `PascalCase` TypeScript identifier. A leading digit or a reserved name
     * gets an underscore in front.

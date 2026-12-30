@@ -1,0 +1,193 @@
+{
+  "reference_ref": "https://example.org/a",
+  "reference_refs": [
+    "https://example.org/a"
+  ],
+  "reference_object": {
+    "id": "https://example.org/a",
+    "label": "A"
+  },
+  "reference_list": [
+    {
+      "id": "https://example.org/b",
+      "label": "B"
+    }
+  ],
+  "reference_dict": {
+    "https://example.org/c": {
+      "label": "C"
+    }
+  },
+  "map_ref": "https://example.org/a",
+  "map_refs": [
+    "https://example.org/a"
+  ],
+  "map_object": {
+    "id": "https://example.org/a",
+    "label": "A"
+  },
+  "map_list": [
+    {
+      "id": "https://example.org/b",
+      "label": "B"
+    }
+  ],
+  "map_dict": {
+    "https://example.org/c": {
+      "label": "C"
+    }
+  },
+  "seq_ref": "https://example.org/a",
+  "seq_refs": [
+    "https://example.org/a"
+  ],
+  "seq_object": {
+    "id": "https://example.org/a",
+    "label": "A"
+  },
+  "seq_list": [
+    {
+      "id": "https://example.org/b",
+      "label": "B"
+    }
+  ],
+  "seq_dict": {
+    "https://example.org/c": {
+      "label": "C"
+    }
+  },
+  "record_ref": "https://example.org/a",
+  "record_refs": [
+    "https://example.org/a"
+  ],
+  "record_object": {
+    "id": "https://example.org/a",
+    "label": "A"
+  },
+  "record_list": [
+    {
+      "id": "https://example.org/b",
+      "label": "B"
+    }
+  ],
+  "record_dict": {
+    "https://example.org/c": {
+      "label": "C"
+    }
+  },
+  "list_ref": "https://example.org/a",
+  "list_refs": [
+    "https://example.org/a"
+  ],
+  "list_object": {
+    "id": "https://example.org/a",
+    "label": "A"
+  },
+  "list_list": [
+    {
+      "id": "https://example.org/b",
+      "label": "B"
+    }
+  ],
+  "list_dict": {
+    "https://example.org/c": {
+      "label": "C"
+    }
+  },
+  "either": "right",
+  "eithers": [
+    "left",
+    "right"
+  ],
+  "unit": "m",
+  "units": [
+    "m",
+    "s"
+  ],
+  "option_ref": "https://example.org/a",
+  "option_refs": [
+    "https://example.org/a"
+  ],
+  "option_object": {
+    "id": "https://example.org/a",
+    "label": "A"
+  },
+  "option_list": [
+    {
+      "id": "https://example.org/b",
+      "label": "B"
+    }
+  ],
+  "option_dict": {
+    "https://example.org/c": {
+      "label": "C"
+    }
+  },
+  "value_ref": "https://example.org/a",
+  "value_refs": [
+    "https://example.org/a"
+  ],
+  "value_object": {
+    "id": "https://example.org/a",
+    "label": "A"
+  },
+  "value_list": [
+    {
+      "id": "https://example.org/b",
+      "label": "B"
+    }
+  ],
+  "value_dict": {
+    "https://example.org/c": {
+      "label": "C"
+    }
+  },
+  "vec_ref": "https://example.org/a",
+  "vec_refs": [
+    "https://example.org/a"
+  ],
+  "vec_object": {
+    "id": "https://example.org/a",
+    "label": "A"
+  },
+  "vec_list": [
+    {
+      "id": "https://example.org/b",
+      "label": "B"
+    }
+  ],
+  "vec_dict": {
+    "https://example.org/c": {
+      "label": "C"
+    }
+  },
+  "from_ref": "https://example.org/a",
+  "from_refs": [
+    "https://example.org/a"
+  ],
+  "from_object": {
+    "id": "https://example.org/a",
+    "label": "A"
+  },
+  "from_list": [
+    {
+      "id": "https://example.org/b",
+      "label": "B"
+    }
+  ],
+  "from_dict": {
+    "https://example.org/c": {
+      "label": "C"
+    }
+  },
+  "com": "com",
+  "eu": "eu",
+  "java": "java",
+  "kotlin": "kotlin",
+  "kotlinx": "kotlinx",
+  "scala": "scala",
+  "std": "std",
+  "typing": "typing",
+  "flag": true,
+  "core_text": "text"
+}

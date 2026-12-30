@@ -16,13 +16,11 @@ import eu.neverblink.linkml.schemaview.{
 
 final class ScalaRenamer(using SchemaView) extends Renamer {
 
-  /** Get the scala `PascalCase` name, dodge leading digits/reserved words with an underscore. No
-    * need to check for keywords - all start with lowercase.
+  /** Get the scala `PascalCase` name, dodge leading digits with an underscore. No need to check for
+    * keywords and reserved words - all start with lowercase.
     */
-  private def scalaPascal(baseName: BaseName): TargetName = {
-    val name = Renamer.validStart(Case.baseToPascal(baseName), "__")
-    if ScalaWords.reserved.contains(name) then TargetName("_" + name) else name
-  }
+  private def scalaPascal(baseName: BaseName): TargetName =
+    Renamer.validStart(Case.baseToPascal(baseName), "__")
 
   /** Get the scala `camelCase` name, dodge leading digits/reserved words with an underscore, and
     * quote Scala keywords in backticks.
@@ -59,16 +57,17 @@ final class ScalaRenamer(using SchemaView) extends Renamer {
   def functionsTraitName: TargetName =
     TargetName(scalaPascal(Case.base(sv.root.name)).concat("Functions"))
 
-  /** The name of the type of a whole document, such as `ZooDocument` for a schema named `zoo`. Only
-    * the whole name is checked for reserved words, so a schema named `string` gives
-    * `StringDocument`.
+  /** The object with the prefixes from `emit_prefixes`. */
+  val prefixesName: TargetName = TargetName("Prefixes")
+
+  /** The whole-document type, such as `ZooDocument` for a schema named `zoo`.
     *
     * A name that another file can have gets underscores at the end until it is free. Case is
     * ignored, as macOS and Windows ignore it in file names.
     */
   lazy val documentTypeName: TargetName = {
     val files = (sv.classes.values.map(className) ++ sv.enums.values.map(enumName) ++
-      sv.types.values.map(typeName) ++ Seq(functionsTraitName, "Prefixes"))
+      sv.types.values.map(typeName) ++ Seq(functionsTraitName, prefixesName))
       .map(_.toLowerCase(Locale.ROOT)).toSet
     Renamer.free(
       scalaPascal(Case.base(sv.root.name.concat("_document"))),

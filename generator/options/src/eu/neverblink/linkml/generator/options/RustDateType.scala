@@ -28,5 +28,5 @@ object RustDateType {
     * @see
     *   From schema: https://linkml.ohi.dev/model/converter/generator/rust
     */
-  @named("string") case object _String extends RustDateType
+  @named("string") case object String extends RustDateType
 }

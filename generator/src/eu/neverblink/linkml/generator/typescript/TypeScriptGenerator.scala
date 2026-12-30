@@ -6,8 +6,10 @@ import eu.neverblink.linkml.generator.util.{
   DocLines,
   GeneratedHeader,
   Literals,
+  OutsideNames,
   Pruning,
   TreeRootDocument,
+  code,
 }
 import eu.neverblink.linkml.generator.util.Pruning.pruning
 import eu.neverblink.linkml.generator.util.metadataLanguage
@@ -29,8 +31,16 @@ final class TypeScriptGenerator(using sv: SchemaView)
     extends CharDocumentGenerator[TypeScriptGeneratorOptions] {
   import TypeScriptGenerator.*
 
-  private val renamer = TypeScriptRenamer()
+  private val renamer: TypeScriptRenamer = TypeScriptRenamer()
   import renamer.*
+
+  /** Library and helper names, in full if they clash with the schema. */
+  private given names: OutsideNames = OutsideNames(
+    TypeScriptRenamer.outsideTypes,
+    TypeScriptRenamer.helpers,
+    sv.classes.values.iterator.flatMap(c => className(c) +: unionName(c).toSeq) ++
+      sv.enums.values.iterator.map(enumName) ++ Iterator(functionsInterfaceName, documentTypeName),
+  )
 
   override protected def defaultOptions: TypeScriptGeneratorOptions = TypeScriptGeneratorOptions()
 
@@ -65,11 +75,11 @@ final class TypeScriptGenerator(using sv: SchemaView)
         val nullable =
           if ctx.options.includeNull && !hasRequiredContent(cls, key) then entry.concat(" | null")
           else entry
-        s"Record<string, $nullable>"
+        code"Record<string, $nullable>"
       case InlineType.dict(CollectionForm.SimpleDict(key, value)) =>
         ctx.usesKeyOptional = true
         val valueType = propertyType(cls.attributeViews(value), cls, ctx)
-        s"Record<string, $valueType | ${keyOptional(ref, cls, key)}>"
+        code"Record<string, $valueType | ${keyOptional(ref, cls, key)}>"
     }
   }
 
@@ -96,7 +106,7 @@ final class TypeScriptGenerator(using sv: SchemaView)
   }
 
   private def keyOptional(ref: String, cls: ClassView, key: SlotName): String =
-    s"KeyOptional<$ref, ${stringLiteral(slotName(cls.derivedAttributes(key)))}>"
+    code"KeyOptional<$ref, ${stringLiteral(slotName(cls.derivedAttributes(key)))}>"
 
   /** TS type of an attribute, without the `| null` added for optional slots. */
   private def attributeType(attribute: AttributeView, owner: ClassView, ctx: Context): String = {
@@ -211,7 +221,7 @@ final class TypeScriptGenerator(using sv: SchemaView)
     cls.cls.extraSlots.flatMapFast(_.rangeExpression).flatMapFast(_.range)
       .flatMapFast(r => sv.types.get(TypeName(r.value)))
       .filter(_ => cls.derivedAttributes.isEmpty)
-      .foldFast("unknown")(runtimeType)
+      .foldFast("unknown")(runtimeType(_))
 
   private def writeUnion(sink: CharSink, cls: ClassView, name: String)(using
       TypeScriptGeneratorOptions,
@@ -279,8 +289,8 @@ final class TypeScriptGenerator(using sv: SchemaView)
       if !onResult then returned
       else {
         val failures =
-          fv.errors.map(cv => s"Failure<${stringLiteral(classRef(cv))}, ${classRef(cv)}>")
-        s"Result<$returned, ${failures.mkString(" | ")}>"
+          fv.errors.map(cv => code"Failure<${stringLiteral(classRef(cv))}, ${classRef(cv)}>")
+        code"Result<$returned, ${failures.mkString(" | ")}>"
       }
     val tags =
       if ctx.options.errorHandling != TypeScriptErrorHandling.Exception then Nil
@@ -303,7 +313,6 @@ final class TypeScriptGenerator(using sv: SchemaView)
       enums: Seq[EnumView],
       document: ClassView,
       hasFunctions: Boolean,
-      usesResult: Boolean,
   ): Unit = {
     val seen = mutable.HashMap.empty[String, String]
     def claim(name: String, owner: String): Unit =
@@ -313,7 +322,6 @@ final class TypeScriptGenerator(using sv: SchemaView)
             "Rename one of them to generate TypeScript.",
         )
       }
-    claim("KeyOptional", "the KeyOptional helper type")
     classes.foreach { cls =>
       if hasInterface(cls) then claim(className(cls), s"class '${cls.name}'")
       if cls.isConcrete then
@@ -330,10 +338,6 @@ final class TypeScriptGenerator(using sv: SchemaView)
       )
     }
     if hasFunctions then claim(functionsInterfaceName, "the functions of the schema")
-    if usesResult then {
-      claim("Result", "the Result helper type")
-      claim("Failure", "the Failure helper type")
-    }
   }
 
   override protected def writeChars(sink: CharSink, options: TypeScriptGeneratorOptions): Unit = {
@@ -358,7 +362,7 @@ final class TypeScriptGenerator(using sv: SchemaView)
       case _: InlineType.plain.type => null
       case _ => root
     }
-    checkNames(classes, enums, document, functions.nonEmpty, usesResult)
+    checkNames(classes, enums, document, functions.nonEmpty)
 
     sink.append(GeneratedHeader("//"))
     classes.foreach { cls =>
@@ -383,11 +387,11 @@ final class TypeScriptGenerator(using sv: SchemaView)
     }
     if usesResult then {
       sink.append('\n')
-      sink.append(resultDefinition)
+      sink.append(names.in(resultDefinition))
     }
     if ctx.usesKeyOptional then {
       sink.append('\n')
-      sink.append(keyOptionalDefinition)
+      sink.append(names.in(keyOptionalDefinition))
     }
   }
 }
@@ -426,9 +430,9 @@ object TypeScriptGenerator {
     * `LocalizedText` type, such as `langstring`, is a plain string or an object from language tag
     * to text.
     */
-  def runtimeType(tv: TypeView): String =
-    if (tv.isUnion) tv.unionAlternatives.map(runtimeType).distinct.mkString(" | ")
-    else if (tv.runtimeType eq LocalizedTextType) "string | Record<string, string>"
+  def runtimeType(tv: TypeView)(using OutsideNames): String =
+    if (tv.isUnion) tv.unionAlternatives.map(runtimeType(_)).distinct.mkString(" | ")
+    else if (tv.runtimeType eq LocalizedTextType) code"string | Record<string, string>"
     else
       tv.coreType match {
         case _: StringType.type => "string"

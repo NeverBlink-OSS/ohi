@@ -24,6 +24,10 @@ If the tree root has a `tree_root_as` other than `plain`, the output also has a 
 whole document, such as `ZooDocument`, so that one codec reads and writes the whole document. See
 [Whole documents in generators](/docs/tree-root-as/).
 
+## Names
+
+Classes, enums and types can have the names of Scala types, such as `Option`. The generated code then uses `_root_.scala.Option` for the Scala type. The generator reports an error for two types with the same Scala name.
+
 ## Inherited fields
 
 A class extends the abstract classes and traits of its parent classes and mixins, which declare its fields as `def`s. A subclass's field overrides them, so it keeps the type of its parents' fields where a `slot_usage` would change it:

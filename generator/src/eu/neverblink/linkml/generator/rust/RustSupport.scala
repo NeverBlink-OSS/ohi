@@ -1,5 +1,7 @@
 package eu.neverblink.linkml.generator.rust
 
+import eu.neverblink.linkml.generator.util.OutsideNames
+
 /** The code that is the same in every generated crate, from LinkML-Py's Rust generator. */
 private[rust] object RustSupport {
 
@@ -952,8 +954,8 @@ private[rust] object RustSupport {
   /** The struct of a class with the `linkml:Any` URI and no slots. It wraps a `serde_json::Value`,
     * so it can hold any value.
     */
-  def anything(name: String): String =
-    """#[derive(Clone, PartialEq)]
+  def anything(name: String)(using names: OutsideNames): String =
+    names.in("""#[derive(Clone, PartialEq)]
       |pub struct Anything(
       |    #[cfg(feature = "serde")] pub serde_json::Value,
       |    #[cfg(not(feature = "serde"))] pub (),
@@ -1113,7 +1115,8 @@ private[rust] object RustSupport {
       |        f.write_str("Anything(<opaque>)")
       |    }
       |}
-      |""".stripMargin.replace("Anything", name)
+      |""".stripMargin).replace("Anything", name)
+
   final val localizedTextName = "LocalizedText"
 
   /** The enum for `langstring` values: a plain string, or a map from language tag to text. */

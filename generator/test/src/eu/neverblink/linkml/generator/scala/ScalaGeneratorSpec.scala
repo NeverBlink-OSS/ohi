@@ -2013,13 +2013,103 @@ class ScalaGeneratorSpec extends AnyWordSpec, Matchers {
         ).toMap
 
       files.keys should contain theSameElementsAs Seq(
-        "_LocalizedText.scala",
-        "_Int.scala",
+        "LocalizedText.scala",
+        "Int.scala",
       )
 
-      files("_LocalizedText.scala") should include("_hashCode: Option[_Int]")
-      files("_Int.scala") should include("type _Int = Int")
+      files("LocalizedText.scala") should include("_hashCode: Option[Int]")
+      files("Int.scala") should include("type Int = _root_.scala.Int")
 
+    }
+
+    "use the full name of a type that clashes with a class" in {
+      val input =
+        s"""$schemaShared
+           |classes:
+           |  Reference:
+           |    attributes:
+           |      id:
+           |        identifier: true
+           |  Citation:
+           |    attributes:
+           |      source:
+           |        range: Reference
+           |      kind:
+           |        range: Kind
+           |enums:
+           |  Kind:
+           |    permissible_values:
+           |      Reference:
+           |""".stripMargin
+      val files = ScalaGenerator(using decode(input)).generate().toMap
+
+      files.keys should contain theSameElementsAs Seq(
+        "Reference.scala",
+        "Citation.scala",
+        "Kind.scala",
+      )
+      files("Citation.scala") should include(
+        "source: Option[_root_.eu.neverblink.linkml.runtime.Reference[Reference]]",
+      )
+      files("Citation.scala") should include(
+        "import eu.neverblink.linkml.runtime.{Reference as _, *}",
+      )
+      files("Kind.scala") should include("case object Reference extends Kind")
+    }
+
+    "fail on elements with the same name" when {
+      def message(schema: String): String =
+        (the[IllegalArgumentException] thrownBy
+          ScalaGenerator(using decode(s"$schemaShared\n$schema".stripMargin)).generate()).getMessage
+
+      "a class and an enum differ only in case" in {
+        message(
+          """classes:
+            |  MyKind:
+            |enums:
+            |  Mykind:
+            |    permissible_values:
+            |      a:
+            |""",
+        ) shouldBe "enum 'Mykind' and class 'MyKind' both map to the Scala name 'Mykind'. " +
+          "Rename one of them to generate Scala."
+      }
+
+      "a class clashes with the case class of another class" in {
+        message(
+          """classes:
+            |  Thing:
+            |  Kid:
+            |    is_a: Thing
+            |  ThingImpl:
+            |""",
+        ) should include("class 'ThingImpl' and the case class of class 'Thing'")
+      }
+
+      "a class clashes with the prefixes object" in {
+        val schema =
+          """classes:
+            |  Prefixes:
+            |emit_prefixes:
+            |  - linkml
+            |"""
+        message(schema) should include(
+          "the object with the emitted prefixes and class 'Prefixes' both map to",
+        )
+        noException should be thrownBy
+          ScalaGenerator(using decode(s"$schemaShared\n$schema".stripMargin))
+            .generate(ScalaGeneratorOptions(generateEmitPrefixes = false))
+      }
+
+      "a class clashes with the functions trait" in {
+        message(
+          """classes:
+            |  TestFunctions:
+            |functions:
+            |  run:
+            |""",
+        ) should include("the functions of the schema and class 'TestFunctions' both map to")
+      }
     }
 
     "generate the metamodel" in {

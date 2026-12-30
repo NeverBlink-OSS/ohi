@@ -2,7 +2,8 @@ package eu.neverblink.linkml.generator.scala
 
 /** Scala 3.9 LTS keywords and reserved words. Keywords may be escaped with backticks (`). Soft
   * keywords are listed but commented - they can be used in standard identifiers like class, trait,
-  * method, or fields. Reserved words must be escaped with an underscore instead.
+  * method, or fields. Reserved words, the members of `Object`, must be escaped with an underscore
+  * instead.
   */
 object ScalaWords {
   val keywords: Set[String] = Set(
@@ -71,24 +72,55 @@ object ScalaWords {
     "notifyAll",
     "synchronized",
     "wait",
-    // Scala runtime types
-    "String",
-    "Int",
-    "Float",
-    "Double",
-    "Boolean",
-    "BigDecimal",
-    // LinkML runtime types
+  )
+  val maxReservedLength = reserved.foldLeft(0)(_ max _.length)
+
+  /** Scala and runtime types, with their full names. Includes all runtime types, because generated
+    * files have `import eu.neverblink.linkml.runtime.*`.
+    */
+  val outsideTypes: Map[String, String] = Map(
+    "BigDecimal" -> "_root_.scala.math.BigDecimal",
+    "Boolean" -> "_root_.scala.Boolean",
+    "Double" -> "_root_.scala.Double",
+    "Either" -> "_root_.scala.util.Either",
+    "Float" -> "_root_.scala.Float",
+    "Int" -> "_root_.scala.Int",
+    "Map" -> "_root_.scala.collection.immutable.Map",
+    "None" -> "_root_.scala.None",
+    "Option" -> "_root_.scala.Option",
+    "RuntimeException" -> "_root_.java.lang.RuntimeException",
+    "Seq" -> "_root_.scala.collection.immutable.Seq",
+    "Some" -> "_root_.scala.Some",
+    "String" -> "_root_.java.lang.String",
+    "Unit" -> "_root_.scala.Unit",
+  ) ++ runtimeTypes.map(t => t -> s"_root_.eu.neverblink.linkml.runtime.$t")
+
+  /** All types in `eu.neverblink.linkml.runtime`. */
+  lazy val runtimeTypes: Set[String] = Set(
+    "Curie",
+    "FastUtils",
+    "FullIri",
+    "InferenceException",
+    "LanguageTag",
     "LinkmlAny",
     "LinkmlDate",
     "LinkmlDateTime",
     "LinkmlTime",
-    "UriOrCurie",
-    "Uri",
-    "Curie",
-    "NcName",
     "LocalizedText",
+    "MacroUtils",
+    "MetadataLanguage",
+    "MultilingualText",
+    "NcName",
+    "PlainText",
+    "PrefixMap",
+    "Reference",
+    "ReferenceResolver",
+    "SchemaConversionException",
+    "Stringify",
+    "StringUtils",
     "Unknown",
+    "Uri",
+    "UriCurieValidator",
+    "UriOrCurie",
   )
-  val maxReservedLength = reserved.foldLeft(0)(_ max _.length)
 }

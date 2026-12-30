@@ -114,6 +114,7 @@ of what it does and does not accept, and the fastest way to sanity-check a data 
 | `typeDerivation` | 2 | 8 |  |
 | `typeDesignator` | 10 | 14 |  |
 | `typeDesignator2` | 9 | 9 | Type designators on classes with different attributes. This… |
+| `typeNames` | 2 | 0 | Names that clash with types used in generated code. |
 | `typed` | 8 | 19 |  |
 | `unionOf` | 4 | 6 |  |
 | `unionRange` | 6 | 3 |  |

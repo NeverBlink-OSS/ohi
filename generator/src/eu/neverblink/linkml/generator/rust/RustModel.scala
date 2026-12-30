@@ -1,6 +1,6 @@
 package eu.neverblink.linkml.generator.rust
 
-import eu.neverblink.linkml.generator.util.{DataName, TargetName}
+import eu.neverblink.linkml.generator.util.{code, DataName, OutsideNames, TargetName}
 import eu.neverblink.linkml.schemaview.{ClassView, EnumView, SlotView, TypeView}
 
 /** The collection type of a multivalued slot. */
@@ -48,11 +48,11 @@ final case class RustRange(
 
   def isUnion: Boolean = members.sizeIs > 1
 
-  /** The type without its module path. */
-  def typeName: String = tpe.split("::").last
+  /** The union enum variant for this type. */
+  def variant: String = variantOf(tpe)
 
   /** Whether the values are `Copy`, so getters return them by value. */
-  def isCopy: Boolean = copyTypes(tpe)
+  def isCopy: Boolean = copyTypes(tpe.stripPrefix("::core::primitive::"))
 
   /** Whether the values are objects of a class, inlined. */
   private def isInlineClass: Boolean = isClassRange && !isReference
@@ -62,15 +62,15 @@ final case class RustRange(
     if hasClassSubtypes && !isReference then RustRenamer.subtypeEnumOf(tpe) else tpe
 
   /** The type of the struct field. */
-  def fieldType: String = withOption(fieldTypeWithoutOption)
+  def fieldType(using OutsideNames): String = withOption(fieldTypeWithoutOption)
 
-  private def fieldTypeWithoutOption: String =
-    withContainer(if boxNeeded then s"Box<$valueType>" else valueType)
+  private def fieldTypeWithoutOption(using OutsideNames): String =
+    withContainer(if boxNeeded then code"Box<$valueType>" else valueType)
 
   /** The type of the parameter of the PyO3 constructor. A class is read with serde, so that a
     * Python dict works as well as an object of the class.
     */
-  def constructorType: String =
+  def constructorType(using OutsideNames): String =
     if isInlineClass then withOption(s"serde_utils::PyValue<$fieldTypeWithoutOption>")
     else fieldType
 
@@ -85,16 +85,17 @@ final case class RustRange(
   /** The return type of the trait getter. A union and a `Copy` value are returned by value, a `Vec`
     * or `HashMap` as a `SeqRef` or `MapRef` view, and other values by reference.
     */
-  def getterType: String = if isUnion then valueGetterType else borrowedGetterType
+  def getterType(using OutsideNames): String =
+    if isUnion then valueGetterType else borrowedGetterType
 
-  private def borrowedGetterType: String = {
+  private def borrowedGetterType(using OutsideNames): String = {
     val value =
-      if isInlineClass && !hasClassSubtypes then s"crate::$tpe"
+      if isInlineClass && !hasClassSubtypes then inCrate(tpe)
       else if hasClassSubtypes && !isReference then RustRenamer.subtypeEnumOf(tpe)
       else tpe
     val viewed = container match {
       case Some(Container.List) => s"impl poly_containers::SeqRef<'a, $value>"
-      case Some(Container.Mapping) => s"impl poly_containers::MapRef<'a, String,$value>"
+      case Some(Container.Mapping) => code"impl poly_containers::MapRef<'a, String,$value>"
       case None => value
     }
     val borrowed =
@@ -102,33 +103,45 @@ final case class RustRange(
       else viewed
     val result =
       if !optional then borrowed
-      else if container.isDefined || isInlineClass then s"Option<$borrowed>"
-      else if borrowed == "String" then "Option<&'a str>"
-      else if isCopy then s"Option<$borrowed>"
-      else s"Option<&'a $borrowed>"
-    if result == "&'a String" then "&'a str" else result
+      else if container.isDefined || isInlineClass then code"Option<$borrowed>"
+      else if borrowed == code"String" then code"Option<&'a str>"
+      else if isCopy then code"Option<$borrowed>"
+      else code"Option<&'a $borrowed>"
+    if result == code"&'a String" then code"&'a str" else result
   }
 
-  private def valueGetterType: String = {
+  private def valueGetterType(using OutsideNames): String = {
     val value =
       if isUnion || !isInlineClass then tpe
       else if hasClassSubtypes then RustRenamer.subtypeEnumOf(tpe)
-      else s"crate::$tpe"
+      else inCrate(tpe)
     withOption(withContainer(value))
   }
 
-  private def withContainer(value: String): String = container match {
-    case Some(Container.List) => s"Vec<$value>"
-    case Some(Container.Mapping) => s"HashMap<String, $value>"
+  private def withContainer(value: String)(using OutsideNames): String = container match {
+    case Some(Container.List) => code"Vec<$value>"
+    case Some(Container.Mapping) => code"HashMap<String, $value>"
     case None => value
   }
 
-  private def withOption(value: String): String = if optional then s"Option<$value>" else value
+  private def withOption(value: String)(using OutsideNames): String =
+    if optional then code"Option<$value>" else value
 }
 
 object RustRange {
   private val copyTypes: Set[String] =
     Set("i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64", "f32", "f64", "bool", "isize")
+
+  /** The union enum variant for a type: the type name without its path. Types written in full get a
+    * `_` at the end, because the schema has an element with the same name.
+    */
+  def variantOf(tpe: String): String = {
+    val name = tpe.takeWhile(_ != '<').split("::").last
+    if tpe.startsWith("::") then name.concat("_") else name
+  }
+
+  /** The type's path, valid in any module of the crate. */
+  private def inCrate(tpe: String): String = if tpe.startsWith("::") then tpe else s"crate::$tpe"
 
   /** Whether a getter with this return type borrows from `self`, and so needs a lifetime. */
   def needsLifetime(getterType: String): Boolean =

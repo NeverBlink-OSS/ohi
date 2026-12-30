@@ -79,4 +79,7 @@ object Renamer {
   /** The name, with underscores at the end until it isn't `taken`. */
   def free(name: TargetName, taken: String => Boolean): TargetName =
     if taken(name) then free(TargetName(name.concat("_")), taken) else name
+
+  /** The name of a helper, with underscores at the end until it isn't `taken`. */
+  def helper(name: String, taken: String => Boolean): TargetName = free(TargetName(name), taken)
 }

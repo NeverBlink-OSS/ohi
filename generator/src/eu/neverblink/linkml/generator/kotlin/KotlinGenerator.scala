@@ -9,8 +9,10 @@ import eu.neverblink.linkml.generator.util.{
   DocLines,
   GeneratedHeader,
   Literals,
+  OutsideNames,
   PackageName,
   TreeRootDocument,
+  code,
 }
 import eu.neverblink.linkml.generator.util.Pruning.pruning
 import eu.neverblink.linkml.generator.util.metadataLanguage
@@ -31,8 +33,12 @@ final class KotlinGenerator(using sv: SchemaView)
     extends CharDocumentGenerator[KotlinGeneratorOptions] {
   import KotlinGenerator.*
 
-  private val renamer = KotlinRenamer()
+  private val renamer: KotlinRenamer = KotlinRenamer()
   import renamer.*
+
+  /** Library and helper names, in full if they clash with the schema. */
+  private given names: OutsideNames =
+    OutsideNames(KotlinRenamer.defaultTypes ++ imports, Helpers.names, definedNames)
 
   override protected def defaultOptions: KotlinGeneratorOptions = KotlinGeneratorOptions()
 
@@ -52,16 +58,17 @@ final class KotlinGenerator(using sv: SchemaView)
     ctx.defs.document.foreachFast((root, name) => writeDocument(root, name, out, ctx))
     ctx.dicts.foreach((spec, name) => writeDict(spec, name, out, ctx))
     ctx.patterns.foreach { (pattern, name) =>
-      out.line(0, s"private val $name = Regex(${kotlinString(pattern)})")
+      out.line(0, code"private val $name = Regex(${kotlinString(pattern)})")
       out.blank()
     }
-    val bodyWords = words(out.result)
-    val helpers = Helpers.used(bodyWords, options.strict)
+    val words = Words()
+    val bodyWords = words.in(out.result)
+    val helpers = Helpers.used(bodyWords, options.strict, words)
     helpers.foreach { h =>
       out.line(0, h.code)
       out.blank()
     }
-    val allWords = bodyWords ++ words(helpers.map(_.code).mkString)
+    val allWords = bodyWords ++ words.in(helpers.map(_.code).mkString)
     file(packageName(options), out.result.stripTrailing() + "\n", allWords, options.strict)
   }
 
@@ -151,7 +158,7 @@ final class KotlinGenerator(using sv: SchemaView)
     if isInterface(cls, ctx) then implName(cls) else className(cls)
 
   private def serializerOf(cls: ClassView, ctx: Context): String =
-    if isInterface(cls, ctx) then s"${className(cls)}.Serializer"
+    if isInterface(cls, ctx) then s"${className(cls)}.$serializerName"
     else s"${className(cls)}.serializer()"
 
   /** Whether the JSON library can pick the class of a value by its type designator. */
@@ -163,7 +170,7 @@ final class KotlinGenerator(using sv: SchemaView)
   private def isString(attribute: AttributeView): Boolean = attribute match {
     case tav: TypeAttributeView =>
       !tav.slotView.slot.multivalued && !tav.typeView.isUnion && typeOf(tav.typeView, false) ==
-        "String" && !isTemporal(tav.typeView)
+        names("String") && !isTemporal(tav.typeView)
     case _ => false
   }
 
@@ -243,10 +250,10 @@ final class KotlinGenerator(using sv: SchemaView)
       _.ancestorsWithSelf.exists(a =>
         ctx.generated(a.name) && isInterface(a, ctx) && className(a) == parent,
       ),
-    ) || (generic(child, "List<"), generic(parent, "List<")).match {
+    ) || (generic(child, code"List<"), generic(parent, code"List<")).match {
       case (Some(c), Some(p)) => subtype(c, p, ctx)
       case _ => false
-    } || (generic(child, "Map<String, "), generic(parent, "Map<String, ")).match {
+    } || (generic(child, code"Map<String, "), generic(parent, code"Map<String, ")).match {
       case (Some(c), Some(p)) => subtype(c, p, ctx)
       case _ => false
     }
@@ -254,15 +261,15 @@ final class KotlinGenerator(using sv: SchemaView)
 
   /** The Kotlin type of one value of a type that is not a union. */
   private def typeOf(tv: TypeView, kotlinxDatetime: Boolean): String = tv.runtimeType match {
-    case IntegerType => "Long"
-    case FloatType | DoubleType => "Double"
-    case BooleanType => "Boolean"
-    case DecimalType => "Decimal"
-    case DateType => if kotlinxDatetime then "LocalDate" else "String"
-    case DateTimeType => if kotlinxDatetime then "Instant" else "String"
-    case TimeType => "String"
-    case LocalizedTextType | AnyType | UnknownType => "JsonElement"
-    case StringType | UriOrCurieType | UriType | CurieType | NcNameType => "String"
+    case IntegerType => names("Long")
+    case FloatType | DoubleType => names("Double")
+    case BooleanType => names("Boolean")
+    case DecimalType => names("Decimal")
+    case DateType => if kotlinxDatetime then names("LocalDate") else names("String")
+    case DateTimeType => if kotlinxDatetime then names("Instant") else names("String")
+    case TimeType => names("String")
+    case LocalizedTextType | AnyType | UnknownType => names("JsonElement")
+    case StringType | UriOrCurieType | UriType | CurieType | NcNameType => names("String")
   }
 
   private def typeValue(tv: TypeView, ctx: Context): String =
@@ -273,17 +280,17 @@ final class KotlinGenerator(using sv: SchemaView)
   private def union(members: Seq[String]): String =
     members.distinct match {
       case Seq(one) => one
-      case _ => "JsonElement"
+      case _ => names("JsonElement")
     }
 
   private def single(attribute: AttributeView, ctx: Context): String = attribute match {
-    case _: AnyView => "JsonElement"
+    case _: AnyView => names("JsonElement")
     case ClassInlineAttributeView(_, _, classView, _) =>
-      if classView.isAny then "JsonElement" else className(classView)
+      if classView.isAny then names("JsonElement") else className(classView)
     case ClassReferenceAttributeView(_, _, _, identifierView) =>
       typeValue(identifierView.typeView, ctx)
     case tav: TypeAttributeView => typeValue(tav.typeView, ctx)
-    case EnumAttributeView(_, _, ev) => if definesEnum(ev) then enumName(ev) else "String"
+    case EnumAttributeView(_, _, ev) => if definesEnum(ev) then enumName(ev) else names("String")
   }
 
   /** The property's type, and its dict serializer if it is a dict. */
@@ -294,10 +301,10 @@ final class KotlinGenerator(using sv: SchemaView)
       else
         attribute match {
           case ClassInlineAttributeView(_, _, cls, InlineType.dict(form)) if !cls.isAny =>
-            return (s"Map<String, ${className(cls)}>", Some(dictSerializer(cls, form, ctx)))
+            return (code"Map<String, ${className(cls)}>", Some(dictSerializer(cls, form, ctx)))
           case _ => single(attribute, ctx)
         }
-    (if attribute.slotView.slot.multivalued then s"List<$value>" else value, None)
+    (if attribute.slotView.slot.multivalued then code"List<$value>" else value, None)
   }
 
   /** The name of the serializer object for a dict of `cls`. */
@@ -305,10 +312,8 @@ final class KotlinGenerator(using sv: SchemaView)
     val keyAttribute = cls.attributeViews(form.key)
     val quoted = keyAttribute match {
       case tav: TypeAttributeView =>
-        typeValue(tav.typeView, ctx) match {
-          case "Long" | "Double" | "Boolean" | "Decimal" => false
-          case _ => true
-        }
+        val key = typeValue(tav.typeView, ctx)
+        !Seq("Long", "Double", "Boolean", "Decimal").exists(names(_) == key)
       case _ => true
     }
     val value = form match {
@@ -320,7 +325,7 @@ final class KotlinGenerator(using sv: SchemaView)
     val spec = DictSpec(cls, slotDataName(keyAttribute.slotView), quoted, value)
     ctx.dicts.getOrElseUpdate(
       spec, {
-        dictName(cls, ctx.dicts.values.toSet ++ ctx.names)
+        dictName(cls, ctx.dicts.values.toSet ++ ctx.names ++ Helpers.names)
       },
     )
   }
@@ -364,7 +369,8 @@ final class KotlinGenerator(using sv: SchemaView)
             "val texts = linkmlTexts(value)",
             "require(texts != null) { \"expected a string or an object of strings by language\" }",
           ) ++ Option.when(inner.nonEmpty)(s"texts.forEach { text ->\n${indented(inner)}\n}")
-        case DateType | DateTimeType | TimeType if typeValue(tav.typeView, ctx) == "String" =>
+        case DateType | DateTimeType | TimeType
+            if typeValue(tav.typeView, ctx) == names("String") =>
           val (regex, what) = temporal(tav.typeView)
           Seq(s"""require($regex.matches(value)) { "expected $what" }""")
         case IntegerType =>
@@ -380,7 +386,7 @@ final class KotlinGenerator(using sv: SchemaView)
     }
     // A value must fit the slot's ranges in the class and in each ancestor
     val members =
-      if values.nonEmpty || !tpe.stripPrefix("List<").startsWith("JsonElement") then Nil
+      if values.nonEmpty || !tpe.stripPrefix(code"List<").startsWith(names("JsonElement")) then Nil
       else
         owner.ancestorsWithSelf.flatMap(_.attributeViews.get(attribute.slotView.name)).flatMap {
           a =>
@@ -391,7 +397,8 @@ final class KotlinGenerator(using sv: SchemaView)
         }
     val elementChecks = each ++ members match {
       case Seq() => Nil
-      case each if tpe.startsWith("List<") => Seq(s"value.forEach { value ->\n${indented(each)}\n}")
+      case each if tpe.startsWith(code"List<") =>
+        Seq(s"value.forEach { value ->\n${indented(each)}\n}")
       case each => each
     }
     counts ++ elementChecks
@@ -460,7 +467,7 @@ final class KotlinGenerator(using sv: SchemaView)
     val name = className(cls)
     val parents = parentsOf(cls, ctx).map(className)
     out.kdoc(DocLines(cls.cls)(using metadataLanguage(using ctx.options)), 0)
-    out.line(0, s"@Serializable(with = $name.Serializer::class)")
+    out.line(0, code"@Serializable(with = $name.$serializerName::class)")
     out.line(0, s"sealed interface $name${supertypes(parents)} {")
     val props = properties(cls, ctx)
     val inherited = parentsOf(cls, ctx).flatMap(properties(_, ctx)).groupBy(_.slot)
@@ -485,10 +492,13 @@ final class KotlinGenerator(using sv: SchemaView)
       ),
       1,
     )
-    out.line(1, s"object Serializer : JsonContentPolymorphicSerializer<$name>($name::class) {")
+    out.line(
+      1,
+      code"object $serializerName : JsonContentPolymorphicSerializer<$name>($name::class) {",
+    )
     out.line(2, "override fun selectDeserializer(")
-    out.line(3, "element: JsonElement,")
-    out.line(2, s"): DeserializationStrategy<$name> =")
+    out.line(3, code"element: JsonElement,")
+    out.line(2, code"): DeserializationStrategy<$name> =")
     designator match {
       case None => out.line(3, s"${dataClassName(cls, ctx)}.serializer()")
       case Some(key) =>
@@ -498,7 +508,7 @@ final class KotlinGenerator(using sv: SchemaView)
           out.line(4, s"$values -> ${dataClassName(m, ctx)}.serializer()")
         }
         val message = kotlinString(s"not a value of $name's `$key`: ")
-        out.line(4, s"else -> throw SerializationException($message + element)")
+        out.line(4, code"else -> throw SerializationException($message + element)")
         out.line(3, "}")
     }
     out.line(1, "}")
@@ -516,14 +526,14 @@ final class KotlinGenerator(using sv: SchemaView)
       if isInterface(cls, ctx) then p.copy(overrides = true) else p
     }
     out.kdoc(DocLines(cls.cls)(using metadataLanguage(using ctx.options)), 0)
-    out.line(0, "@Serializable")
+    out.line(0, code"@Serializable")
     if props.isEmpty then {
       out.line(0, s"class $name${supertypes(parents)} {")
-      out.line(1, s"override fun equals(other: Any?): Boolean = other is $name")
+      out.line(1, code"override fun equals(other: Any?): Boolean = other is $name")
       out.blank()
-      out.line(1, s"override fun hashCode(): Int = ${kotlinString(name)}.hashCode()")
+      out.line(1, code"override fun hashCode(): Int = ${kotlinString(name)}.hashCode()")
       out.blank()
-      out.line(1, s"override fun toString(): String = ${kotlinString(name + "()")}")
+      out.line(1, code"override fun toString(): String = ${kotlinString(name + "()")}")
       out.line(0, "}")
       out.blank()
       return
@@ -531,11 +541,11 @@ final class KotlinGenerator(using sv: SchemaView)
     out.line(0, s"data class $name(")
     props.foreach { p =>
       out.kdoc(p.doc, 1)
-      if p.key != p.name then out.line(1, s"@SerialName(${kotlinString(p.key)})")
-      p.dict.foreachFast(d => out.line(1, s"@Serializable(with = $d::class)"))
+      if p.key != p.name then out.line(1, code"@SerialName(${kotlinString(p.key)})")
+      p.dict.foreachFast(d => out.line(1, code"@Serializable(with = $d::class)"))
       val default = p.designator match {
         case Some((value, _)) =>
-          out.line(1, "@EncodeDefault")
+          out.line(1, code"@EncodeDefault")
           s" = ${kotlinString(value)}"
         case None => if p.nullable then " = null" else ""
       }
@@ -572,18 +582,18 @@ final class KotlinGenerator(using sv: SchemaView)
   private def writeEnum(ev: EnumView, out: Code)(using options: KotlinGeneratorOptions): Unit = {
     val name = enumName(ev)
     out.kdoc(DocLines(ev._enum), 0)
-    out.line(0, "@Serializable")
-    out.line(0, s"enum class $name(val value: String) {")
+    out.line(0, code"@Serializable")
+    out.line(0, code"enum class $name(val value: String) {")
     ev._enum.permissibleValues.values.foreach { pv =>
       val value = permissibleValueDataName(ev, pv)
       val constant = permissibleValueName(ev, pv)
       out.kdoc(DocLines(pv), 1)
-      out.line(1, s"@SerialName(${kotlinString(value)})")
+      out.line(1, code"@SerialName(${kotlinString(value)})")
       out.line(1, s"$constant(${kotlinString(value)}),")
     }
     out.line(1, ";")
     out.blank()
-    out.line(1, "override fun toString(): String = value")
+    out.line(1, code"override fun toString(): String = value")
     out.line(0, "}")
     out.blank()
   }
@@ -595,10 +605,10 @@ final class KotlinGenerator(using sv: SchemaView)
     inline match {
       case InlineType.dict(form) =>
         val dict = dictSerializer(root, form, ctx)
-        out.line(0, s"object $name : KSerializer<Map<String, $item>> by $dict")
+        out.line(0, code"object $name : KSerializer<Map<String, $item>> by $dict")
       case _ =>
         val serializer = serializerOf(root, ctx)
-        out.line(0, s"object $name : KSerializer<List<$item>> by ListSerializer($serializer)")
+        out.line(0, code"object $name : KSerializer<List<$item>> by ListSerializer($serializer)")
     }
     out.blank()
   }
@@ -612,7 +622,7 @@ final class KotlinGenerator(using sv: SchemaView)
     )
     out.line(
       0,
-      s"private object $name : LinkMLDict<${className(spec.item)}>(${args.mkString(", ")})",
+      code"private object $name : LinkMLDict<${className(spec.item)}>(${args.mkString(", ")})",
     )
     out.blank()
   }
@@ -696,11 +706,14 @@ object KotlinGenerator {
     /** The helpers that [[body]] uses, the strict serializers with [[strict]], and the helpers that
       * those use.
       */
-    def used(bodyWords: collection.Set[String], strict: Boolean): Seq[Helper] = {
+    def used(bodyWords: collection.Set[String], strict: Boolean, words: Words)(using
+        outside: OutsideNames,
+    ): Seq[Helper] = {
+      val all = this.all.map(h => h.copy(name = outside(h.name), code = outside.in(h.code)))
       var used = all.filter(h => if h.strictOnly then strict else bodyWords(h.name))
       var more = true
       while more do {
-        val text = words(used.map(_.code).mkString)
+        val text = words.in(used.map(_.code).mkString)
         val next = all.filter(h => used.contains(h) || !h.strictOnly && text(h.name))
         more = next.sizeIs > used.size
         used = next
@@ -953,52 +966,57 @@ object KotlinGenerator {
 
   /** A whole file, with the imports that [[body]] needs. */
   private def file(pkg: String, body: String, used: collection.Set[String], strict: Boolean)(using
-      SchemaView,
+      sv: SchemaView,
+      names: OutsideNames,
   ): String = {
     val sb = java.lang.StringBuilder(GeneratedHeader("//"))
-    val optIn = used("EncodeDefault") || used("JsonUnquotedLiteral")
+    val optIn = Seq("EncodeDefault", "JsonUnquotedLiteral")
+      .exists(n => used(n) || names.rewritten(n))
     if optIn then
-      sb.append("@file:OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)\n")
+      sb.append(code"@file:OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)\n")
     if strict then
-      sb.append(strictSerializers.map(_ + "::class").mkString("@file:UseSerializers(", ", ", ")\n"))
+      sb.append(
+        strictSerializers.map(names(_) + "::class")
+          .mkString(code"@file:UseSerializers(", ", ", ")\n"),
+      )
     if optIn || strict then sb.append('\n')
     sb.append("package ").append(pkg).append("\n\n")
-    val names = imports.filter { (name, _) =>
+    val imported = imports.filter { (name, _) =>
       if extensions(name) then used("." + name)
-      else used(name) || strict && name == "UseSerializers"
+      else !names.clashes(name) && (used(name) || strict && name == "UseSerializers")
     }.values.toSeq.sorted
-    names.foreach(i => sb.append("import ").append(i).append('\n'))
-    if names.nonEmpty then sb.append('\n')
+    imported.foreach(i => sb.append("import ").append(i).append('\n'))
+    if imported.nonEmpty then sb.append('\n')
     sb.append(body).toString
   }
 
-  /** The words of `code` that are imports or helpers, in one pass. A word after a `.` is kept with
-    * the `.`, as only extensions follow one.
-    */
-  private def words(code: String): collection.Set[String] = {
-    def part(c: Char) = c.isLetterOrDigit || c == '_'
-    val found = mutable.HashSet.empty[String]
-    var i = 0
-    while i < code.length do {
-      if part(code.charAt(i)) then {
-        val start = i
-        while i < code.length && part(code.charAt(i)) do i += 1
-        // Only words that can be wanted ones are copied out
-        if i - start <= longestWanted && wantedInitials.indexOf(code.charAt(start)) >= 0 then {
-          val word = code.substring(start, i)
-          if start > 0 && code.charAt(start - 1) == '.' then {
-            if extensions(word) then found += "." + word
-          } else if wanted(word) then found += word
-        }
-      } else i += 1
-    }
-    found
-  }
+  /** Finds the imports and helpers used in the code. */
+  private final class Words(using names: OutsideNames) {
+    private val wanted: Set[String] = imports.keySet ++ Helpers.names.map(names(_))
+    private val longestWanted = wanted.map(_.length).max
+    private val wantedInitials = wanted.map(_.head).mkString
 
-  /** The words that [[words]] looks for. */
-  private lazy val wanted: Set[String] = imports.keySet ++ Helpers.names
-  private lazy val longestWanted = wanted.map(_.length).max
-  private lazy val wantedInitials = wanted.map(_.head).mkString
+    /** Imports and helpers used in `code`. Extensions include the `.` before them. */
+    def in(code: String): collection.Set[String] = {
+      def part(c: Char) = c.isLetterOrDigit || c == '_'
+      val found = mutable.HashSet.empty[String]
+      var i = 0
+      while i < code.length do {
+        if part(code.charAt(i)) then {
+          val start = i
+          while i < code.length && part(code.charAt(i)) do i += 1
+          // Skip words that can't match, to avoid copying them
+          if i - start <= longestWanted && wantedInitials.indexOf(code.charAt(start)) >= 0 then {
+            val word = code.substring(start, i)
+            if start > 0 && code.charAt(start - 1) == '.' then {
+              if extensions(word) then found += "." + word
+            } else if wanted(word) then found += word
+          }
+        } else i += 1
+      }
+      found
+    }
+  }
 
   /** The extensions in [[imports]], which follow a `.`. */
   private val extensions = Set("booleanOrNull", "jsonPrimitive")

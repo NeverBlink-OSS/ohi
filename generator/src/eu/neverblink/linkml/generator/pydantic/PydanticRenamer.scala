@@ -67,16 +67,14 @@ final class PydanticRenamer(using SchemaView) extends Renamer {
     * for a schema named `search`.
     */
   def functionsProtocolName: TargetName =
-    unreserved(identifier(Case.base(sv.root.name)).concat("Functions"))
+    TargetName(identifier(Case.base(sv.root.name)).concat("Functions"))
 
-  /** The name of the type of a whole document, such as `ZooDocument` for a schema named `zoo`. Only
-    * the whole name is checked for reserved words, so a schema named `field` gives `FieldDocument`.
-    */
+  /** The whole-document type, such as `ZooDocument` for a schema named `zoo`. */
   def documentTypeName: TargetName =
     identifier(Case.base(sv.root.name.concat("_document")))
 
   /** The name of the exception class for an error class. */
-  def errorName(el: ClassView): TargetName = unreserved(className(el).concat("Error"))
+  def errorName(el: ClassView): TargetName = TargetName(className(el).concat("Error"))
 }
 
 object PydanticRenamer {
@@ -120,7 +118,9 @@ object PydanticRenamer {
     "yield",
   )
 
-  /** Names that the generated code uses at module level: imports, builtins and its own helpers. */
+  /** Imports, builtins and helpers used in generated code. Fields can't have these names, because
+    * Python looks up field types among the fields first.
+    */
   val moduleNames: Set[String] = Set(
     // builtins
     "bool",
@@ -164,6 +164,116 @@ object PydanticRenamer {
     "JsonDecimal",
   )
 
+  /** Python types used in generated code, by module. */
+  private val outsideModules: Map[String, String] = Map(
+    "Exception" -> "builtins",
+    "ValueError" -> "builtins",
+    "Decimal" -> "decimal",
+    "Enum" -> "enum",
+    "Annotated" -> "typing",
+    "Any" -> "typing",
+    "Literal" -> "typing",
+    "Protocol" -> "typing",
+    "Union" -> "typing",
+    "BaseModel" -> "pydantic",
+    "BeforeValidator" -> "pydantic",
+    "ConfigDict" -> "pydantic",
+    "Field" -> "pydantic",
+    "PlainSerializer" -> "pydantic",
+    "RootModel" -> "pydantic",
+    "StrictBool" -> "pydantic",
+    "StrictFloat" -> "pydantic",
+    "StrictInt" -> "pydantic",
+    "WrapSerializer" -> "pydantic",
+  )
+
+  /** Python types used in generated code, with their full names. Modules get a `_` prefix, such as
+    * `_typing`, because no class or field name starts with `_`.
+    */
+  val outsideTypes: Map[String, String] =
+    outsideModules.map((name, module) => name -> s"_$module.$name")
+
+  /** Python types that need no import. */
+  val builtinTypes: Set[String] = Set(
+    "ArithmeticError",
+    "AssertionError",
+    "AttributeError",
+    "BaseException",
+    "BaseExceptionGroup",
+    "BlockingIOError",
+    "BrokenPipeError",
+    "BufferError",
+    "BytesWarning",
+    "ChildProcessError",
+    "ConnectionAbortedError",
+    "ConnectionError",
+    "ConnectionRefusedError",
+    "ConnectionResetError",
+    "DeprecationWarning",
+    "EOFError",
+    "EncodingWarning",
+    "EnvironmentError",
+    "Exception",
+    "ExceptionGroup",
+    "FileExistsError",
+    "FileNotFoundError",
+    "FloatingPointError",
+    "FutureWarning",
+    "GeneratorExit",
+    "IOError",
+    "ImportError",
+    "ImportWarning",
+    "IndentationError",
+    "IndexError",
+    "InterruptedError",
+    "IsADirectoryError",
+    "KeyError",
+    "KeyboardInterrupt",
+    "LookupError",
+    "MemoryError",
+    "ModuleNotFoundError",
+    "NameError",
+    "NotADirectoryError",
+    "NotImplementedError",
+    "OSError",
+    "OverflowError",
+    "PendingDeprecationWarning",
+    "PermissionError",
+    "ProcessLookupError",
+    "PythonFinalizationError",
+    "RecursionError",
+    "ReferenceError",
+    "ResourceWarning",
+    "RuntimeError",
+    "RuntimeWarning",
+    "StopAsyncIteration",
+    "StopIteration",
+    "SyntaxError",
+    "SyntaxWarning",
+    "SystemError",
+    "SystemExit",
+    "TabError",
+    "TimeoutError",
+    "TypeError",
+    "UnboundLocalError",
+    "UnicodeDecodeError",
+    "UnicodeEncodeError",
+    "UnicodeError",
+    "UnicodeTranslateError",
+    "UnicodeWarning",
+    "UserWarning",
+    "ValueError",
+    "Warning",
+    "ZeroDivisionError",
+  )
+
+  /** The module of a type in [[outsideTypes]], or None for a helper. */
+  def moduleOf(name: String): Option[String] = outsideModules.get(name)
+
+  /** Helper types defined in the generated code. */
+  val helpers: Set[String] =
+    Set("LinkMLModel", "JsonDate", "JsonDateTime", "JsonTime", "JsonDecimal")
+
   /** Attributes of pydantic's `BaseModel` that a field must not hide. */
   private val modelAttributes: Set[String] = Set(
     "construct",
@@ -196,15 +306,13 @@ object PydanticRenamer {
     "validate",
   )
 
-  /** Turn a base name into a `PascalCase` Python identifier. A leading digit or a reserved name
-    * gets an underscore in front.
+  /** Turn a base name into a `PascalCase` Python identifier. A leading digit or a keyword gets an
+    * underscore in front.
     */
-  def identifier(baseName: BaseName): TargetName =
-    unreserved(Renamer.validStart(ascii(Case.baseToPascal(baseName)), "__"))
-
-  /** A name that the generated module already uses gets an underscore in front. */
-  def unreserved(name: String): TargetName =
-    TargetName(if keywords(name) || moduleNames(name) then "_".concat(name) else name)
+  def identifier(baseName: BaseName): TargetName = {
+    val name = Renamer.validStart(ascii(Case.baseToPascal(baseName)), "__")
+    if keywords(name) then TargetName("_".concat(name)) else name
+  }
 
   /** The Python name of a field with the given JSON key: the key itself if it is a usable
     * identifier. Otherwise other characters become `_`, leading underscores are removed (pydantic

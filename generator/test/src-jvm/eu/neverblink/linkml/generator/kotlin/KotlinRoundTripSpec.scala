@@ -2,6 +2,7 @@ package eu.neverblink.linkml.generator.kotlin
 
 import com.networknt.schema.Schema
 import eu.neverblink.linkml.generator.DumpChecks.*
+import eu.neverblink.linkml.generator.ClashingNames
 import eu.neverblink.linkml.generator.DocumentModels.*
 import eu.neverblink.linkml.generator.options.{
   JsonSchemaGeneratorOptions,
@@ -80,7 +81,12 @@ class KotlinRoundTripSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
     "datetime" -> KotlinGeneratorOptions(strict = true, dateType = KotlinDateType.KotlinxDatetime),
   )
 
-  private val models: Seq[Model] = catalogue ++ documentForms
+  /** Models with names that clash with types used in generated code. */
+  private val clashing: Seq[Model] = ClashingNames.catalogue(sv =>
+    variants.map((_, options) => KotlinGenerator(using sv).generate(options)),
+  )
+
+  private val models: Seq[Model] = catalogue ++ documentForms ++ clashing
 
   private lazy val outDir: os.Path = os.temp.dir(prefix = "linkml-kotlin-")
 
@@ -97,7 +103,8 @@ class KotlinRoundTripSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
         val withPackage = options.copy(`package` = Some(pkg))
         val dir = outDir / variant / "src" / pkg
         os.write.over(dir / "Model.kt", generator.generate(withPackage), createFolders = true)
-        val root = generator.rootSerializer(withPackage)
+        // The test harness is in the same package and needs Kotlin's own `String`
+        val root = generator.rootSerializer(withPackage).filterNot(_ => clashing.contains(model))
         root.foreach(r => os.write.over(dir / "Harness.kt", harness(pkg, r)))
         Generated(pkg, root.isDefined, jsonSchema(model.sv, JsonSchemaGeneratorOptions()))
       }
@@ -215,6 +222,9 @@ class KotlinRoundTripSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec {
                 checkInvalid(variant, entry.name, instance.json.get)
               }
           }
+
+        for model <- clashing; platform <- Seq("jvm", "js") do
+          s"model '${model.name}' ($platform)" in checkCompiled(variant, model.name, platform)
 
         for model <- documentForms do
           s"load a document of model '${model.name}'" when {
