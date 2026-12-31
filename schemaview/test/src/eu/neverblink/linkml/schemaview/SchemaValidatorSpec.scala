@@ -254,6 +254,9 @@ class SchemaValidatorSpec extends AnyWordSpec, Matchers {
            |subsets:
            |  a_subset:
            |  aSubset:
+           |functions:
+           |  a_function:
+           |  aFunction:
            |""".stripMargin),
         maxProblems = 20,
       )
@@ -269,7 +272,35 @@ class SchemaValidatorSpec extends AnyWordSpec, Matchers {
           "'a_slot' and 'aSlot' from 'test' schema",
         "Non-unique name 'aSubset' (renamed internally to 'a_subset') used for subsets " +
           "'a_subset' and 'aSubset' from 'test' schema",
+        "Non-unique name 'aFunction' (renamed internally to 'a_function') used for functions " +
+          "'a_function' and 'aFunction' from 'test' schema",
       ).foreach(msg should include(_))
+    }
+
+    "fail for slots of a class with the same alias, once for all its subclasses" in {
+      val sv = load(s"""$schemaShared
+           |prefixes:
+           |  linkml: https://w3id.org/linkml/
+           |imports:
+           |  linkml:types
+           |classes:
+           |  Base:
+           |    attributes:
+           |      one:
+           |        alias: same
+           |      two:
+           |        alias: same
+           |  Child:
+           |    is_a: Base
+           |""".stripMargin)
+
+      val clashes = SchemaValidator(using sv).validationProblems.collect { case n: NonUniqueName =>
+        n.infer().message.get
+      }
+      clashes shouldBe Seq(
+        "Non-unique name 'same' (renamed internally to 'same') used for slots " +
+          "'one' and 'two' of class 'Base'",
+      )
     }
 
     "fail for slots of a class with the same base name, once for all its subclasses" in {

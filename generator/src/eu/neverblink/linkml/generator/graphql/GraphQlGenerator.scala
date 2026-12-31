@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.graphql
 
+import eu.neverblink.linkml.generator.util.ClashCheck
 import eu.neverblink.linkml.generator.options.GraphQlGeneratorOptions
 import eu.neverblink
 import eu.neverblink.linkml
@@ -11,8 +12,6 @@ import eu.neverblink.linkml.rdf.io.CharSink
 import eu.neverblink.linkml.metamodel.{CommonMetadata, PermissibleValue}
 import eu.neverblink.linkml.schemaview
 import eu.neverblink.linkml.schemaview.*
-
-import scala.collection.mutable
 
 class GraphQlGenerator(using sv: SchemaView)
     extends CharDocumentGenerator[GraphQlGeneratorOptions] {
@@ -85,24 +84,20 @@ class GraphQlGenerator(using sv: SchemaView)
       enums: Iterable[EnumView],
       types: Iterable[TypeView],
   ): Unit = {
-    val seen = mutable.HashMap.empty[String, String]
+    val clashes = ClashCheck("GraphQL")
     def claim(name: String, owner: String): Unit = {
       if builtInScalars.contains(name) then
         throw new IllegalArgumentException(
           s"$owner maps to '$name', a built-in GraphQL scalar. Rename it to generate GraphQL.",
         )
-      seen.put(name, owner).foreach { other =>
-        throw new IllegalArgumentException(
-          s"$owner and $other both map to the GraphQL name '$name'. " +
-            "Rename one of them to generate GraphQL.",
-        )
-      }
+      clashes.claim(name, owner)
     }
     if classes.exists(_.isAny) then claim("Any", "the scalar of linkml:Any")
     classes.foreach { cls =>
       if !cls.isAny then
         claim(className(cls), s"class '${cls.name}'")
         if isSplit(cls) then claim(interfaceName(cls), s"the interface of class '${cls.name}'")
+        clashes.slots(cls)(slotName)
     }
     enums.foreach(ev => claim(enumName(ev), s"enum '${ev.name}'"))
     types.foreach(tv => claim(typeName(tv), s"type '${tv.name}'"))

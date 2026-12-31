@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.typescript
 
+import eu.neverblink.linkml.generator.util.ClashCheck
 import eu.neverblink.linkml.generator.options.{TypeScriptErrorHandling, TypeScriptGeneratorOptions}
 import eu.neverblink.linkml.generator.CharDocumentGenerator
 import eu.neverblink.linkml.generator.util.{
@@ -16,8 +17,6 @@ import eu.neverblink.linkml.generator.util.metadataLanguage
 import eu.neverblink.linkml.rdf.io.CharSink
 import eu.neverblink.linkml.runtime.FastUtils.*
 import eu.neverblink.linkml.schemaview.*
-
-import scala.collection.mutable
 
 /** Generates TypeScript types that describe the JSON form of the data 1:1, the same as
   * [[eu.neverblink.linkml.generator.jsonschema.JsonSchemaGenerator]]. The output has no runtime
@@ -312,17 +311,12 @@ final class TypeScriptGenerator(using sv: SchemaView)
       classes: Seq[ClassView],
       enums: Seq[EnumView],
       document: ClassView,
-      hasFunctions: Boolean,
+      functions: Seq[FunctionView],
   ): Unit = {
-    val seen = mutable.HashMap.empty[String, String]
-    def claim(name: String, owner: String): Unit =
-      seen.put(name, owner).foreachFast { other =>
-        throw new IllegalArgumentException(
-          s"$owner and $other both map to the TypeScript name '$name'. " +
-            "Rename one of them to generate TypeScript.",
-        )
-      }
+    val clashes = ClashCheck("TypeScript", usesAlias = true)
+    import clashes.claim
     classes.foreach { cls =>
+      clashes.slots(cls)(slotName)
       if hasInterface(cls) then claim(className(cls), s"class '${cls.name}'")
       if cls.isConcrete then
         unionName(cls).foreachFast { name =>
@@ -337,7 +331,8 @@ final class TypeScriptGenerator(using sv: SchemaView)
         s"the document type of tree root '${document.name}'",
       )
     }
-    if hasFunctions then claim(functionsInterfaceName, "the functions of the schema")
+    if functions.nonEmpty then claim(functionsInterfaceName, "the functions of the schema")
+    clashes.functions(functions)(functionName)
   }
 
   override protected def writeChars(sink: CharSink, options: TypeScriptGeneratorOptions): Unit = {
@@ -362,7 +357,7 @@ final class TypeScriptGenerator(using sv: SchemaView)
       case _: InlineType.plain.type => null
       case _ => root
     }
-    checkNames(classes, enums, document, functions.nonEmpty)
+    checkNames(classes, enums, document, functions)
 
     sink.append(GeneratedHeader("//"))
     classes.foreach { cls =>

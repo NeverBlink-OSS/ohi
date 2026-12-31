@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.scala
 
+import eu.neverblink.linkml.generator.util.ClashCheck
 import eu.neverblink.linkml.generator.options.{ScalaErrorHandling, ScalaGeneratorOptions}
 import eu.neverblink.linkml.generator.util.*
 import eu.neverblink.linkml.generator.util.metadataLanguage
@@ -11,8 +12,6 @@ import eu.neverblink.linkml.schemaview.expression.StringInterpolationExpression
 import fastparse.Parsed
 
 import java.lang
-import java.util.Locale
-import scala.collection.mutable
 
 final class ScalaGenerator(using sv: SchemaView) {
   import ScalaGenerator.*
@@ -123,19 +122,15 @@ final class ScalaGenerator(using sv: SchemaView) {
     * Windows do.
     */
   private def checkNames(options: ScalaGeneratorOptions): Unit = {
-    val seen = mutable.HashMap.empty[String, String]
-    def claim(name: String, owner: String): Unit =
-      seen.put(name.toLowerCase(Locale.ROOT), owner).foreachFast { other =>
-        throw new IllegalArgumentException(
-          s"$owner and $other both map to the Scala name '$name'. " +
-            "Rename one of them to generate Scala.",
-        )
-      }
+    val clashes = ClashCheck("Scala", ignoreCase = true)
+    import clashes.claim
     sv.classes.values.foreach { cv =>
       if (!cv.isAny) {
         claim(className(cv), s"class '${cv.name}'")
         if (cv.isConcrete && !isCaseClassOnly(cv, options))
           claim(implName(cv), s"the case class of class '${cv.name}'")
+        clashes.slots(cv)(s => classAttributeName(cv, s.slot))
+        clashes.dataNames(cv)
       }
     }
     sv.enums.values.foreach { ev =>
@@ -146,6 +141,7 @@ final class ScalaGenerator(using sv: SchemaView) {
     }
     if (sv.functions.nonEmpty) {
       claim(functionsTraitName, "the functions of the schema")
+      clashes.functions(sv.functions.values)(functionName)
       errorClasses(options).foreach(cv =>
         claim(exceptionName(cv), s"the exception of class '${cv.name}'"),
       )

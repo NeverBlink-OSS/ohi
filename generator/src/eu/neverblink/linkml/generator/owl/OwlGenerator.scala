@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.owl
 
+import eu.neverblink.linkml.generator.util.ClashCheck
 import eu.neverblink.linkml.generator.util.PrefixDeclarations
 import eu.neverblink.linkml.generator.options.{
   OwlGeneratorOptions,
@@ -142,6 +143,11 @@ object OwlGenerator {
     }
 
     def ontology: Ontology = {
+      val clashes = ClashCheck("OWL")
+      clashes.defaultUris(
+        (sv.classes.values ++ sv.enums.values ++ sv.types.values).filter(included),
+      )
+      sv.classes.values.filter(included).foreach(clashes.defaultSlotUris)
       // Keep the schemas' order, so a schema read back from the ontology has the same order. A
       // name that several schemas define is visited once for each of them, which adds nothing
       // new, since `axioms` is a set.

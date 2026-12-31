@@ -75,6 +75,17 @@ object ScalaWords {
   )
   val maxReservedLength = reserved.foldLeft(0)(_ max _.length)
 
+  /** Members of generated case classes. Fields can't have these names. */
+  val caseClassMembers: Set[String] = Set(
+    "clone",
+    "finalize",
+    "infer",
+    "productArity",
+    "productElementNames",
+    "productIterator",
+    "productPrefix",
+  )
+
   /** Scala and runtime types, with their full names. Includes all runtime types, because generated
     * files have `import eu.neverblink.linkml.runtime.*`.
     */

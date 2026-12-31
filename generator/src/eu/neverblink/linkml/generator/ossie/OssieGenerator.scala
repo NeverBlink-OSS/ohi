@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.ossie
 
+import eu.neverblink.linkml.generator.util.ClashCheck
 import eu.neverblink.linkml.generator.options.OssieGeneratorOptions
 import eu.neverblink.linkml.generator.DocumentGenerator
 import eu.neverblink.linkml.generator.ossie.expression.{
@@ -83,6 +84,13 @@ class OssieGenerator(using sv: SchemaView) extends DocumentGenerator[OssieGenera
 
     val named: Map[ElementName, ConceptName] =
       (classes ++ enums ++ types).map(el => el.name -> conceptName(el)).toMap
+    val clashes = ClashCheck("Ossie", usesAlias = true)
+    classes.foreach { cv =>
+      clashes.claim(named(cv.name).verbatim, s"class '${cv.name}'")
+      clashes.slots(cv)(s => relationshipName(cv, s).verbatim)
+    }
+    enums.foreach(ev => clashes.claim(named(ev.name).verbatim, s"enum '${ev.name}'"))
+    types.foreach(tv => clashes.claim(named(tv.name).verbatim, s"type '${tv.name}'"))
     val thing = thingClass(query, named.values.toSet ++ BuiltInConcept.all)
     val conceptOf = named ++ thing.map(cv => cv.name -> ConceptName(cv.name))
 

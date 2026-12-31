@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.shacl
 
+import eu.neverblink.linkml.generator.util.ClashCheck
 import eu.neverblink.linkml.generator.options.{
   GeneratedDocument,
   GeneratorWarning,
@@ -646,6 +647,9 @@ class ShaclGenerator(using sv: SchemaView)
         kv => kv._2.definingSchema eq root
       }
       else sv.classes
+    val clashes = ClashCheck("SHACL")
+    clashes.defaultUris(classes.values)
+    classes.values.foreach(clashes.defaultSlotUris)
     val groups = mutable.LinkedHashMap.empty[FullIri, SlotView]
     // IRIs that a PropertyShape must not get
     val taken = mutable.HashSet.empty[String]

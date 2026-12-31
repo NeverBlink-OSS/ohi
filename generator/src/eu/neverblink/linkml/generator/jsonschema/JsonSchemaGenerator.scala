@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.jsonschema
 
+import eu.neverblink.linkml.generator.util.ClashCheck
 import eu.neverblink.linkml.generator.options.JsonSchemaGeneratorOptions
 import com.github.plokhotnyuk.jsoniter_scala.core.*
 import com.github.plokhotnyuk.jsoniter_scala.macros.{CodecMakerConfig, JsonCodecMaker}
@@ -284,7 +285,10 @@ class JsonSchemaGenerator(using sv: SchemaView)
     val enums = sv.enums.values
     val classes = sv.classes.values
     defs.sizeHint(classes.size + enums.size << 1)
+    val clashes = ClashCheck("JSON Schema")
     for cls <- classes if query.reachable(cls) do {
+      clashes.claim(className(cls), s"class '${cls.name}'")
+      clashes.dataNames(cls)
       val attributes = cls.attributeViews.values
       val properties = new mutable.LinkedHashMap[MappedSlotName, Schema]
       properties.sizeHint(attributes.knownSize) // to avoid hashmap growing
@@ -339,6 +343,7 @@ class JsonSchemaGenerator(using sv: SchemaView)
       )
     }
     for ev <- enums do {
+      clashes.claim(enumName(ev), s"enum '${ev.name}'")
       val enum_ = ev._enum
       val enumValues = enum_.permissibleValues.values.foldLeft(
         new mutable.ListBuffer[ExampleValue],

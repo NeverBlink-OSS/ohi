@@ -37,7 +37,10 @@ final class ScalaRenamer(using SchemaView) extends Renamer {
 
   override def className(el: ClassView): TargetName = scalaPascal(el.baseName)
 
-  override def slotName(el: SlotView): TargetName = scalaCamel(el.baseName)
+  override def slotName(el: SlotView): TargetName = {
+    val name = scalaCamel(el.baseName)
+    if (ScalaWords.caseClassMembers.contains(name)) TargetName("_".concat(name)) else name
+  }
 
   override def typeName(el: TypeView): TargetName = scalaPascal(el.baseName)
 

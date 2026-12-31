@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.erdiagram
 
+import eu.neverblink.linkml.generator.util.ClashCheck
 import eu.neverblink.linkml.generator.options.ErDiagramGeneratorOptions
 import eu.neverblink.linkml.generator.CharDocumentGenerator
 import eu.neverblink.linkml.generator.util.GeneratedHeader
@@ -37,6 +38,10 @@ final class ErDiagramGenerator(using sv: SchemaView)
 
     val classes = sv.sortedClasses
       .filter(cv => query.reachable(cv) && !cv.isAny) // Never plot linkml:Any
+
+    // Mermaid merges entities with the same name, but not attributes
+    val clashes = ClashCheck("Mermaid")
+    classes.foreach(cv => clashes.claim(className(cv), s"class '${cv.name}'"))
 
     val entities = classes.map(cv => ErEntity(className(cv), attributesOf(cv, optionalMarker)))
 

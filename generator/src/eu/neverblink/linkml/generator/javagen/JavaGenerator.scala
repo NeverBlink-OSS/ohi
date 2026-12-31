@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.javagen
 
+import eu.neverblink.linkml.generator.util.ClashCheck
 import eu.neverblink.linkml.generator.util.{DataName, TargetName}
 import java.util.Locale
 import eu.neverblink.linkml.generator.options.{JavaGeneratorOptions, JavaStyle}
@@ -107,41 +108,30 @@ final class JavaGenerator(using sv: SchemaView) {
   /** Fails if two types of the package have the same name. Case is ignored, as each type is a file.
     */
   private def checkNames(defs: Definitions): Unit = {
-    val seen = mutable.HashMap.empty[String, String]
-    def claim(name: String, owner: String): Unit =
-      seen.put(name.toLowerCase(Locale.ROOT), owner).foreachFast { other =>
-        throw new IllegalArgumentException(
-          s"$owner and $other both map to the Java name '$name'. " +
-            "Rename one of them to generate Java.",
-        )
-      }
-    defs.classes.foreach(cls => claim(className(cls), s"class '${cls.name}'"))
+    val clashes = ClashCheck("Java", usesAlias = true, ignoreCase = true)
+    import clashes.claim
+    defs.classes.foreach { cls =>
+      claim(className(cls), s"class '${cls.name}'")
+      clashes.slots(cls)(s => classAttributeName(cls, s.slot))
+    }
     defs.enums.foreach(ev => claim(enumName(ev), s"enum '${ev.name}'"))
     defs.document.foreachFast((root, name) =>
       claim(name, s"the document type of tree root '${root.name}'"),
     )
     defs.errors.foreach(cls => claim(errorName(cls), s"the error class of '${cls.name}'"))
     if defs.functions.nonEmpty then claim(functionsInterfaceName, "the functions of the schema")
+    clashes.functions(defs.functions)(functionName)
+    // Parameter names don't use the alias
+    defs.functions.flatMap(_.parameters).foreach(ClashCheck("Java").slots(_)(parameterName))
   }
 
   /** Java field names of a class by JSON key. */
   private def fieldNames(cls: ClassView, ctx: Context): Map[DataName, TargetName] =
     ctx.fieldNames.getOrElseUpdate(
-      cls.name, {
-        val names = cls.sortedAttributeViews.map { a =>
-          slotDataName(a.slotView) -> classAttributeName(cls, a.slotView.slot)
-        }
-        val seen = mutable.HashMap.empty[String, String]
-        names.foreach { (key, name) =>
-          seen.put(name, key).foreachFast { other =>
-            throw new IllegalArgumentException(
-              s"Slots '$other' and '$key' of class '${cls.name}' both map to the Java name " +
-                s"'$name'. Rename or alias one of them to generate Java.",
-            )
-          }
-        }
-        names.toMap
-      },
+      cls.name,
+      cls.sortedAttributeViews.map { a =>
+        slotDataName(a.slotView) -> classAttributeName(cls, a.slotView.slot)
+      }.toMap,
     )
 
   /** The `is_a` parent, if it is generated. Mixins are not Java types: a class declares the slots

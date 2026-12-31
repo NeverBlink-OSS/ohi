@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.rdfs
 
+import eu.neverblink.linkml.generator.util.ClashCheck
 import eu.neverblink.linkml.generator.options.RdfsGeneratorOptions
 import eu.neverblink.linkml.generator.RdfGeneratorBase
 import eu.neverblink.linkml.rdf.*
@@ -127,6 +128,13 @@ class RdfsGenerator(using sv: SchemaView) extends RdfGeneratorBase[RdfsGenerator
     val classes =
       if onlyClassesFromRootSchema then sv.classes.filter(_._2.definingSchema.id == sv.root.id)
       else sv.classes
+
+    val clashes = ClashCheck("RDFS")
+    clashes.defaultUris(
+      (sv.classes.values ++ sv.enums.values ++ sv.types.values)
+        .filter(e => !onlyClassesFromRootSchema || e.definingSchema.id == sv.root.id),
+    )
+    classes.values.foreach(clashes.defaultSlotUris)
 
     // RDFS describes URIs, while LinkML definitions are keyed by name, so several definitions may
     // describe one URI: a slot is derived once per class using it (inheritance, mixins, plain slot

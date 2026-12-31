@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.kotlin
 
+import eu.neverblink.linkml.generator.util.ClashCheck
 import java.util.Locale
 import eu.neverblink.linkml.generator.CharDocumentGenerator
 import eu.neverblink.linkml.generator.options.{KotlinDateType, KotlinGeneratorOptions}
@@ -111,18 +112,15 @@ final class KotlinGenerator(using sv: SchemaView)
 
   /** Fails if two declarations have the same name. */
   private def checkNames(ctx: Context): Unit = {
-    val seen = mutable.HashMap.empty[String, String]
-    def claim(name: String, owner: String): Unit =
+    val clashes = ClashCheck("Kotlin", usesAlias = true)
+    def claim(name: String, owner: String): Unit = {
       ctx.names += name
-      seen.put(name, owner).foreachFast { other =>
-        throw new IllegalArgumentException(
-          s"$owner and $other both map to the Kotlin name '$name'. " +
-            "Rename one of them to generate Kotlin.",
-        )
-      }
+      clashes.claim(name, owner)
+    }
     ctx.defs.classes.foreach { cls =>
       if isInterface(cls, ctx) then claim(className(cls), s"class '${cls.name}'")
       if hasDataClass(cls, ctx) then claim(dataClassName(cls, ctx), s"class '${cls.name}'")
+      clashes.slots(cls)(slotName)
     }
     ctx.defs.enums.foreach(ev => claim(enumName(ev), s"enum '${ev.name}'"))
     ctx.defs.document.foreachFast((root, name) =>
@@ -184,7 +182,7 @@ final class KotlinGenerator(using sv: SchemaView)
 
   private def makeProperties(cls: ClassView, ctx: Context): Seq[Property] = {
     val inherited = parentsOf(cls, ctx).flatMap(properties(_, ctx)).groupBy(_.slot)
-    val all = cls.sortedNarrowedAttributeViews.map { a =>
+    cls.sortedNarrowedAttributeViews.map { a =>
       val own = property(a, cls, None, ctx)
       val fromParents = inherited.getOrElse(own.slot, Seq.empty[Property])
       // A type that can't override the inherited property's takes that one
@@ -192,16 +190,6 @@ final class KotlinGenerator(using sv: SchemaView)
         property(a, cls, Some(p), ctx)
       }.copy(overrides = fromParents.nonEmpty)
     }
-    val seen = mutable.HashMap.empty[String, String]
-    all.foreach { p =>
-      seen.put(p.name, p.slot).foreachFast { other =>
-        throw new IllegalArgumentException(
-          s"Slots '$other' and '${p.slot}' of class '${cls.name}' both map to the Kotlin name " +
-            s"'${p.name}'. Rename or alias one of them to generate Kotlin.",
-        )
-      }
-    }
-    all
   }
 
   /** With [[inherited]], the property takes its type. */
