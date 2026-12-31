@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.rust
 
+import eu.neverblink.linkml.generator.util.ClashCheck
 import eu.neverblink.linkml.generator.CharDocumentGenerator
 import eu.neverblink.linkml.generator.options.RustGeneratorOptions
 import eu.neverblink.linkml.generator.util.OutsideNames
@@ -80,14 +81,12 @@ final class RustGenerator(using sv: SchemaView)
     *   code uses
     */
   private def itemNames(crate: Crate): collection.Set[String] = {
-    val seen = mutable.HashMap.empty[String, String]
-    def claim(name: String, owner: String): Unit =
-      seen.put(name, owner).foreach { other =>
-        throw new IllegalArgumentException(
-          s"$owner and $other both map to the Rust name '$name'. " +
-            "Rename one of them to generate Rust.",
-        )
-      }
+    val clashes = ClashCheck("Rust")
+    val names = mutable.HashSet.empty[String]
+    def claim(name: String, owner: String): Unit = {
+      names += name
+      clashes.claim(name, owner)
+    }
     reservedNames.foreach(claim(_, "the generated code"))
     crate.types.foreach((t, alias) => claim(alias.name, s"type '${t.name}'"))
     crate.enums.foreach { (e, model) =>
@@ -107,23 +106,18 @@ final class RustGenerator(using sv: SchemaView)
         case _ =>
       }
     }
-    seen.keySet
+    names
   }
 
-  /** Fails if two slots of a class have the same field name, such as `in` and `in_`. */
-  private def checkFields(crate: Crate): Unit =
-    crate.classes.foreach {
-      case (c, s: RustClass.Struct) =>
-        s.properties.groupBy(_.name).foreach { (name, properties) =>
-          if properties.sizeIs > 1 then
-            throw new IllegalArgumentException(
-              s"Slots ${properties.map(p => s"'${p.slot}'").mkString(" and ")} of class " +
-                s"'${c.name}' both map to the Rust field '$name'. Rename one of them to generate " +
-                "Rust.",
-            )
-        }
-      case _ =>
+  /** Fails if two slots of a class have the same name, such as `in` and `in_`. */
+  private def checkFields(crate: Crate): Unit = {
+    val renamer = RustRenamer()
+    val clashes = ClashCheck("Rust")
+    crate.classes.foreach { (cls, _) =>
+      clashes.slots(cls)(renamer.slotName)
+      clashes.dataNames(cls)
     }
+  }
 }
 
 object RustGenerator {

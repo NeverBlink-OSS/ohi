@@ -26,7 +26,7 @@ whole document, such as `ZooDocument`, so that one codec reads and writes the wh
 
 ## Names
 
-Classes, enums and types can have the names of Scala types, such as `Option`. The generated code then uses `_root_.scala.Option` for the Scala type. The generator reports an error for two types with the same Scala name.
+Classes, enums and types can have the names of Scala types, such as `Option`. The generated code then uses `_root_.scala.Option` for the Scala type. A slot named like a method of the generated class, such as `infer` or `hashCode`, gets a `_` prefix. The generator reports an error for two types, two slots of a class or two functions with the same Scala name.
 
 ## Inherited fields
 

@@ -529,7 +529,7 @@ class RustGeneratorSpec extends AnyWordSpec, Matchers {
           |      in:
           |      in_:
           |""".stripMargin,
-      ) should have message "Slots 'in' and 'in_' of class 'A' both map to the Rust field " +
+      ) should have message "Slots 'in' and 'in_' of class 'A' both map to the Rust name " +
         "'in_'. Rename one of them to generate Rust."
     }
 

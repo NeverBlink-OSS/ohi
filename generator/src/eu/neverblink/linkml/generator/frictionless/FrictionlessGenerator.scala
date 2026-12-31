@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.frictionless
 
+import eu.neverblink.linkml.generator.util.ClashCheck
 import eu.neverblink.linkml.generator.options.FrictionlessGeneratorOptions
 import com.github.plokhotnyuk.jsoniter_scala.core.{JsonValueCodec, WriterConfig, writeToString}
 import eu.neverblink.linkml.generator.JsonDocumentGenerator
@@ -84,7 +85,11 @@ class FrictionlessGenerator(using sv: SchemaView)
         ),
       )
 
+    // Table names are also file names
+    val clashes = ClashCheck("Frictionless", ignoreCase = true)
     classes.map { cv =>
+      clashes.claim(className(cv), s"class '${cv.name}'")
+      clashes.dataNames(cv)
       Table(cv, className(cv))
     }
   }

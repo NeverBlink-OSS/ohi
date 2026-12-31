@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.pydantic
 
+import eu.neverblink.linkml.generator.util.ClashCheck
 import eu.neverblink.linkml.generator.util.{DataName, TargetName}
 import eu.neverblink.linkml.generator.options.PydanticGeneratorOptions
 import eu.neverblink.linkml.generator.CharDocumentGenerator
@@ -55,21 +56,10 @@ final class PydanticGenerator(using sv: SchemaView)
   /** Field names of a class by JSON key. */
   private def fieldNames(cls: ClassView, ctx: Context): Map[DataName, TargetName] =
     ctx.fieldNames.getOrElseUpdate(
-      cls.name, {
-        val names = cls.sortedAttributeViews.map { a =>
-          slotDataName(a.slotView) -> classAttributeName(cls, a.slotView.slot)
-        }
-        val seen = mutable.HashMap.empty[String, String]
-        names.foreach { (key, name) =>
-          seen.put(name, key).foreachFast { other =>
-            throw new IllegalArgumentException(
-              s"Slots '$other' and '$key' of class '${cls.name}' both map to the Python name " +
-                s"'$name'. Rename or alias one of them to generate Python.",
-            )
-          }
-        }
-        names.toMap
-      },
+      cls.name,
+      cls.sortedAttributeViews.map { a =>
+        slotDataName(a.slotView) -> classAttributeName(cls, a.slotView.slot)
+      }.toMap,
     )
 
   private def keyedArgs(cls: ClassView, form: DictForm): String = {
@@ -565,16 +555,11 @@ final class PydanticGenerator(using sv: SchemaView)
       functions: Seq[FunctionView],
       errors: Seq[ClassView],
   ): Unit = {
-    val seen = mutable.HashMap.empty[String, String]
-    def claim(name: String, owner: String): Unit =
-      seen.put(name, owner).foreachFast { other =>
-        throw new IllegalArgumentException(
-          s"$owner and $other both map to the Python name '$name'. " +
-            "Rename one of them to generate Python.",
-        )
-      }
+    val clashes = ClashCheck("Python", usesAlias = true)
+    import clashes.claim
     classes.foreach { cls =>
       claim(className(cls), s"class '${cls.name}'")
+      clashes.slots(cls)(s => classAttributeName(cls, s.slot))
       unionName(cls).foreachFast(name =>
         claim(name, s"the union of class '${cls.name}' and its subclasses"),
       )
@@ -585,6 +570,9 @@ final class PydanticGenerator(using sv: SchemaView)
     )
     errors.foreach(cls => claim(errorName(cls), s"the error class of '${cls.name}'"))
     if functions.nonEmpty then claim(functionsProtocolName, "the functions of the schema")
+    clashes.functions(functions)(functionName)
+    // Parameter names don't use the alias
+    functions.flatMap(_.parameters).foreach(ClashCheck("Python").slots(_)(parameterName))
   }
 
   /** The classes, enums and document type that the module defines with [[options]]. */

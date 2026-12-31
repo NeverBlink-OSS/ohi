@@ -5,6 +5,8 @@ import eu.neverblink.linkml.metamodel.{PermissibleValue, SlotDefinition}
 import eu.neverblink.linkml.runtime.FullIri
 import eu.neverblink.linkml.schemaview.*
 
+import scala.collection.mutable
+
 /** Ossie naming.
   *
   * Classes, enums, and named types become concepts in PascalCase. An importer had to encode the
@@ -52,12 +54,19 @@ final class OssieRenamer(using SchemaView) extends Renamer {
     // Only an IRI with a `.` after its last `/` and `#` can have that form.
     if iri.lastIndexOf('.') < math.max(iri.lastIndexOf('/'), iri.lastIndexOf('#')) then None
     else
-      cv.ancestorsWithSelf.iterator.map(a => (a, a.modelUri.original + ".")).collectFirst {
+      cv.ancestorsWithSelf.iterator.map(a => (a, ownerIri(a))).collectFirst {
         case (a, owner)
             if iri.startsWith(owner) && iri.length > owner.length &&
               !iri.substring(owner.length).exists(c => c == '/' || c == '#') =>
           (a, iri.substring(owner.length))
       }
+
+  /** The start of the relationship IRIs of a class. */
+  private def ownerIri(cv: ClassView): String =
+    ownerIris.getOrElseUpdate(cv.name, cv.modelUri.original + ".")
+
+  // Cached for speed: [[memberOf]] reads them for every slot
+  private val ownerIris = mutable.HashMap.empty[ClassName, String]
 
   /** The relationship name for a class that becomes a relationship of its subject's concept. */
   def edgeName(cv: ClassView): SourceName =

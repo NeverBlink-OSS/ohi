@@ -1,5 +1,6 @@
 package eu.neverblink.linkml.generator.jsonldcontext
 
+import eu.neverblink.linkml.generator.util.ClashCheck
 import com.github.plokhotnyuk.jsoniter_scala.core.{
   JsonValueCodec,
   WriterConfig,
@@ -133,12 +134,16 @@ private final class JsonLdContextBuilder(options: JsonLdContextGeneratorOptions)
 
   // Terms
 
+  private val clashes = ClashCheck("JSON-LD")
+
   private val termsCache = mutable.HashMap.empty[ClassName, Seq[(String, Base)]]
 
   private def termsOf(className: ClassName): Seq[(String, Base)] =
     termsCache.getOrElseUpdate(
       className, {
         val cls = sv.classes(className)
+        clashes.dataNames(cls)
+        clashes.defaultSlotUris(cls)
         cls.sortedAttributeViews.flatMap { av =>
           val key = av.slotView.aliasedName
           val where = s"${cls.name}.${av.slotView.name}"

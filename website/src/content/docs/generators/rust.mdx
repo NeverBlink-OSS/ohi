@@ -260,8 +260,9 @@ A name that is a Rust keyword gets a trailing `_`, such as `type_`, and so does 
 a Python keyword, such as `from_`, as the Python bindings use the field names. The data keeps the
 slot name, or the `alias` of the slot, if it has one.
 
-The generator reports an error for two classes or enums with the same Rust name. Names of Rust types,
-such as `Option`, are allowed: the generated code then uses `::std::option::Option` for the Rust type.
+The generator reports an error for two classes, two enums or two slots of a class with the same Rust
+name. Names of Rust types, such as `Option`, are allowed: the generated code then uses
+`::std::option::Option` for the Rust type.
 
 ### Python bindings
 

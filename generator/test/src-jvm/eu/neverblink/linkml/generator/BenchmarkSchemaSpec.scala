@@ -122,23 +122,30 @@ class BenchmarkSchemaSpec extends AnyWordSpec, Matchers {
           lazy val sv: SchemaView =
             SchemaIssues.orThrow(SchemaView.loadSchemaViewFromUri((dataset / "main.yaml").toString))
 
-          "JSON Schema output parses as JSON" in {
-            skip.get((name, "json-schema")).foreach(cancel(_))
+          def generates(test: String, generator: String)(check: => Unit): Unit = test in {
+            clashes.get((name, generator)) match {
+              case Some(elements) =>
+                val message = (the[IllegalArgumentException] thrownBy check).getMessage
+                elements.foreach(e => message should include(s"'$e'"))
+              case _ =>
+                skip.get((name, generator)).foreach(cancel(_))
+                check
+            }
+          }
+
+          generates("JSON Schema output parses as JSON", "json-schema") {
             assertParsesAsJson(name, JsonSchemaGenerator(using sv).serialize())
           }
 
-          "SHACL output parses as RDF" in {
-            skip.get((name, "shacl")).foreach(cancel(_))
+          generates("SHACL output parses as RDF", "shacl") {
             assertParsesAsRdf(ShaclGenerator(using sv).serialize())
           }
 
-          "RDFS output parses as RDF" in {
-            skip.get((name, "rdfs")).foreach(cancel(_))
+          generates("RDFS output parses as RDF", "rdfs") {
             assertParsesAsRdf(RdfsGenerator(using sv).serialize())
           }
 
-          "JSON-LD context loads in a JSON-LD processor" in {
-            skip.get((name, "jsonld-context")).foreach(cancel(_))
+          generates("JSON-LD context loads in a JSON-LD processor", "jsonld-context") {
             val context = JsonLdContextGenerator(using sv).serialize()
             val document = context.trim.stripSuffix("}") + ", \"@graph\": []}"
             try Rio.parse(StringReader(document), "https://example.org/", RDFFormat.JSONLD)
@@ -150,8 +157,7 @@ class BenchmarkSchemaSpec extends AnyWordSpec, Matchers {
             }
           }
 
-          "JSON-LD frame works in a JSON-LD processor" in {
-            skip.get((name, "jsonld-context")).foreach(cancel(_))
+          generates("JSON-LD frame works in a JSON-LD processor", "jsonld-context") {
             val frame = JsonLdContextGenerator(using sv).serialize(
               JsonLdContextGeneratorOptions(frame = true),
             )
@@ -163,15 +169,13 @@ class BenchmarkSchemaSpec extends AnyWordSpec, Matchers {
                 .get()
           }
 
-          "data package output parses as JSON" in {
-            skip.get((name, "frictionless")).foreach(cancel(_))
+          generates("data package output parses as JSON", "frictionless") {
             // Every class becomes a table, so unlike the other generators this one does not care
             // whether the schema declares a tree_root.
             assertParsesAsJson(name, FrictionlessGenerator(using sv).serialize())
           }
 
-          "LinkML (YAML) output parses as YAML" in {
-            skip.get((name, "linkml-yaml")).foreach(cancel(_))
+          generates("LinkML (YAML) output parses as YAML", "linkml-yaml") {
             assertLinkMl(
               name,
               LinkMlGenerator(using sv).serialize(
@@ -180,8 +184,7 @@ class BenchmarkSchemaSpec extends AnyWordSpec, Matchers {
             )(assertParsesAsYaml)
           }
 
-          "LinkML (JSON) output parses as JSON" in {
-            skip.get((name, "linkml-json")).foreach(cancel(_))
+          generates("LinkML (JSON) output parses as JSON", "linkml-json") {
             assertLinkMl(
               name,
               LinkMlGenerator(using sv).serialize(
@@ -190,13 +193,14 @@ class BenchmarkSchemaSpec extends AnyWordSpec, Matchers {
             )(assertParsesAsJson(name, _))
           }
 
-          "GraphQL output is a well-formed GraphQL schema" in {
-            skip.get((name, "graphql")).foreach(cancel(_))
+          generates("GraphQL output is a well-formed GraphQL schema", "graphql") {
             assertIsGraphQlSchema(name, GraphQlGenerator(using sv).serialize())
           }
 
-          "Ossie ontology (YAML) output validates against the Ossie ontology schema" in {
-            skip.get((name, "ossie-yaml")).foreach(cancel(_))
+          generates(
+            "Ossie ontology (YAML) output validates against the Ossie ontology schema",
+            "ossie-yaml",
+          ) {
             assertIsOssieOntology(
               OssieGenerator(using sv).serialize(
                 OssieGeneratorOptions(format = JsonOutputFormat.Yaml),
@@ -205,8 +209,10 @@ class BenchmarkSchemaSpec extends AnyWordSpec, Matchers {
             )
           }
 
-          "Ossie ontology (JSON) output validates against the Ossie ontology schema" in {
-            skip.get((name, "ossie-json")).foreach(cancel(_))
+          generates(
+            "Ossie ontology (JSON) output validates against the Ossie ontology schema",
+            "ossie-json",
+          ) {
             assertIsOssieOntology(
               OssieGenerator(using sv).serialize(
                 OssieGeneratorOptions(format = JsonOutputFormat.Json),
@@ -215,8 +221,7 @@ class BenchmarkSchemaSpec extends AnyWordSpec, Matchers {
             )
           }
 
-          "ER diagram output is a well-formed Mermaid document" in {
-            skip.get((name, "er-diagram")).foreach(cancel(_))
+          generates("ER diagram output is a well-formed Mermaid document", "er-diagram") {
             val diagram =
               ErDiagramGenerator(using sv).serialize(
                 ErDiagramGeneratorOptions(pruningMode = PruningMode.Skip),
@@ -227,8 +232,7 @@ class BenchmarkSchemaSpec extends AnyWordSpec, Matchers {
             }
           }
 
-          "Scala output is non-empty" in {
-            skip.get((name, "scala")).foreach(cancel(_))
+          generates("Scala output is non-empty", "scala") {
             val files = ScalaGenerator(using sv).generate(
               ScalaGeneratorOptions(`package` = "eu.neverblink.linkml.generated"),
             ).toSeq
@@ -240,8 +244,7 @@ class BenchmarkSchemaSpec extends AnyWordSpec, Matchers {
             }
           }
 
-          "Rust output has the struct of each class" in {
-            skip.get((name, "rust")).foreach(cancel(_))
+          generates("Rust output has the struct of each class", "rust") {
             val lib = RustGenerator(using sv).generateFiles().toMap.apply("src/lib.rs")
             // One pass over the output: searching it once per class is slow for large schemas
             val structs = structPattern.findAllMatchIn(lib).map(_.group(1)).toSet
@@ -250,8 +253,7 @@ class BenchmarkSchemaSpec extends AnyWordSpec, Matchers {
             classes.toSet[String].diff(structs) shouldBe empty
           }
 
-          "Kotlin output has a class or interface for each class" in {
-            skip.get((name, "kotlin")).foreach(cancel(_))
+          generates("Kotlin output has a class or interface for each class", "kotlin") {
             val code = KotlinGenerator(using sv).generate()
             val declared = kotlinClassPattern.findAllMatchIn(code).map(_.group(1)).toSet
             val classes =
@@ -308,14 +310,36 @@ object BenchmarkSchemaSpec {
     "nmdc_microbiome" -> "ORCID:0009-0001-1555-1601",
   )
 
+  /** Map of (dataset name, generator id) -> two elements that get the same name in the output. The
+    * error message must include both.
+    */
+  private val clashes: Map[(String, String), Seq[String]] = {
+    val roles = Seq("enum_CRDCH_Substance_role", "enum_CRDCH_Substance__role")
+    val reviewDates = Seq("ManagementReview_review_date", "review_date")
+    val approvedDates = Seq("RiskTreatmentPlan_approved_date", "approved_date")
+    Map(
+      "crdch" -> "graphql" -> roles,
+      "crdch" -> "json-schema" -> roles,
+      "crdch" -> "ossie-json" -> roles,
+      "crdch" -> "ossie-yaml" -> roles,
+      "crdch" -> "rdfs" -> roles,
+      "crdch" -> "rust" -> roles,
+      "iso27001" -> "frictionless" -> reviewDates,
+      "iso27001" -> "json-schema" -> approvedDates,
+      "iso27001" -> "jsonld-context" -> reviewDates,
+      "iso27001" -> "kotlin" -> reviewDates,
+      "iso27001" -> "ossie-json" -> reviewDates,
+      "iso27001" -> "ossie-yaml" -> reviewDates,
+      "iso27001" -> "rust" -> reviewDates,
+      "iso27001" -> "scala" -> approvedDates,
+      "tc57cim" -> "kotlin" -> Seq("DER Function", "DERFunction"),
+      "tc57cim" -> "scala" -> Seq("Quantity", "quantity"),
+    )
+  }
+
   /** Map of (dataset name, generator id) -> reason, for skipping known-failing combinations.
     */
   private val skip: Map[(String, String), String] = Map(
-    "iso27001" -> "kotlin" ->
-      ("The slots `review_date` and `ManagementReview_review_date` of ManagementReview have the " +
-        "same JSON key"),
-    "tc57cim" -> "kotlin" ->
-      "The slots `DER Function` and `DERFunction` of EndDeviceGroup are both `derFunction`",
     "d3fend" -> "validation" -> "LNK-209: Time -> time renaming clash",
     "iso27001" -> "validation" -> "LNK-209: Vendored linkml:types?",
     "nmdc_microbiome" -> "validation" -> "LNK-208, LNK-209: '%'-named PV",
@@ -331,22 +355,10 @@ object BenchmarkSchemaSpec {
     "tc57cim" -> "graphql" ->
       ("Bug: emits `enum X {}` for an enum with no permissible values, " +
         "which is a syntax error in GraphQL"),
-    "crdch" -> "graphql" ->
-      ("Not valid, see the validation skip: two enum names that differ only in case and " +
-        "underscores become one GraphQL type - " +
-        "`enum_CRDCH_TimePoint_event_type` and `enum_CRDCH_TimePoint_eventType` both render as " +
-        "`EnumCrdchTimePointEventType`"),
-    "iso27001" -> "graphql" ->
-      ("Bug: two slots whose aliases collide become one duplicated field - " +
-        "ManagementReview gets `review_date` twice, from the slots `review_date` and " +
-        "`ManagementReview_review_date`"),
     "nmdc_microbiome" -> "graphql" ->
       ("Bug: a subclass narrowing a slot's range to an enum breaks GraphQL " +
         "field covariance - NucleotideSequencing.analyte_category is an enum where the " +
         "DataGeneration interface declares String"),
-    "crdch" -> "rust" ->
-      ("Not valid, see the validation skip: `enum_CRDCH_Substance_role` and " +
-        "`enum_CRDCH_Substance__role` have one Rust name"),
     "sssom" -> "graphql" ->
       ("A permissible value of \"1.0\" becomes the enum " +
         "value `1_0`, and a GraphQL name may not start with a digit."),

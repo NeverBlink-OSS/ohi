@@ -646,6 +646,7 @@ final class SchemaValidator(using sv: SchemaView) {
       inSchema("types", "/types/", s.types.keys)
       inSchema("slots", "/slots/", s.slotDefinitions.keys)
       inSchema("subsets", "/subsets/", s.subsets.keys)
+      inSchema("functions", "/functions/", s.functions.keys)
     }
     // A class's slots include those of its ancestors, so a clash is reported only once. Clashes
     // between two global slots are reported above.
@@ -661,6 +662,26 @@ final class SchemaValidator(using sv: SchemaView) {
               elementName = name,
               transformedName = renamed,
               usedFor = s"slots ${quotedList(all)} of class '${cls.name}'",
+            ),
+          )
+      }
+    }
+    // Two slots of a class can have the same `alias`
+    val reportedAliases = util.HashSet[Set[String]]()
+    sv.sortedClasses.foreach { cls =>
+      cls.derivedAttributes.values.groupBy(_.aliasedName).foreachEntry { (alias, slots) =>
+        val names = slots.map(_.name).toSeq
+        // Slots with the same base name are reported above
+        if (
+          names.sizeIs > 1 && names.map(Case.base(_)).distinct.sizeIs > 1 &&
+          reportedAliases.add(names.toSet)
+        )
+          errors.addOne(
+            new NonUniqueName(
+              location = withName(locationOf(cls), names.last),
+              elementName = alias,
+              transformedName = alias,
+              usedFor = s"slots ${quotedList(names)} of class '${cls.name}'",
             ),
           )
       }
