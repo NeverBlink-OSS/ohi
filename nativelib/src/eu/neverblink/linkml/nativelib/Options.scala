@@ -5,7 +5,7 @@ import com.github.plokhotnyuk.jsoniter_scala.macros.{CodecMakerConfig, JsonCodec
 import eu.neverblink.linkml.generator.SchemaImporter
 import eu.neverblink.linkml.generator.options.*
 import eu.neverblink.linkml.generator.options.Codec.given
-import eu.neverblink.linkml.yaml.LinkmlYamlDecoder
+import eu.neverblink.linkml.yaml.{LinkmlYamlDecoder, YamlInput}
 import eu.neverblink.yaml.Yaml
 
 import scala.util.control.NonFatal
@@ -26,13 +26,8 @@ private object Options {
   private def model[T](json: String, defaults: T)(using decoder: LinkmlYamlDecoder[T]): T =
     if (json eq null) || json.isEmpty then defaults
     else
-      try
-        Yaml.parse(json) match {
-          case Right(node) => decoder.decode(node)
-          case Left(error) => throw BadRequest(s"malformed options: ${error.getMessage}")
-        }
+      try YamlInput.decode(json)(decoder.decode(_)).fold(throw _, identity)
       catch {
-        case e: BadRequest => throw e
         case ex if NonFatal(ex) => throw BadRequest(s"malformed options: ${ex.getMessage}")
       }
 
@@ -109,7 +104,7 @@ private object Options {
     */
   private def withoutText[T](json: String, read: String => T): T = {
     if json ne null then
-      Yaml.parse(json) match {
+      YamlInput.parse(json) match {
         case Right(options: Yaml.Mapping) =>
           options.keys.find(SchemaImporter.textOptions.contains)
             .foreach { key =>

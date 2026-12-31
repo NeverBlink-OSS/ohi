@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -40,18 +41,13 @@ def schema(name: str, body: str) -> str:
     """A minimal schema wrapping ``body``.
 
     Every schema needs ``linkml:types`` imported before `string` and friends resolve, and the
-    bindings resolve that one internally rather than off disk.
+    bindings resolve that one internally rather than off disk. A ``body`` with its own ``imports``
+    must list it.
     """
-    return textwrap.dedent(
-        f"""
-        id: https://example.org/{name}
-        name: {name}
-        imports:
-          - linkml:types
-        default_range: string
-        {textwrap.indent(textwrap.dedent(body).strip(), "        ").lstrip()}
-        """
-    ).strip()
+    body = textwrap.dedent(body).strip()
+    if not re.search("^imports:", body, re.MULTILINE):
+        body = f"imports:\n  - linkml:types\n{body}"
+    return f"id: https://example.org/{name}\nname: {name}\ndefault_range: string\n{body}"
 
 
 PERSON = schema(
