@@ -413,8 +413,5 @@ object `package` extends Module, NativeOptional {
       mvn"com.softwaremill.sttp.apispec::apispec-model::0.12.0",
       mvn"com.github.plokhotnyuk.jsoniter-scala::jsoniter-scala-macros::2.41.6",
     )
-
-    // Same fastparse macro bug as in SchemaViewModule
-    override def scalacOptions = super.scalacOptions().filterNot(_ == "-Xcheck-macros")
   }
 }

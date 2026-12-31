@@ -8,7 +8,6 @@ import eu.neverblink.linkml.runtime.*
 import eu.neverblink.linkml.runtime.FastUtils.*
 import eu.neverblink.linkml.schemaview.*
 import eu.neverblink.linkml.schemaview.expression.StringInterpolationExpression
-import fastparse.Parsed
 
 import java.lang
 import java.util.Locale
@@ -727,11 +726,10 @@ final class ScalaGenerator(using sv: SchemaView) {
       .map { (attribute, parsed) =>
         val slot = attribute.slotView
         val expression = parsed match {
-          case Parsed.Success(value, _) => value
-          case f: Parsed.Failure =>
+          case Right(value) => value
+          case Left(error) =>
             throw RuntimeException(
-              s"Invalid equals_expression on '${classView.name}.${slot.name}': " +
-                f.trace().longAggregateMsg,
+              s"Invalid equals_expression on '${classView.name}.${slot.name}': $error",
             )
         }
         InferredField(

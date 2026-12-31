@@ -1,8 +1,8 @@
 package eu.neverblink.linkml.generator.ossie.expression
 
 import eu.neverblink.linkml.generator.util.SourceName
-import fastparse.*
-import fastparse.NoWhitespace.given
+
+import scala.annotation.tailrec
 
 /** One expression of the SQL-like expression language used in the Ossie ontology specification.
   *
@@ -75,93 +75,203 @@ private[ossie] object Expression {
   }
 
   /** Read an expression, or None if it is not one of the shapes above. */
-  def parse(text: String): Option[Expression] =
-    fastparse.parse(text, expression(using _)) match {
-      case Parsed.Success(e, _) => Some(e)
-      case _: Parsed.Failure => None
+  def parse(text: String): Option[Expression] = Parser(text).expression
+
+  /** Methods return None if they can't read the text at `pos`. */
+  private final class Parser(text: String) {
+    private var pos = 0
+
+    /** The first shape that matches must cover the whole text. */
+    def expression: Option[Expression] =
+      regexpLike
+        .orElse(length(">=")(LengthAtLeast.apply))
+        .orElse(length("<=")(LengthAtMost.apply))
+        .orElse(inList)
+        .orElse(equalsAny)
+        .orElse(bound(">=", "<=")(AtLeast.apply))
+        .orElse(bound("<=", ">=")(AtMost.apply))
+        .orElse(bound(">", "<")(GreaterThan.apply))
+        .orElse(bound("<", ">")(LessThan.apply))
+        .orElse(member)
+        .filter { _ =>
+          skipBlanks()
+          pos == text.length
+        }
+
+    /** Starts from the beginning, as the previous shape may have moved `pos`. */
+    private def shape(read: => Option[Expression]): Option[Expression] = {
+      pos = 0
+      skipBlanks()
+      read
     }
 
-  private def expression[$: P]: P[Expression] =
-    P(
-      ws ~ (regexpLike | lengthAtLeast | lengthAtMost | inList | equalsAny | atLeast | atMost |
-        greaterThan | lessThan | member) ~ ws ~ End,
-    )
+    private def regexpLike: Option[Expression] = shape {
+      for {
+        _ <- keyword("REGEXP_LIKE")
+        _ <- symbol("(")
+        r <- ref
+        _ <- symbol(",")
+        pattern <- literalStr
+        _ <- symbol(")")
+      } yield RegexpLike(r, pattern)
+    }
 
-  /** A bare identifier, or a name in double quotes, in which a doubled quote is an escaped one.
-    * Bare names can have non-ASCII letters, and `$` after the first character. [[Ref.quoted]]
-    * always quotes those.
-    */
-  private def ident[$: P]: P[SourceName] =
-    P(
-      (CharPred(c => Ref.isStart(c) || c > 0xa0) ~
-        CharsWhile(c => Ref.isPart(c) || c == '$' || c > 0xa0, 0)).! | quotedIdent,
-    ).map(SourceName.apply)
+    private def length(operator: String)(make: (Ref, Int) => Expression): Option[Expression] =
+      shape {
+        for {
+          _ <- keyword("LENGTH")
+          _ <- symbol("(")
+          r <- ref
+          _ <- symbol(")")
+          _ <- symbol(operator)
+          n <- count
+        } yield make(r, n)
+      }
 
-  private def quotedIdent[$: P]: P[String] =
-    P("\"" ~ (P("\"\"").map(_ => "\"") | CharPred(_ != '"').!).rep ~ "\"").map(_.mkString)
+    private def inList: Option[Expression] = shape {
+      for {
+        r <- ref
+        _ <- blanks
+        _ <- keyword("IN")
+        _ <- symbol("(")
+        values = separated(literalStr)(symbol(","))
+        _ <- symbol(")")
+      } yield InList(r, values)
+    }
 
-  private def ref[$: P]: P[Ref] = ident.map(Ref.apply)
+    /** `Ref == 'a' OR Ref = 'b'`, with the same name in every comparison. SQL compares with `=`. */
+    private def equalsAny: Option[Expression] = shape {
+      val comparisons = separated {
+        for {
+          r <- ref
+          _ <- symbol("==").orElse(symbol("="))
+          v <- literalStr
+        } yield (r, v)
+      } {
+        for {
+          _ <- blanks
+          _ <- keyword("OR")
+          _ <- blanks
+        } yield ()
+      }
+      comparisons.headOption.map(_._1)
+        .filter(r => comparisons.forall(_._1 == r))
+        .map(InList(_, comparisons.map(_._2)))
+    }
 
-  /** A single-quoted string, in which a doubled quote is an escaped one. */
-  private def literalStr[$: P]: P[Literal.Text] =
-    P("'" ~ (P("''").map(_ => "'") | CharPred(_ != '\'').!).rep ~ "'")
-      .map(_.mkString).map(Literal.Text.apply)
+    /** `Ref operator value`, or `value flipped Ref`. */
+    private def bound(operator: String, flipped: String)(
+        make: (Ref, Literal) => Expression,
+    ): Option[Expression] =
+      shape {
+        for {
+          r <- ref
+          _ <- symbol(operator)
+          v <- value
+        } yield make(r, v)
+      }.orElse(shape {
+        for {
+          v <- value
+          _ <- symbol(flipped)
+          r <- ref
+        } yield make(r, v)
+      })
 
-  /** A bare number. Read as a whole token and checked with the same test [[Literal.fromLinkml]]
-    * uses, so the writer and the reader cannot disagree about what counts as one.
-    */
-  private def literalNum[$: P]: P[Literal.Number] =
-    P(CharsWhile(c => c != ' ' && c != '\t' && c != ',' && c != ')').!)
-      .filter(Literal.isNumber)
-      .map(Literal.Number.apply)
+    private def member: Option[Expression] = shape {
+      for {
+        r <- ref
+        _ <- Option.when(at('.'))(pos += 1)
+        relationship <- ident
+      } yield Member(r, relationship)
+    }
 
-  private def value[$: P]: P[Literal] = P(literalStr | literalNum)
+    private def ref: Option[Ref] = ident.map(Ref.apply)
 
-  private def member[$: P]: P[Member] = P(ref ~ "." ~ ident).map(Member.apply)
+    /** A bare identifier, or a name in double quotes. Bare names can have non-ASCII letters, and
+      * `$` after the first character. [[Ref.quoted]] always quotes those.
+      */
+    private def ident: Option[SourceName] = {
+      val name =
+        if pos < text.length && (Ref.isStart(text(pos)) || text(pos) > 0xa0) then
+          Some(takeWhile(c => Ref.isPart(c) || c == '$' || c > 0xa0))
+        else quoted('"')
+      name.map(SourceName.apply)
+    }
 
-  private def inList[$: P]: P[InList] =
-    P(ref ~ ws1 ~ IgnoreCase("IN") ~ ws ~ "(" ~ ws ~ literalStr.rep(sep = ws ~ "," ~ ws) ~ ws ~ ")")
-      .map(InList.apply)
+    private def value: Option[Literal] = literalStr.orElse(literalNum)
 
-  /** `Ref == 'a' OR Ref = 'b'`, with the same name in every comparison. SQL compares with `=`. */
-  private def equalsAny[$: P]: P[InList] =
-    P((ref ~ ws ~ ("==" | "=") ~ ws ~ literalStr).rep(min = 1, sep = ws1 ~ IgnoreCase("OR") ~ ws1))
-      .filter(cs => cs.forall(_._1 == cs.head._1))
-      .map(cs => InList(cs.head._1, cs.map(_._2)))
+    private def literalStr: Option[Literal.Text] = quoted('\'').map(Literal.Text.apply)
 
-  private def atLeast[$: P]: P[AtLeast] =
-    P(ref ~ ws ~ ">=" ~ ws ~ value).map(AtLeast.apply) |
-      P(value ~ ws ~ "<=" ~ ws ~ ref).map((v, r) => AtLeast(r, v))
+    /** A bare number. Read as a whole token and checked with the same test [[Literal.fromLinkml]]
+      * uses, so the writer and the reader cannot disagree about what counts as one.
+      */
+    private def literalNum: Option[Literal.Number] =
+      Some(takeWhile(c => c != ' ' && c != '\t' && c != ',' && c != ')'))
+        .filter(Literal.isNumber)
+        .map(Literal.Number.apply)
 
-  private def atMost[$: P]: P[AtMost] =
-    P(ref ~ ws ~ "<=" ~ ws ~ value).map(AtMost.apply) |
-      P(value ~ ws ~ ">=" ~ ws ~ ref).map((v, r) => AtMost(r, v))
+    /** A length: digits that fit in an `Int`. */
+    private def count: Option[Int] =
+      Some(takeWhile(c => c >= '0' && c <= '9'))
+        .filter(digits => digits.nonEmpty && digits.length <= 9)
+        .map(_.toInt)
 
-  private def greaterThan[$: P]: P[GreaterThan] =
-    P(ref ~ ws ~ ">" ~ ws ~ value).map(GreaterThan.apply) |
-      P(value ~ ws ~ "<" ~ ws ~ ref).map((v, r) => GreaterThan(r, v))
+    /** Quoted text. A doubled quote is an escaped one. */
+    private def quoted(quote: Char): Option[String] = {
+      @tailrec
+      def closing(from: Int): Int = {
+        val i = text.indexOf(quote, from)
+        if i >= 0 && i + 1 < text.length && text(i + 1) == quote then closing(i + 2) else i
+      }
+      val start = pos + 1
+      val end = if at(quote) then closing(start) else -1
+      Option.when(end >= 0) {
+        pos = end + 1
+        text.substring(start, end).replace(s"$quote$quote", quote.toString)
+      }
+    }
 
-  private def lessThan[$: P]: P[LessThan] =
-    P(ref ~ ws ~ "<" ~ ws ~ value).map(LessThan.apply) |
-      P(value ~ ws ~ ">" ~ ws ~ ref).map((v, r) => LessThan(r, v))
+    /** Zero or more items. Doesn't read a trailing separator. */
+    private def separated[T](item: => Option[T])(separator: => Option[Unit]): Seq[T] = {
+      val items = Vector.newBuilder[T]
+      var end = pos
+      var next = item
+      while next.isDefined do {
+        items ++= next
+        end = pos
+        next = separator.flatMap(_ => item)
+      }
+      pos = end
+      items.result()
+    }
 
-  private def lengthOf[$: P]: P[Ref] = P(IgnoreCase("LENGTH") ~ ws ~ "(" ~ ws ~ ref ~ ws ~ ")")
+    /** A word in any case. */
+    private def keyword(word: String): Option[Unit] =
+      Option.when(
+        pos + word.length <= text.length &&
+          word.indices.forall(i => text(pos + i).toLower == word(i).toLower),
+      )(pos += word.length)
 
-  /** A length: digits that fit in an `Int`. */
-  private def count[$: P]: P[Int] = P(CharsWhileIn("0-9").!).filter(_.length <= 9).map(_.toInt)
+    /** A symbol and any blanks around it. */
+    private def symbol(s: String): Option[Unit] = {
+      skipBlanks()
+      Option.when(text.startsWith(s, pos)) {
+        pos += s.length
+        skipBlanks()
+      }
+    }
 
-  private def lengthAtLeast[$: P]: P[LengthAtLeast] =
-    P(lengthOf ~ ws ~ ">=" ~ ws ~ count).map(LengthAtLeast.apply)
+    /** At least one blank. */
+    private def blanks: Option[Unit] = Option.when(at(' ') || at('\t'))(skipBlanks())
 
-  private def lengthAtMost[$: P]: P[LengthAtMost] =
-    P(lengthOf ~ ws ~ "<=" ~ ws ~ count).map(LengthAtMost.apply)
+    private def skipBlanks(): Unit = while at(' ') || at('\t') do pos += 1
 
-  private def regexpLike[$: P]: P[RegexpLike] =
-    P(IgnoreCase("REGEXP_LIKE") ~ ws ~ "(" ~ ws ~ ref ~ ws ~ "," ~ ws ~ literalStr ~ ws ~ ")").map(
-      RegexpLike.apply,
-    )
+    private def at(c: Char): Boolean = pos < text.length && text(pos) == c
 
-  private def ws[$: P]: P[Unit] = P(CharsWhileIn(" \t", 0))
-
-  private def ws1[$: P]: P[Unit] = P(CharsWhileIn(" \t"))
+    private def takeWhile(p: Char => Boolean): String = {
+      val start = pos
+      while pos < text.length && p(text(pos)) do pos += 1
+      text.substring(start, pos)
+    }
+  }
 }

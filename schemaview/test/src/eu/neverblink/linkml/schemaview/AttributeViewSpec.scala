@@ -242,13 +242,14 @@ class AttributeViewSpec extends AnyWordSpec, Matchers {
         .shouldBeA[TypeAttributeView]
       val expr = a.equalsExpression
         .getOrElse(fail("Expected equals_expression to be defined"))
-      expr.isSuccess shouldBe true
-      expr.get.value.elements shouldBe Seq(
-        Literal("Hello "),
-        Substitution(Seq(c4.attributeViews("b"))),
-        Literal(" and "),
-        Substitution(Seq(c4.attributeViews("c"))),
-        Literal(". Here are some braces: { and }."),
+      expr.map(_.elements) shouldBe Right(
+        Seq(
+          Literal("Hello "),
+          Substitution(Seq(c4.attributeViews("b"))),
+          Literal(" and "),
+          Substitution(Seq(c4.attributeViews("c"))),
+          Literal(". Here are some braces: { and }."),
+        ),
       )
     }
 

@@ -161,6 +161,19 @@ class ExpressionSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyChecks {
       Expression.parse("") shouldBe None
     }
 
+    "refuse a trailing separator" in {
+      Expression.parse("Kind IN ('a',)") shouldBe None
+      Expression.parse("Kind IN (,)") shouldBe None
+      Expression.parse("Kind = 'a' OR") shouldBe None
+      Expression.parse("Kind = 'a' OR ") shouldBe None
+    }
+
+    "refuse a negative or too long number as a length" in {
+      parsed("LENGTH(S) >= 999999999") shouldBe LengthAtLeast(Ref(SourceName("S")), 999999999)
+      Expression.parse("LENGTH(S) >= 1000000000") shouldBe None
+      Expression.parse("LENGTH(S) >= -1") shouldBe None
+    }
+
     "refuse an unterminated literal" in {
       Expression.parse("Kind IN ('a)") shouldBe None
       Expression.parse("REGEXP_LIKE(S, 'x)") shouldBe None
@@ -199,8 +212,10 @@ class ExpressionSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyChecks {
       Expression.parse("\"Order.nr") shouldBe None
     }
 
-    "not be fooled by REGEXP_LIKE used as a name" in {
+    "read a keyword as a name" in {
       parsed("REGEXP_LIKE.x") shouldBe Member(Ref(SourceName("REGEXP_LIKE")), SourceName("x"))
+      parsed("LENGTH >= 5") shouldBe AtLeast(Ref(SourceName("LENGTH")), Literal.Number("5"))
+      parsed("IN IN ('a')") shouldBe InList(Ref(SourceName("IN")), Seq(Literal.Text("a")))
     }
   }
 

@@ -7,8 +7,6 @@ import eu.neverblink.linkml.schemaview.{
   ClassView,
   InlineType,
 }
-import fastparse.*
-import fastparse.NoWhitespace.given
 import scala.annotation.tailrec
 
 /** A parsed Python-style interpolation string, as used by LinkML's `equals_expression`.
@@ -57,88 +55,96 @@ object StringInterpolationExpression:
       sb.toString
     }
 
-  /** Parse an interpolation string into literals and `{slot}` / `{slot.path}` substitutions. */
-  def parse(input: String)(using context: AttributeView): Parsed[StringInterpolationExpression] =
-    fastparse.parse(input, Parser().expression(using _))
-
-  private final class Parser(using context: AttributeView):
-    def expression[$: P]: P[StringInterpolationExpression] =
-      P(element.rep ~ End).map(es => StringInterpolationExpression(mergeLiterals(es)))
-
-    private def element[$: P]: P[Element] = P(escapedBrace | substitution | literal)
-
-    /** `{{` and `}}` – an escaped single brace. */
-    private def escapedBrace[$: P]: P[Literal] =
-      P(("{{" | "}}").!).map(s => Literal(s.take(1)))
-
-    private def substitution[$: P]: P[Substitution] =
-      P("{" ~/ slotPath ~ "}").flatMap { path =>
-        resolve(path) match {
-          case Right(views) => Pass(Substitution(views))
-          case Left(error) => Fail(error)
-        }
-      }
-
-    /** The raw text between the braces. Segments are split off in [[resolve]] rather than in the
-      * grammar, so that a malformed path is reported as one readable message instead of a character
-      * offset.
-      */
-    private def slotPath[$: P]: P[String] =
-      P(CharsWhile(_ != '}').!).opaque("a slot name")
-
-    /** Follow a dotted path from the context's class, descending into inlined classes.
-      *
-      * @return
-      *   the attribute for each segment, or a message explaining where the path went wrong
-      */
-    private def resolve(path: String): Either[String, Seq[AttributeView]] = {
-      val segments = path.split("\\.", -1).toIndexedSeq
-
-      @tailrec
-      def go(
-          name: String,
-          rest: Seq[String],
-          cls: ClassView,
-          acc: Vector[AttributeView],
-      ): Either[String, Seq[AttributeView]] =
-        cls.attributeViews.get(SlotName(name)) match {
-          case None => Left(s"Unknown slot name '$name' in context of class '${cls.name}'")
-          case Some(attribute) if rest.isEmpty => Right(acc :+ attribute)
-          case Some(attribute) =>
-            descend(attribute) match {
-              case Left(error) => Left(error)
-              case Right(next) => go(rest.head, rest.tail, next, acc :+ attribute)
-            }
-        }
-
-      if segments.exists(_.isEmpty) then Left(s"Empty slot name in path '$path'")
-      else go(segments.head, segments.tail, context.definingClassView, Vector.empty)
+  /** Parse an interpolation string into literals and `{slot}` / `{slot.path}` substitutions.
+    *
+    * @return
+    *   the expression, or an error message
+    */
+  def parse(input: String)(using AttributeView): Either[String, StringInterpolationExpression] = {
+    val elements = Vector.newBuilder[Element]
+    // Text since the last substitution
+    val literal = java.lang.StringBuilder()
+    def endLiteral(): Unit = if literal.length > 0 then {
+      elements += Literal(literal.toString)
+      literal.setLength(0)
     }
 
-    /** The class a path continues into after `attribute`, if it can continue at all. Only a
-      * single-valued inlined class holds exactly one nested object to read a slot from.
-      */
-    private def descend(attribute: AttributeView): Either[String, ClassView] = {
-      val name = attribute.slotView.slot.name
-      attribute match {
-        case ClassInlineAttributeView(_, _, classView, InlineType.plain | InlineType.optional) =>
-          Right(classView)
-        case _: ClassInlineAttributeView =>
-          Left(s"Slot '$name' is a multivalued inlined class, so a path cannot descend into it")
-        case _ =>
-          Left(
-            s"Slot '$name' is not a single-valued inlined class, " +
-              "so a path cannot descend into it",
-          )
+    @tailrec
+    def go(start: Int): Either[String, StringInterpolationExpression] = {
+      val brace = input.indexWhere(c => c == '{' || c == '}', start)
+      literal.append(input, start, if brace < 0 then input.length else brace)
+      if brace < 0 then {
+        endLiteral()
+        Right(StringInterpolationExpression(elements.result()))
+      } else if brace + 1 < input.length && input(brace + 1) == input(brace) then {
+        literal.append(input(brace))
+        go(brace + 2)
+      } else if input(brace) == '}' then
+        Left(s"Unexpected '}' at character ${brace + 1}. Write a literal '}' as '}}'")
+      else {
+        val end = input.indexOf('}', brace)
+        if end < 0 then
+          Left(s"Missing '}' for the '{' at character ${brace + 1}. Write a literal '{' as '{{'")
+        else if end == brace + 1 then Left(s"Empty slot name in '{}' at character ${brace + 1}")
+        else
+          resolve(input.substring(brace + 1, end)) match {
+            case Left(error) => Left(error)
+            case Right(path) =>
+              endLiteral()
+              elements += Substitution(path)
+              go(end + 1)
+          }
       }
     }
 
-    private def literal[$: P]: P[Literal] =
-      P(CharsWhile(c => c != '{' && c != '}').!).map(Literal.apply)
+    go(0)
+  }
 
-    /** Fold runs of adjacent literals into one, so escapes don't split the surrounding text. */
-    private def mergeLiterals(elements: Seq[Element]): Seq[Element] =
-      elements.foldLeft(Vector.empty[Element]) {
-        case (acc :+ Literal(prev), Literal(next)) => acc :+ Literal(prev + next)
-        case (acc, e) => acc :+ e
+  /** Follow a dotted path from the context's class, descending into inlined classes.
+    *
+    * @return
+    *   the attribute for each segment, or a message explaining where the path went wrong
+    */
+  private def resolve(path: String)(using
+      context: AttributeView,
+  ): Either[String, Seq[AttributeView]] = {
+    val segments = path.split("\\.", -1).toIndexedSeq
+
+    @tailrec
+    def go(
+        name: String,
+        rest: Seq[String],
+        cls: ClassView,
+        acc: Vector[AttributeView],
+    ): Either[String, Seq[AttributeView]] =
+      cls.attributeViews.get(SlotName(name)) match {
+        case None => Left(s"Unknown slot name '$name' in context of class '${cls.name}'")
+        case Some(attribute) if rest.isEmpty => Right(acc :+ attribute)
+        case Some(attribute) =>
+          descend(attribute) match {
+            case Left(error) => Left(error)
+            case Right(next) => go(rest.head, rest.tail, next, acc :+ attribute)
+          }
       }
+
+    if segments.exists(_.isEmpty) then Left(s"Empty slot name in path '$path'")
+    else go(segments.head, segments.tail, context.definingClassView, Vector.empty)
+  }
+
+  /** The class a path continues into after `attribute`, if it can continue at all. Only a
+    * single-valued inlined class holds exactly one nested object to read a slot from.
+    */
+  private def descend(attribute: AttributeView): Either[String, ClassView] = {
+    val name = attribute.slotView.slot.name
+    attribute match {
+      case ClassInlineAttributeView(_, _, classView, InlineType.plain | InlineType.optional) =>
+        Right(classView)
+      case _: ClassInlineAttributeView =>
+        Left(s"Slot '$name' is a multivalued inlined class, so a path cannot descend into it")
+      case _ =>
+        Left(
+          s"Slot '$name' is not a single-valued inlined class, " +
+            "so a path cannot descend into it",
+        )
+    }
+  }
