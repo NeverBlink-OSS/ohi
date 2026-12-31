@@ -847,21 +847,14 @@ object ScalaGenerator {
   }
 
   /** Quote and escape a string so it can be emitted as a Scala string literal. */
-  private[scala] def scalaStringLiteral(value: String): String = {
-    val escaped = value
-      .replace("\\", "\\\\")
-      .replace("\"", "\\\"")
-      .replace("\n", "\\n")
-      .replace("\r", "\\r")
-      .replace("\t", "\\t")
-    s""""$escaped""""
-  }
+  private[scala] def scalaStringLiteral(value: String): String =
+    Literals.string(value, cp => cp < ' ' || cp == '\u007f')
 
   /** `text` for a Scaladoc comment. Scala comments nest, so `/*` would open another one and `*/`
-    * would end this one early.
+    * would end this one early. The compiler reads U+001A as the end of the file.
     */
   private[scala] def docText(text: String): String =
-    text.replace("*/", "*&#47;").replace("/*", "&#47;*")
+    text.replace("*/", "*&#47;").replace("/*", "&#47;*").replace('\u001a', '\ufffd')
 
   /** Whether the generated code has an enum for [[ev]]. An enum without permissible values is a
     * `String` instead.

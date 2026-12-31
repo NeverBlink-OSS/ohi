@@ -442,6 +442,18 @@ class RustGeneratorSpec extends AnyWordSpec, Matchers {
       )
     }
 
+    "leave direction and NUL characters out of comments, and escape them in strings" in {
+      val code = lib(
+        """enums:
+          |  E:
+          |    permissible_values:
+          |      "a\u202Eb": {description: "c\u202Ed\u0000"}
+          |""".stripMargin,
+      )
+      code should include("    /// cd\n")
+      code should include("""serde(rename = "a\u{202e}b")""")
+    }
+
     "alias each type and slot" in {
       val code = lib(person)
       code should include("pub type integer = i64;\n")

@@ -16,6 +16,7 @@ import eu.neverblink.linkml.generator.util.Pruning.pruning
 import eu.neverblink.linkml.generator.util.metadataLanguage
 import eu.neverblink.linkml.rdf.io.{CharSink, StringSink}
 import eu.neverblink.linkml.runtime.FastUtils.*
+import eu.neverblink.linkml.runtime.StringUtils.hexDigit
 import eu.neverblink.linkml.schemaview.*
 
 import scala.collection.mutable
@@ -751,7 +752,7 @@ final class PydanticGenerator(using sv: SchemaView)
       val escaped = lines.map(docText)
       sink.append(indent)
       sink.append("\"\"\"")
-      if escaped.sizeIs == 1 then sink.append(quoteEnd(escaped.head))
+      if escaped.sizeIs == 1 then sink.append(escaped.head)
       else {
         escaped.foreach { line =>
           sink.append('\n')
@@ -864,13 +865,25 @@ object PydanticGenerator {
         Character.getType(cp) == Character.SURROGATE,
   )
 
-  /** A line of docstring text, with what would end the docstring or start an escape escaped. */
-  private def docText(line: String): String =
-    line.replace("\\", "\\\\").replace("\"\"\"", "\\\"\\\"\\\"")
-
-  /** Escape a quote at the end of a one-line docstring, which would otherwise join the closing
-    * quotes.
+  /** A line of docstring text. A quote is escaped if it is next to another quote or at the end,
+    * where it could end the docstring. Python rejects files with a NUL character, so control
+    * characters are escaped too.
     */
-  private def quoteEnd(line: String): String =
-    if line.endsWith("\"") then line.dropRight(1).concat("\\\"") else line
+  private def docText(line: String): String = {
+    val sb = java.lang.StringBuilder(line.length + 8)
+    val last = line.length - 1
+    var i = 0
+    while i <= last do {
+      line.charAt(i) match {
+        case '\\' => sb.append("\\\\")
+        case '"' if i == last || line.charAt(i + 1) == '"' || i > 0 && line.charAt(i - 1) == '"' =>
+          sb.append("\\\"")
+        case c if c < ' ' && c != '\t' =>
+          sb.append("\\x").append(hexDigit(c >> 4)).append(hexDigit(c))
+        case c => sb.append(c)
+      }
+      i += 1
+    }
+    sb.toString
+  }
 }

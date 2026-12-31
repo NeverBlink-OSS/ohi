@@ -39,6 +39,9 @@ final class Markdown private[docs] (sink: CharSink, headingOffset: Int)
     */
   private var itemDepth = 0
 
+  /** Whether the next text starts a paragraph, where `#` or `-` would start a heading or a list. */
+  private var startsParagraph = false
+
   def append(c: Char): Unit = {
     if (inRow) {
       if (c == '|' && (backslashes & 1) == 0) sink.append('\\')
@@ -201,6 +204,7 @@ final class Markdown private[docs] (sink: CharSink, headingOffset: Int)
   def itemParagraph(): Unit = {
     sink.append("\n\n")
     indent(itemDepth + 1)
+    startsParagraph = true
   }
 
   def startNestedList(): Unit = sink.append("\n\n")
@@ -348,7 +352,9 @@ final class Markdown private[docs] (sink: CharSink, headingOffset: Int)
     *
     * Only the first paragraph is written, for a summary of a text that is shown in full somewhere
     * else. Each run of whitespace, including line breaks, becomes one space, and whitespace at
-    * either end is left out. Any Markdown in the text is kept.
+    * either end is left out. Any Markdown in the text is kept, except that:
+    *   - a backslash that breaks a line is left out, as it would show in the text
+    *   - at the start of a paragraph, a symbol that would start a heading, list or quote is escaped
     */
   def oneLine(text: String): Unit = writeOneLine(text, allParagraphs = false)
 
@@ -363,6 +369,8 @@ final class Markdown private[docs] (sink: CharSink, headingOffset: Int)
     var newlines = 0
     // The backslashes in a row at the end of what is written, as [[append]] counts them
     var n = backslashes
+    val marker = if (startsParagraph) Markdown.blockMarker(text) else -1
+    startsParagraph = false
     var i = 0
     while (i < text.length && (allParagraphs || newlines < 2)) {
       val c = text.charAt(i)
@@ -372,12 +380,14 @@ final class Markdown private[docs] (sink: CharSink, headingOffset: Int)
       } else if (Character.isWhitespace(c)) {
         // A line of spaces between two line breaks still ends the paragraph.
         space = started
+      } else if (c == '\\' && (space || (n & 1) == 0) && breaksLine(text, i + 1)) {
+        newlines = 0
       } else {
         if (space) {
           sink.append(if (newlines >= 2) "<br><br>" else " ")
           n = 0
         }
-        if (c == '|' && inRow && (n & 1) == 0) sink.append('\\')
+        if (i == marker || c == '|' && inRow && (n & 1) == 0) sink.append('\\')
         n = if (c == '\\') n + 1 else 0
         schemaChar(text, i, text.length)
         started = true
@@ -387,6 +397,16 @@ final class Markdown private[docs] (sink: CharSink, headingOffset: Int)
       i += 1
     }
     backslashes = n
+  }
+
+  /** Whether a backslash before [[i]] breaks the line: a line that isn't blank follows. */
+  private def breaksLine(text: String, i: Int): Boolean = {
+    val next =
+      if (text.startsWith("\r\n", i)) i + 2 else if (text.startsWith("\n", i)) i + 1 else -1
+    next >= 0 && {
+      val end = text.indexOf('\n', next)
+      text.substring(next, if (end < 0) text.length else end).trim.nonEmpty
+    }
   }
 
   /** [[text]] as an inline code span, on one line. */
@@ -464,6 +484,33 @@ final class Markdown private[docs] (sink: CharSink, headingOffset: Int)
 }
 
 private object Markdown {
+
+  /** The index of the symbol that makes [[text]] start a heading, list or quote, such as `#` or the
+    * dot in `1. x`, or -1.
+    */
+  private def blockMarker(text: String): Int = {
+    val n = text.length
+    def skip(from: Int, p: Char => Boolean): Int = {
+      var i = from
+      while (i < n && p(text.charAt(i))) i += 1
+      i
+    }
+    def endsAt(i: Int) = i == n || Character.isWhitespace(text.charAt(i))
+    val start = skip(0, Character.isWhitespace(_))
+    if (start == n) -1
+    else
+      text.charAt(start) match {
+        case '>' => start
+        case '#' if endsAt(skip(start, _ == '#')) => start
+        case '-' | '+' | '*' if endsAt(start + 1) => start
+        case c if c >= '0' && c <= '9' =>
+          val dot = skip(start, c => c >= '0' && c <= '9')
+          if (dot < n && (text.charAt(dot) == '.' || text.charAt(dot) == ')') && endsAt(dot + 1))
+            dot
+          else -1
+        case _ => -1
+      }
+  }
 
   /** Written after a `<` or a `]` to keep it from starting a tag or a link. Readers don't see it.
     */

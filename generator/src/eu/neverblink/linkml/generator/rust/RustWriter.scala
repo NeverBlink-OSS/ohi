@@ -1111,11 +1111,13 @@ private object RustWriter {
     feature.fold("")(f => s"#[cfg(feature = \"$f\")]\n")
 
   /** [[description]] as `///` doc comment lines, each starting with [[indentation]]. A bare URL
-    * goes in angle brackets, as rustdoc links only those, and warns about the others.
+    * goes in angle brackets, as rustdoc links only those, and warns about the others. Direction and
+    * NUL characters are left out, because rustc and PyO3 reject them and a comment can't escape
+    * them.
     */
   private def doc(description: Option[String], indentation: String = ""): String =
     description.map(_.trim).filter(_.nonEmpty).fold("") { text =>
-      text.linesIterator.map(l =>
+      text.filterNot(c => c == '\u0000' || isDirection(c)).linesIterator.map(l =>
         word.replaceAllIn(l, m => Regex.quoteReplacement(link(m.matched))),
       )
         .map(l => s"$indentation///${if l.isBlank then "" else " " + l}\n").mkString
@@ -1133,8 +1135,13 @@ private object RustWriter {
       case '\n' => "\\n"
       case '\r' => "\\r"
       case '\t' => "\\t"
+      case c if c < ' ' || c == '\u007f' || isDirection(c) => s"\\u{${c.toInt.toHexString}}"
       case c => c.toString
     }
     s"\"$escaped\""
   }
+
+  /** Whether [[c]] changes the direction of text. rustc rejects these in comments and strings. */
+  private def isDirection(c: Char): Boolean =
+    c >= '\u202a' && c <= '\u202e' || c >= '\u2066' && c <= '\u2069'
 }

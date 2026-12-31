@@ -77,6 +77,29 @@ class MarkdownSpec extends AnyWordSpec, Matchers {
     "keep Markdown in the text" in {
       written(_.oneLine("Use `x` or **y**.")) shouldBe "Use `x` or **y**."
     }
+
+    "not start a heading, list or quote in the paragraph of an item" in {
+      def paragraph(text: String) =
+        written { md => md.startNestedItem(0); md.itemParagraph(); md.oneLine(text) }
+          .stripPrefix("- \n\n    ")
+      paragraph("# a") shouldBe "\\# a"
+      paragraph("#\na") shouldBe "\\# a"
+      paragraph("- a\n- b") shouldBe "\\- a - b"
+      paragraph("*") shouldBe "\\*"
+      paragraph("> a") shouldBe "\\> a"
+      paragraph("12. a") shouldBe "12\\. a"
+      for text <- Seq("#a", "*a*", "-1", "1.5 a", "a # b", "2 a") do paragraph(text) shouldBe text
+      written(_.oneLine("# a")) shouldBe "# a"
+    }
+
+    "leave out a backslash that breaks a line" in {
+      written(_.oneLine("a\\\nb")) shouldBe "a b"
+      written(_.oneLine("a\\\r\nb")) shouldBe "a b"
+      written(_.oneLine("a\n\\\nb")) shouldBe "a b"
+      // An escaped backslash, and one at the end of a paragraph, don't break the line
+      written(_.oneLine("a\\\\\nb")) shouldBe "a\\\\ b"
+      written(_.oneLine("a\\\n\nb")) shouldBe "a\\"
+    }
   }
 
   "Markdown.allOnOneLine" should {

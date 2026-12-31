@@ -1,0 +1,124 @@
+# Characters that some compilers and parsers reject, or treat as a line break or the end of the file.
+id: https://neverblink.eu/linkml/tests/escapingCharacters/
+name: escapingCharacters
+title: Unusual characters
+prefixes:
+  linkml: https://w3id.org/linkml/
+  escapingCharacters: https://neverblink.eu/linkml/tests/escapingCharacters/
+default_prefix: escapingCharacters
+default_range: string
+imports:
+  - linkml:types
+
+classes:
+  Thing:
+    tree_root: true
+    attributes:
+      a0:
+        rank: 1
+        description: "x\u0000y"
+        comments: ["x\uFEFFy"]
+      a1:
+        rank: 2
+        description: "x\u0001y"
+        comments: ["x\u0000y"]
+      a2:
+        rank: 3
+        description: "x\u0008y"
+        comments: ["x\u0001y"]
+      a3:
+        rank: 4
+        description: "x\u000Cy"
+        comments: ["x\u0008y"]
+      a4:
+        rank: 5
+        description: "x\u001Ay"
+        comments: ["x\u000Cy"]
+      a5:
+        rank: 6
+        description: "x\u007Fy"
+        comments: ["x\u001Ay"]
+      a6:
+        rank: 7
+        description: "x\u0085y"
+        comments: ["x\u007Fy"]
+      a7:
+        rank: 8
+        description: "x\u2028y"
+        comments: ["x\u0085y"]
+      a8:
+        rank: 9
+        description: "x\u2029y"
+        comments: ["x\u2028y"]
+      a9:
+        rank: 10
+        description: "x\u202Ey"
+        comments: ["x\u2029y"]
+      a10:
+        rank: 11
+        description: "x\u2066y"
+        comments: ["x\u202Ey"]
+      a11:
+        rank: 12
+        description: "x\uFEFFy"
+        comments: ["x\u2066y"]
+      choices:
+        rank: 13
+        range: Choice
+        multivalued: true
+  # An `ifabsent` can't have line breaks
+  Defaults:
+    attributes:
+      a0:
+        ifabsent: "string(\"x\u0000y\")"
+      a1:
+        ifabsent: "string(\"x\u0001y\")"
+      a2:
+        ifabsent: "string(\"x\u0008y\")"
+      a3:
+        ifabsent: "string(\"x\u000Cy\")"
+      a4:
+        ifabsent: "string(\"x\u001Ay\")"
+      a5:
+        ifabsent: "string(\"x\u007Fy\")"
+      a6:
+        ifabsent: "string(\"x\u202Ey\")"
+      a7:
+        ifabsent: "string(\"x\u2066y\")"
+      a8:
+        ifabsent: "string(\"x\uFEFFy\")"
+
+enums:
+  Choice:
+    # Only printable ASCII is allowed in names
+    permissible_values:
+      "v0":
+        description: "x\u0000y"
+      "v1":
+        description: "x\u0001y"
+      "v2":
+        description: "x\u0008y"
+      "v3":
+        description: "x\u000Cy"
+      "v4":
+        description: "x\u001Ay"
+      "v5":
+        description: "x\u007Fy"
+      "v6":
+        description: "x\u0085y"
+      "v7":
+        description: "x\u2028y"
+      "v8":
+        description: "x\u2029y"
+      "v9":
+        description: "x\u202Ey"
+      "v10":
+        description: "x\u2066y"
+      "v11":
+        description: "x\uFEFFy"
+
+functions:
+  look:
+    description: "x\uFEFFy"
+    parameters: Thing
+    returns: Defaults

@@ -8,6 +8,7 @@ import eu.neverblink.linkml.generator.options.{
   Neo4jSpecVersion,
 }
 import eu.neverblink.linkml.generator.owl.OwlCorpusSpec
+import eu.neverblink.linkml.generator.util.SourceName
 import eu.neverblink.linkml.runtime.SchemaConversionException
 import eu.neverblink.linkml.schemaview.*
 import eu.neverblink.linkml.tests.{ModelCatalogue, ModelCatalogueSpec, TestEnvironment}
@@ -210,7 +211,11 @@ object Neo4jOntologyIntegrationSpec {
             "minimum_value" -> slot.minimumValue.map(_.value.strip),
             "maximum_value" -> slot.maximumValue.map(_.value.strip),
             "values" -> (av match {
-              case e: EnumAttributeView => e.enumView.derivedValues.map(_.pv.text).toSet
+              // An imported value that had to be renamed has its original text in the alias
+              case e: EnumAttributeView =>
+                e.enumView.derivedValues.map(v =>
+                  SourceName.original(v.pv.alias).fold(v.pv.text)(_.verbatim),
+                ).toSet
               case _ => Set.empty
             }),
             "relational_role" -> slot.relationalRole,
