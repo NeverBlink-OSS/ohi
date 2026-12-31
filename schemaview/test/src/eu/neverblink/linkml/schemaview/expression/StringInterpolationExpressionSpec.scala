@@ -1,6 +1,5 @@
 package eu.neverblink.linkml.schemaview.expression
 
-import fastparse.Parsed
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
 import StringInterpolationExpression.{Literal, Substitution}
@@ -57,14 +56,14 @@ class StringInterpolationExpressionSpec extends AnyWordSpec, Matchers {
       input: String,
   )(using AttributeView): Seq[StringInterpolationExpression.Element] =
     StringInterpolationExpression.parse(input) match {
-      case Parsed.Success(expr, _) => expr.elements
-      case f: Parsed.Failure => fail(s"Failed to parse '$input': ${f.trace().longAggregateMsg}")
+      case Right(expr) => expr.elements
+      case Left(error) => fail(s"Failed to parse '$input': $error")
     }
 
   private def parseError(input: String)(using AttributeView): String =
     StringInterpolationExpression.parse(input) match {
-      case Parsed.Success(expr, _) => fail(s"Expected '$input' to fail, but got ${expr.elements}")
-      case f: Parsed.Failure => f.trace().longAggregateMsg
+      case Right(expr) => fail(s"Expected '$input' to fail, but got ${expr.elements}")
+      case Left(error) => error
     }
 
   "StringInterpolationExpression" should {
@@ -172,19 +171,16 @@ class StringInterpolationExpressionSpec extends AnyWordSpec, Matchers {
     }
 
     "reject a lone closing brace" in {
-      val error = parseError("Hello }")
-      error should include("end-of-input")
-      error should include("found \"}\"")
+      parseError("Hello }") should startWith("Unexpected '}' at character 7")
     }
 
     "reject an unclosed substitution" in {
-      // The cut in `substitution` keeps the error inside it, rather than reporting it as
-      // "expected end-of-input" at the opening brace.
-      parseError("Hello {name") should include("substitution:1:7 / \"}\":1:12")
+      parseError("Hello {name") should startWith("Missing '}' for the '{' at character 7")
+      parseError("Hello {") should startWith("Missing '}' for the '{' at character 7")
     }
 
     "reject an empty substitution" in {
-      parseError("Hello {}") should include("substitution:1:7 / a slot name:1:8")
+      parseError("Hello {}") shouldBe "Empty slot name in '{}' at character 7"
     }
 
     "resolve a path into an inlined class" in {

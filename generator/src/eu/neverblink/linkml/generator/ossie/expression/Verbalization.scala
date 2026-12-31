@@ -1,8 +1,6 @@
 package eu.neverblink.linkml.generator.ossie.expression
 
 import eu.neverblink.linkml.generator.util.SourceName
-import fastparse.*
-import fastparse.NoWhitespace.given
 
 /** How a relationship is said out loud: `{Concept} phrase {Range}`, or `{Concept} phrase
   * {Range:role}`, where `role` needs disambiguation.
@@ -21,6 +19,13 @@ private[ossie] final case class Verbalization(
 
 private[ossie] object Verbalization {
 
+  /** `{Concept} phrase` */
+  private val unary = """[ \t]*\{[^{}:]+\}([^{}]+)""".r
+
+  /** `{Concept} phrase {Range:role} rest`. The role and rest are optional. */
+  private val binary =
+    """[ \t]*\{([^{}:]+)\}([^{}]+)\{([^{}:]+)(?::([^}]+))?\}([^{}]*)""".r
+
   /** Read a verbalization, or None if it is not a supported shape. */
   def parse(text: String): Option[Verbalization] =
     parseWithRest(text).collect { case (v, "") => v }
@@ -29,16 +34,23 @@ private[ossie] object Verbalization {
     * {Integer} seats`, with the text after it.
     */
   def parseWithRest(text: String): Option[(Verbalization, String)] =
-    fastparse.parse(text, verbalization(using _)) match {
-      case Parsed.Success(v, _) => Some(v)
-      case _: Parsed.Failure => None
+    text match {
+      case binary(concept, phrase, range, role, rest) =>
+        val v = Verbalization(
+          Ref(SourceName(concept)),
+          phrase.trim,
+          Ref(SourceName(range)),
+          Option(role),
+        )
+        Some((v, rest.trim))
+      case _ => None
     }
 
   /** The phrase of a unary verbalization, `{Concept} phrase`, or None if it is not one. */
   def unaryPhrase(text: String): Option[String] =
-    fastparse.parse(text, unary(using _)) match {
-      case Parsed.Success(phrase, _) => Some(phrase).filter(_.nonEmpty)
-      case _: Parsed.Failure => None
+    text match {
+      case unary(phrase) => Some(phrase.trim).filter(_.nonEmpty)
+      case _ => None
     }
 
   /** A verbalization as plain text, without its braces. The Ossie importer keeps those after the
@@ -97,23 +109,4 @@ private[ossie] object Verbalization {
     }
     Option.when(left.isEmpty)(out.result())
   }
-
-  private def unary[$: P]: P[String] = P(ws ~ "{" ~ name ~ "}" ~ phrase ~ End).map(_._2)
-
-  private def verbalization[$: P]: P[(Verbalization, String)] =
-    P(ws ~ "{" ~ name ~ "}" ~ phrase ~ "{" ~ name ~ (":" ~ role).? ~ "}" ~ rest ~ End).map {
-      (concept, phrase, range, role, rest) =>
-        (Verbalization(Ref(SourceName(concept)), phrase, Ref(SourceName(range)), role), rest)
-    }
-
-  /** Text after the second concept, without another one. */
-  private def rest[$: P]: P[String] = P(CharsWhile(c => c != '{' && c != '}', 0).!).map(_.trim)
-
-  private def name[$: P]: P[String] = P(CharsWhile(c => c != '{' && c != '}' && c != ':').!)
-
-  private def phrase[$: P]: P[String] = P(CharsWhile(c => c != '{' && c != '}').!).map(_.trim)
-
-  private def role[$: P]: P[String] = P(CharsWhile(_ != '}').!)
-
-  private def ws[$: P]: P[Unit] = P(CharsWhileIn(" \t", 0))
 }

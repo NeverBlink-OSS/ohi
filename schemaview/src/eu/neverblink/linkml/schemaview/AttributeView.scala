@@ -5,7 +5,6 @@ import eu.neverblink.linkml.runtime.*
 import eu.neverblink.linkml.runtime.FastUtils.*
 import eu.neverblink.linkml.schemaview.SubjectType.implicitPrefix
 import eu.neverblink.linkml.schemaview.expression.StringInterpolationExpression
-import fastparse.Parsed
 
 /** ADT bundling a slot with its resolved range, handling different edge cases. Generators should
   * match on the subtypes of this trait when handling a slot.
@@ -23,10 +22,10 @@ sealed trait AttributeView:
     * used to generate code that computes the value of this slot from other slots in the same class.
     *
     * Currently, only string interpolation expressions are supported. If the slot's
-    * `equals_expression` is not a string interpolation expression, this method will return a
-    * parsing failure.
+    * `equals_expression` is not a string interpolation expression, this method will return an error
+    * message.
     */
-  final def equalsExpression: Option[Parsed[StringInterpolationExpression]] =
+  final def equalsExpression: Option[Either[String, StringInterpolationExpression]] =
     slotView.slot.equalsExpression.map { expr =>
       StringInterpolationExpression.parse(expr)(using this)
     }
