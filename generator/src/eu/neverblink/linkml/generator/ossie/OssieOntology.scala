@@ -4,7 +4,7 @@ import eu.neverblink.linkml.generator.options.OssieVersion
 import eu.neverblink.linkml.generator.util.SourceName
 import eu.neverblink.linkml.runtime.{PrefixMap, named, serializeDefault}
 import eu.neverblink.linkml.yaml.{DecodeError, LinkmlYamlCodec}
-import org.virtuslab.yaml.{Node, StringNode}
+import eu.neverblink.yaml.Yaml
 
 /** The name of a concept. */
 opaque type ConceptName <: SourceName = SourceName
@@ -122,21 +122,21 @@ final case class OssieOntology(
     name: String,
     description: Option[String] = None,
     @named("ai_context")
-    aiContext: Option[Node] = None,
+    aiContext: Option[Yaml] = None,
     prefixes: Map[String, String] = Map.empty,
     ontology: Seq[Concept],
     requires: Seq[String] = Nil,
     @named("ontology_mappings")
-    ontologyMappings: Seq[Node] = Nil,
+    ontologyMappings: Seq[Yaml] = Nil,
 )
 
 object OssieOntology {
   val specVersion = "0.3.0.dev0"
 
-  private given nodeCodec: LinkmlYamlCodec[Node] = new LinkmlYamlCodec[Node] {
-    override def decode(node: Node, id: Option[Any], prefixes: PrefixMap): Node = node
+  private given nodeCodec: LinkmlYamlCodec[Yaml] = new LinkmlYamlCodec[Yaml] {
+    override def decode(node: Yaml, id: Option[Any], prefixes: PrefixMap): Yaml = node
 
-    override def encode(x: Node, skipId: Boolean, prefixes: PrefixMap): Node = x
+    override def encode(x: Yaml, skipId: Boolean, prefixes: PrefixMap): Yaml = x
   }
 
   // Ossie documents may carry fields that this model does not cover yet, which are then ignored.
@@ -148,16 +148,16 @@ object OssieOntology {
     * @throws DecodeError
     *   if `node` isn't an ontology
     */
-  def decode(node: Node): OssieOntology = codec.decode(node match {
-    case Node.MappingNode(entries, _) if entries.keysIterator.exists(isKey(_, "concepts")) =>
-      if entries.keysIterator.exists(isKey(_, "ontology")) then
-        throw DecodeError("An ontology has either `ontology` or `concepts`, not both", node.pos)
-      renamed(node, "concepts" -> "ontology", "name" -> "concept")
+  def decode(node: Yaml): OssieOntology = codec.decode(node match {
+    case m: Yaml.Mapping if m.contains("concepts") =>
+      if m.contains("ontology") then
+        throw DecodeError.at("An ontology has either `ontology` or `concepts`, not both", m)
+      renamed(m, "concepts" -> "ontology", "name" -> "concept")
     case _ => node
   })
 
   /** Write an ontology with the keys of `version`. */
-  def encode(ontology: OssieOntology, version: OssieVersion): Node = {
+  def encode(ontology: OssieOntology, version: OssieVersion): Yaml = {
     val node = codec.encode(ontology)
     version match {
       case OssieVersion.V0_3_0Dev0 => node
@@ -166,32 +166,19 @@ object OssieOntology {
   }
 
   /** `root` with the key of its concept list renamed, and the key naming each concept in it. */
-  private def renamed(root: Node, list: (String, String), name: (String, String)): Node =
-    renameKey(
-      root,
-      list,
-      {
-        case s: Node.SequenceNode => Node.SequenceNode(s.nodes.map(renameKey(_, name))*)
-        case other => other
-      },
-    )
-
-  /** `node` with the key `key._1` renamed to `key._2`, and its value changed by `value`.
-    *
-    * The new nodes have no source position, as scala-yaml only lets its own package set one.
-    */
-  private def renameKey(node: Node, key: (String, String), value: Node => Node = identity): Node =
-    node match {
-      case m: Node.MappingNode =>
-        Node.MappingNode(m.mappings.map {
-          case (k, v) if isKey(k, key._1) => StringNode(key._2) -> value(v)
-          case kv => kv
-        })
-      case _ => node
+  private def renamed(root: Yaml, list: (String, String), name: (String, String)): Yaml =
+    renameKey(root, list) match {
+      case m: Yaml.Mapping =>
+        m.updated(list._2) {
+          case s: Yaml.Sequence => s.map(renameKey(_, name))
+          case other => other
+        }
+      case other => other
     }
 
-  private def isKey(node: Node, key: String): Boolean = node match {
-    case Node.ScalarNode(`key`, _) => true
-    case _ => false
+  /** `node` with the key `key._1` renamed to `key._2`. */
+  private def renameKey(node: Yaml, key: (String, String)): Yaml = node match {
+    case m: Yaml.Mapping => m.renameKey(key._1, key._2)
+    case _ => node
   }
 }

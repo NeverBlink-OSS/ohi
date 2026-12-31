@@ -15,7 +15,7 @@ import org.eclipse.rdf4j.rio.{RDFFormat, Rio}
 import org.eclipse.rdf4j.sail.shacl.ShaclValidator
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
-import org.virtuslab.yaml.parseYaml
+import eu.neverblink.yaml.Yaml
 
 import java.io.{ByteArrayInputStream, StringReader}
 import java.nio.charset.StandardCharsets.UTF_8
@@ -70,7 +70,7 @@ class OssieConvertersSpec extends AnyWordSpec, Matchers {
 
     "give exactly the LinkML schema of the books example" in {
       val result = OssieImporter().importWithWarnings(stream(booksOssie)).schema
-      val expected = SchemaCodec.decode(parseYaml(booksLinkml).toOption.get)
+      val expected = SchemaCodec.decode(Yaml.read(booksLinkml))
       OwlCorpusSpec.yamlOf(result) shouldBe OwlCorpusSpec.yamlOf(expected)
     }
   }
@@ -802,7 +802,7 @@ object OssieConvertersSpec {
     OwlImporter().importWithWarnings(stream(document), owlOptions(None)).warnings
 
   private def decode(document: String): OssieOntology =
-    OssieOntology.codec.decode(parseYaml(document).toOption.get)
+    OssieOntology.codec.decode(Yaml.read(document))
 
   private def concept(o: OssieOntology, name: String): Concept =
     o.ontology.find(_.concept.verbatim == name).getOrElse(

@@ -352,7 +352,8 @@ class PublicationJsonSpec extends AnyWordSpec, Matchers {
       val value = example()
       value.obj.remove("title")
       intercept[IllegalArgumentException](decode(value)).getMessage shouldBe
-        "expected required field 'title' of 'eu.neverblink.ohi.model.generated.Publication'"
+        "expected required field 'title' of 'eu.neverblink.ohi.model.generated.Publication'" +
+        " at line 1, column 1"
     }
 
     "point at a wrong value without quoting the publication" in {
@@ -368,7 +369,7 @@ class PublicationJsonSpec extends AnyWordSpec, Matchers {
       intercept[IllegalArgumentException](
         PublicationJson.decode(text.dropRight(1)),
       ).getMessage shouldBe
-        s"expected FlowMappingEnd but got StreamEnd at line 1, column ${text.length}"
+        "The collection is not closed at line 1, column 1"
     }
   }
 }

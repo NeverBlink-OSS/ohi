@@ -2,7 +2,7 @@ package eu.neverblink.linkml.schemaview.buildinfo
 
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
-import org.virtuslab.yaml.Node
+import eu.neverblink.yaml.Yaml
 
 class CurrentBuildSpec extends AnyWordSpec, Matchers {
   "CurrentBuild" should {
@@ -32,8 +32,7 @@ class CurrentBuildSpec extends AnyWordSpec, Matchers {
 
     "encode itself under the slot names from the LinkML schema" in {
       val keys = CurrentBuild.node() match {
-        case mapping: Node.MappingNode =>
-          mapping.mappings.keys.collect { case k: Node.ScalarNode => k.value }.toSet
+        case mapping: Yaml.Mapping => mapping.keys.toSet
         case other => fail(s"expected a mapping, got $other")
       }
       // Keyed by LinkML slot names, not by the Scala field names they became.

@@ -1,10 +1,10 @@
 package eu.neverblink.ohi.cli
 
 import eu.neverblink.linkml.runtime.stringify
-import eu.neverblink.linkml.yaml.LinkmlYamlCodec
+import eu.neverblink.linkml.yaml.{LinkmlYamlCodec, YamlInput}
 import eu.neverblink.ohi.model.ModelJson
 import eu.neverblink.ohi.model.generated.{Declaration, ProjectErrorCode}
-import org.virtuslab.yaml.{Node, NodeOps, Tag, parseYaml}
+import eu.neverblink.yaml.Yaml
 import scala.util.control.NonFatal
 
 private[cli] object DeclarationYaml {
@@ -20,17 +20,11 @@ private[cli] object DeclarationYaml {
   def decode(text: String): Declaration = {
     val declaration = try
       val node =
-        parseYaml(text).fold(error => throw new IllegalArgumentException(error.msg), identity)
+        YamlInput.parse(text)
+          .fold(error => throw new IllegalArgumentException(error.getMessage), identity)
       // The generic sequence decoder accepts null as empty, but the declaration requires a list.
-      node match {
-        case mapping: Node.MappingNode =>
-          LinkmlYamlCodec.getFields(mapping).get("dependencies") match {
-            case value: Node.ScalarNode if Tag.nullTag eq value.tag =>
-              LinkmlYamlCodec.decodeError("a dependencies list", value)
-            case _ => ()
-          }
-        case _ => ()
-      }
+      node.get("dependencies").filter(_.isNull)
+        .foreach(LinkmlYamlCodec.decodeError("a dependencies list", _))
       unknownFormat(node).foreach { label =>
         val known = CliFormatting.formats.map((format, _) => stringify(format)).mkString(", ")
         throw new ProjectException(
@@ -52,16 +46,15 @@ private[cli] object DeclarationYaml {
     declaration
   }
 
-  private def unknownFormat(node: Node): Option[String] = {
-    val dependencies = ModelJson.get(node, "dependencies") match {
-      case Some(list: Node.SequenceNode) => list.nodes
+  private def unknownFormat(node: Yaml): Option[String] = {
+    val dependencies = node.get("dependencies") match {
+      case Some(list: Yaml.Sequence) => list.items
       case _ => Nil
     }
-    (ModelJson.get(node, "default_format") ++ dependencies.flatMap(ModelJson.get(_, "format")))
-      .collectFirst {
-        case label: Node.ScalarNode if ModelJson.isNew(OntologyReference.formatCodec, label) =>
-          label.value
-      }
+    (node.get("default_format") ++ dependencies.flatMap(_.get("format"))).collectFirst {
+      case label: Yaml.Scalar if ModelJson.isNew(OntologyReference.formatCodec, label) =>
+        label.text
+    }
   }
 
   /** Serializes `declaration` as YAML with its purpose and documentation comments.
@@ -74,12 +67,8 @@ private[cli] object DeclarationYaml {
     */
   def encode(declaration: Declaration): String = {
     check(declaration)
-    val node = codec.encode(declaration)
-    // scala-yaml 0.3.21 renders an empty sequence as null. Keep the required empty list explicit.
-    val body = if declaration.dependencies.isEmpty then
-      node.asYaml.replaceAll("(?m)^dependencies:$", "dependencies: []")
-    else node.asYaml
-    "# Ontologies used by this project.\n# Docs: https://ohi.dev/docs/guides/projects/\n" + body
+    "# Ontologies used by this project.\n# Docs: https://ohi.dev/docs/guides/projects/\n" +
+      codec.encode(declaration).write
   }
 
   private def check(declaration: Declaration): Unit = {

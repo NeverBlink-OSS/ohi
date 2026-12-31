@@ -30,7 +30,7 @@ import _root_.no.hasmac.jsonld.document.JsonDocument
 import org.eclipse.rdf4j.rio.{RDFFormat, Rio}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
-import org.virtuslab.yaml.parseYaml
+import eu.neverblink.yaml.Yaml
 import sangria.parser.{ParserConfig, QueryParser}
 import sangria.schema.Schema
 
@@ -66,7 +66,7 @@ class BenchmarkSchemaSpec extends AnyWordSpec, Matchers {
 
   private def assertParsesAsYaml(s: String): Unit = {
     withClue("output is empty: ") { s.trim should not be empty }
-    parseYaml(s) match {
+    Yaml.parse(s) match {
       case Right(_) => ()
       case Left(err) => fail(s"output did not parse as YAML: $err\n$s")
     }

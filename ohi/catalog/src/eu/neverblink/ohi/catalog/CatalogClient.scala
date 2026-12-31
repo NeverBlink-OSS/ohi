@@ -11,7 +11,7 @@ import java.nio.charset.{CharacterCodingException, StandardCharsets}
 import java.time.Duration
 import java.util.concurrent.{ExecutionException, TimeUnit, TimeoutException}
 import java.util.concurrent.atomic.AtomicInteger
-import org.virtuslab.yaml.Node
+import eu.neverblink.yaml.Yaml
 import scala.util.Try
 
 /** Synchronous HTTP(S) operations. Omitting both search settings selects ohi.dev. */
@@ -340,11 +340,9 @@ private[catalog] object CatalogClient {
 
   def decodeSearch(text: String, page: Int, perPage: Int): SearchResult = {
     val raw = ModelJson.parse(text)
-    val count = ModelJson.get(raw, "hits").collect { case hits: Node.SequenceNode =>
-      hits.nodes.size
-    }
+    val count = raw.get("hits").collect { case hits: Yaml.Sequence => hits.size }
     val node = ModelJson.updated(raw, "hits") {
-      case hits: Node.SequenceNode => Node.SequenceNode(hits.nodes.flatMap(withKnownFormats)*)
+      case hits: Yaml.Sequence => Yaml.Sequence.from(hits.items.flatMap(withKnownFormats))
       case other => other
     }
     val response = ModelJson.decode(searchCodec, node)
@@ -357,13 +355,13 @@ private[catalog] object CatalogClient {
   }
 
   /** The hit without formats added after this build */
-  private def withKnownFormats(hit: Node): Option[Node] =
-    ModelJson.get(hit, "document").flatMap(ModelJson.get(_, "formats")) match {
-      case Some(formats: Node.SequenceNode) =>
-        val known = formats.nodes.filterNot(ModelJson.isNew(formatCodec, _))
-        Option.when(formats.nodes.isEmpty || known.nonEmpty)(
+  private def withKnownFormats(hit: Yaml): Option[Yaml] =
+    hit.get("document").flatMap(_.get("formats")) match {
+      case Some(formats: Yaml.Sequence) =>
+        val known = formats.items.filterNot(ModelJson.isNew(formatCodec, _))
+        Option.when(formats.isEmpty || known.nonEmpty)(
           ModelJson.updated(hit, "document")(
-            ModelJson.updated(_, "formats")(_ => Node.SequenceNode(known*)),
+            ModelJson.updated(_, "formats")(_ => Yaml.Sequence.from(known)),
           ),
         )
       case _ => Some(hit)
@@ -371,7 +369,7 @@ private[catalog] object CatalogClient {
 
   /** The JSON object in an HTTP error body, if it has one. */
   def responseObject(text: String): Option[LinkmlAny] =
-    Try(ModelJson.parse(text)).toOption.collect { case node: Node.MappingNode =>
+    Try(ModelJson.parse(text)).toOption.collect { case node: Yaml.Mapping =>
       LinkmlAny(NodeJson.write(node))
     }
 }

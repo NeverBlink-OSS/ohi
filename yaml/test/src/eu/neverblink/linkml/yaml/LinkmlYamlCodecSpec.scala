@@ -7,7 +7,7 @@ import org.scalatest.exceptions.TestFailedException
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
 import org.scalatestplus.scalacheck.ScalaCheckPropertyChecks
-import org.virtuslab.yaml.*
+import eu.neverblink.yaml.Yaml
 import scala.annotation.nowarn
 
 class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyChecks {
@@ -79,20 +79,20 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       decode[String]("123.456\n", "123.456")
       decodeError[String](
         "a: abc\n",
-        """Expected string value at 0:0 but got:
+        """Expected string value at line 1, column 1
           |a: abc
           |^""".stripMargin,
       )
       decodeError[String](
         "- abc\n",
-        """Expected string value at 0:2 but got:
+        """Expected string value at line 1, column 1
           |- abc
-          |  ^""".stripMargin,
+          |^""".stripMargin,
       )
       decodeError[String](
         "!!null\n",
-        """Expected string value at 1:0 but got:
-          |
+        """Expected string value at line 1, column 1
+          |!!null
           |^""".stripMargin,
       )
     }
@@ -101,31 +101,31 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       forAll(arbitrary[Int])(x => roundTrip(x, s"$x\n"))
       decodeError[Int](
         "9876543210\n",
-        """Expected 32-bit signed integer number value at 0:0 but got:
+        """Expected 32-bit signed integer number value at line 1, column 1
           |9876543210
           |^""".stripMargin,
       )
       decodeError[Int](
         "1.23\n",
-        """Expected 32-bit signed integer number value at 0:0 but got:
+        """Expected 32-bit signed integer number value at line 1, column 1
           |1.23
           |^""".stripMargin,
       )
       decodeError[Int](
         "a: 123\n",
-        """Expected 32-bit signed integer number value at 0:0 but got:
+        """Expected 32-bit signed integer number value at line 1, column 1
           |a: 123
           |^""".stripMargin,
       )
       decodeError[Int](
         "- 123\n",
-        """Expected 32-bit signed integer number value at 0:2 but got:
+        """Expected 32-bit signed integer number value at line 1, column 1
           |- 123
-          |  ^""".stripMargin,
+          |^""".stripMargin,
       )
       decodeError[Int](
         "Null\n",
-        """Expected 32-bit signed integer number value at 0:0 but got:
+        """Expected 32-bit signed integer number value at line 1, column 1
           |Null
           |^""".stripMargin,
       )
@@ -157,7 +157,7 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       roundTrip[String | Int]("42", "\"42\"\n")
       decodeError[String | Int](
         "true\n",
-        """Expected value of one of the types: java.lang.String, scala.Int at 0:0 but got:
+        """Expected value of one of the types: java.lang.String, scala.Int at line 1, column 1
           |true
           |^""".stripMargin,
       )
@@ -172,7 +172,7 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       roundTrip[Int | Count | String](42, "42\n")
       decodeError[Int | Count | String](
         "true\n",
-        "Expected value of one of the types: scala.Int, java.lang.String at 0:0",
+        "Expected value of one of the types: scala.Int, java.lang.String at line 1, column 1",
       )
     }
     "decode a value as the first union member that accepts it" in {
@@ -183,12 +183,12 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
         implicit val codec: LinkmlYamlCodec[UriFirst] = LinkmlYamlCodec.derived
         roundTrip[UriFirst](Uri("ex:abc"), "ex:abc\n")
         // A String value still encodes, as encoding picks the member by the value's class.
-        codec.encode("abc").asYaml shouldBe "abc\n"
+        codec.encode("abc").write shouldBe "abc\n"
       }
       locally {
         implicit val codec: LinkmlYamlCodec[StringFirst] = LinkmlYamlCodec.derived
         roundTrip[StringFirst]("ex:abc", "ex:abc\n")
-        codec.encode(Curie("ex:abc")).asYaml shouldBe "ex:abc\n"
+        codec.encode(Curie("ex:abc")).write shouldBe "ex:abc\n"
       }
       final case class MyClass(a: UriFirst, b: StringFirst) derives LinkmlYamlCodec
 
@@ -212,31 +212,31 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       forAll(arbitrary[Boolean])(x => roundTrip(x, s"$x\n"))
       decodeError[Boolean](
         "123\n",
-        """Expected boolean value at 0:0 but got:
+        """Expected boolean value at line 1, column 1
           |123
           |^""".stripMargin,
       )
       decodeError[Boolean](
         "tRUE\n",
-        """Expected boolean value at 0:0 but got:
+        """Expected boolean value at line 1, column 1
           |tRUE
           |^""".stripMargin,
       )
       decodeError[Boolean](
         "a: true\n",
-        """Expected boolean value at 0:0 but got:
+        """Expected boolean value at line 1, column 1
           |a: true
           |^""".stripMargin,
       )
       decodeError[Boolean](
         "- true\n",
-        """Expected boolean value at 0:2 but got:
+        """Expected boolean value at line 1, column 1
           |- true
-          |  ^""".stripMargin,
+          |^""".stripMargin,
       )
       decodeError[Boolean](
         "~\n",
-        """Expected boolean value at 0:0 but got:
+        """Expected boolean value at line 1, column 1
           |~
           |^""".stripMargin,
       )
@@ -245,24 +245,24 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       implicit val codec: LinkmlYamlCodec[Option[Boolean]] = LinkmlYamlCodec.derived
       roundTrip[Option[Boolean]](Some(true), "true\n")
       roundTrip[Option[Boolean]](Some(false), "false\n")
-      roundTrip[Option[Boolean]](None, "!!null\n")
+      roundTrip[Option[Boolean]](None, "null\n")
       decodeError[Option[Boolean]](
         "123\n",
-        """Expected boolean value at 0:0 but got:
+        """Expected boolean value at line 1, column 1
           |123
           |^""".stripMargin,
       )
       decodeError[Option[Boolean]](
         "a: NULL\n",
-        """Expected boolean value at 0:0 but got:
+        """Expected boolean value at line 1, column 1
           |a: NULL
           |^""".stripMargin,
       )
       decodeError[Option[Boolean]](
         "- null\n",
-        """Expected boolean value at 0:2 but got:
+        """Expected boolean value at line 1, column 1
           |- null
-          |  ^""".stripMargin,
+          |^""".stripMargin,
       )
     }
     "decode and encode sequences of booleans" in {
@@ -270,35 +270,35 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       roundTrip(Seq(true, false), "- true\n- false\n")
       decodeError[Seq[Boolean]](
         "123\n",
-        """Expected boolean value at 0:0 but got:
+        """Expected boolean value at line 1, column 1
           |123
           |^""".stripMargin,
       )
       decodeError[Seq[Boolean]](
         "- ~\n",
-        """Expected boolean value at 0:2 but got:
+        """Expected boolean value at line 1, column 3
           |- ~
           |  ^""".stripMargin,
       )
       decodeError[Seq[Boolean]](
         "a: true\n",
-        """Expected sequence or null value at 0:0 but got:
+        """Expected sequence or null value at line 1, column 1
           |a: true
           |^""".stripMargin,
       )
     }
     "decode and encode sequences of option of booleans" in {
       implicit val codec: LinkmlYamlCodec[Seq[Option[Boolean]]] = LinkmlYamlCodec.derived
-      roundTrip(Seq(Some(true), Some(false), None), "- true\n- false\n- !!null\n")
+      roundTrip(Seq(Some(true), Some(false), None), "- true\n- false\n- null\n")
       decodeError[Seq[Option[Boolean]]](
         "123\n",
-        """Expected boolean value at 0:0 but got:
+        """Expected boolean value at line 1, column 1
           |123
           |^""".stripMargin,
       )
       decodeError[Seq[Option[Boolean]]](
         "a: null\n",
-        """Expected sequence or null value at 0:0 but got:
+        """Expected sequence or null value at line 1, column 1
           |a: null
           |^""".stripMargin,
       )
@@ -308,19 +308,17 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       roundTrip(Map("abc" -> true), "abc: true\n")
       decodeError[Map[String, Boolean]](
         "123\n",
-        """Expected map or null value at 0:0 but got:
+        """Expected map or null value at line 1, column 1
           |123
           |^""".stripMargin,
       )
       decodeError[Map[String, Boolean]](
         "null: true\n",
-        """Expected string value at 0:0 but got:
-          |null: true
-          |^""".stripMargin,
+        "A key can't be null at line 1, column 1",
       )
       decodeError[Map[String, Boolean]](
         "abc: ~\n",
-        """Expected boolean value at 0:5 but got:
+        """Expected boolean value at line 1, column 6
           |abc: ~
           |     ^""".stripMargin,
       )
@@ -338,8 +336,8 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       roundTrip(MyClass("ABC", 123, true), "a: ABC\nb: 123\nc: true\n")
       decodeError[MyClass](
         "a: ABC\nb: 123\n",
-        """Expected required field 'c' of 'MyClass' at 1:0 but got:
-          |b: 123
+        """Expected required field 'c' of 'MyClass' at line 1, column 1
+          |a: ABC
           |^""".stripMargin,
       )
     }
@@ -349,8 +347,8 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       roundTrip(MyClass("ABC", 123, true), "a: ABC\nb: 123\nc: true\n")
       decodeError[MyClass](
         "b: 123\nc: true\n",
-        """Expected required field 'a' of 'MyClass' at 1:0 but got:
-          |c: true
+        """Expected required field 'a' of 'MyClass' at line 1, column 1
+          |b: 123
           |^""".stripMargin,
       )
     }
@@ -392,33 +390,31 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
 
       decodeError[MyClass](
         "x: ABC\ny: 123\n",
-        """Expected a known field of 'MyClass' at 1:0 but got:
+        """Expected a known field of 'MyClass' at line 2, column 1
           |y: 123
           |^""".stripMargin,
       )
       decodeError[MyClass](
         "x: ABC\na: DEF\n",
-        """Expected a known field of 'MyClass' at 1:0 but got:
+        """Expected a known field of 'MyClass' at line 2, column 1
           |a: DEF
           |^""".stripMargin,
       )
       decodeError[MyClass](
         "x: ABC\n1: 2\n",
-        """Expected a known field of 'MyClass' at 1:0 but got:
+        """Expected a known field of 'MyClass' at line 2, column 1
           |1: 2
           |^""".stripMargin,
       )
       decodeError[MyClass](
         "x: ABC\ntrue: 2\n",
-        """Expected a known field of 'MyClass' at 1:0 but got:
+        """Expected a known field of 'MyClass' at line 2, column 1
           |true: 2
           |^""".stripMargin,
       )
       decodeError[MyClass](
         "x: ABC\nnull: 2\n",
-        """Expected a known field of 'MyClass' at 1:0 but got:
-          |null: 2
-          |^""".stripMargin,
+        "A key can't be null at line 2, column 1",
       )
     }
     "ignore unknown and non-string fields of classes annotated with @extraSlotsAllowed" in {
@@ -438,7 +434,7 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       )
       decodeError[MyClass](
         "x: ABC\nc:\n  y: 1\n  z: 2\n",
-        """Expected a known field of 'Closed' at 3:2 but got:
+        """Expected a known field of 'Closed' at line 4, column 3
           |  z: 2
           |  ^""".stripMargin,
       )
@@ -459,7 +455,7 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       decode[MyClass]("o:\n  y: 1\n  z: 2\n", MyClass(o = Some(Open(1))))
       decodeError[MyClass](
         "c:\n  y: 1\n  z: 2\n",
-        """Expected a known field of 'Closed' at 2:2 but got:
+        """Expected a known field of 'Closed' at line 3, column 3
           |  z: 2
           |  ^""".stripMargin,
       )
@@ -480,19 +476,19 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       )
       decodeError[MyClass](
         "d:\n  a:\n    v: 1\n    w: 2\n",
-        """Expected a known field of 'Entry' at 3:4 but got:
+        """Expected a known field of 'Entry' at line 4, column 5
           |    w: 2
           |    ^""".stripMargin,
       )
       decodeError[MyClass](
         "d:\n  a:\n    v: 1\n    2: 3\n",
-        """Expected a known field of 'Entry' at 3:4 but got:
+        """Expected a known field of 'Entry' at line 4, column 5
           |    2: 3
           |    ^""".stripMargin,
       )
       decodeError[MyClass](
         "i:\n  y: 1\n  z: 2\n",
-        """Expected a known field of 'Inner' at 2:2 but got:
+        """Expected a known field of 'Inner' at line 3, column 3
           |  z: 2
           |  ^""".stripMargin,
       )
@@ -507,7 +503,7 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       roundTrip(MyClass.make("ABC", 123, true), "a: ABC\nb: 123\nc: true\n")
       decodeError[MyClass](
         "null",
-        """Expected required field 'a' of 'MyClass' at 0:0 but got:
+        """Expected required field 'a' of 'MyClass' at line 1, column 1
           |null
           |^""".stripMargin,
       )
@@ -519,8 +515,8 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       roundTrip(MyClass("ABC", 123, true), "x: ABC\ny: 123\nz: true\n")
       decodeError[MyClass](
         "a: ABC\nb: 123\nc: true\n",
-        """Expected required field 'x' of 'MyClass' at 2:0 but got:
-          |c: true
+        """Expected required field 'x' of 'MyClass' at line 1, column 1
+          |a: ABC
           |^""".stripMargin,
       )
     }
@@ -540,7 +536,7 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       roundTrip(MyClass(Some("ABC")), "a: ABC\n")
       decodeError[MyClass](
         "c: true\n",
-        """Expected map or null value at 0:3 but got:
+        """Expected map or null value at line 1, column 4
           |c: true
           |   ^""".stripMargin,
       )
@@ -590,20 +586,20 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       roundTrip(MyClass(Some("x"), Seq(1)), "a: x\nb:\n  - 1\n")
       decodeError[MyClass](
         "b:\n  - 1\n",
-        """Expected required field 'a' of 'MyClass' at 0:0 but got:
+        """Expected required field 'a' of 'MyClass' at line 1, column 1
           |b:
           |^""".stripMargin,
       )
       decodeError[MyClass](
         "a: null\nb:\n  - 1\n",
-        """Expected required field 'a' of 'MyClass' at 1:0 but got:
-          |b:
+        """Expected required field 'a' of 'MyClass' at line 1, column 1
+          |a: null
           |^""".stripMargin,
       )
       decodeError[MyClass](
         "a: x\nb: []\n",
-        """Expected required field 'b' of 'MyClass' at 1:0 but got:
-          |b: []
+        """Expected required field 'b' of 'MyClass' at line 1, column 1
+          |a: x
           |^""".stripMargin,
       )
     }
@@ -679,7 +675,7 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       )
       decodeError[MyClass](
         "v: 1\nn:\n  v: 2\n  n:\n    x: 3\n",
-        """Expected required field 'v' of 'MyClass' at 4:4 but got:
+        """Expected required field 'v' of 'MyClass' at line 5, column 5
           |    x: 3
           |    ^""".stripMargin,
       )
@@ -705,15 +701,13 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       )
       decodeError[MyClass](
         "d:\n  a: 1\n  b: 2\n  null: 3\n",
-        """Expected string value at 3:2 but got:
-          |  null: 3
-          |  ^""".stripMargin,
+        "A key can't be null at line 4, column 3",
       )
       decodeError[MyClass](
         "d:\n  a: 1\n  b: 2\n  c:\n",
-        """Expected 32-bit signed integer number value at 4:0 but got:
-          |
-          |^""".stripMargin,
+        """Expected 32-bit signed integer number value at line 4, column 5
+          |  c:
+          |    ^""".stripMargin,
       )
     }
     "not use the SimpleDict form for dictionaries with a collection value" in {
@@ -775,7 +769,7 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       )
       decodeError[MyClass](
         "d:\n  a:\n    e: true\n",
-        """Expected required field 'v' of 'DictEntry' at 2:4 but got:
+        """Expected required field 'v' of 'DictEntry' at line 3, column 5
           |    e: true
           |    ^""".stripMargin,
       )
@@ -795,7 +789,7 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       )
       decodeError[CompactDict](
         "a:\n  v: x\nb: y\n",
-        """Expected map or null value at 2:3 but got:
+        """Expected map or null value at line 3, column 4
           |b: y
           |   ^""".stripMargin,
       )
@@ -825,7 +819,7 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       )
       decodeError[MyClass](
         "d:\n  a:\n    e: true\n",
-        """Expected required field 'v' of 'DictEntry' at 2:4 but got:
+        """Expected required field 'v' of 'DictEntry' at line 3, column 5
           |    e: true
           |    ^""".stripMargin,
       )
@@ -847,7 +841,7 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       roundTrip(ADT.Case3: ADT, "Case3\n")
       decodeError[ADT](
         "Case4\n",
-        """Expected enumeration string value at 0:0 but got:
+        """Expected enumeration string value at line 1, column 1
           |Case4
           |^""".stripMargin,
       )
@@ -885,27 +879,27 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       )
       // A CURIE selects the implementation of the URI it expands to, with any prefix
       val exm = PrefixMap(defaults = Seq("exm" -> "https://example.org/"))
-      codec.decode(parseYaml("kind: exm:Square\nside: 5\n").toOption.get, prefixes = exm) shouldBe
+      codec.decode(Yaml.read("kind: exm:Square\nside: 5\n"), prefixes = exm) shouldBe
         Square(kind = "exm:Square", side = 5)
       // A value that expands to no known URI is still matched as it is written
       val default = PrefixMap(defaultNamespace = Some("https://example.org/other/"))
-      codec.decode(parseYaml("kind: Circle\nradius: 3\n").toOption.get, prefixes = default) shouldBe
+      codec.decode(Yaml.read("kind: Circle\nradius: 3\n"), prefixes = default) shouldBe
         Circle(radius = 3)
       decodeError[Shape](
         "kind: Wedge\nradius: 3\n",
-        "Expected a known value of type designator 'kind' at 0:6 but got:",
+        "Expected a known value of type designator 'kind' at line 1, column 7",
       )
       decodeError[Shape](
         "radius: 3\n",
-        "Expected map value with type designator field 'kind' at 0:0 but got:",
+        "Expected map value with type designator field 'kind' at line 1, column 1",
       )
       decodeError[Shape](
         "kind:\n  nested: true\nradius: 3\n",
-        "Expected string value for type designator 'kind' at 1:2 but got:",
+        "Expected string value for type designator 'kind' at line 2, column 3",
       )
       decodeError[Shape](
         "Circle\n",
-        "Expected map value with type designator field 'kind' at 0:0 but got:",
+        "Expected map value with type designator field 'kind' at line 1, column 1",
       )
       // Encoding an implementation that was not registered is a bug in the registration.
       intercept[IllegalArgumentException](codec.encode(Blob())).getMessage should include(
@@ -941,37 +935,37 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       // A CURIE with another prefix for the same namespace selects the implementation of the URI
       // it expands to
       val exm = PrefixMap(defaults = Seq("exm" -> "https://example.org/"))
-      codec.decode(parseYaml("kind: exm:Box\nside: 5\n").toOption.get, prefixes = exm) shouldBe
+      codec.decode(Yaml.read("kind: exm:Box\nside: 5\n"), prefixes = exm) shouldBe
         Box(kind = "exm:Box", side = 5)
       // Without the prefix, `exm:Box` is no known value
       decodeError[Figure](
         "kind: exm:Box\nside: 5\n",
-        "Expected a known value of type designator 'kind' at 0:6 but got:",
+        "Expected a known value of type designator 'kind' at line 1, column 7",
       )
       // A value that expands to no known URI is still matched as it is written
       val default = PrefixMap(defaultNamespace = Some("https://example.org/other/"))
-      codec.decode(parseYaml("kind: Disc\nradius: 3\n").toOption.get, prefixes = default) shouldBe
+      codec.decode(Yaml.read("kind: Disc\nradius: 3\n"), prefixes = default) shouldBe
         Disc(radius = 3)
       decodeError[Figure](
         "kind: Wedge\nradius: 3\n",
-        "Expected a known value of type designator 'kind' at 0:6 but got:",
+        "Expected a known value of type designator 'kind' at line 1, column 7",
       )
       decodeError[Figure](
         "radius: 3\n",
-        "Expected map value with type designator field 'kind' at 0:0 but got:",
+        "Expected map value with type designator field 'kind' at line 1, column 1",
       )
       decodeError[Figure](
         "kind:\n  nested: true\nradius: 3\n",
-        "Expected string value for type designator 'kind' at 1:2 but got:",
+        "Expected string value for type designator 'kind' at line 2, column 3",
       )
       decodeError[Figure](
         "Disc\n",
-        "Expected map value with type designator field 'kind' at 0:0 but got:",
+        "Expected map value with type designator field 'kind' at line 1, column 1",
       )
       // The selected implementation still rejects data that does not fit it.
       decodeError[Figure](
         "kind: Disc\nradius: 3\nside: 3\n",
-        "Expected a known field of 'eu.neverblink.linkml.yaml.LinkmlYamlCodecSpec.Disc' at 2:0",
+        "Expected a known field of 'eu.neverblink.linkml.yaml.LinkmlYamlCodecSpec.Disc' at line 3, column 1",
       )
       // Encoding an implementation that is not listed is a bug in the annotation.
       intercept[IllegalArgumentException](codec.encode(Blot())).getMessage should include(
@@ -1038,7 +1032,7 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       roundTrip(Enum.Case3: Enum, "Case3\n")
       decodeError[Enum](
         "Case4\n",
-        """Expected enumeration string value at 0:0 but got:
+        """Expected enumeration string value at line 1, column 1
           |Case4
           |^""".stripMargin,
       )
@@ -1046,16 +1040,16 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
 
     "decode and encode case classes with a custom codec for booleans" in {
       implicit val codec: LinkmlYamlCodec[Boolean] = new LinkmlYamlCodec[Boolean] {
-        private val trueNode = Node.ScalarNode("1")
-        private val falseNode = Node.ScalarNode("0")
+        private val trueNode = Yaml.int(1)
+        private val falseNode = Yaml.int(0)
 
-        override def decode(node: Node, id: Option[Any], prefixes: PrefixMap): Boolean =
+        override def decode(node: Yaml, id: Option[Any], prefixes: PrefixMap): Boolean =
           node match {
-            case Node.ScalarNode(value, _) => value == "true" || value == "1"
+            case Yaml.Scalar(value, _) => value == "true" || value == "1"
             case _ => false
           }
 
-        override def encode(x: Boolean, skipId: Boolean, prefixes: PrefixMap): Node =
+        override def encode(x: Boolean, skipId: Boolean, prefixes: PrefixMap): Yaml =
           if (x) trueNode
           else falseNode
       }
@@ -1066,8 +1060,8 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       roundTrip(MyClass("ABC", 123, false), "a: ABC\nb: 123\nc: 0\n")
       decodeError[MyClass](
         "a: ABC\nb: 123\n",
-        """Expected required field 'c' of 'MyClass' at 1:0 but got:
-          |b: 123
+        """Expected required field 'c' of 'MyClass' at line 1, column 1
+          |a: ABC
           |^""".stripMargin,
       )
     }
@@ -1077,7 +1071,7 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       roundTrip(MyClass("abc"), "v: abc\n")
       decodeError[MyClass](
         "abc\n",
-        """Expected map or null value at 0:0 but got:
+        """Expected map or null value at line 1, column 1
           |abc
           |^""".stripMargin,
       )
@@ -1100,13 +1094,13 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       roundTrip(MyClass(1), "1\n")
       decodeError[MyClass[Int]](
         "true\n",
-        """Expected 32-bit signed integer number value at 0:0 but got:
+        """Expected 32-bit signed integer number value at line 1, column 1
           |true
           |^""".stripMargin,
       )
       decodeError[MyClass[Int]](
         "v: 1\n",
-        """Expected 32-bit signed integer number value at 0:0 but got:
+        """Expected 32-bit signed integer number value at line 1, column 1
           |v: 1
           |^""".stripMargin,
       )
@@ -1123,7 +1117,7 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       roundTrip(MyClass("ABC", "DEF", "GHI"), "a: ABC\nb: DEF\nc: GHI\n")
       decodeError[MyClass[Int, Int, Int]](
         "a: ~\nb: ~\nc: ~\n",
-        """Expected 32-bit signed integer number value at 0:3 but got:
+        """Expected 32-bit signed integer number value at line 1, column 4
           |a: ~
           |   ^""".stripMargin,
       )
@@ -1156,7 +1150,7 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
 
       val codec = LinkmlYamlCodec.derived[Annotable]
 
-      parseYaml(yaml).map(x => codec.decode(x)) shouldEqual Right(
+      Yaml.parse(yaml).map(x => codec.decode(x)) shouldEqual Right(
         Annotable(
           Map(
             "someTag" -> Annotation("someTag", "someValue", Some("someAdditionalValue")),
@@ -1244,7 +1238,7 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
 
       val codec = LinkmlYamlCodec.derived[Annotable]
 
-      parseYaml(yaml).map(x => codec.decode(x)) shouldEqual Right(
+      Yaml.parse(yaml).map(x => codec.decode(x)) shouldEqual Right(
         Annotable(
           Map(
             "tooltip" -> Annotation(
@@ -1282,7 +1276,7 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
 
       val codec = LinkmlYamlCodec.derived[Annotable]
 
-      parseYaml(yaml).map(x => codec.decode(x)) shouldEqual Right(
+      Yaml.parse(yaml).map(x => codec.decode(x)) shouldEqual Right(
         Annotable(
           Map(
             "tooltip" -> Annotation(
@@ -1314,7 +1308,7 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
 
       val codec = LinkmlYamlCodec.derived[Root]
 
-      parseYaml(yaml).map(x => codec.decode(x)) shouldEqual Right(
+      Yaml.parse(yaml).map(x => codec.decode(x)) shouldEqual Right(
         Root(
           Map("https://example.org/a" -> UriEntry(Uri("https://example.org/a"), "a value")),
           Map("ex:b" -> CurieEntry(Curie("ex:b"), "b value")),
@@ -1334,7 +1328,7 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
         val yaml =
           """field: not actually localized
             |""".stripMargin
-        parseYaml(yaml).map(x => codec.decode(x)) shouldEqual Right(
+        Yaml.parse(yaml).map(x => codec.decode(x)) shouldEqual Right(
           LocTest(
             PlainText("not actually localized"),
           ),
@@ -1349,7 +1343,7 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
           LocTest(
             PlainText("not actually localized"),
           ),
-        ).asYaml.strip() shouldBe yaml
+        ).write.strip() shouldBe yaml
       }
 
       "multilingual string decode" in {
@@ -1358,7 +1352,7 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
             |  en: some value
             |  pl: jakaś wartość
             |""".stripMargin
-        parseYaml(yaml).map(x => codec.decode(x)) shouldEqual Right(
+        Yaml.parse(yaml).map(x => codec.decode(x)) shouldEqual Right(
           LocTest(
             MultilingualText(
               Map(
@@ -1385,7 +1379,7 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
               ),
             ),
           ),
-        ).asYaml.strip() shouldBe yaml.strip()
+        ).write.strip() shouldBe yaml.strip()
       }
     }
 
@@ -1403,10 +1397,10 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
         decode[MyClass]("a: x\nb: 1\n... # comment\n", value)
         decode[MyClass]("---\na: x\nb: 1\n...\n", value)
         decode[MyClass]("---\na: x\nb: 1\n...\n# comment\n", value)
-        // Only the first document of a stream is decoded
-        decode[MyClass]("a: x\nb: 1\n---\na: y\nb: 2\n", value)
-        decode[MyClass]("a: x\nb: 1\n...\n---\na: y\nb: 2\n", value)
-        decode[MyClass]("a: x\nb: 1\n...\na: y\nb: 2\n", value)
+        // There must be only one document
+        for (separator <- Seq("---", "...\n---", "..."))
+          Yaml.parse(s"a: x\nb: 1\n$separator\na: y\nb: 2\n").left.map(_.problem) shouldBe
+            Left("Expected one document but found another")
       }
       {
         implicit val codec: LinkmlYamlCodec[String] = LinkmlYamlCodec.derived
@@ -1429,19 +1423,19 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
         decode[Map[String, String]]("a: x\n ---\n ...\n", Map("a" -> "x --- ..."))
         decode[Map[String, String]]("a: |\n  ---\n  ...\n", Map("a" -> "---\n...\n"))
         // A marker at the start of a line ends a block scalar
-        decode[Map[String, String]]("a: |\n  x\n---\n", Map("a" -> "x\n"))
+        Yaml.readAll("a: |\n  x\n---\nb").toList shouldBe
+          List(Yaml.map("a" -> Yaml.string("x\n")), Yaml.string("b"))
         decode[Map[String, String]]("a: >\n  x\n...\n", Map("a" -> "x\n"))
       }
       // Invalid usages
-      parseYaml("--- a: 1\n").isLeft shouldBe true
-      parseYaml("a: 1\n---x\n").isLeft shouldBe true
-      parseYaml("a: 1\n...x\n").isLeft shouldBe true
-      parseYaml("...\n").isLeft shouldBe true
-      parseYaml("a: \"x\n---\ny\"\n").left.map(_.msg.contains {
-        "Document marker is not allowed inside a quoted scalar"
+      Yaml.parse("--- a: 1\n").isLeft shouldBe true
+      Yaml.parse("a: 1\n---x\n").isLeft shouldBe true
+      Yaml.parse("a: 1\n...x\n").isLeft shouldBe true
+      Yaml.parse("a: \"x\n---\ny\"\n").left.map(_.getMessage.contains {
+        "A document marker can't be in quotes"
       }) shouldBe Left(true)
-      parseYaml("a: 'x\n...\ny'\n").left.map(_.msg.contains {
-        "Document marker is not allowed inside a quoted scalar"
+      Yaml.parse("a: 'x\n...\ny'\n").left.map(_.getMessage.contains {
+        "A document marker can't be in quotes"
       }) shouldBe Left(true)
     }
     "don't generate codecs for classes with private fields in the primary constructor" in {
@@ -1520,13 +1514,13 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
 
       val codec = summon[LinkmlYamlCodec[Thing]]
       val prefixes = PrefixMap(overrides = Seq(ex))
-      val node = parseYaml("blep: ex:blip").toOption.get
+      val node = Yaml.read("blep: ex:blip")
       codec.decode(node, prefixes = prefixes) shouldBe Thing(Uri("http://example.org/blip"))
-      codec.encode(Thing(Uri("http://example.org/blip")), prefixes = prefixes).asYaml shouldBe
+      codec.encode(Thing(Uri("http://example.org/blip")), prefixes = prefixes).write shouldBe
         "blep: ex:blip\n"
       // Without prefixes, nothing is expanded. `ex:blip` is a valid URI with the scheme `ex`
       codec.decode(node) shouldBe Thing(Uri("ex:blip"))
-      codec.encode(Thing(Uri("http://example.org/blip"))).asYaml shouldBe
+      codec.encode(Thing(Uri("http://example.org/blip"))).write shouldBe
         "blep: http://example.org/blip\n"
     }
     "read a value with an unknown prefix as a URI if it is a valid one" in {
@@ -1534,19 +1528,19 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
 
       val codec = summon[LinkmlYamlCodec[Thing]]
       val prefixes = PrefixMap(defaults = Seq(ex))
-      codec.decode(parseYaml("blep: other:blip").toOption.get, prefixes = prefixes) shouldBe
+      codec.decode(Yaml.read("blep: other:blip"), prefixes = prefixes) shouldBe
         Thing(Uri("other:blip"))
       // Not a URI, as it has no scheme
-      codec.decode(parseYaml("blep: blip").toOption.get, prefixes = prefixes) shouldBe
+      codec.decode(Yaml.read("blep: blip"), prefixes = prefixes) shouldBe
         Thing(Curie("blip"))
-      codec.encode(Thing(Curie("other:blip")), prefixes = prefixes).asYaml shouldBe
+      codec.encode(Thing(Curie("other:blip")), prefixes = prefixes).write shouldBe
         "blep: other:blip\n"
     }
     "read xsd:string as the URI xsd:string when xsd is not declared" in {
       final case class Thing(blep: UriOrCurie) derives LinkmlYamlCodec
 
       val codec = summon[LinkmlYamlCodec[Thing]]
-      val node = parseYaml("blep: xsd:string").toOption.get
+      val node = Yaml.read("blep: xsd:string")
       codec.decode(node, prefixes = PrefixMap(defaults = Seq(ex))) shouldBe
         Thing(Uri("xsd:string"))
       val xsd = "xsd" -> "http://www.w3.org/2001/XMLSchema#"
@@ -1557,7 +1551,7 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       final case class Thing(blep: UriOrCurie) derives LinkmlYamlCodec
 
       val codec = summon[LinkmlYamlCodec[Thing]]
-      val node = parseYaml("blep: http://example.org/blip").toOption.get
+      val node = Yaml.read("blep: http://example.org/blip")
       codec.decode(node, prefixes = PrefixMap(defaults = Seq("http" -> "urn:other:"))) shouldBe
         Thing(Uri("urn:other://example.org/blip"))
       // Without an `http` prefix, it is the URI as written
@@ -1571,8 +1565,8 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       val prefixes = PrefixMap(defaults = Seq(ex))
       val thing = Thing(Uri("http://example.org/a"), Curie("ex:b"))
       val yaml = "uri: http://example.org/a\ncurie: ex:b\n"
-      codec.decode(parseYaml(yaml).toOption.get, prefixes = prefixes) shouldBe thing
-      codec.encode(thing, prefixes = prefixes).asYaml shouldBe yaml
+      codec.decode(Yaml.read(yaml), prefixes = prefixes) shouldBe thing
+      codec.encode(thing, prefixes = prefixes).write shouldBe yaml
     }
     "expand keys of type UriOrCurie" in {
       final case class Item(@id id: UriOrCurie, @value label: String) derives LinkmlYamlCodec
@@ -1581,28 +1575,28 @@ class LinkmlYamlCodecSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyCheck
       val codec = summon[LinkmlYamlCodec[Items]]
       val prefixes = PrefixMap(defaults = Seq(ex))
       val yaml = "items:\n  ex:a: A\n"
-      val items = codec.decode(parseYaml(yaml).toOption.get, prefixes = prefixes)
+      val items = codec.decode(Yaml.read(yaml), prefixes = prefixes)
       items shouldBe Items(
         Map(Uri("http://example.org/a") -> Item(Uri("http://example.org/a"), "A")),
       )
-      codec.encode(items, prefixes = prefixes).asYaml shouldBe yaml
+      codec.encode(items, prefixes = prefixes).write shouldBe yaml
     }
   }
 
   private def roundTrip[T](value: T, yaml: String)(implicit codec: LinkmlYamlCodec[T]): Unit = {
-    parseYaml(yaml).map(x => codec.decode(x)) shouldEqual Right(value)
-    codec.encode(value).asYaml shouldEqual yaml
+    Yaml.parse(yaml).map(x => codec.decode(x)) shouldEqual Right(value)
+    codec.encode(value).write shouldEqual yaml
   }
 
   private def decode[T](yaml: String, value: T)(implicit codec: LinkmlYamlCodec[T]): Unit =
-    parseYaml(yaml).map(x => codec.decode(x)) shouldEqual Right(value)
+    Yaml.parse(yaml).map(x => codec.decode(x)) shouldEqual Right(value)
 
   private def decodeError[T](yaml: String, error: String)(implicit
       codec: LinkmlYamlCodec[T],
   ): Unit =
-    assert(
-      intercept[Throwable](parseYaml(yaml).map(x => codec.decode(x))).getMessage.contains(error),
-    )
+    intercept[Throwable](
+      YamlInput.decode(yaml)(codec.decode(_)).fold(throw _, identity),
+    ).getMessage should include(error)
 }
 
 object LinkmlYamlCodecSpec {

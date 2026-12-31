@@ -82,16 +82,14 @@ the codec and YAML parser come from the yaml module, which you add as a dependen
 
 ```scala
 import eu.neverblink.linkml.yaml.LinkmlYamlCodec
-import org.virtuslab.yaml.{NodeOps, parseYaml}
+import eu.neverblink.yaml.Yaml
 
 val codec = LinkmlYamlCodec.derived[SomeSchemaDocument]
-val document = codec.decode(parseYaml(text).toOption.get)
-val text2 = codec.encode(document).asYaml
+val document = codec.decode(Yaml.read(text))
+val text2 = codec.encode(document).write
 ```
 
-An empty list or dict is written as an empty text, and `parseYaml` fails on an empty text. So
-check for that before you decode, for example with `if text.isBlank then Seq.empty` for a
-`list` document.
+An empty list is written as `[]` and an empty dict as `{}`.
 
 In the dict forms, the document class is written as its `entries` alone, and the codec reads
 the key of each object from its dict key. The field annotation sets the dict form: with

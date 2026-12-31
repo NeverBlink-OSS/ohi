@@ -39,7 +39,7 @@ import eu.neverblink.linkml.rdf.RdfParseException
 import eu.neverblink.linkml.runtime.SchemaConversionException
 import eu.neverblink.linkml.validation.{Codec, SchemaFatal, SchemaIssue, SchemaValidationReport}
 import eu.neverblink.linkml.yaml.{LinkmlYamlCodec, LinkmlYamlDecoder}
-import org.virtuslab.yaml.parseYaml
+import eu.neverblink.yaml.Yaml
 
 import scala.scalajs.js
 import scala.scalajs.js.JSConverters.JSRichMap
@@ -176,11 +176,11 @@ private[js] object SchemaViewJs {
 
   /** The options of a generator or importer, from the plain JS object the caller passed. */
   def decode[T](params: Params)(using decoder: LinkmlYamlDecoder[T]): T =
-    parseYaml(params.fold("{}")(js.JSON.stringify(_))) match {
+    Yaml.parse(params.fold("{}")(js.JSON.stringify(_))) match {
       case Right(node) =>
         try decoder.decode(node)
         catch { case e: Exception => throw RuntimeException(s"Invalid options: ${e.getMessage}") }
-      case Left(error) => throw RuntimeException(s"Invalid options: ${error.msg}")
+      case Left(error) => throw RuntimeException(s"Invalid options: ${error.getMessage}")
     }
 }
 

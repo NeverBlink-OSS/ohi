@@ -2,7 +2,7 @@ package eu.neverblink.linkml.generator.importwarnings
 
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
-import org.virtuslab.yaml.*
+import eu.neverblink.yaml.Yaml
 
 /** Round-trips an [[ImportReport]] to YAML and back. */
 class CodecRoundTripSpec extends AnyWordSpec, Matchers {
@@ -27,8 +27,8 @@ class CodecRoundTripSpec extends AnyWordSpec, Matchers {
     }
 
     "recover the concrete warning types when reading a report back" in {
-      val yaml = Codec.codec.encode(report).asYaml
-      val decoded = Codec.codec.decode(parseYaml(yaml).toOption.get)
+      val yaml = Codec.codec.encode(report).write
+      val decoded = Codec.codec.decode(Yaml.read(yaml))
       decoded.shouldBe(report)
       decoded.warnings.map(_.getClass).shouldBe(
         Seq(classOf[UnmappedImport], classOf[SeveralRanges], classOf[NonOwlRdf]),
@@ -47,7 +47,7 @@ class CodecRoundTripSpec extends AnyWordSpec, Matchers {
         """warnings:
           |  - warning_type: NoSuchWarning
           |""".stripMargin
-      an[Exception].should(be).thrownBy(Codec.codec.decode(parseYaml(yaml).toOption.get))
+      an[Exception].should(be).thrownBy(Codec.codec.decode(Yaml.read(yaml)))
     }
   }
 }

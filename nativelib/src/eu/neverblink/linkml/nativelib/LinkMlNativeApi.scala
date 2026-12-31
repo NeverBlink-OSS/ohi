@@ -46,7 +46,7 @@ import eu.neverblink.linkml.schemaview.{
 }
 import eu.neverblink.linkml.metamodel.SchemaDefinition
 import eu.neverblink.linkml.validation.{Codec, SchemaIssue, SchemaValidationReport}
-import org.virtuslab.yaml.{Node, StringNode}
+import eu.neverblink.yaml.Yaml
 
 import java.io.{ByteArrayInputStream, OutputStream}
 import java.nio.charset.StandardCharsets.UTF_8
@@ -379,7 +379,7 @@ object LinkMlNativeApi {
     */
   private def writeFiles(files: Iterable[(String, String)], out: OutputStream): Unit =
     JsonUtil.writeJson(
-      Node.MappingNode(files.map((name, text) => entry(name, StringNode(text))).toMap),
+      Yaml.Mapping.from(files.map((name, text) => name -> Yaml.string(text))),
       out,
     )
 
@@ -471,7 +471,7 @@ object LinkMlNativeApi {
       issues: Seq[SchemaIssue],
       runId: Option[String],
       inferMessages: Boolean,
-  ): Node =
+  ): Yaml =
     Codec.encoder.encode(
       SchemaValidationReport(
         issues = if inferMessages then issues.map(_.infer()) else issues,
@@ -485,8 +485,6 @@ object LinkMlNativeApi {
       inferMessages: Boolean,
   ): String =
     JsonUtil.yamlToJson(reportNode(issues, runId, inferMessages))
-
-  private def entry(name: String, value: Node): (Node, Node) = StringNode(name) -> value
 
   /** A schema importer backed by the caller-supplied filename to YAML map. */
   private final case class SchemaTexts(entries: Map[String, String]) extends StringImporter {

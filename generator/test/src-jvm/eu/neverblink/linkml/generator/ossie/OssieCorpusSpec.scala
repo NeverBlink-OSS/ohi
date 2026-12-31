@@ -14,7 +14,7 @@ import eu.neverblink.linkml.generator.owl.{OwlCorpusSpec, OwlGenerator, OwlImpor
 import eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
-import org.virtuslab.yaml.parseYaml
+import eu.neverblink.yaml.Yaml
 
 import java.nio.charset.StandardCharsets.UTF_8
 
@@ -154,7 +154,7 @@ object OssieCorpusSpec {
 
   private def decode(document: String): OssieOntology =
     OssieOntology.codec.decode(
-      parseYaml(document).getOrElse(throw AssertionError(s"not readable YAML:\n$document")),
+      Yaml.parse(document).getOrElse(throw AssertionError(s"not readable YAML:\n$document")),
     )
 
   /** [[o]] with the changes a trip through LinkML may make. Expressions are written as the

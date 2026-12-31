@@ -1,6 +1,7 @@
 package eu.neverblink.linkml.generator.jsonschema
 
 import eu.neverblink.linkml.generator.options.JsonSchemaGeneratorOptions
+import eu.neverblink.linkml.runtime.PlainText
 import eu.neverblink.linkml.schemaview.SchemaIssues
 import eu.neverblink.linkml.schemaview.SchemaView
 import eu.neverblink.linkml.tests.ModelCatalogue
@@ -39,13 +40,16 @@ class JsonSchemaGeneratorSpec extends AnyWordSpec, Matchers {
         |"""
 
     "replace a lone surrogate with U+FFFD" in {
-      given SchemaView = load(
-        schemaShared.stripMargin +
-          """description: "a\uD800b"
-            |classes:
-            |  C:
-            |    title: "\uDC00"
-            |""".stripMargin,
+      // YAML can't have one, but a schema made in code can
+      val schema = load(schemaShared.stripMargin + "classes:\n  C: {}\n").root
+      given SchemaView = SchemaIssues.orThrow(
+        SchemaView.loadSchemaView(
+          schema.copy(
+            description = Some(PlainText("a\uD800b")),
+            classes =
+              schema.classes.map((name, c) => name -> c.copy(title = Some(PlainText("\uDC00")))),
+          ),
+        ),
       )
       val json = JsonSchemaGenerator().serialize()
       json should include("\"a\uFFFDb\"")

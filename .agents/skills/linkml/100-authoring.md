@@ -15,7 +15,9 @@ classes:
     attributes:
       name:
         range: string
+```
 
+```yaml
 # Reusable across classes. Worth it once genuinely shared.
 slots:
   name:

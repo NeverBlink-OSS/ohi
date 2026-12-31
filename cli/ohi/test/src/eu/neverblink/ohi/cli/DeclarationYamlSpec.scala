@@ -4,7 +4,7 @@ import eu.neverblink.linkml.generator.util.JsonUtil
 import eu.neverblink.ohi.model.generated.{Declaration, Format, ProjectDependency, ProjectErrorCode}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
-import org.virtuslab.yaml.parseYaml
+import eu.neverblink.yaml.Yaml
 
 class DeclarationYamlSpec extends AnyWordSpec, Matchers {
   private val header = "format_version: 1\ndefault_format: linkml-yaml\ndownload_dir: .ohi\n"
@@ -125,7 +125,7 @@ class DeclarationYamlSpec extends AnyWordSpec, Matchers {
     "quote a configured directory without changing its contents" in {
       val declaration = Declaration(1, Format.LinkmlYaml, "vocab #1", Seq.empty)
       val encoded = DeclarationYaml.encode(declaration)
-      val data = ujson.read(JsonUtil.yamlToJson(parseYaml(encoded).toOption.get))
+      val data = ujson.read(JsonUtil.yamlToJson(Yaml.read(encoded)))
       data("download_dir").str shouldBe "vocab #1"
       data("dependencies") shouldBe ujson.Arr()
     }
@@ -149,7 +149,7 @@ class DeclarationYamlSpec extends AnyWordSpec, Matchers {
       encoded.indexOf("default_format:") should be < encoded.indexOf("download_dir:")
       encoded.indexOf("download_dir:") should be < encoded.indexOf("dependencies:")
       encoded.indexOf("ontology:") should be < encoded.indexOf("format: owl-turtle")
-      val data = ujson.read(JsonUtil.yamlToJson(parseYaml(encoded).toOption.get))
+      val data = ujson.read(JsonUtil.yamlToJson(Yaml.read(encoded)))
       data shouldBe ujson.read(
         """{"format_version":1,"default_format":"linkml-yaml","download_dir":".ohi","dependencies":[
         {"ontology":"w3c/dcat@3","format":"owl-turtle"},

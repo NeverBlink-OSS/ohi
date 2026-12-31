@@ -1,7 +1,6 @@
 package eu.neverblink.linkml.cli.files
 
-import eu.neverblink.linkml.yaml.LinkmlYamlCodec
-import org.virtuslab.yaml.parseYaml
+import eu.neverblink.linkml.yaml.{LinkmlYamlCodec, YamlInput}
 
 import java.nio.file.{Files, NoSuchFileException, Path}
 import scala.util.control.NonFatal
@@ -22,11 +21,7 @@ object OptionFiles {
         case _: NoSuchFileException => throw IllegalArgumentException(s"No such file: $path")
         case NonFatal(e) => throw invalid(e.getMessage)
       }
-    parseYaml(text) match {
-      case Right(node) =>
-        try codec.decode(node)
-        catch { case NonFatal(e) => throw invalid(e.getMessage) }
-      case Left(error) => throw invalid(error.msg)
-    }
+    try YamlInput.decode(text)(codec.decode(_)).fold(throw _, identity)
+    catch { case NonFatal(e) => throw invalid(e.getMessage) }
   }
 }

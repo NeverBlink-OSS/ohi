@@ -259,7 +259,8 @@ class Neo4jOntologyImporterSpec extends AnyWordSpec, Matchers {
         |    attributes:
         |      kind: {range: Kind, relational_role: PREDICATE}
         |      target: {range: Thing, relational_role: OBJECT}
-        |enums:
+        |""",
+        enums = """
         |  Kind: {permissible_values: {weighs: {alias: 重量}, follows: {}}}
         |""",
       )

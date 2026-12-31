@@ -13,7 +13,7 @@ class RenamesFuzzingSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyChecks
   val baseNameGen: Gen[String] = Gen.nonEmptyListOf(Gen.oneOf(word, num, mixed)).map {
     // a number joins the word before it if that ends in a letter
     _.reduce((a, b) => if b.forall(_.isDigit) && a.last.isLetter then a + b else s"${a}_$b")
-  }
+  }.retryUntil(_.length <= 1000) // YAML doesn't allow keys of more than 1024 characters
 
   val nonBaseNameGen: Gen[String] =
     Gen.stringOf(Gen.asciiPrintableChar.filter(_ != '"')).filter(_.nonEmpty)

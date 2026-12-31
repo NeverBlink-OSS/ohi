@@ -3,7 +3,7 @@ package eu.neverblink.linkml.generator.neo4j
 import eu.neverblink.linkml.generator.options.Neo4jSpecVersion
 import eu.neverblink.linkml.runtime.{PrefixMap, named, serializeDefault}
 import eu.neverblink.linkml.yaml.LinkmlYamlCodec
-import org.virtuslab.yaml.Node
+import eu.neverblink.yaml.Yaml
 
 /** @param count
   *   How many relationships each node at this end has.
@@ -28,10 +28,10 @@ final case class Labels(
   *   Since OGS 2.0.0.
   */
 final case class Extensions(
-    custom: Option[Node] = None,
-    indexes: Option[Node] = None,
-    display: Option[Node] = None,
-    tools: Option[Node] = None,
+    custom: Option[Yaml] = None,
+    indexes: Option[Yaml] = None,
+    display: Option[Yaml] = None,
+    tools: Option[Yaml] = None,
 )
 
 /** @param name
@@ -98,11 +98,11 @@ final case class RelationshipType(
 
 final case class GraphModelExtensions(
     @named("data_source_tables")
-    dataSourceTables: Option[Node] = None,
+    dataSourceTables: Option[Yaml] = None,
     @named("data_source_mappings")
-    dataSourceMappings: Option[Node] = None,
-    custom: Option[Node] = None,
-    tools: Option[Node] = None,
+    dataSourceMappings: Option[Yaml] = None,
+    custom: Option[Yaml] = None,
+    tools: Option[Yaml] = None,
 )
 
 /** @param schema
@@ -131,10 +131,10 @@ object Neo4jOntology {
     s"https://neo4j.com/docs/ontology-graph-spec/$number/schema.json"
   }
 
-  private given nodeCodec: LinkmlYamlCodec[Node] = new LinkmlYamlCodec[Node] {
-    override def decode(node: Node, id: Option[Any], prefixes: PrefixMap): Node = node
+  private given nodeCodec: LinkmlYamlCodec[Yaml] = new LinkmlYamlCodec[Yaml] {
+    override def decode(node: Yaml, id: Option[Any], prefixes: PrefixMap): Yaml = node
 
-    override def encode(x: Node, skipId: Boolean, prefixes: PrefixMap): Node = x
+    override def encode(x: Yaml, skipId: Boolean, prefixes: PrefixMap): Yaml = x
   }
 
   given codec: LinkmlYamlCodec[Neo4jOntology] = LinkmlYamlCodec.derived(extraSlotsAllowed = true)

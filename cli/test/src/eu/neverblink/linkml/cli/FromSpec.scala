@@ -300,7 +300,7 @@ class FromSpec extends AnyWordSpec, Matchers {
           val json = Files.readString(report)
           json should include("\"warning_type\"")
           // JSON is YAML, so the report's codec reads it back.
-          val node = org.virtuslab.yaml.parseYaml(json).toOption.get
+          val node = eu.neverblink.yaml.Yaml.read(json)
           val warnings = Codec.codec.decode(node).warnings
           warnings should not be empty
           warnings.foreach(w =>

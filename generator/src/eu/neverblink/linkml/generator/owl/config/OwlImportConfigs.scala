@@ -2,8 +2,7 @@ package eu.neverblink.linkml.generator.owl.config
 
 import eu.neverblink.linkml.generator.options.{NameStyle, OwlImportConfig, SomeValuesFrom}
 import eu.neverblink.linkml.generator.owl.OwlImportNames
-import eu.neverblink.linkml.yaml.LinkmlYamlCodec
-import org.virtuslab.yaml.parseYaml
+import eu.neverblink.linkml.yaml.{LinkmlYamlCodec, YamlInput}
 
 /** Reading [[OwlImportConfig]], which is generated from `model/converter/importer/owl-config.yaml`,
   * and the defaults that depend on code.
@@ -14,9 +13,9 @@ object OwlImportConfigs {
 
   /** Read a config from YAML (or JSON). */
   def parse(yaml: String): OwlImportConfig =
-    parseYaml(yaml).fold(
-      error => throw IllegalArgumentException(s"Not a readable config: ${error.msg}"),
-      node => codec.decode(node),
+    YamlInput.decode(yaml)(codec.decode(_)).fold(
+      error => throw IllegalArgumentException(s"Not a readable config: ${error.getMessage}"),
+      identity,
     )
 
   /** Default properties for each metaslot, in order of preference. Each list starts with the

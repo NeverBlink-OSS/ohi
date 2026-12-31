@@ -6,12 +6,9 @@ import eu.neverblink.linkml.generator.PythonServer
 import eu.neverblink.linkml.generator.util.JsonUtil
 import eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView}
 import eu.neverblink.linkml.tests.{ModelCatalogue, TestEnvironment}
-import eu.neverblink.linkml.yaml.NodeYaml
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
-import org.virtuslab.yaml.{Node, NodeParser, StringNode}
-
-import scala.collection.immutable.ListMap
+import eu.neverblink.yaml.Yaml
 
 /** Reads the YAML that ohi writes with PyYAML, which Python LinkML uses, and checks that PyYAML
   * reads the same as ohi's own parser. PyYAML reads YAML 1.1, where more characters end a line and
@@ -49,9 +46,8 @@ class PyYamlSpec extends AnyWordSpec, Matchers {
     "read the same in PyYAML, for strings as keys and values" in {
       val documents = strings.grouped(50).zipWithIndex.map { (group, i) =>
         val pairs = group.distinct.map(s => s -> s)
-        val node =
-          Node.MappingNode(ListMap.from(pairs.map((k, v) => StringNode(k) -> StringNode(v))))
-        (s"strings $i", NodeYaml.write(node), writeToString(pairs.toMap))
+        val node = Yaml.Mapping.from(pairs.map((k, v) => k -> Yaml.string(v)))
+        (s"strings $i", node.write, writeToString(pairs.toMap))
       }.toSeq
       differences(documents) shouldBe empty
     }
@@ -60,28 +56,20 @@ class PyYamlSpec extends AnyWordSpec, Matchers {
       val schemas = ModelCatalogue.all.map(e => e.name -> e.model) :+ ("tricky" -> tricky)
       val documents = schemas.map { (name, sv) =>
         val yaml = LinkMlGenerator(using sv).serialize()
-        val ours = NodeParser.parse(yaml, positions = false).fold(e => fail(e.msg), identity)
-        (name, yaml, JsonUtil.yamlToJson(ours))
+        (name, yaml, JsonUtil.yamlToJson(Yaml.read(yaml)))
       }
       differences(documents) shouldBe empty
     }
 
-    "keep a value whose tag doesn't fit from becoming YAML structure in PyYAML" in {
-      val sv = SchemaIssues.orThrow(
-        SchemaView.loadSchemaViewFromString(
-          """id: https://example.org/s
-            |name: s
-            |annotations:
-            |  count: !!int "1\nclasses: x"
-            |""".stripMargin,
-        ),
+    "refuse a value whose tag doesn't fit" in {
+      val issues = SchemaView.loadSchemaViewFromString(
+        """id: https://example.org/s
+          |name: s
+          |annotations:
+          |  count: !!int "1\nclasses: x"
+          |""".stripMargin,
       )
-      val yaml = LinkMlGenerator(using sv).serialize()
-      yaml should include("count: !!int \"1\\nclasses: x\"")
-      val ours = NodeParser.parse(yaml, positions = false).fold(e => fail(e.msg), identity)
-      // PyYAML refuses the value, instead of reading `classes: x` as a key
-      differences(Seq(("tagged", yaml, JsonUtil.yamlToJson(ours)))).get("tagged").get should
-        startWith("PyYAML can't read it: invalid literal for int()")
+      issues.left.toOption.get.mkString should include("Expected an integer, because of the tag")
     }
   }
 }

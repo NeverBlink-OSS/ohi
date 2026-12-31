@@ -29,7 +29,6 @@ import eu.neverblink.linkml.schemaview.{
 }
 import eu.neverblink.linkml.validation.SchemaFatal
 import eu.neverblink.linkml.yaml.{DecodeError, YamlInput}
-import org.virtuslab.yaml.{Node, NodeOps}
 
 import java.io.InputStream
 
@@ -68,7 +67,7 @@ class OssieImporter extends SchemaImporter[OssieImporterOptions] {
   private def decode(input: String): OssieOntology =
     try
       YamlInput.decode(input)(OssieOntology.decode).fold(
-        error => throw notReadable(error.msg),
+        error => throw notReadable(error.getMessage),
         identity,
       )
     catch { case e: DecodeError => throw notReadable(e.getMessage) }
@@ -199,11 +198,7 @@ object OssieImporter {
     private def schema: SchemaDefinition = {
       ontology.requires.foreach(e => warn(OntologyWideExpression(expression = e)))
       ontology.ontologyMappings.foreach { m =>
-        val name = m match {
-          case Node.MappingNode(entries, _) =>
-            entries.collectFirst { case (Node.ScalarNode("name", _), Node.ScalarNode(n, _)) => n }
-          case _ => None
-        }
+        val name = m.get("name").flatMap(_.asString)
         warn(OntologyMapping(mappingName = name.getOrElse("(no name)")))
       }
       // Ranks keep the order of the concepts, which would otherwise be by name.
@@ -241,7 +236,7 @@ object OssieImporter {
     private def aiContext: Map[String, ExtensionImpl] =
       ontology.aiContext.map { node =>
         val tag = Uri(namespace.concat("ai_context"))
-        "ai_context" -> ExtensionImpl(extensionTag = tag, extensionValue = LinkmlAny(node.asYaml))
+        "ai_context" -> ExtensionImpl(extensionTag = tag, extensionValue = LinkmlAny(node.write))
       }.toMap
 
     /** The concepts that the ontology refers to but doesn't declare. */

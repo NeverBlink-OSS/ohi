@@ -1,74 +1,88 @@
 package eu.neverblink.linkml.yaml
 
+import eu.neverblink.linkml.runtime.LinkmlAny
+import eu.neverblink.yaml.{Yaml, YamlBuilder}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
 import org.scalatestplus.scalacheck.ScalaCheckPropertyChecks
-import org.virtuslab.yaml.*
-
-import scala.collection.immutable.ListMap
-import scala.util.Try
 
 class NodeSinkSpec extends AnyWordSpec, Matchers, ScalaCheckPropertyChecks {
   import NodeGen.node
 
-  "NodeBuilder" should {
-    "build the node of the events" in {
-      forAll(node(4), minSuccessful(1000)) { n =>
-        val builder = new NodeBuilder
-        builder.node(n)
-        builder.result() shouldBe n
-        val events = new NodeBuilder
-        new NodeSink {
-          def mappingStart(): Unit = events.mappingStart()
-          def mappingEnd(): Unit = events.mappingEnd()
-          def sequenceStart(): Unit = events.sequenceStart()
-          def sequenceEnd(): Unit = events.sequenceEnd()
-          def scalar(value: String, tag: Tag): Unit = events.scalar(value, tag)
-        }.node(n)
-        events.result() shouldBe n
-      }
-    }
-  }
-
   "NodeJson" should {
-    "write events as it writes their node" in {
+    "write JSON that reads back the same" in {
       forAll(node(4), minSuccessful(1000)) { n =>
-        // A null key can't be written either way
-        def result(write: => String) = Try(write).toEither.left.map(_.getClass)
-        result(NodeJson.writeEvents(_.node(n))) shouldBe result(NodeJson.write(n))
+        // Numbers that JSON doesn't have, such as `.inf` and `0x1F`, are written as strings
+        val read = Yaml.read(NodeJson.write(n))
+        NodeJson.write(read) shouldBe NodeJson.write(n)
       }
     }
   }
 
   "BareValues" should {
     "wrap the bare values of a dict only" in {
-      val dict = Node.MappingNode(
-        ListMap[Node, Node](
-          StringNode("a") -> StringNode("x"),
-          StringNode("b") -> Node.ScalarNode(null),
-          StringNode("c") -> Node.MappingNode(StringNode("v") -> StringNode("y")),
-          StringNode("d") -> Node.SequenceNode(StringNode("z")),
-          Node.SequenceNode(StringNode("k")) -> StringNode("w"),
-        ),
+      val dict = Yaml.map(
+        "a" -> Yaml.string("x"),
+        "b" -> Yaml.nullValue,
+        "c" -> Yaml.map("v" -> Yaml.string("y")),
+        "d" -> Yaml.seq(Yaml.string("z"), Yaml.seq()),
       )
-      val builder = new NodeBuilder
+      val builder = new YamlBuilder
       new LinkmlYamlCodec.BareValues(builder, "v").node(dict)
-      def wrapped(n: Node) = Node.MappingNode(StringNode("v") -> n)
-      builder.result() shouldBe Node.MappingNode(
-        ListMap[Node, Node](
-          StringNode("a") -> wrapped(StringNode("x")),
-          StringNode("b") -> Node.ScalarNode(null),
-          StringNode("c") -> Node.MappingNode(StringNode("v") -> StringNode("y")),
-          StringNode("d") -> wrapped(Node.SequenceNode(StringNode("z"))),
-          Node.SequenceNode(StringNode("k")) -> wrapped(StringNode("w")),
-        ),
+      def wrapped(n: Yaml) = Yaml.map("v" -> n)
+      builder.result() shouldBe Yaml.map(
+        "a" -> wrapped(Yaml.string("x")),
+        "b" -> Yaml.nullValue,
+        "c" -> Yaml.map("v" -> Yaml.string("y")),
+        "d" -> wrapped(Yaml.seq(Yaml.string("z"), Yaml.seq())),
       )
     }
 
     "leave a value that is not a dict as it is" in {
-      val builder = new NodeBuilder
-      new LinkmlYamlCodec.BareValues(builder, "v").node(Node.SequenceNode(StringNode("x")))
-      builder.result() shouldBe Node.SequenceNode(StringNode("x"))
+      val builder = new YamlBuilder
+      new LinkmlYamlCodec.BareValues(builder, "v").node(Yaml.seq(Yaml.string("x")))
+      builder.result() shouldBe Yaml.seq(Yaml.string("x"))
+    }
+  }
+
+  "anythingCodec" should {
+    "read back any node" in {
+      forAll(node(3), minSuccessful(1000)) { n =>
+        val any = LinkmlYamlCodec.anythingCodec.decode(n)
+        any.value shouldBe n.write
+        LinkmlYamlCodec.anythingCodec.encode(any) shouldBe n
+      }
+    }
+
+    "keep empty collections and document markers" in {
+      for (n <- Seq(Yaml.seq(), Yaml.Mapping.empty, Yaml.string("---"), Yaml.string("...")))
+        LinkmlYamlCodec.anythingCodec.encode(LinkmlYamlCodec.anythingCodec.decode(n)) shouldBe n
+    }
+
+    "give null for text that is not YAML" in {
+      LinkmlYamlCodec.anythingCodec.encode(LinkmlAny("[")) shouldBe Yaml.nullValue
+    }
+  }
+
+  "YamlInput.decode" should {
+    "give a decode error its place and the line there" in {
+      val error = intercept[DecodeError] {
+        YamlInput.decode("a:\n  b: [1]\n")(n =>
+          LinkmlYamlCodec.decodeError("a string", n("a")("b")),
+        )
+      }
+      (error.line, error.column) shouldBe (2, 6)
+      error.getMessage shouldBe "Expected a string at line 2, column 6\n  b: [1]\n     ^"
+    }
+
+    "read aliases, up to a limit" in {
+      YamlInput.parse("a: &x {b: 1}\nc: *x\n") shouldBe Yaml.parse("a: {b: 1}\nc: {b: 1}\n")
+      val laughs = (0 to 8).map { i =>
+        val items = Seq.fill(10)(if (i == 0) "lol" else s"*a${i - 1}")
+        items.mkString(s"l$i: &a$i [", ",", "]")
+      }
+      YamlInput.parse(laughs.mkString("\n")).left.map(_.problem) shouldBe
+        Left("The aliases repeat more than 1000000 nodes")
     }
   }
 }

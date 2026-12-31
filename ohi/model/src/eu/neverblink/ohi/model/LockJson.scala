@@ -2,7 +2,7 @@ package eu.neverblink.ohi.model
 
 import eu.neverblink.linkml.yaml.LinkmlYamlCodec
 import eu.neverblink.ohi.model.generated.*
-import org.virtuslab.yaml.{Node, Tag}
+import eu.neverblink.yaml.{Yaml, YamlKind}
 
 /** Reads and writes complete supplied file locks with the generated classes, preserving exact URL
   * strings and array order.
@@ -25,15 +25,11 @@ object LockJson {
         throw invalid(operation, path, s"Cannot parse the lock: ${cause.getMessage}", Some(cause))
     }
     // Report a revision this reader does not know before the fields that depend on it.
-    node match {
-      case mapping: Node.MappingNode =>
-        LinkmlYamlCodec.getFields(mapping).get("format_version") match {
-          case revision: Node.ScalarNode if revision.tag eq Tag.int =>
-            revision.value.toIntOption match {
-              case Some(value) => checkRevision(value, operation, path)
-              case None => throw unsupported(revision.value, operation, path)
-            }
-          case _ =>
+    node.get("format_version").foreach {
+      case Yaml.Scalar(revision, YamlKind.Int) =>
+        revision.toIntOption match {
+          case Some(value) => checkRevision(value, operation, path)
+          case None => throw unsupported(revision, operation, path)
         }
       case _ =>
     }

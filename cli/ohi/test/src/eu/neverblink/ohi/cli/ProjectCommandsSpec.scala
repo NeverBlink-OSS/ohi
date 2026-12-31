@@ -11,7 +11,7 @@ import java.nio.charset.StandardCharsets.UTF_8
 import java.util.concurrent.ConcurrentLinkedQueue
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
-import org.virtuslab.yaml.parseYaml
+import eu.neverblink.yaml.Yaml
 import scala.jdk.CollectionConverters.*
 
 class ProjectCommandsSpec extends AnyWordSpec, Matchers {
@@ -201,7 +201,7 @@ class ProjectCommandsSpec extends AnyWordSpec, Matchers {
   }
 
   private def declaration(path: os.Path): ujson.Value =
-    json(JsonUtil.yamlToJson(parseYaml(os.read(path)).toOption.get))
+    json(JsonUtil.yamlToJson(Yaml.read(os.read(path))))
 
   private def assertResult(
       text: String,
