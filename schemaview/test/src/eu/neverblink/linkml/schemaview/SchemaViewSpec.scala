@@ -6,7 +6,7 @@ import eu.neverblink.linkml.schemaview.expression.ConstructorExpression
 import eu.neverblink.linkml.validation.{NonAsciiName, NonStandardSeparator}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
-import org.virtuslab.yaml.*
+import eu.neverblink.yaml.Yaml
 
 import scala.collection.mutable
 import scala.util.{Failure, Success}
@@ -936,7 +936,7 @@ class SchemaViewSpec extends AnyWordSpec, Matchers {
       schema.imports shouldBe
         Seq(Curie("core"), Uri("https://w3id.org/linkml/types"))
       // A bare URI in the default namespace is written as a CURIE, which reads back the same
-      SchemaCodec.encode(schema).asYaml should include("class_uri: ex:Person\n")
+      SchemaCodec.encode(schema).write should include("class_uri: ex:Person\n")
     }
 
     "put a URI or CURIE value without a colon after the schema id without a default prefix" in {
@@ -993,23 +993,16 @@ class SchemaViewSpec extends AnyWordSpec, Matchers {
       schema.classes("Place").classUri shouldBe Some(Uri("https://example.org/this/Place"))
     }
 
-    def parseWithDefaults(content: String): SchemaDefinition = parseYaml(content) match {
-      case Right(node) =>
-        SchemaCodec.decode(
-          node,
-          id = "urn:model:a",
-          name = "123",
-          defaultPrefix = Some(Prefix("this", Uri("urn:model:a#"))),
-        )
-      case Left(err) => throw err
-    }
+    def parseWithDefaults(content: String): SchemaDefinition = SchemaCodec.decode(
+      Yaml.read(content),
+      id = "urn:model:a",
+      name = "123",
+      defaultPrefix = Some(Prefix("this", Uri("urn:model:a#"))),
+    )
 
     def loadSchemaResource(resource: String): SchemaDefinition = parse(Resources.read(resource))
 
-    def parse(content: String): SchemaDefinition = parseYaml(content) match {
-      case Right(node) => SchemaCodec.decode(node)
-      case Left(err) => throw err
-    }
+    def parse(content: String): SchemaDefinition = SchemaCodec.decode(Yaml.read(content))
   }
 }
 

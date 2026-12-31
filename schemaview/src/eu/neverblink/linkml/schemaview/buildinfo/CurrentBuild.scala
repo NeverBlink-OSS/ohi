@@ -1,7 +1,7 @@
 package eu.neverblink.linkml.schemaview.buildinfo
 
 import eu.neverblink.linkml.yaml.LinkmlYamlCodec
-import org.virtuslab.yaml.Node
+import eu.neverblink.yaml.Yaml
 
 /** The build metadata of the ohi LinkML distribution this code is part of.
   *
@@ -25,5 +25,5 @@ object CurrentBuild {
 
   /** Build metadata as a YAML node, ready to be written out as JSON or YAML.
     */
-  def node(build: BuildInfo = info): Node = codec.encode(build)
+  def node(build: BuildInfo = info): Yaml = codec.encode(build)
 }

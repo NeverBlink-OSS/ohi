@@ -3,7 +3,7 @@ package eu.neverblink.linkml.generator.neo4j
 import eu.neverblink.linkml.generator.util.SourceName
 import eu.neverblink.linkml.runtime.named
 import eu.neverblink.linkml.yaml.LinkmlYamlCodec
-import org.virtuslab.yaml.Node
+import eu.neverblink.yaml.Yaml
 
 /** Reads and writes `extensions.custom.linkml`. */
 private[neo4j] object LinkmlCustom {
@@ -12,15 +12,12 @@ private[neo4j] object LinkmlCustom {
   /** None if `value` encodes to an empty mapping. */
   def extensions[T](value: T)(using codec: LinkmlYamlCodec[T]): Option[Extensions] =
     codec.encode(value) match {
-      case Node.MappingNode(entries, _) if entries.isEmpty => None
-      case node =>
-        Some(Extensions(custom = Some(Node.MappingNode(Node.ScalarNode(key) -> node))))
+      case m: Yaml.Mapping if m.isEmpty => None
+      case node => Some(Extensions(custom = Some(Yaml.map(key -> node))))
     }
 
-  def read[T](custom: Option[Node])(using codec: LinkmlYamlCodec[T]): Option[T] =
-    custom.collect { case Node.MappingNode(entries, _) => entries }.flatMap(
-      _.collectFirst { case (Node.ScalarNode(`key`, _), value) => codec.decode(value) },
-    )
+  def read[T](custom: Option[Yaml])(using codec: LinkmlYamlCodec[T]): Option[T] =
+    custom.flatMap(_.get(key)).map(codec.decode(_))
 
   def readFrom[T](extensions: Option[Extensions])(using LinkmlYamlCodec[T]): Option[T] =
     read(extensions.flatMap(_.custom))

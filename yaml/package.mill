@@ -35,7 +35,7 @@ object `package` extends Module, NativeOptional {
 
   trait YamlModule extends CommonModule {
     def mvnDeps = Seq(
-      mvn"com.github.plokhotnyuk.scala-yaml::scala-yaml::0.3.23",
+      mvn"eu.neverblink.yaml::neverblink-yaml::0.1.0",
       mvn"com.github.plokhotnyuk.jsoniter-scala::jsoniter-scala-core::2.45.0",
     )
   }

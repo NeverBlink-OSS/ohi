@@ -104,15 +104,15 @@ A `PrefixMap` has:
 
 ```scala
 import eu.neverblink.linkml.runtime.*
-import org.virtuslab.yaml.*
+import eu.neverblink.yaml.Yaml
 
 final case class Thing(blep: UriOrCurie) derives LinkmlYamlCodec
 
 val prefixes = PrefixMap(defaults = Seq("ex" -> "http://example.org/"))
 val codec = summon[LinkmlYamlCodec[Thing]]
-val thing = codec.decode(parseYaml("blep: ex:blip").toOption.get, prefixes = prefixes)
+val thing = codec.decode(Yaml.read("blep: ex:blip"), prefixes = prefixes)
 // Thing(Uri("http://example.org/blip"))
-codec.encode(thing, prefixes = prefixes).asYaml
+codec.encode(thing, prefixes = prefixes).write
 // "blep: ex:blip\n"
 ```
 

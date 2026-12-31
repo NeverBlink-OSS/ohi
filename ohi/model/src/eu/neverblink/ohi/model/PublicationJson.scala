@@ -2,7 +2,7 @@ package eu.neverblink.ohi.model
 
 import eu.neverblink.linkml.yaml.LinkmlYamlCodec
 import eu.neverblink.ohi.model.generated.{ArtifactOrigin, Format, Publication}
-import org.virtuslab.yaml.Node
+import eu.neverblink.yaml.Yaml
 
 /** Decodes publication metadata into the generated class, discarding undeclared fields and
   * artifacts with a format or origin added after this build.
@@ -17,16 +17,16 @@ object PublicationJson {
     */
   def decode(text: String): Publication = {
     val node = ModelJson.updated(ModelJson.parse(text), "artifacts") {
-      case artifacts: Node.SequenceNode =>
-        val known = artifacts.nodes.filterNot(artifact =>
-          ModelJson.get(artifact, "format").exists(ModelJson.isNew(formatCodec, _)) ||
-            ModelJson.get(artifact, "origin").exists(ModelJson.isNew(originCodec, _)),
+      case artifacts: Yaml.Sequence =>
+        val known = artifacts.items.filterNot(artifact =>
+          artifact.get("format").exists(ModelJson.isNew(formatCodec, _)) ||
+            artifact.get("origin").exists(ModelJson.isNew(originCodec, _)),
         )
         require(
-          artifacts.nodes.isEmpty || known.nonEmpty,
+          artifacts.isEmpty || known.nonEmpty,
           "publication has no artifacts that this SDK version supports",
         )
-        Node.SequenceNode(known*)
+        Yaml.Sequence.from(known)
       case other => other
     }
     val publication = ModelJson.decode(codec, node)

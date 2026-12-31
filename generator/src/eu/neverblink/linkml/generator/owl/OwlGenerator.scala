@@ -14,7 +14,7 @@ import eu.neverblink.linkml.rdf.{Iri, Literal, Owl, RdfSink, Rdf, Rdfs, Shacl, X
 import eu.neverblink.linkml.runtime.*
 import eu.neverblink.linkml.runtime.FastUtils.*
 import eu.neverblink.linkml.schemaview.*
-import org.virtuslab.yaml.Node.{ScalarNode, SequenceNode}
+import eu.neverblink.yaml.Yaml
 
 import scala.collection.mutable
 
@@ -364,10 +364,10 @@ object OwlGenerator {
         def add(v: String): Unit =
           b(Annotation(property, Metadata.inLanguage(annotationValue(v), language)))
         a.extensionValue.yaml.foreach {
-          case n: ScalarNode => add(n.value)
-          case n: SequenceNode =>
-            n.nodes.foreach {
-              case item: ScalarNode => add(item.value)
+          case n: Yaml.Scalar => add(n.text)
+          case n: Yaml.Sequence =>
+            n.items.foreach {
+              case item: Yaml.Scalar => add(item.text)
               case _ =>
             }
           case _ =>

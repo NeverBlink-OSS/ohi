@@ -6,7 +6,7 @@ import eu.neverblink.linkml.generator.ossie.OssieCases.*
 import eu.neverblink.linkml.schemaview.{MapImporter, SchemaIssues, SchemaView}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
-import org.virtuslab.yaml.parseYaml
+import eu.neverblink.yaml.Yaml
 
 /** Feature-level tests for the LinkML -> Ossie mapping, one behavior at a time.
   *
@@ -649,7 +649,7 @@ class OssieGeneratorSpec extends AnyWordSpec, Matchers, OssieFixtures {
       val generator = OssieGenerator(using schemaOf(severalKinds))
       for version <- Seq(OssieVersion.V0_3_0Dev0, OssieVersion.V0_3_0Dev0_2) do
         val written = generator.serialize(OssieGeneratorOptions(ossieVersion = version))
-        OssieOntology.decode(parseYaml(written).toOption.get) shouldBe generator.generate()
+        OssieOntology.decode(Yaml.read(written)) shouldBe generator.generate()
     }
 
     "list the concepts under `concepts` and name them with `name` in v0_3_0_dev0_2" in {

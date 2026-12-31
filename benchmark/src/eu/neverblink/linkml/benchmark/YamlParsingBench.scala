@@ -1,7 +1,7 @@
 package eu.neverblink.linkml.benchmark
 
-import org.virtuslab.yaml.*
-import zio.blocks.schema.yaml.*
+import eu.neverblink.yaml.Yaml
+import zio.blocks.schema.yaml.YamlReader
 import org.openjdk.jmh.annotations.{Benchmark, Param, Setup}
 
 import scala.compiletime.uninitialized
@@ -21,8 +21,8 @@ class YamlParsingBench extends CommonParams {
     }
 
   @Benchmark
-  def scalaYaml: Node = parseYaml(yaml).getOrElse(null)
+  def neverblinkYaml: Yaml = Yaml.read(yaml)
 
   @Benchmark
-  def zioBlocks: Yaml = YamlReader.read(yaml)
+  def zioBlocks: zio.blocks.schema.yaml.Yaml = YamlReader.read(yaml)
 }

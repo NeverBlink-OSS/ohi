@@ -24,7 +24,8 @@ import eu.neverblink.linkml.runtime.{
   UriOrCurie,
 }
 import eu.neverblink.linkml.schemaview.*
-import org.virtuslab.yaml.{Node, parseYaml}
+import eu.neverblink.linkml.yaml.YamlInput
+import eu.neverblink.yaml.Yaml
 
 import java.io.OutputStream
 
@@ -125,9 +126,9 @@ class OssieGenerator(using sv: SchemaView) extends DocumentGenerator[OssieGenera
   }
 
   /** The element's `ai_context` extension, if it declares one. */
-  private def aiContext(obj: Extensible): Option[Node] =
+  private def aiContext(obj: Extensible): Option[Yaml] =
     obj.extensions.get("ai_context")
-      .flatMap(ext => parseYaml(ext.extensionValue.toString).toOption)
+      .flatMap(ext => YamlInput.parse(ext.extensionValue.toString).toOption)
 
   override def serialize(options: OssieGeneratorOptions = OssieGeneratorOptions()): String =
     JsonUtil.write(OssieOntology.encode(generate(options), options.ossieVersion), options.format)

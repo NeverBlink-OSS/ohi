@@ -5,7 +5,7 @@ import eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaValidator, SchemaVie
 import eu.neverblink.linkml.validation.MissingRecommendedSlot
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
-import org.virtuslab.yaml.{Node, Tag}
+import eu.neverblink.yaml.{Yaml as Node, YamlKind}
 
 /** Checks the agent skills are well-formed and that every schema example in them still validates. A
   * documented schema that does not validate teaches an agent to write broken schemas.
@@ -211,7 +211,7 @@ object SkillSpec {
       (block, index) =>
         Yaml.parse(block) match {
           case Left(error) => Some(index + 1 -> Left(error))
-          case Right(Some(node: Node.MappingNode)) =>
+          case Right(Some(node: Node.Mapping)) =>
             val fragment = json(node).obj
             for key <- Seq("slots", "settings"); value <- fragment.get(key).flatMap(_.objOpt) do
               carried(key) = merge(carried.value.getOrElse(key, ujson.Obj()), value)
@@ -263,14 +263,15 @@ object SkillSpec {
   }
 
   private def json(node: Node): ujson.Value = node match {
-    case s: Node.ScalarNode =>
-      s.tag match {
-        case Tag.nullTag => ujson.Null
-        case Tag.boolean => ujson.Bool(s.value.toBoolean)
-        case Tag.int | Tag.float => s.value.toDoubleOption.fold(ujson.Str(s.value))(ujson.Num(_))
-        case _ => ujson.Str(s.value)
+    case s: Node.Scalar =>
+      s.kind match {
+        case YamlKind.Null => ujson.Null
+        case YamlKind.Bool => ujson.Bool(s.text.toBoolean)
+        case YamlKind.Int | YamlKind.Float =>
+          s.text.toDoubleOption.fold(ujson.Str(s.text))(ujson.Num(_))
+        case YamlKind.Str => ujson.Str(s.text)
       }
-    case s: Node.SequenceNode => ujson.Arr.from(s.nodes.map(json))
-    case m: Node.MappingNode => ujson.Obj.from(m.entries.map((k, v) => k -> json(v)))
+    case s: Node.Sequence => ujson.Arr.from(s.items.map(json))
+    case m: Node.Mapping => ujson.Obj.from(m.entries.map((k, v) => k -> json(v)))
   }
 }

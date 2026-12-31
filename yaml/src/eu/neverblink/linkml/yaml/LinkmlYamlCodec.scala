@@ -2,12 +2,11 @@ package eu.neverblink.linkml.yaml
 
 import eu.neverblink.linkml.runtime.*
 import eu.neverblink.linkml.runtime.FastUtils.*
-import org.virtuslab.yaml.*
+import eu.neverblink.yaml.{Yaml, YamlBuilder, YamlKind, YamlSink}
 
 import scala.collection.immutable.VectorMap
 import scala.collection.mutable
 import scala.quoted.*
-import scala.util.control.NoStackTrace
 
 /** Decodes values of `T` from YAML nodes.
   *
@@ -15,7 +14,7 @@ import scala.util.control.NoStackTrace
   * [[PrefixMap.empty]], values are kept as they are written.
   */
 trait LinkmlYamlDecoder[T] {
-  def decode(node: Node, id: Option[Any] = None, prefixes: PrefixMap = PrefixMap.empty): T
+  def decode(node: Yaml, id: Option[Any] = None, prefixes: PrefixMap = PrefixMap.empty): T
 }
 
 /** Encodes values of `T` as YAML nodes.
@@ -26,8 +25,8 @@ trait LinkmlYamlDecoder[T] {
 trait LinkmlYamlEncoder[T] {
 
   /** The node of `x`. Each encoder defines this or [[write]]. */
-  def encode(x: T, skipId: Boolean = false, prefixes: PrefixMap = PrefixMap.empty): Node = {
-    val builder = new NodeBuilder
+  def encode(x: T, skipId: Boolean = false, prefixes: PrefixMap = PrefixMap.empty): Yaml = {
+    val builder = new YamlBuilder
     write(x, builder, skipId, prefixes)
     builder.result()
   }
@@ -35,7 +34,7 @@ trait LinkmlYamlEncoder[T] {
   /** Writes the node of `x` to `out`, without making the node if the encoder can help it. */
   def write(
       x: T,
-      out: NodeSink,
+      out: YamlSink,
       skipId: Boolean = false,
       prefixes: PrefixMap = PrefixMap.empty,
   ): Unit = out.node(encode(x, skipId, prefixes))
@@ -45,56 +44,30 @@ trait LinkmlYamlEncoder[T] {
 abstract class LinkmlYamlCodec[T] extends LinkmlYamlDecoder[T], LinkmlYamlEncoder[T]
 
 object LinkmlYamlCodec {
-  def decodeError(msg: String, node: Node): Nothing = throw DecodeError(
-    node.pos.foldFast(s"Expected $msg but got:\n$node") { pos =>
-      s"Expected $msg at ${pos.start.line}:${pos.start.column} but got:\n${pos.errorMsg}"
-    },
-    node.pos,
+  def decodeError(msg: String, node: Yaml): Nothing = throw DecodeError.at(
+    if (node.line > 0) s"Expected $msg" else s"Expected $msg but got:\n$node",
+    node,
     Some(msg),
   )
 
   implicit val anythingCodec: LinkmlYamlCodec[LinkmlAny] = new LinkmlYamlCodec[LinkmlAny] {
-    override def decode(node: Node, id: Option[Any], prefixes: PrefixMap): LinkmlAny =
+    override def decode(node: Yaml, id: Option[Any], prefixes: PrefixMap): LinkmlAny =
       LinkmlAny.apply(node match {
-        case s: Node.ScalarNode
-            if (if (s.tag == Tag.str) !PlainScalar.needsQuotes(s.value)
-                else s.tag != Tag.nullTag && PlainScalar.readsAs(s.value, s.tag)) =>
-          plainText(s.value)
-        case n => NodeYaml.write(n)
+        case s: Yaml.Scalar => shared(s.write)
+        case n => n.write
       })
 
-    override def encode(x: LinkmlAny, skipId: Boolean, prefixes: PrefixMap): Node = {
-      val text = x.toString
-      val value =
-        if (text.endsWith(YamlWriter.Newline))
-          text.substring(0, text.length - YamlWriter.Newline.length)
-        else null
-      // The reverse of plainText. Document markers only mean something at the top, so they are parsed
-      if (
-        (value ne null) && !PlainScalar.needsQuotes(value) && !value.startsWith("---") &&
-        !value.startsWith("...")
-      ) Node.ScalarNode(value)
-      else
-        NodeParser.parse(text, positions = false) match {
-          case Right(n) => n
-          case _ => nullNode
-        }
-    }
-
-    private val nullNode = Node.ScalarNode(null)
+    override def encode(x: LinkmlAny, skipId: Boolean, prefixes: PrefixMap): Yaml =
+      YamlInput.parse(x.toString).getOrElse(Yaml.nullValue)
 
     // Values such as subset IRIs repeat often. Racing threads at worst miss a shared text.
     private val texts = new Array[String](4096)
 
-    private def plainText(value: String): String = {
-      val i = value.hashCode & (texts.length - 1)
+    private def shared(text: String): String = {
+      val i = text.hashCode & (texts.length - 1)
       val known = texts(i)
-      if (
-        (known ne null) && known.length == value.length + YamlWriter.Newline.length &&
-        known.startsWith(value)
-      ) known
+      if (known == text) known
       else {
-        val text = value + YamlWriter.Newline
         texts(i) = text
         text
       }
@@ -102,51 +75,48 @@ object LinkmlYamlCodec {
   }
 
   implicit val uriOrCurieCodec: LinkmlYamlCodec[UriOrCurie] = new LinkmlYamlCodec[UriOrCurie] {
-    override def decode(node: Node, id: Option[Any], prefixes: PrefixMap): UriOrCurie =
+    override def decode(node: Yaml, id: Option[Any], prefixes: PrefixMap): UriOrCurie =
       node match {
-        case n: Node.ScalarNode if Tag.str eq n.tag => UriOrCurie.expanded(n.value, prefixes)
+        case n: Yaml.Scalar if n.kind eq YamlKind.Str => UriOrCurie.expanded(n.text, prefixes)
         case n => decodeError("URI or CURIE string value", n)
       }
 
-    override def encode(x: UriOrCurie, skipId: Boolean, prefixes: PrefixMap): Node =
-      StringNode(UriOrCurie.compacted(x, prefixes))
+    override def encode(x: UriOrCurie, skipId: Boolean, prefixes: PrefixMap): Yaml =
+      Yaml.string(UriOrCurie.compacted(x, prefixes))
 
-    override def write(x: UriOrCurie, out: NodeSink, skipId: Boolean, prefixes: PrefixMap): Unit =
+    override def write(x: UriOrCurie, out: YamlSink, skipId: Boolean, prefixes: PrefixMap): Unit =
       out.string(UriOrCurie.compacted(x, prefixes))
   }
 
   implicit val localizedTextCodec: LinkmlYamlCodec[LocalizedText] =
     new LinkmlYamlCodec[LocalizedText] {
-      override def decode(node: Node, id: Option[Any], prefixes: PrefixMap): LocalizedText =
+      override def decode(node: Yaml, id: Option[Any], prefixes: PrefixMap): LocalizedText =
         node match {
-          case scalar: Node.ScalarNode if Tag.str eq scalar.tag => new PlainText(scalar.value)
-          case mapping: Node.MappingNode =>
-            if (mapping.mappings.nonEmpty) {
-              new MultilingualText(mapping.mappings.map { kv =>
-                kv._1 match {
-                  case k: Node.ScalarNode if Tag.str eq k.tag =>
-                    kv._2 match {
-                      case v: Node.ScalarNode if Tag.str eq v.tag => (k.value, v.value)
-                      case v => decodeError("A string in a language specified by the lang tag", v)
-                    }
-                  case k =>
-                    decodeError("A langauge tag string (key of multilingual string mapping)", k)
-                }
-              })
-            } else decodeError("At least one language entry in the language mapping", mapping)
+          case scalar: Yaml.Scalar if scalar.kind eq YamlKind.Str => new PlainText(scalar.text)
+          case mapping: Yaml.Mapping =>
+            if (mapping.isEmpty)
+              decodeError("At least one language entry in the language mapping", mapping)
+            val texts = VectorMap.newBuilder[String, String]
+            mapping.foreachEntry { (language, value) =>
+              value match {
+                case v: Yaml.Scalar if v.kind eq YamlKind.Str => texts.addOne((language, v.text))
+                case v => decodeError("A string in a language specified by the lang tag", v)
+              }
+            }
+            new MultilingualText(texts.result())
           case other =>
             decodeError("Localized string (plain string or language to string mapping)", other)
         }
 
-      override def encode(x: LocalizedText, skipId: Boolean, prefixes: PrefixMap): Node = x match {
-        case plain: PlainText => StringNode(plain.value)
+      override def encode(x: LocalizedText, skipId: Boolean, prefixes: PrefixMap): Yaml = x match {
+        case plain: PlainText => Yaml.string(plain.value)
         case lang: MultilingualText =>
-          Node.MappingNode(lang.mapping.map(StringNode(_) -> StringNode(_)))
+          Yaml.Mapping.from(lang.mapping.view.mapValues(Yaml.string))
       }
 
       override def write(
           x: LocalizedText,
-          out: NodeSink,
+          out: YamlSink,
           skipId: Boolean,
           prefixes: PrefixMap,
       ): Unit = x match {
@@ -200,20 +170,20 @@ object LinkmlYamlCodec {
       m
     }
 
-    override def decode(node: Node, id: Option[Any], prefixes: PrefixMap): T = {
+    override def decode(node: Yaml, id: Option[Any], prefixes: PrefixMap): T = {
       val v = typeDesignatorValue(node, designatorField)
       // A URI or CURIE value is matched by its expansion first, then as it is written
-      val expanded = prefixes.expandOrNull(v.value)
+      val expanded = prefixes.expandOrNull(v.text)
       var codec = if (expanded ne null) byValue.get(expanded) else null
-      if (codec eq null) codec = byValue.get(v.value)
+      if (codec eq null) codec = byValue.get(v.text)
       if (codec ne null) codec.decode(node, id, prefixes)
       else unknownTypeDesignatorError(v, designatorField)
     }
 
-    override def encode(x: T, skipId: Boolean, prefixes: PrefixMap): Node =
+    override def encode(x: T, skipId: Boolean, prefixes: PrefixMap): Yaml =
       codecOf(x).asInstanceOf[LinkmlYamlCodec[T]].encode(x, skipId, prefixes)
 
-    override def write(x: T, out: NodeSink, skipId: Boolean, prefixes: PrefixMap): Unit =
+    override def write(x: T, out: YamlSink, skipId: Boolean, prefixes: PrefixMap): Unit =
       codecOf(x).asInstanceOf[LinkmlYamlCodec[T]].write(x, out, skipId, prefixes)
 
     private def codecOf(x: T): LinkmlYamlCodec[? <: T] = {
@@ -233,30 +203,21 @@ object LinkmlYamlCodec {
     * @throws DecodeError
     *   if the node is not a mapping, has no such field, or the value is not a string
     */
-  def typeDesignatorValue(node: Node, designatorField: String): Node.ScalarNode = {
-    var designator: Node = null
-    node match {
-      case n: Node.MappingNode =>
-        val mappings = n.mappings
-        // Scans keys only. This allocates no key-value tuples.
-        val keys = mappings.keysIterator
-        while ((designator eq null) && keys.hasNext) {
-          keys.next() match {
-            case k: Node.ScalarNode if (Tag.str eq k.tag) && k.value == designatorField =>
-              designator = mappings(k)
-            case _ =>
-          }
-        }
-      case _ =>
+  def typeDesignatorValue(node: Yaml, designatorField: String): Yaml.Scalar = {
+    val designator = node match {
+      case n: Yaml.Mapping =>
+        val i = n.indexOf(designatorField)
+        if (i < 0) null else n.valueAt(i)
+      case _ => null
     }
     designator match {
-      case v: Node.ScalarNode if Tag.str eq v.tag => v
+      case v: Yaml.Scalar if v.kind eq YamlKind.Str => v
       case null => decodeError(s"map value with type designator field '$designatorField'", node)
       case v => decodeError(s"string value for type designator '$designatorField'", v)
     }
   }
 
-  def unknownTypeDesignatorError(v: Node.ScalarNode, designatorField: String): Nothing =
+  def unknownTypeDesignatorError(v: Yaml.Scalar, designatorField: String): Nothing =
     decodeError(s"a known value of type designator '$designatorField'", v)
 
   /** Derives a codec for `T` and the classes nested in it.
@@ -289,34 +250,36 @@ object LinkmlYamlCodec {
   /** Derives only the encoding half of [[derived]], for a type that is never decoded. */
   inline def derivedEncoder[T]: LinkmlYamlEncoder[T] = ${ LinkmlYamlCodecImpl.makeEncoder }
 
-  def getFields(n: Node.MappingNode): java.util.HashMap[String, Node] = {
-    val m = java.util.HashMap[String, Node](n.mappings.size << 1, 0.5f)
-    n.mappings.foreachEntry { (k, v) =>
-      k match {
-        case s: Node.ScalarNode if Tag.str eq s.tag => m.put(s.value, v)
-        case _ =>
-      }
-    }
+  def getFields(n: Yaml.Mapping): java.util.HashMap[String, Yaml] = {
+    val m = java.util.HashMap[String, Yaml](n.size << 1, 0.5f)
+    n.foreachEntry((k, v) => m.put(k, v))
     m
   }
 
-  def getKnownFields(n: Node.MappingNode, tpeName: String): java.util.HashMap[String, Node] = {
-    val m = java.util.HashMap[String, Node](n.mappings.size << 1, 0.5f)
-    n.mappings.foreachEntry { (k, v) =>
-      k match {
-        case s: Node.ScalarNode if Tag.str eq s.tag => m.put(s.value, v)
-        case _ => decodeError(s"a known field of '$tpeName'", k)
-      }
-    }
-    m
-  }
-
-  /** Writes `value` with the tag that scala-yaml reads from it, as `Node.ScalarNode(value)` does.
-    * Not inlined: the encoders call it for many values, so inlining would repeat its code in each
-    * place.
+  /** Writes `value` with the type that YAML gives to it as a plain scalar, such as an integer for
+    * `12`. Not inlined: the encoders call it for many values, so inlining would repeat its code in
+    * each place.
     */
-  @noinline def writePlain(out: NodeSink, value: String): Unit =
-    out.scalar(value, Tag.resolveTag(value))
+  @noinline def writePlain(out: YamlSink, value: String): Unit =
+    out.scalar(value, YamlKind.ofPlain(value))
+
+  /** Makes keys of the scalars that an encoder writes. */
+  final class KeySink(out: YamlSink) extends YamlSink {
+    override def scalar(text: String, kind: YamlKind, tag: String): Unit = out.key(text)
+
+    override def key(name: String): Unit = notScalar()
+
+    override def mappingStart(tag: String): Unit = notScalar()
+
+    override def mappingEnd(): Unit = notScalar()
+
+    override def sequenceStart(tag: String): Unit = notScalar()
+
+    override def sequenceEnd(): Unit = notScalar()
+
+    private def notScalar(): Nothing =
+      throw new IllegalArgumentException("The key of a map must be written as a scalar")
+  }
 
   /** Whether a field holds a value other than its default. Not inlined, like [[writePlain]]. */
   @noinline def differs(value: Any, default: Any): Boolean = value != default
@@ -329,27 +292,25 @@ object LinkmlYamlCodec {
   }
 
   def unknownFieldError(
-      n: Node,
-      kvs: java.util.HashMap[String, Node],
+      n: Yaml,
+      kvs: java.util.HashMap[String, Yaml],
       tpeName: String,
-  ): Nothing = decodeError(
-    s"a known field of '$tpeName'",
-    n.asInstanceOf[Node.MappingNode].mappings.keys
-      .find(k => kvs.containsKey(k.asInstanceOf[Node.ScalarNode].value)).get,
-  )
+  ): Nothing = {
+    val m = n.asInstanceOf[Yaml.Mapping]
+    decodeError(
+      s"a known field of '$tpeName'",
+      m.keyNode(m.keys.indexWhere(kvs.containsKey)),
+    )
+  }
 
   /** Checks that each value of a compact dict is a map or null. Rejects a bare value, which only
     * the simple dict form allows.
     */
-  def checkCompactDict(node: Node): Unit = node match {
-    case n: Node.MappingNode =>
-      val values = n.mappings.valuesIterator
-      while (values.hasNext) {
-        values.next() match {
-          case _: Node.MappingNode =>
-          case v: Node.ScalarNode if Tag.nullTag eq v.tag =>
-          case v => decodeError("map or null value", v)
-        }
+  def checkCompactDict(node: Yaml): Unit = node match {
+    case n: Yaml.Mapping =>
+      n.foreachEntry { (_, value) =>
+        if (!value.isInstanceOf[Yaml.Mapping] && !value.isNull)
+          decodeError("map or null value", value)
       }
     case _ =>
   }
@@ -357,63 +318,57 @@ object LinkmlYamlCodec {
   /** Writes each bare value of a compact dict as a map with one field, `valueName`. A value is bare
     * when it is not a map or null.
     */
-  final class BareValues(out: NodeSink, valueName: String) extends NodeSink {
-    // 1 inside the dict, where keys and values take turns
+  final class BareValues(out: YamlSink, valueName: String) extends YamlSink {
+    // 1 inside the dict
     private var depth = 0
     private var dict = false
-    private var atKey = true
+    // Whether the sequence that is being written is a bare value
     private var wrapped = false
 
-    override def mappingStart(): Unit = {
+    override def mappingStart(tag: String): Unit = {
       if (depth == 0) dict = true
       depth += 1
-      out.mappingStart()
+      out.mappingStart(tag)
     }
 
-    override def sequenceStart(): Unit = {
-      if (depth == 1 && dict && !atKey) wrap()
+    override def sequenceStart(tag: String): Unit = {
+      if (isValue) {
+        wrap()
+        wrapped = true
+      }
       depth += 1
-      out.sequenceStart()
+      out.sequenceStart(tag)
     }
 
     override def mappingEnd(): Unit = {
+      depth -= 1
       out.mappingEnd()
-      ended()
     }
 
     override def sequenceEnd(): Unit = {
-      out.sequenceEnd()
-      ended()
-    }
-
-    override def scalar(value: String, tag: Tag): Unit =
-      if (depth == 1 && dict) {
-        if (atKey) atKey = false
-        else {
-          if (Tag.nullTag ne tag) wrap()
-          atKey = true
-        }
-        out.scalar(value, tag)
-        if (wrapped) unwrap()
-      } else out.scalar(value, tag)
-
-    private def ended(): Unit = {
       depth -= 1
-      if (depth == 1 && dict) {
-        atKey = !atKey
-        if (wrapped) unwrap()
+      out.sequenceEnd()
+      if (isValue && wrapped) {
+        wrapped = false
+        out.mappingEnd()
       }
     }
 
+    override def key(name: String): Unit = out.key(name)
+
+    override def scalar(text: String, kind: YamlKind, tag: String): Unit =
+      if (isValue && (kind ne YamlKind.Null)) {
+        wrap()
+        out.scalar(text, kind, tag)
+        out.mappingEnd()
+      } else out.scalar(text, kind, tag)
+
+    /** Whether the next node is a value of the dict. */
+    private def isValue: Boolean = depth == 1 && dict
+
     private def wrap(): Unit = {
       out.mappingStart()
-      writePlain(out, valueName)
-      wrapped = true
-    }
-
-    private def unwrap(): Unit = {
-      out.mappingEnd()
-      wrapped = false
+      out.key(valueName)
     }
   }
 }
@@ -439,10 +394,10 @@ private class LinkmlYamlCodecImpl(extraSlotsAllowed: Boolean)(using Quotes) exte
     val rootTpe = root[T]
     withDefs('{
       new LinkmlYamlCodec[T] {
-        def decode(node: Node, id: Option[Any], prefixes: PrefixMap): T =
+        def decode(node: Yaml, id: Option[Any], prefixes: PrefixMap): T =
           ${ genDecode[T](rootTpe, 'node, 'id, 'prefixes) }
 
-        override def write(x: T, out: NodeSink, skipId: Boolean, prefixes: PrefixMap): Unit =
+        override def write(x: T, out: YamlSink, skipId: Boolean, prefixes: PrefixMap): Unit =
           ${ genWrite[T](rootTpe, 'x, 'out, 'skipId, 'prefixes) }
       }
     })
@@ -452,7 +407,7 @@ private class LinkmlYamlCodecImpl(extraSlotsAllowed: Boolean)(using Quotes) exte
     val rootTpe = root[T]
     withDefs('{
       new LinkmlYamlDecoder[T] {
-        def decode(node: Node, id: Option[Any], prefixes: PrefixMap): T =
+        def decode(node: Yaml, id: Option[Any], prefixes: PrefixMap): T =
           ${ genDecode[T](rootTpe, 'node, 'id, 'prefixes) }
       }
     })
@@ -462,7 +417,7 @@ private class LinkmlYamlCodecImpl(extraSlotsAllowed: Boolean)(using Quotes) exte
     val rootTpe = root[T]
     withDefs('{
       new LinkmlYamlEncoder[T] {
-        override def write(x: T, out: NodeSink, skipId: Boolean, prefixes: PrefixMap): Unit =
+        override def write(x: T, out: YamlSink, skipId: Boolean, prefixes: PrefixMap): Unit =
           ${ genWrite[T](rootTpe, 'x, 'out, 'skipId, 'prefixes) }
       }
     })
@@ -485,7 +440,7 @@ private class LinkmlYamlCodecImpl(extraSlotsAllowed: Boolean)(using Quotes) exte
 
   private def genDecode[T: Type](
       tpe: TypeRepr,
-      node: Expr[Node],
+      node: Expr[Yaml],
       id: Expr[Option[Any]],
       prefixes: Expr[PrefixMap],
   )(using Quotes): Expr[T] = {
@@ -500,9 +455,7 @@ private class LinkmlYamlCodecImpl(extraSlotsAllowed: Boolean)(using Quotes) exte
     else if (tpe =:= stringTpe) withDecoderFor(tpe, node, id, prefixes) { (node, _, _) =>
       '{
         $node match {
-          case n: Node.ScalarNode
-              if (Tag.str eq n.tag) || (Tag.int eq n.tag) || (Tag.float eq n.tag) || (Tag.boolean eq n.tag) =>
-            n.value
+          case n: Yaml.Scalar if n.kind ne YamlKind.Null => n.text
           case n => LinkmlYamlCodec.decodeError("string value", n)
         }
       }
@@ -510,8 +463,8 @@ private class LinkmlYamlCodecImpl(extraSlotsAllowed: Boolean)(using Quotes) exte
     else if (tpe =:= intTpe) withDecoderFor(tpe, node, id, prefixes) { (node, _, _) =>
       '{
         $node match {
-          case n: Node.ScalarNode if Tag.int eq n.tag =>
-            try java.lang.Integer.parseInt(n.value)
+          case n: Yaml.Scalar if n.kind eq YamlKind.Int =>
+            try java.lang.Integer.parseInt(n.text)
             catch {
               case _: NumberFormatException =>
                 LinkmlYamlCodec.decodeError("32-bit signed integer number value", n)
@@ -523,9 +476,9 @@ private class LinkmlYamlCodecImpl(extraSlotsAllowed: Boolean)(using Quotes) exte
     else if (tpe =:= doubleTpe) withDecoderFor(tpe, node, id, prefixes) { (node, _, _) =>
       '{
         $node match {
-          case n: Node.ScalarNode if (Tag.int eq n.tag) || (Tag.float eq n.tag) =>
+          case n: Yaml.Scalar if (n.kind eq YamlKind.Int) || (n.kind eq YamlKind.Float) =>
             try {
-              val value = java.lang.Double.parseDouble(n.value)
+              val value = java.lang.Double.parseDouble(n.text)
               if (!java.lang.Double.isFinite(value))
                 LinkmlYamlCodec.decodeError("finite double number value", n)
               value
@@ -540,8 +493,8 @@ private class LinkmlYamlCodecImpl(extraSlotsAllowed: Boolean)(using Quotes) exte
     else if (tpe =:= booleanTpe) withDecoderFor(tpe, node, id, prefixes) { (node, _, _) =>
       '{
         $node match {
-          case n: Node.ScalarNode if Tag.boolean eq n.tag =>
-            java.lang.Boolean.parseBoolean(n.value)
+          case n: Yaml.Scalar if n.kind eq YamlKind.Bool =>
+            java.lang.Boolean.parseBoolean(n.text)
           case n => LinkmlYamlCodec.decodeError("boolean value", n)
         }
       }
@@ -552,7 +505,7 @@ private class LinkmlYamlCodecImpl(extraSlotsAllowed: Boolean)(using Quotes) exte
         tpe1.asType match {
           case '[t1] =>
             '{
-              if (Tag.nullTag eq $node.tag) None
+              if ($node.isNull) None
               else new Some(${ genDecode[t1](tpe1, node, id, prefixes) })
             }
         }
@@ -564,10 +517,18 @@ private class LinkmlYamlCodecImpl(extraSlotsAllowed: Boolean)(using Quotes) exte
           case '[t1] =>
             '{
               $node match {
-                case n: Node.SequenceNode =>
-                  n.nodes.map(en => ${ genDecode[t1](tpe1, 'en, id, prefixes) })
-                case n: Node.ScalarNode =>
-                  if (Tag.nullTag eq n.tag) Seq.empty
+                case n: Yaml.Sequence =>
+                  val items = Vector.newBuilder[t1]
+                  items.sizeHint(n.size)
+                  var i = 0
+                  while (i < n.size) {
+                    val item = n.valueAt(i)
+                    items.addOne(${ genDecode[t1](tpe1, 'item, id, prefixes) })
+                    i += 1
+                  }
+                  items.result()
+                case n: Yaml.Scalar =>
+                  if (n.isNull) Seq.empty
                   else Seq(${ genDecode[t1](tpe1, node, id, prefixes) })
                 case n => LinkmlYamlCodec.decodeError("sequence or null value", n)
               }
@@ -584,16 +545,19 @@ private class LinkmlYamlCodecImpl(extraSlotsAllowed: Boolean)(using Quotes) exte
               case '[t2] =>
                 '{
                   $node match {
-                    case n: Node.MappingNode =>
-                      n.mappings.foldLeft(VectorMap.newBuilder[t1, t2]) { (acc, kv) =>
-                        val k = kv._1
-                        val v = kv._2
-                        val vId = ${ genDecode[t1](tpe1, 'k, '{ None }, prefixes) }
-                        acc.addOne(
+                    case n: Yaml.Mapping =>
+                      val entries = VectorMap.newBuilder[t1, t2]
+                      var i = 0
+                      while (i < n.size) {
+                        val vId = ${ genDecodeKey[t1](tpe1, 'n, 'i, prefixes) }
+                        val v = n.valueAt(i)
+                        entries.addOne(
                           (vId, ${ genDecode[t2](tpe2, 'v, '{ new Some(vId) }, prefixes) }),
                         )
-                      }.result().asInstanceOf[Map[t1, t2]]
-                    case n: Node.ScalarNode if Tag.nullTag eq n.tag => Map.empty
+                        i += 1
+                      }
+                      entries.result().asInstanceOf[Map[t1, t2]]
+                    case n if n.isNull => Map.empty
                     case n => LinkmlYamlCodec.decodeError("map or null value", n)
                   }
                 }
@@ -613,12 +577,33 @@ private class LinkmlYamlCodecImpl(extraSlotsAllowed: Boolean)(using Quotes) exte
       }
   }.asInstanceOf[Expr[T]]
 
-  private def genDecodeEnum[T: Type](tpe: TypeRepr, node: Expr[Node])(using Quotes): Expr[T] = {
+  /** Decode the key of the entry at `index`. Keys are strings in YAML trees, so a key of another
+    * scalar type gets the type that its text has.
+    */
+  private def genDecodeKey[T: Type](
+      tpe: TypeRepr,
+      node: Expr[Yaml.Mapping],
+      index: Expr[Int],
+      prefixes: Expr[PrefixMap],
+  )(using Quotes): Expr[T] =
+    if (tpe =:= stringTpe && findImplicitDecoder(tpe).isEmpty)
+      '{ $node.keyAt($index) }.asInstanceOf[Expr[T]]
+    else {
+      val isPlain = tpe =:= intTpe || tpe =:= doubleTpe || tpe =:= booleanTpe
+      '{
+        val key: Yaml = ${
+          if (isPlain) '{ $node.plainKeyNode($index) } else '{ $node.keyNode($index) }
+        }
+        ${ genDecode[T](tpe, 'key, '{ None }, prefixes) }
+      }
+    }
+
+  private def genDecodeEnum[T: Type](tpe: TypeRepr, node: Expr[Yaml])(using Quotes): Expr[T] = {
     val m = withEnumMapFor[T](tpe)
     '{
       $node match {
-        case n: Node.ScalarNode if Tag.str eq n.tag =>
-          val v = $m.get(n.value)
+        case n: Yaml.Scalar if n.kind eq YamlKind.Str =>
+          val v = $m.get(n.text)
           if (v != null) v
           else LinkmlYamlCodec.decodeError("enumeration string value", n)
         case n => LinkmlYamlCodec.decodeError("enumeration string value", n)
@@ -629,7 +614,7 @@ private class LinkmlYamlCodecImpl(extraSlotsAllowed: Boolean)(using Quotes) exte
   private def genWrite[T: Type](
       tpe: TypeRepr,
       x: Expr[T],
-      out: Expr[NodeSink],
+      out: Expr[YamlSink],
       skipId: Expr[Boolean],
       prefixes: Expr[PrefixMap],
   )(using Quotes): Expr[Unit] = {
@@ -664,7 +649,7 @@ private class LinkmlYamlCodecImpl(extraSlotsAllowed: Boolean)(using Quotes) exte
             val opt = x.asInstanceOf[Expr[Option[t1]]]
             '{
               if ($opt ne None) ${ genWrite[t1](tpe1, '{ $opt.get }, out, skipId, prefixes) }
-              else $out.scalar(null, Tag.nullTag)
+              else $out.nullValue()
             }
         }
     }
@@ -696,8 +681,9 @@ private class LinkmlYamlCodecImpl(extraSlotsAllowed: Boolean)(using Quotes) exte
                 val map = x.asInstanceOf[Expr[Map[t1, t2]]]
                 '{
                   $out.mappingStart()
+                  val keys = LinkmlYamlCodec.KeySink($out)
                   $map.foreachEntry { (k, v) =>
-                    ${ genWrite[t1](tpe1, 'k, out, skipId, prefixes) }
+                    ${ genWrite[t1](tpe1, 'k, 'keys, skipId, prefixes) }
                     ${ genWrite[t2](tpe2, 'v, out, skipId, prefixes) }
                   }
                   $out.mappingEnd()
@@ -720,14 +706,6 @@ private class LinkmlYamlCodecImpl(extraSlotsAllowed: Boolean)(using Quotes) exte
         genWriteNonAbstractClass(tpe, x, out, skipId, prefixes)
       }
   }
-
-  private def genGetFields(
-      n: Expr[Node.MappingNode],
-      tpeName: Expr[String],
-      rejectUnknownFields: Boolean,
-  )(using Quotes): Expr[java.util.HashMap[String, Node]] =
-    if (rejectUnknownFields) '{ LinkmlYamlCodec.getKnownFields($n, $tpeName) }
-    else '{ LinkmlYamlCodec.getFields($n) }
 
   private def isUnion(tpe: TypeRepr): Boolean = tpe.dealias match {
     case _: OrType => true
@@ -756,7 +734,7 @@ private class LinkmlYamlCodecImpl(extraSlotsAllowed: Boolean)(using Quotes) exte
     */
   private def genDecodeUnion[T: Type](
       tpe: TypeRepr,
-      node: Expr[Node],
+      node: Expr[Yaml],
       id: Expr[Option[Any]],
       prefixes: Expr[PrefixMap],
   )(using Quotes): Expr[T] = {
@@ -768,7 +746,7 @@ private class LinkmlYamlCodecImpl(extraSlotsAllowed: Boolean)(using Quotes) exte
           case '[m] =>
             if (mTpe =:= stringTpe) '{
               $node match {
-                case n: Node.ScalarNode if Tag.str eq n.tag => n.value.asInstanceOf[T]
+                case n: Yaml.Scalar if n.kind eq YamlKind.Str => n.text.asInstanceOf[T]
                 case _ => $orElse
               }
             }
@@ -785,7 +763,7 @@ private class LinkmlYamlCodecImpl(extraSlotsAllowed: Boolean)(using Quotes) exte
   private def genWriteUnion[T: Type](
       tpe: TypeRepr,
       x: Expr[T],
-      out: Expr[NodeSink],
+      out: Expr[YamlSink],
       skipId: Expr[Boolean],
       prefixes: Expr[PrefixMap],
   )(using Quotes): Expr[Unit] =
@@ -804,7 +782,7 @@ private class LinkmlYamlCodecImpl(extraSlotsAllowed: Boolean)(using Quotes) exte
     */
   private def genDecodeTypeDesignator[T: Type](
       td: TypeDesignatorInfo,
-      node: Expr[Node],
+      node: Expr[Yaml],
       id: Expr[Option[Any]],
       prefixes: Expr[PrefixMap],
   )(using Quotes): Expr[T] = {
@@ -825,9 +803,9 @@ private class LinkmlYamlCodecImpl(extraSlotsAllowed: Boolean)(using Quotes) exte
     }
     '{
       val v = LinkmlYamlCodec.typeDesignatorValue($node, $slot)
-      val expanded = $prefixes.expandOrNull(v.value)
+      val expanded = $prefixes.expandOrNull(v.text)
       var index = if (expanded ne null) ${ genIndexOf('expanded) } else -1
-      if (index < 0) index = ${ genIndexOf('{ v.value }) }
+      if (index < 0) index = ${ genIndexOf('{ v.text }) }
       ${
         var i = -1
         val cases = td.members.map { member =>
@@ -858,7 +836,7 @@ private class LinkmlYamlCodecImpl(extraSlotsAllowed: Boolean)(using Quotes) exte
       tpe: TypeRepr,
       members: List[TypeRepr],
       x: Expr[T],
-      out: Expr[NodeSink],
+      out: Expr[YamlSink],
       skipId: Expr[Boolean],
       prefixes: Expr[PrefixMap],
   )(using Quotes): Expr[Unit] = {
@@ -930,7 +908,7 @@ private class LinkmlYamlCodecImpl(extraSlotsAllowed: Boolean)(using Quotes) exte
 
   private def genDecodeField[T: Type](
       fieldInfo: FieldInfo,
-      node: Expr[Node],
+      node: Expr[Yaml],
       prefixes: Expr[PrefixMap],
   )(using Quotes): Expr[T] = {
     val decoded = genDecode[T](fieldInfo.resolvedTpe, node, '{ None }, prefixes)
@@ -941,7 +919,7 @@ private class LinkmlYamlCodecImpl(extraSlotsAllowed: Boolean)(using Quotes) exte
   private def genWriteField[T: Type](
       fieldInfo: FieldInfo,
       x: Expr[T],
-      out: Expr[NodeSink],
+      out: Expr[YamlSink],
       prefixes: Expr[PrefixMap],
   )(using Quotes): Expr[Unit] = {
     val kind = fieldInfo.kind
@@ -956,14 +934,9 @@ private class LinkmlYamlCodecImpl(extraSlotsAllowed: Boolean)(using Quotes) exte
       }
   }
 
-  /** Write the key of a field, with the tag that scala-yaml reads from it. */
-  private def genWriteKey(out: Expr[NodeSink], name: String)(using Quotes): Expr[Unit] =
-    if (Tag.resolveTag(name) eq Tag.str) '{ $out.string(${ Expr(name) }) }
-    else '{ LinkmlYamlCodec.writePlain($out, ${ Expr(name) }) }
-
   private def genDecodeNonAbstractClass[T: Type](
       tpe: TypeRepr,
-      node: Expr[Node],
+      node: Expr[Yaml],
       id: Expr[Option[Any]],
       prefixes: Expr[PrefixMap],
   )(using Quotes): Expr[T] = {
@@ -972,7 +945,7 @@ private class LinkmlYamlCodecImpl(extraSlotsAllowed: Boolean)(using Quotes) exte
     val fields = classInfo.fields
     val rejectUnknownFields = !(extraSlotsAllowed || classInfo.allowsExtraSlots)
 
-    def genDecodeFields(kvs: Expr[java.util.HashMap[String, Node]])(using Quotes): Expr[T] = {
+    def genDecodeFields(kvs: Expr[java.util.HashMap[String, Yaml]])(using Quotes): Expr[T] = {
       val readBlock = new mutable.ListBuffer[Statement]
       val valDefs = new mutable.ArrayBuffer[ValDef](fields.size)
       fields.foreach { fieldInfo =>
@@ -1129,8 +1102,8 @@ private class LinkmlYamlCodecImpl(extraSlotsAllowed: Boolean)(using Quotes) exte
               $id match {
                 case Some(s) =>
                   $node match {
-                    case n: Node.MappingNode =>
-                      val kvs = ${ genGetFields('n, tpeName, rejectUnknownFields) }
+                    case n: Yaml.Mapping =>
+                      val kvs = LinkmlYamlCodec.getFields(n)
                       ${ genDecodeFields('kvs) }
                     // Anything that is not a map is the SimpleDict form, where the node only has
                     // the '@value' field set. It may be a sequence, since the primary value slot
@@ -1171,8 +1144,8 @@ private class LinkmlYamlCodecImpl(extraSlotsAllowed: Boolean)(using Quotes) exte
                   }
                 case _ =>
                   val kvs = $node match {
-                    case n: Node.MappingNode => ${ genGetFields('n, tpeName, rejectUnknownFields) }
-                    case n: Node.ScalarNode if Tag.nullTag eq n.tag => null
+                    case n: Yaml.Mapping => LinkmlYamlCodec.getFields(n)
+                    case n if n.isNull => null
                     case n => LinkmlYamlCodec.decodeError("map or null value", n)
                   }
                   ${ genDecodeFields('kvs) }
@@ -1182,8 +1155,8 @@ private class LinkmlYamlCodecImpl(extraSlotsAllowed: Boolean)(using Quotes) exte
       } else {
         '{
           val kvs = $node match {
-            case n: Node.MappingNode => ${ genGetFields('n, tpeName, rejectUnknownFields) }
-            case n: Node.ScalarNode if Tag.nullTag eq n.tag => null
+            case n: Yaml.Mapping => LinkmlYamlCodec.getFields(n)
+            case n if n.isNull => null
             case n => LinkmlYamlCodec.decodeError("map or null value", n)
           }
           ${ genDecodeFields('kvs) }
@@ -1195,7 +1168,7 @@ private class LinkmlYamlCodecImpl(extraSlotsAllowed: Boolean)(using Quotes) exte
   private def genWriteNonAbstractClass[T: Type](
       tpe: TypeRepr,
       x: Expr[T],
-      out: Expr[NodeSink],
+      out: Expr[YamlSink],
       skipId: Expr[Boolean],
       prefixes: Expr[PrefixMap],
   )(using Quotes): Expr[Unit] = {
@@ -1209,7 +1182,7 @@ private class LinkmlYamlCodecImpl(extraSlotsAllowed: Boolean)(using Quotes) exte
           val getter = Select(x.asTerm, fieldInfo.getterOrField).asExpr
           (fTpe.asType match {
             case '[ft] =>
-              val key = genWriteKey(out, fieldInfo.mappedName)
+              val key = '{ $out.key(${ Expr(fieldInfo.mappedName) }) }
               val writeVal =
                 genWriteField[ft](fieldInfo, getter.asInstanceOf[Expr[ft]], out, prefixes)
               fieldInfo.defaultValue match {
@@ -1292,12 +1265,12 @@ private class LinkmlYamlCodecImpl(extraSlotsAllowed: Boolean)(using Quotes) exte
             var holdsDefaults = $skipId
             ${ genCheckDefaults('holdsDefaults, '{ holdsDefaults = false }) }
             if (holdsDefaults) {
-              val builder = new NodeBuilder
+              val builder = new YamlBuilder
               ${ genWrite[ft](fTpe, getter.asInstanceOf[Expr[ft]], 'builder, fSkipId, prefixes) }
               val collapsed = builder.result()
               // A map in the collapsed position cannot be distinguished from the full form when
               // decoding (both are an object). So, for this case we always keep the full form.
-              if (collapsed.isInstanceOf[Node.MappingNode]) fullForm() else $out.node(collapsed)
+              if (collapsed.isInstanceOf[Yaml.Mapping]) fullForm() else $out.node(collapsed)
             } else fullForm()
           }
       }
@@ -1312,11 +1285,11 @@ private class LinkmlYamlCodecImpl(extraSlotsAllowed: Boolean)(using Quotes) exte
 
   private def withDecoderFor[T: Type](
       tpe: TypeRepr,
-      node: Expr[Node],
+      node: Expr[Yaml],
       id: Expr[Option[Any]],
       prefixes: Expr[PrefixMap],
   )(
-      f: (Expr[Node], Expr[Option[Any]], Expr[PrefixMap]) => Expr[T],
+      f: (Expr[Yaml], Expr[Option[Any]], Expr[PrefixMap]) => Expr[T],
   ): Expr[T] =
     Apply(
       decodeRefs.getOrElse(
@@ -1338,7 +1311,7 @@ private class LinkmlYamlCodecImpl(extraSlotsAllowed: Boolean)(using Quotes) exte
                 val List(node, id, prefixes) = params.head
                 new Some(
                   f(
-                    node.asExpr.asInstanceOf[Expr[Node]],
+                    node.asExpr.asInstanceOf[Expr[Yaml]],
                     id.asExpr.asInstanceOf[Expr[Option[Any]]],
                     prefixes.asExpr.asInstanceOf[Expr[PrefixMap]],
                   ).asTerm.changeOwner(sym),
@@ -1355,11 +1328,11 @@ private class LinkmlYamlCodecImpl(extraSlotsAllowed: Boolean)(using Quotes) exte
   private def withEncoderFor[T: Type](
       tpe: TypeRepr,
       x: Expr[T],
-      out: Expr[NodeSink],
+      out: Expr[YamlSink],
       skipId: Expr[Boolean],
       prefixes: Expr[PrefixMap],
   )(
-      f: (Expr[T], Expr[NodeSink], Expr[Boolean], Expr[PrefixMap]) => Expr[Unit],
+      f: (Expr[T], Expr[YamlSink], Expr[Boolean], Expr[PrefixMap]) => Expr[Unit],
   ): Expr[Unit] =
     Apply(
       encodeRefs.getOrElse(
@@ -1382,7 +1355,7 @@ private class LinkmlYamlCodecImpl(extraSlotsAllowed: Boolean)(using Quotes) exte
                 new Some(
                   f(
                     x.asExpr.asInstanceOf[Expr[T]],
-                    out.asExpr.asInstanceOf[Expr[NodeSink]],
+                    out.asExpr.asInstanceOf[Expr[YamlSink]],
                     skipId.asExpr.asInstanceOf[Expr[Boolean]],
                     prefixes.asExpr.asInstanceOf[Expr[PrefixMap]],
                   ).asTerm.changeOwner(sym),
@@ -1496,8 +1469,8 @@ private class LinkmlYamlCodecImpl(extraSlotsAllowed: Boolean)(using Quotes) exte
   private val enumMaps = new mutable.HashMap[TypeRepr, Ref]
   private val reverseEnumMaps = new mutable.HashMap[TypeRepr, Ref]
   private val doubleTpe = defn.DoubleClass.typeRef
-  private val nodeTpe = Symbol.requiredClass("org.virtuslab.yaml.Node").typeRef
-  private val nodeSinkTpe = Symbol.requiredClass("eu.neverblink.linkml.yaml.NodeSink").typeRef
+  private val nodeTpe = Symbol.requiredClass("eu.neverblink.yaml.Yaml").typeRef
+  private val nodeSinkTpe = Symbol.requiredClass("eu.neverblink.yaml.YamlSink").typeRef
   private val prefixMapTpe = Symbol.requiredClass("eu.neverblink.linkml.runtime.PrefixMap").typeRef
   private val linkmlYamlCodecTpe =
     Symbol.requiredClass("eu.neverblink.linkml.yaml.LinkmlYamlCodec").typeRef
@@ -1506,18 +1479,3 @@ private class LinkmlYamlCodecImpl(extraSlotsAllowed: Boolean)(using Quotes) exte
   private val linkmlYamlEncoderTpe =
     Symbol.requiredClass("eu.neverblink.linkml.yaml.LinkmlYamlEncoder").typeRef
 }
-
-/** Failure to decode a YAML node into a metamodel type.
-  *
-  * @param position
-  *   Where in the source the offending node was, when the node carried that information. Callers
-  *   use it to report the failure structurally instead of scraping it out of [[msg]].
-  * @param expected
-  *   What the node should have been, without the offending source that [[msg]] quotes.
-  */
-class DecodeError(
-    msg: String,
-    val position: Option[Range] = None,
-    val expected: Option[String] = None,
-) extends RuntimeException(msg),
-      NoStackTrace

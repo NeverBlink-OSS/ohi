@@ -5,7 +5,7 @@ import eu.neverblink.linkml.cli.*
 import eu.neverblink.linkml.tests.Resources
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
-import org.virtuslab.yaml.{Node, parseYaml}
+import eu.neverblink.yaml.Yaml
 
 import java.io.{ByteArrayOutputStream, PrintStream}
 import java.time.Year
@@ -108,14 +108,12 @@ class AppSpec extends AnyWordSpec, Matchers {
 
   private def plain(out: String): String = out.replaceAll("\u001b\\[[0-9;]*m", "")
 
-  private def fields(node: Node): Map[String, Node] =
-    node.asInstanceOf[Node.MappingNode].mappings.map { (key, value) =>
-      key.asInstanceOf[Node.ScalarNode].value -> value
-    }.toMap
+  private def fields(node: Yaml): Map[String, Yaml] =
+    node.asInstanceOf[Yaml.Mapping].entries.toMap
 
-  private def scalar(node: Node): String = node.asInstanceOf[Node.ScalarNode].value
+  private def scalar(node: Yaml): String = node.asInstanceOf[Yaml.Scalar].text
 
-  private def parsed(document: String): Node = parseYaml(document).toOption.get
+  private def parsed(document: String): Yaml = Yaml.read(document)
 
   private def withBasicModel(test: os.Path => Unit): Unit = {
     val dir = os.temp.dir(prefix = "ohi model ")
@@ -393,12 +391,12 @@ class AppSpec extends AnyWordSpec, Matchers {
           runApp(List("linkml", "validate", "--format", "json", path.toString), _ => Validate)
         withClue(s"stderr was: $err\n") { code shouldBe 0 }
         err shouldBe empty
-        val reports = parsed(out).asInstanceOf[Node.SequenceNode].nodes
+        val reports = parsed(out).asInstanceOf[Yaml.Sequence].items
         reports should have size 1
         val report = fields(reports.head)
         report.keySet shouldBe Set("validation_run_id", "issues")
         scalar(report("validation_run_id")) shouldBe path.toString
-        report("issues").asInstanceOf[Node.SequenceNode].nodes shouldBe empty
+        report("issues").asInstanceOf[Yaml.Sequence].items shouldBe empty
       }
     }
 
@@ -417,7 +415,7 @@ class AppSpec extends AnyWordSpec, Matchers {
         written should not include "filler"
         val schema = fields(fields(fields(parsed(written))("$defs"))("SomeClass"))
         fields(schema("properties")).keySet shouldBe Set("some_slot", "some_other_slot")
-        schema("required").asInstanceOf[Node.SequenceNode].nodes.map(scalar) shouldBe Seq(
+        schema("required").asInstanceOf[Yaml.Sequence].items.map(scalar) shouldBe Seq(
           "some_other_slot",
         )
       }

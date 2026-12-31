@@ -4,7 +4,7 @@ import eu.neverblink.linkml.runtime.stringify
 import eu.neverblink.linkml.yaml.{DecodeError, LinkmlYamlCodec}
 import eu.neverblink.ohi.catalog.Reference
 import eu.neverblink.ohi.model.generated.{Artifact, Format, Publication}
-import org.virtuslab.yaml.StringNode
+import eu.neverblink.yaml.Yaml
 
 private[cli] object OntologyReference {
   private[cli] val formatCodec: LinkmlYamlCodec[Format] = LinkmlYamlCodec.derived
@@ -32,7 +32,7 @@ private[cli] object OntologyReference {
 
   /** Accepts the exact format labels defined by the generated LinkML enum. */
   def parseFormat(label: String): Either[Problem.InvalidFormat, Format] =
-    try Right(formatCodec.decode(StringNode(label)))
+    try Right(formatCodec.decode(Yaml.string(label)))
     catch {
       case _: DecodeError => Left(Problem.InvalidFormat(s"Invalid format '$label'."))
     }

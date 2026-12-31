@@ -2,7 +2,7 @@ package eu.neverblink.linkml.generator.conformance
 
 import eu.neverblink.linkml.generator.options.{JsonOutputFormat, LinkMlGeneratorOptions}
 import org.scalatest.wordspec.AnyWordSpec
-import org.virtuslab.yaml.parseYaml
+import eu.neverblink.yaml.Yaml
 import com.networknt.schema.{InputFormat, SchemaRegistry}
 import com.networknt.schema.dialect.Dialects
 import eu.neverblink.linkml.generator.jsonschema.JsonSchemaGenerator
@@ -28,9 +28,7 @@ class ConformanceSpec extends AnyWordSpec, Matchers {
 
   lazy val mfStr: String = os.read(conformanceTestDir / "manifest.yaml")
   lazy val manifest: Manifest = manifestCodec.decode(
-    parseYaml(mfStr).getOrElse(
-      throw RuntimeException("invalid yaml in manifest"),
-    ),
+    Yaml.read(mfStr),
   )
 
   val sr: SchemaRegistry = SchemaRegistry.withDialect(Dialects.getDraft202012)

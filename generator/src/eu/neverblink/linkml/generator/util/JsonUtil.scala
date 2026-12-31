@@ -10,8 +10,8 @@ import eu.neverblink.linkml.generator.options.JsonOutputFormat
 import eu.neverblink.linkml.runtime.StringUtils
 import eu.neverblink.linkml.metamodel.SchemaDefinition
 import eu.neverblink.linkml.schemaview.SchemaCodec
-import eu.neverblink.linkml.yaml.{NodeJson, NodeSink, NodeYaml}
-import org.virtuslab.yaml.Node
+import eu.neverblink.linkml.yaml.{NodeJson, NodeYaml}
+import eu.neverblink.yaml.{Yaml, YamlSink}
 
 import java.io.OutputStream
 
@@ -37,28 +37,28 @@ object JsonUtil {
       override def nullValue: String = null
     }
 
-  /** Serialize scala-yaml [[Node]] to pretty JSON string
+  /** Serialize a YAML node to pretty JSON string
     */
-  def yamlToJson(yaml: Node): String = NodeJson.write(yaml)
+  def yamlToJson(yaml: Yaml): String = NodeJson.write(yaml)
 
-  /** Serialize scala-yaml [[Node]] as pretty JSON straight to [[out]], skipping the string. */
-  def writeJson(yaml: Node, out: OutputStream): Unit = NodeJson.write(yaml, out)
+  /** Serialize a YAML node as pretty JSON straight to [[out]], skipping the string. */
+  def writeJson(yaml: Yaml, out: OutputStream): Unit = NodeJson.write(yaml, out)
 
-  /** Serialize scala-yaml [[Node]] in [[format]]. */
-  def write(yaml: Node, format: JsonOutputFormat): String =
-    if (format == JsonOutputFormat.Json) yamlToJson(yaml) else NodeYaml.write(yaml)
+  /** Serialize a YAML node in [[format]]. */
+  def write(yaml: Yaml, format: JsonOutputFormat): String =
+    if (format == JsonOutputFormat.Json) yamlToJson(yaml) else yaml.write
 
-  /** Serialize scala-yaml [[Node]] in [[format]] straight to [[out]]. */
-  def write(yaml: Node, format: JsonOutputFormat, out: OutputStream): Unit =
+  /** Serialize a YAML node in [[format]] straight to [[out]]. */
+  def write(yaml: Yaml, format: JsonOutputFormat, out: OutputStream): Unit =
     if (format == JsonOutputFormat.Json) writeJson(yaml, out)
     else NodeYaml.write(yaml, out)
 
   /** Serialize the events that `emit` gives in [[format]], as [[write]] would their node. */
-  def writeEvents(format: JsonOutputFormat)(emit: NodeSink => Unit): String =
+  def writeEvents(format: JsonOutputFormat)(emit: YamlSink => Unit): String =
     if (format == JsonOutputFormat.Json) NodeJson.writeEvents(emit) else NodeYaml.writeEvents(emit)
 
   /** Serialize the events that `emit` gives in [[format]] straight to [[out]]. */
-  def writeEvents(format: JsonOutputFormat, out: OutputStream)(emit: NodeSink => Unit): Unit =
+  def writeEvents(format: JsonOutputFormat, out: OutputStream)(emit: YamlSink => Unit): Unit =
     if (format == JsonOutputFormat.Json) NodeJson.writeEvents(out)(emit)
     else NodeYaml.writeEvents(out)(emit)
 

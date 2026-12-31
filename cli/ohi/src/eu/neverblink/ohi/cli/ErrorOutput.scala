@@ -3,7 +3,7 @@ package eu.neverblink.ohi.cli
 import eu.neverblink.linkml.runtime.LinkmlAny
 import eu.neverblink.linkml.yaml.LinkmlYamlCodec
 import eu.neverblink.ohi.model.generated.CatalogError
-import org.virtuslab.yaml.{Node, Tag, parseYaml}
+import eu.neverblink.yaml.{Yaml, YamlKind}
 import java.nio.file.Path
 
 private[cli] object ErrorOutput {
@@ -76,15 +76,12 @@ private[cli] object ErrorOutput {
     }
     val detail = if code == "HTTP_ERROR" then
       responseJson.flatMap { response =>
-        def at(node: Option[Node], key: String): Option[Node] = node.collect {
-          case mapping: Node.MappingNode => LinkmlYamlCodec.getFields(mapping).get(key)
-        }.flatMap(Option(_))
-        val data = parseYaml(response.value).toOption
+        def at(node: Option[Yaml], key: String): Option[Yaml] = node.flatMap(_.get(key))
+        val data = Yaml.parse(response.value).toOption
         val error = at(data, "error")
         Seq(at(data, "message"), error, at(error, "message"), at(error, "reason")).flatten
           .collectFirst {
-            case value: Node.ScalarNode if (value.tag eq Tag.str) && value.value.nonEmpty =>
-              value.value
+            case Yaml.Scalar(text, YamlKind.Str) if text.nonEmpty => text
           }
       }
     else if code == "TIMEOUT" then None

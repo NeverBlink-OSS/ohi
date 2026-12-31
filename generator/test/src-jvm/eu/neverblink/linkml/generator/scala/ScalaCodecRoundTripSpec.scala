@@ -126,13 +126,13 @@ class ScalaCodecRoundTripSpec extends AnyWordSpec, Matchers, ModelCatalogueSpec 
       s"""package $pkg
          |
          |import eu.neverblink.linkml.yaml.{LinkmlYamlCodec, NodeJson}
-         |import org.virtuslab.yaml.{NodeOps, parseYaml}
+         |import eu.neverblink.yaml.Yaml
          |
          |object RoundTripDriver {
          |  private val codec: LinkmlYamlCodec[$rootImpl] = LinkmlYamlCodec.derived
          |
          |  def decode(input: String): AnyRef =
-         |    codec.decode(parseYaml(input).toOption.get).asInstanceOf[AnyRef]
+         |    codec.decode(Yaml.read(input)).asInstanceOf[AnyRef]
          |
          |  def encode(x: AnyRef): String = NodeJson.write(codec.encode(x.asInstanceOf[$rootImpl]))
          |}

@@ -3,8 +3,8 @@ package eu.neverblink.linkml.schemaview
 import eu.neverblink.linkml.metamodel.{Codec, Prefix, Prefixes, SchemaDefinition}
 import eu.neverblink.linkml.runtime.{PrefixMap, UriOrCurie, named, simpleDict}
 import eu.neverblink.linkml.runtime.FastUtils.*
-import eu.neverblink.linkml.yaml.{LinkmlYamlCodec, NodeSink}
-import org.virtuslab.yaml.{Node, StringNode}
+import eu.neverblink.linkml.yaml.LinkmlYamlCodec
+import eu.neverblink.yaml.{Yaml, YamlSink}
 
 /** Decodes and encodes LinkML schemas with their prefixes.
   *
@@ -33,7 +33,7 @@ object SchemaCodec {
     * @throws eu.neverblink.linkml.yaml.DecodeError
     *   If the node is not a valid schema
     */
-  def decode(node: Node): SchemaDefinition = {
+  def decode(node: Yaml): SchemaDefinition = {
     val declared = prefixesCodec.decode(node)
     val prefixes = prefixMap(
       declared.prefixes,
@@ -60,13 +60,13 @@ object SchemaCodec {
     *   If the node is not a valid schema
     */
   def decode(
-      node: Node,
+      node: Yaml,
       id: String,
       name: String,
       defaultPrefix: Option[Prefix] = None,
   ): SchemaDefinition =
     node match {
-      case m: Node.MappingNode => decode(withDefaults(m, id, name, defaultPrefix))
+      case m: Yaml.Mapping => decode(withDefaults(m, id, name, defaultPrefix))
       case _ => decode(node)
     }
 
@@ -75,13 +75,13 @@ object SchemaCodec {
     * @param fullUris
     *   Write URIs in full instead
     */
-  def encode(schema: SchemaDefinition, fullUris: Boolean = false): Node = {
+  def encode(schema: SchemaDefinition, fullUris: Boolean = false): Yaml = {
     val prefixes = prefixMap(schema)
     Codec.codec.encode(schema, prefixes = if (fullUris) prefixes.withoutCompaction else prefixes)
   }
 
   /** Write a schema to `out` as [[encode]] would encode it, without making its node. */
-  def write(schema: SchemaDefinition, out: NodeSink, fullUris: Boolean): Unit = {
+  def write(schema: SchemaDefinition, out: YamlSink, fullUris: Boolean): Unit = {
     val prefixes = prefixMap(schema)
     Codec.codec.write(
       schema,
@@ -144,58 +144,32 @@ object SchemaCodec {
     else metamodelPrefixes
 
   /** Add the given `id`, `name` and default prefix to a schema's mapping where it doesn't declare
-    * them. The values are tagged as strings, so a name of digits only stays a string.
+    * them.
     */
   private def withDefaults(
-      node: Node.MappingNode,
+      node: Yaml.Mapping,
       id: String,
       name: String,
       defaultPrefix: Option[Prefix],
-  ): Node.MappingNode = {
-    var hasId, hasName, hasDefaultPrefix = false
-    var prefixesKey, prefixes: Node = null
-    val mappings = Map.newBuilder[Node, Node]
-    // The declared `prefixes` are left out here and added back below, with the default prefix if
-    // they don't have it. A key node equals another only at the same position, so adding `prefixes`
-    // again without removing it would keep both.
-    node.mappings.foreach { kv =>
-      var keep = true
-      kv._1 match {
-        case k: Node.ScalarNode =>
-          k.value match {
-            case "id" => hasId = true
-            case "name" => hasName = true
-            case "default_prefix" => hasDefaultPrefix = true
-            case "prefixes" =>
-              prefixesKey = k
-              prefixes = kv._2
-              keep = false
-            case _ =>
-          }
-        case _ =>
+  ): Yaml.Mapping = {
+    def orElse(m: Yaml.Mapping, key: String, value: => Yaml): Yaml.Mapping =
+      if (m.contains(key)) m else m + (key -> value)
+    val named = orElse(orElse(node, "id", Yaml.string(id)), "name", Yaml.string(name))
+    defaultPrefix.foldFast(named) { p =>
+      val prefix = p.prefixPrefix
+      val prefixes = named.get("prefixes") match {
+        case Some(declared: Yaml.Mapping) => declared
+        case None => Yaml.Mapping.empty
+        // Decoding reports `prefixes` that are not a mapping as they are written
+        case _ => null
       }
-      if (keep) mappings.addOne(kv)
+      val withPrefix =
+        if ((prefixes eq null) || prefixes.contains(prefix)) named
+        else
+          named + ("prefixes" ->
+            (prefixes + (prefix -> Yaml.string(p.prefixReference.original))))
+      orElse(withPrefix, "default_prefix", Yaml.string(prefix))
     }
-    if (!hasId) mappings.addOne((StringNode("id"), StringNode(id)))
-    if (!hasName) mappings.addOne((StringNode("name"), StringNode(name)))
-    defaultPrefix match {
-      case p: Some[Prefix] =>
-        val prefix = p.value.prefixPrefix
-        val entry = (StringNode(prefix), StringNode(p.value.prefixReference.original))
-        prefixes match {
-          case null => mappings.addOne((StringNode("prefixes"), Node.MappingNode(entry)))
-          case m: Node.MappingNode if !m.mappings.keysIterator.exists {
-                case k: Node.ScalarNode => k.value == prefix
-                case _ => false
-              } =>
-            mappings.addOne((prefixesKey, Node.MappingNode(m.mappings + entry)))
-          case _ => mappings.addOne((prefixesKey, prefixes))
-        }
-        if (!hasDefaultPrefix) mappings.addOne((StringNode("default_prefix"), StringNode(prefix)))
-      case _ =>
-        if (prefixes ne null) mappings.addOne((prefixesKey, prefixes))
-    }
-    Node.MappingNode(mappings.result())
   }
 
   /** The prefixes of the LinkML metamodel. */

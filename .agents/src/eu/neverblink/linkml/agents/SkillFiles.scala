@@ -2,7 +2,7 @@ package eu.neverblink.linkml.agents
 
 import eu.neverblink.linkml.agents.Yaml.*
 import eu.neverblink.linkml.metamodel.Resources
-import org.virtuslab.yaml.Node
+import eu.neverblink.yaml.Yaml as Node
 
 import scala.collection.immutable.ListMap
 import scala.collection.mutable

@@ -481,7 +481,7 @@ object Neo4jOntologyGeneratorSpec {
     |        relational_role: OTHER_ROLE
     |""".stripMargin
 
-  def schemaOf(classes: String, slots: String = ""): SchemaView =
+  def schemaOf(classes: String, slots: String = "", enums: String = ""): SchemaView =
     SchemaIssues.orThrow(
       SchemaView.loadSchemaViewFromString(
         s"""id: https://example.org/movies/
@@ -502,6 +502,7 @@ object Neo4jOntologyGeneratorSpec {
            |    permissible_values:
            |      WROTE:
            |      PRODUCED:
+           |${enums.stripMargin.stripPrefix("\n")}
            |classes:
            |${classes.stripMargin.stripPrefix("\n")}
            |slots:

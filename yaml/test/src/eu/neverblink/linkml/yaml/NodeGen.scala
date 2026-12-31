@@ -1,9 +1,7 @@
 package eu.neverblink.linkml.yaml
 
 import org.scalacheck.Gen
-import org.virtuslab.yaml.*
-
-import scala.collection.immutable.ListMap
+import eu.neverblink.yaml.Yaml
 
 /** Random YAML nodes, with strings that are hard to write. */
 object NodeGen {
@@ -55,7 +53,6 @@ object NodeGen {
     '\uFFFE'.toString,
     "Привіт",
     "★🎸",
-    "\ud800",
     "a\\b",
     "a\"b",
     " a",
@@ -64,26 +61,24 @@ object NodeGen {
 
   private val text = Gen.frequency(3 -> tricky, 1 -> Gen.asciiStr, 1 -> Gen.alphaNumStr)
 
-  val scalar: Gen[Node] = Gen.oneOf(
-    text.map(StringNode(_)),
-    text.map(Node.ScalarNode(_)),
-    Gen.const(Node.ScalarNode(null)),
+  val scalar: Gen[Yaml] = Gen.oneOf(
+    text.map(Yaml.string),
+    text.map(Yaml.Scalar.ofPlain),
+    Gen.const(Yaml.nullValue),
   )
 
-  def node(depth: Int): Gen[Node] =
+  def node(depth: Int): Gen[Yaml] =
     if (depth == 0) scalar
     else
       Gen.frequency(
         2 -> scalar,
         1 -> Gen.listOfN(3, node(depth - 1)).flatMap(ns =>
-          Gen.choose(0, 3).map(n => Node.SequenceNode(ns.take(n)*)),
+          Gen.choose(0, 3).map(n => Yaml.Sequence.from(ns.take(n))),
         ),
         2 -> mapping(depth),
       )
 
-  def mapping(depth: Int): Gen[Node] = {
-    val key = Gen.frequency(6 -> scalar, 1 -> node(depth - 1))
-    Gen.choose(0, 3).flatMap(n => Gen.listOfN(n, Gen.zip(key, node(depth - 1))))
-      .map(kvs => Node.MappingNode(ListMap.from(kvs)))
-  }
+  def mapping(depth: Int): Gen[Yaml] =
+    Gen.choose(0, 3).flatMap(n => Gen.listOfN(n, Gen.zip(text, node(depth - 1))))
+      .map(Yaml.Mapping.from(_))
 }

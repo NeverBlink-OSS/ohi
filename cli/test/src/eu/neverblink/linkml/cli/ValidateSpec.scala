@@ -153,23 +153,16 @@ class ValidateSpec extends AnyWordSpec, Matchers {
         withSchemas(schemaWithIssues, validSchema) { paths =>
           val (out, _) = Validate.runTestCommand(List("validate", "--format", "json") ++ paths)
           // JSON is valid YAML, so reuse the parser already on the classpath.
-          import org.virtuslab.yaml.Node
-          val reports = org.virtuslab.yaml.parseYaml(out).toOption.get
-            .asInstanceOf[Node.SequenceNode].nodes.map(_.asInstanceOf[Node.MappingNode])
-
-          def slot(report: Node.MappingNode, name: String): Option[Node] =
-            report.mappings.collectFirst {
-              case (k: Node.ScalarNode, v) if k.value == name => v
-            }
+          import eu.neverblink.yaml.Yaml
+          val reports = Yaml.read(out).asInstanceOf[Yaml.Sequence].items
 
           reports should have size 2
           // The run id is the input name verbatim, in input order.
-          reports.map(r => slot(r, "validation_run_id").map(_.asInstanceOf[Node.ScalarNode].value))
+          reports.map(_.get("validation_run_id").flatMap(_.asString))
             .shouldBe(paths.map(Some(_)))
           // First file has the issues, second is clean.
-          slot(reports.head, "issues").get
-            .asInstanceOf[Node.SequenceNode].nodes should not be empty
-          slot(reports(1), "issues").get.asInstanceOf[Node.SequenceNode].nodes shouldBe empty
+          reports.head("issues").asInstanceOf[Yaml.Sequence].items should not be empty
+          reports(1)("issues").asInstanceOf[Yaml.Sequence].items shouldBe empty
         }
       }
 

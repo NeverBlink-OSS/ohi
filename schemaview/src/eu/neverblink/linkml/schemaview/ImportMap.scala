@@ -3,7 +3,7 @@ package eu.neverblink.linkml.schemaview
 import eu.neverblink.linkml.metamodel.SchemaDefinition
 import eu.neverblink.linkml.runtime.{PrefixMap, UriCurieValidator}
 import eu.neverblink.linkml.validation.{SchemaImportError, SchemaParseError}
-import org.virtuslab.yaml.{Node, Tag, parseYaml}
+import eu.neverblink.yaml.{Yaml, YamlKind}
 
 import scala.annotation.tailrec
 
@@ -205,25 +205,18 @@ object ImportMap {
   def fromJson(json: String, source: String = ""): Either[SchemaImportError, ImportMap] = {
     def invalid(reason: String) = new Left(Importer.importError(source, reason))
     // JSON is a subset of YAML 1.2, so the YAML parser that reads schemas reads it too.
-    parseYaml(json) match {
-      case Right(mapping: Node.MappingNode) =>
+    Yaml.parse(json) match {
+      case Right(mapping: Yaml.Mapping) =>
         val entries = Map.newBuilder[String, String]
-        val it = mapping.mappings.iterator
-        while (it.hasNext) {
-          val entry = it.next()
-          entry._1 match {
-            case k: Node.ScalarNode if Tag.str eq k.tag =>
-              entry._2 match {
-                case v: Node.ScalarNode if Tag.str eq v.tag => entries.addOne((k.value, v.value))
-                case _ =>
-                  return invalid(s"The location of '${k.value}' in the import map is not a string")
-              }
-            case _ => return invalid("A key of the import map is not a string")
+        mapping.foreachEntry { (key, value) =>
+          value match {
+            case Yaml.Scalar(location, YamlKind.Str) => entries.addOne((key, location))
+            case _ => return invalid(s"The location of '$key' in the import map is not a string")
           }
         }
         apply(entries.result())
       case Right(_) => invalid("The import map is not a JSON object")
-      case Left(err) => invalid(s"The import map is not valid JSON: ${err.msg}")
+      case Left(err) => invalid(s"The import map is not valid JSON: ${err.getMessage}")
     }
   }
 

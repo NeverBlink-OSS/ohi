@@ -3,7 +3,7 @@ package eu.neverblink.linkml.validation
 import eu.neverblink.linkml.runtime.{Curie, Uri}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
-import org.virtuslab.yaml.*
+import eu.neverblink.yaml.Yaml
 
 /** Round-trips a [[SchemaValidationReport]] to YAML and back.
   */
@@ -34,7 +34,7 @@ class CodecRoundTripSpec extends AnyWordSpec, Matchers {
 
   "Codec" should {
     "write the issue_type designator for every issue" in {
-      val yaml = Codec.codec.encode(report).asYaml
+      val yaml = Codec.codec.encode(report).write
       yaml.should(include("issue_type: UnknownReference"))
       yaml.should(include("issue_type: NoTreeRootClass"))
       yaml.should(include("issue_type: InvalidUriOrCurie"))
@@ -42,8 +42,8 @@ class CodecRoundTripSpec extends AnyWordSpec, Matchers {
     }
 
     "recover the concrete issue types when reading a report back" in {
-      val yaml = Codec.codec.encode(report).asYaml
-      val decoded = Codec.codec.decode(parseYaml(yaml).toOption.get)
+      val yaml = Codec.codec.encode(report).write
+      val decoded = Codec.codec.decode(Yaml.read(yaml))
       decoded.shouldBe(report)
       decoded.issues.map(_.getClass).shouldBe(
         Seq(
@@ -62,7 +62,7 @@ class CodecRoundTripSpec extends AnyWordSpec, Matchers {
           |    location:
           |      schema_id: https://neverblink.eu/test/
           |""".stripMargin
-      val error = intercept[Throwable](Codec.codec.decode(parseYaml(yaml).toOption.get))
+      val error = intercept[Throwable](Codec.codec.decode(Yaml.read(yaml)))
       error.getMessage.should(include("a known value of type designator 'issue_type'"))
     }
   }

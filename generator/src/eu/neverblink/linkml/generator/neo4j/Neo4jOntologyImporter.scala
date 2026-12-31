@@ -26,6 +26,7 @@ import eu.neverblink.linkml.schemaview.{
 }
 import eu.neverblink.linkml.validation.SchemaFatal
 import eu.neverblink.linkml.yaml.{DecodeError, YamlInput}
+import eu.neverblink.yaml.Yaml
 
 import java.io.InputStream
 
@@ -62,7 +63,7 @@ class Neo4jOntologyImporter extends SchemaImporter[Neo4jOntologyImporterOptions]
   private def decode(input: String): Neo4jOntology =
     try
       YamlInput.decode(input)(Neo4jOntology.codec.decode(_)).fold(
-        error => throw notReadable(error.msg),
+        error => throw notReadable(error.getMessage),
         identity,
       )
     catch { case e: DecodeError => throw notReadable(e.getMessage) }
@@ -445,10 +446,7 @@ private final class Neo4jOntologyConversion(
   private def extensionsOf(element: String, extensions: Option[Extensions]): Unit =
     extensions.foreach { e =>
       val others = e.custom.toSeq.flatMap {
-        case org.virtuslab.yaml.Node.MappingNode(entries, _) =>
-          entries.keys.collect {
-            case org.virtuslab.yaml.Node.ScalarNode(k, _) if k != LinkmlCustom.key => k
-          }
+        case custom: Yaml.Mapping => custom.keys.filter(_ != LinkmlCustom.key)
         case _ => Seq("custom")
       }
       if others.nonEmpty then warn(ExtensionNotRead(graphElement = element, extension = "custom"))

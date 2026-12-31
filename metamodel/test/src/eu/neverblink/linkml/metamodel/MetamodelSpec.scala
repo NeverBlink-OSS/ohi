@@ -4,7 +4,7 @@ import eu.neverblink.linkml.metamodel.Codec.*
 import eu.neverblink.linkml.runtime.Reference
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
-import org.virtuslab.yaml.*
+import eu.neverblink.yaml.Yaml
 import io.circe.*
 
 class MetamodelSpec extends AnyWordSpec, Matchers {
@@ -80,30 +80,30 @@ class MetamodelSpec extends AnyWordSpec, Matchers {
   }
 
   private def roundTrip(path: String): Unit = {
-    val expected = parseYaml(Resources.read(path)).getOrElse(Node.ScalarNode(null))
+    val expected = Yaml.read(Resources.read(path))
     val result = codec.encode(codec.decode(expected))
     yamlToJson(result) shouldBe yamlToJson(expected)
   }
 
-  private def yamlToJson(yaml: Node): Json = yaml match {
-    case Node.MappingNode(entries, _) =>
-      if (entries.isEmpty) {
+  private def yamlToJson(yaml: Yaml): Json = yaml match {
+    case mapping: Yaml.Mapping =>
+      if (mapping.isEmpty) {
         Json.fromString("") // empty mappings are represented as empty strings
       } else {
         val fields = Array.newBuilder[(String, Json)]
-        entries.foreach { kv =>
-          val value = yamlToJson(kv._2)
+        mapping.foreachEntry { (key, node) =>
+          val value = yamlToJson(node)
           if (value != Json.False) { // skip default false values
-            fields.addOne((kv._1.asYaml.trim, value))
+            fields.addOne((key, value))
           }
         }
         Json.obj(fields.result()*)
       }
-    case Node.SequenceNode(elements, _) =>
+    case Yaml.Sequence(elements) =>
       if (elements.sizeCompare(1) == 0) {
         yamlToJson(elements.head) // single-element sequences as the element
       } else Json.arr(elements.map(yamlToJson)*)
-    case Node.ScalarNode(value, _) =>
+    case Yaml.Scalar(value, _) =>
       value match {
         case "true" | "True" | "TRUE" => Json.True
         case "false" | "False" | "FALSE" => Json.False
@@ -112,12 +112,11 @@ class MetamodelSpec extends AnyWordSpec, Matchers {
               val ch = s.charAt(0)
               Character.isDigit(ch) || ch == '-'
             } =>
-          yaml.as[BigDecimal] match {
-            case Right(v) => Json.fromBigDecimal(v)
+          yaml.asBigDecimal match {
+            case Some(v) => Json.fromBigDecimal(v)
             case _ => Json.fromString(value)
           }
         case _ => Json.fromString(value)
       }
-    case _ => Json.Null
   }
 }

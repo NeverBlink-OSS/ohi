@@ -2,7 +2,7 @@ package eu.neverblink.linkml.cli
 
 import java.util.Locale
 import eu.neverblink.linkml.generator.util.JsonUtil
-import org.virtuslab.yaml.Node
+import eu.neverblink.yaml.Yaml
 import eu.neverblink.linkml.schemaview.SchemaIssues
 import eu.neverblink.linkml.runtime.FastUtils.*
 import eu.neverblink.linkml.runtime.Uri
@@ -116,7 +116,7 @@ object ValidationReport {
         ),
       )
     }
-    JsonUtil.yamlToJson(Node.SequenceNode(nodes*))
+    JsonUtil.yamlToJson(Yaml.Sequence.from(nodes))
 
   private def renderBlock(schemaName: String, issues: Seq[Issue], format: Format): String =
     format match

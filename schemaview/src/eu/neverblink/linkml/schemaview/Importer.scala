@@ -1,10 +1,8 @@
 package eu.neverblink.linkml.schemaview
 
 import eu.neverblink.linkml.metamodel.SchemaDefinition
-import eu.neverblink.linkml.runtime.FastUtils.*
 import eu.neverblink.linkml.validation.*
 import eu.neverblink.linkml.yaml.{DecodeError, YamlInput}
-import org.virtuslab.yaml.{ConstructError, ParseError, Range, ScannerError, YamlError}
 
 import scala.annotation.unused
 import scala.util.control.NonFatal
@@ -89,11 +87,17 @@ trait Importer {
     // The metamodel decoder signals structural problems by throwing DecodeError
     try
       YamlInput.decode(read)(SchemaCodec.decode).left.map { err =>
-        Importer.parseError(err.msg, uri, Importer.codeRegionOf(err))
+        Importer.parseError(err.getMessage, uri, Importer.codeRegion(err.line, err.column))
       }
     catch {
       case ex: DecodeError =>
-        new Left(Importer.parseError(ex.getMessage, uri, ex.position.map(Importer.codeRegion)))
+        new Left(
+          Importer.parseError(
+            ex.getMessage,
+            uri,
+            Importer.codeRegion(ex.line, ex.column, ex.width),
+          ),
+        )
       case ex if NonFatal(ex) =>
         new Left(Importer.parseError(ex.getMessage, uri, None))
     }
@@ -213,25 +217,22 @@ object Importer {
       sourceUri = uri,
     )
 
-  /** Extract the position a [[YamlError]] reported, if it carries one.
+  /** The region of a node or an error, or None if its line is not known.
+    *
+    * @param width
+    *   The length of the node if it is on one line, or 0
     */
-  def codeRegionOf(error: YamlError): Option[CodeRegion] = error match {
-    case e: ParseError.ExpectedTokenKind => new Some(codeRegion(e.got.range))
-    case e: ScannerError.Obtained => new Some(codeRegion(e.got.range))
-    case e: ScannerError.AtRange => new Some(codeRegion(e.range))
-    case e: ConstructError => e.node.flatMapFast(_.pos).mapFast(codeRegion)
-    // ComposerError and NoRegisteredTagDirective carry no position.
-    case _ => None
-  }
-
-  /** Convert a YAML [[Range]], whose lines and columns are 0-based, into a 1-based code region. */
-  def codeRegion(range: Range): CodeRegion =
-    new CodeRegion(
-      startLine = range.start.line + 1,
-      startColumn = range.start.column + 1,
-      endLine = range.end.mapFast(_.line + 1),
-      endColumn = range.end.mapFast(_.column + 1),
-    )
+  def codeRegion(line: Int, column: Int, width: Int = 0): Option[CodeRegion] =
+    if (line <= 0) None
+    else
+      new Some(
+        new CodeRegion(
+          startLine = line,
+          startColumn = column,
+          endLine = if (width > 0) new Some(line) else None,
+          endColumn = if (width > 0) new Some(column + width) else None,
+        ),
+      )
 
   /** Build a [[SchemaImportError]] for a schema text that could not be obtained at all. */
   def importError(uri: String, reason: String): SchemaImportError =

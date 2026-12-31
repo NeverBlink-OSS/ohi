@@ -43,7 +43,7 @@ class ImporterSpec extends AnyWordSpec, Matchers, Inside {
     }
 
     "pin a YAML syntax error to its 1-based position" in {
-      // The unclosed flow sequence is on line 5, so the parser fails at the line below it.
+      // The error is where the unclosed flow sequence starts.
       val broken =
         """id: https://neverblink.eu/linkml/importer/test/
           |name: test
@@ -54,9 +54,8 @@ class ImporterSpec extends AnyWordSpec, Matchers, Inside {
 
       inside(FileSystemImporter.parseSchema(broken)) { case Left(issue) =>
         inside(issue.location.codeRegion) { case Some(region) =>
-          region.startLine shouldBe 6
-          region.startColumn shouldBe 1
-          // The offending token is a zero-width block end, so the parser reports no end position.
+          region.startLine shouldBe 5
+          region.startColumn shouldBe 12
           region.endLine shouldBe None
           region.endColumn shouldBe None
         }
@@ -75,16 +74,16 @@ class ImporterSpec extends AnyWordSpec, Matchers, Inside {
         inside(issue.location.codeRegion) { case Some(region) =>
           region.startLine shouldBe 3
           region.startColumn shouldBe 10
-          // `end_column` is exclusive, so a node filling the rest of line 3 ends at line 4 column 1.
-          region.endLine shouldBe Some(4)
-          region.endColumn shouldBe Some(1)
+          // `end_column` is exclusive.
+          region.endLine shouldBe Some(3)
+          region.endColumn shouldBe Some(23)
         }
       }
     }
 
-    "leave the code region empty when the parser reports no position" in {
+    "pin an alias without an anchor to its position" in {
       inside(FileSystemImporter.parseSchema("foo: *undefined_anchor")) { case Left(issue) =>
-        issue.location.codeRegion shouldBe None
+        issue.location.codeRegion.map(r => (r.startLine, r.startColumn)) shouldBe Some((1, 6))
       }
     }
 

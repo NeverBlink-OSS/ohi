@@ -12,7 +12,7 @@ import eu.neverblink.linkml.tests.{ModelCatalogue, ModelCatalogueSpec, TestEnvir
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
-import org.virtuslab.yaml.parseYaml
+import eu.neverblink.yaml.Yaml
 
 import java.io.ByteArrayInputStream
 import java.nio.charset.StandardCharsets.UTF_8
@@ -203,7 +203,7 @@ object OssieIntegrationSpec {
 
   private def decode(document: String): OssieOntology =
     OssieOntology.codec.decode(
-      parseYaml(document).getOrElse(throw AssertionError(s"not readable YAML:\n$document")),
+      Yaml.parse(document).getOrElse(throw AssertionError(s"not readable YAML:\n$document")),
     )
 
   private def conceptsOf(document: String): Seq[String] =

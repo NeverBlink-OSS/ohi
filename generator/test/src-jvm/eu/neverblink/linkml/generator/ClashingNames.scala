@@ -132,8 +132,8 @@ object ClashingNames {
            |${slots(classes, _ => classForms)}
            |${slots(enums, n => Seq(s", ifabsent: '$n(left)'", ", multivalued: true"))}
            |${slots(types, _ => Seq("", ", multivalued: true"))}
-           |  ClashUserOne: {is_a: ClashUser}
-           |  ClashUserTwo: {is_a: ClashUser, attributes: {more: {range: integer}}}
+           |  FirstClashUser: {is_a: ClashUser}
+           |  SecondClashUser: {is_a: ClashUser, attributes: {more: {range: integer}}}
            |${classes.map(n =>
             s"  \"$n\": {slots: [clash_id, clash_label, clash_note]}\n" +
               s"  ClashUser$n: {is_a: \"$n\"}\n",
