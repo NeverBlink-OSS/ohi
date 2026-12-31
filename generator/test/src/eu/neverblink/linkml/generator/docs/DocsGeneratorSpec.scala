@@ -1,6 +1,7 @@
 package eu.neverblink.linkml.generator.docs
 
 import eu.neverblink.linkml.generator.options.{
+  DocsFormat,
   DocsGeneratorOptions,
   DocsLinkStyle,
   DocsPageTitle,
@@ -946,6 +947,87 @@ class DocsGeneratorSpec extends AnyWordSpec, Matchers {
       labelled.generateFiles().map(_.toTuple).toMap.apply("slots/title.md") should include(
         "- In [a book](../classes/book.md), under:\n",
       )
+    }
+
+    "cut the lists of where data can have a slot short in a densely linked schema" in {
+      // A: one shared slot, B: a slot each, C: held nowhere
+      val n = 50
+      def names(prefix: String) = (0 until n).map(i => f"$prefix$i%02d")
+      val a = names("A").map(c => s"""  $c:
+        |    is_a: Base
+        |    attributes:
+        |      items: {range: Base, multivalued: true, inlined_as_list: true}""".stripMargin)
+      val b = names("B").map(c =>
+        s"""  $c:
+        |    is_a: Base
+        |    attributes:
+        |      in_${c.toLowerCase}: {range: Base, multivalued: true, inlined_as_list: true}""".stripMargin,
+      )
+      val c = names("C").map(c => s"""  $c:
+        |    slots: [shared]""".stripMargin)
+      val sv = schemaOf(
+        s"""classes:
+           |  Base:
+           |    abstract: true
+           |    slots: [shared]
+           |${(a ++ b ++ c).mkString("\n")}
+           |slots:
+           |  shared: {}
+           |""".stripMargin,
+      )
+      val markdown = files(sv, DocsGeneratorOptions(onlyFile = Some("slots/shared.md")))
+        .apply("slots/shared.md")
+      val html = files(
+        sv,
+        DocsGeneratorOptions(format = DocsFormat.Html, onlyFile = Some("slots/shared.html")),
+      ).apply("slots/shared.html")
+
+      "\\]\\(".r.findAllIn(markdown).size should be < 2500
+      "<a ".r.findAllIn(html).size should be < 2500
+
+      markdown should include(
+        "- In [A00](../classes/a00.md), under:\n" +
+          "    - `items` of " +
+          (0 until 20).map(i => f"[A$i%02d](../classes/a$i%02d.md)").mkString(", ") +
+          " or 30 more classes\n" +
+          "    - `in_b00` of [B00](../classes/b00.md)\n",
+      )
+      markdown should include("    - and 41 more\n")
+      markdown should not include "in_b10"
+      markdown should include("- In [A19](../classes/a19.md), under:\n")
+      markdown should not include "- In [A20]"
+      markdown should include("- In 80 more classes\n")
+      markdown should include("[C19](../classes/c19.md) and 30 more classes\n")
+      markdown.split("\n## Classes\n").head should not include "[C20]"
+
+      html should include(" or 30 more classes")
+      html should include("<li>and 41 more</li>")
+      html should include("<li>In 80 more classes</li>")
+      html should include(" and 30 more classes")
+    }
+
+    "list where data can have a slot in full when only one item would be left out" in {
+      val names = (0 until 21).map(i => f"A$i%02d")
+      val classes = names.map(c => s"""  $c:
+        |    is_a: Base
+        |    attributes:
+        |      items: {range: Base, multivalued: true, inlined_as_list: true}""".stripMargin)
+      val sv = schemaOf(
+        s"""classes:
+           |  Base:
+           |    abstract: true
+           |    slots: [shared]
+           |${classes.mkString("\n")}
+           |slots:
+           |  shared: {}
+           |""".stripMargin,
+      )
+      val page = files(sv)("slots/shared.md")
+      val links = names.map(c => s"[$c](../classes/${c.toLowerCase}.md)")
+      page should include(
+        s"    - `items` of ${links.init.mkString(", ")} or ${links.last}\n",
+      )
+      page should not include "more"
     }
 
     "give each subset a page that lists its elements, and link to it" in {

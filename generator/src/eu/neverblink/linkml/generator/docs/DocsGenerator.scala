@@ -803,8 +803,9 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
       if (holders.nonEmpty) {
         md.heading(2, "Where you can use it")
         val isRoot = (cv: ClassView) => treeRoot.exists(_ eq cv)
-        val (placed, others) = holders.partition(cv => isRoot(cv) || site.placesOf(cv).nonEmpty)
-        placed.foreach { holder =>
+        val (placed, others) = holders.partition(cv => isRoot(cv) || site.isPlaced(cv))
+        val placedShown = shown(placed.size, MaxUsageClasses)
+        placed.take(placedShown).foreach { holder =>
           val places = site.placesOf(holder)
           md.startNestedItem(0)
           md.plain("In ")
@@ -812,9 +813,10 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
           if (isRoot(holder)) md.plain(", at the top level")
           if (places.nonEmpty) md.plain(if (isRoot(holder)) ", and under:" else ", under:")
           md.endItem()
-          places.foreach { place =>
+          val placesShown = shown(places.size, MaxUsagePlaces)
+          places.take(placesShown).foreach { place =>
             md.startNestedItem(1)
-            orJoined(md, place.slots) { av =>
+            orJoinedAtMost(md, place.slots, MaxUsagePlaceSlots, "slots") { av =>
               // The name the data has for the slot, linked to its page if it has one
               val name = av.slotView.name
               val page =
@@ -824,19 +826,53 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
               }
             }
             md.plain(" of ")
-            orJoined(md, place.classes)(cv => classLabelLink(md, cv, from))
+            orJoinedAtMost(md, place.classes, MaxUsagePlaceClasses, "classes")(cv =>
+              classLabelLink(md, cv, from),
+            )
             md.endItem()
           }
+          if (places.size > placesShown) {
+            md.startNestedItem(1)
+            md.plain("and ")
+            md.number(places.size - placesShown)
+            md.plain(" more")
+            md.endItem()
+          }
+        }
+        if (placed.size > placedShown) {
+          md.startNestedItem(0)
+          md.plain("In ")
+          md.number(placed.size - placedShown)
+          md.plain(" more classes")
+          md.endItem()
         }
         if (others.nonEmpty) {
           md.startNestedItem(0)
           md.plain(if (placed.isEmpty) "In " else "Also in ")
-          joined(md, others)(cv => classLabelLink(md, cv, from))
+          val othersShown = shown(others.size, MaxUsageClasses)
+          joined(md, others.take(othersShown))(cv => classLabelLink(md, cv, from))
+          if (others.size > othersShown) {
+            md.plain(" and ")
+            md.number(others.size - othersShown)
+            md.plain(" more classes")
+          }
           md.endItem()
         }
         md.endList()
       }
     }
+
+    /** Like [[orJoined]], but lists at most [[max]] items and then the count of the rest. */
+    private def orJoinedAtMost[A](md: DocWriter, items: Seq[A], max: Int, noun: String)(
+        write: A => Unit,
+    ): Unit =
+      if (items.size <= shown(items.size, max)) orJoined(md, items)(write)
+      else {
+        joined(md, items.take(max))(write)
+        md.plain(" or ")
+        md.number(items.size - max)
+        md.plain(s" more $noun")
+      }
 
     /** [[cv]] by its label from [[classLabel]] or its name, linked to its page. */
     private def classLabelLink(md: DocWriter, cv: ClassView, from: Option[Page]): Unit = {
@@ -1604,6 +1640,16 @@ class DocsGenerator(using sv: SchemaView) extends CharDocumentGenerator[DocsGene
 }
 
 object DocsGenerator {
+
+  // Limits on the "Where you can use it" section of slot pages, which can be huge in a densely
+  // linked schema. A place is a group of slots under a class.
+  private[docs] val MaxUsageClasses = 20
+  private[docs] val MaxUsagePlaces = 10
+  private[docs] val MaxUsagePlaceSlots = 5
+  private[docs] val MaxUsagePlaceClasses = 20
+
+  /** How many of [[size]] items to list. Never cuts off just one item, to avoid "1 more". */
+  private def shown(size: Int, max: Int): Int = if (size <= max + 1) size else max
 
   /** [[text]] as a YAML string in double quotes, for front matter. */
   private[generator] def yamlString(sink: CharSink, text: String): Unit = {
