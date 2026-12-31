@@ -33,6 +33,7 @@ import eu.neverblink.linkml.schemaview.SchemaView
 
 import java.io.OutputStream
 import java.nio.charset.StandardCharsets
+import java.nio.file.{Files, Path}
 import java.util.Locale
 
 // Scala
@@ -55,10 +56,10 @@ final case class ScalaOptions(
 object Scala extends ManyFilesGenerate[ScalaOptions] {
   override protected def generatorName: String = "scala"
 
-  override protected[cli] def staleFile(options: ScalaOptions): Option[os.Path => Boolean] =
+  override protected[cli] def staleFile(options: ScalaOptions): Option[Path => Boolean] =
     Option.when(options.clean) { file =>
-      file.ext == "scala" &&
-      os.read.lines.stream(file).headOption.exists(GeneratedHeader.startsHeader(_, "//"))
+      file.toString.endsWith(".scala") &&
+      CliPath.firstLines(file, 1).headOption.exists(GeneratedHeader.startsHeader(_, "//"))
     }
 
   override protected[cli] def generate(
@@ -354,10 +355,10 @@ final case class JavaOptions(
 object Java extends ManyFilesGenerate[JavaOptions] {
   override protected def generatorName: String = "java"
 
-  override protected[cli] def staleFile(options: JavaOptions): Option[os.Path => Boolean] =
+  override protected[cli] def staleFile(options: JavaOptions): Option[Path => Boolean] =
     Option.when(options.clean) { file =>
-      file.ext == "java" &&
-      os.read.lines.stream(file).headOption.exists(GeneratedHeader.startsHeader(_, "//"))
+      file.toString.endsWith(".java") &&
+      CliPath.firstLines(file, 1).headOption.exists(GeneratedHeader.startsHeader(_, "//"))
     }
 
   override protected[cli] def generate(
@@ -571,17 +572,17 @@ object Docs extends SplitGenerate[DocsOptions] {
     * of the other format when a folder switches between Markdown and HTML. With `--only-file`,
     * nothing is deleted, because the other pages are still up to date.
     */
-  override protected[cli] def staleFiles(options: DocsOptions, dir: os.Path): Iterable[os.Path] =
+  override protected[cli] def staleFiles(options: DocsOptions, dir: Path): Iterable[Path] =
     if (options.generator.onlyFile.isDefined) Nil
     else {
       val pages = DocsSite.PageKind.values.toSeq.flatMap { kind =>
-        val folder = dir / kind.dir
-        if (os.isDir(folder)) os.list(folder) else Nil
+        val folder = dir.resolve(kind.dir)
+        if (Files.isDirectory(folder)) CliPath.filesIn(folder) else Nil
       }
-      (Seq(dir / "index.md", dir / "index.html") ++ pages).filter { file =>
-        os.isFile(file) && (file.ext == "md" || file.ext == "html") && {
+      (Seq(dir.resolve("index.md"), dir.resolve("index.html")) ++ pages).filter { file =>
+        Files.isRegularFile(file) && Seq(".md", ".html").exists(file.toString.endsWith) && {
           // With `page_title: front_matter`, the header comes after the front matter
-          val lines = os.read.lines.stream(file).take(10).toSeq
+          val lines = CliPath.firstLines(file, 10)
           val body =
             if (lines.headOption.contains("---"))
               lines.drop(1).dropWhile(_ != "---").drop(1).dropWhile(_.isEmpty)

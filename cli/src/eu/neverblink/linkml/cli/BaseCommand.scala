@@ -16,7 +16,8 @@ import eu.neverblink.linkml.runtime.SchemaConversionException
 import eu.neverblink.linkml.validation.SchemaFatal
 
 import java.io.{ByteArrayOutputStream, OutputStream, PrintStream}
-import java.nio.file.{FileAlreadyExistsException, Files}
+import java.nio.charset.StandardCharsets
+import java.nio.file.{FileAlreadyExistsException, Files, LinkOption, Path, StandardCopyOption}
 import java.util.concurrent.ThreadLocalRandom
 import scala.util.control.NonFatal
 
@@ -68,7 +69,7 @@ abstract class BaseCommand[T: {Parser, Help}] extends Command[T] {
   protected final def importer(importMapFile: Option[String]): Importer =
     importMapFile.foldFast(FileSystemImporter: Importer) { file =>
       val json =
-        try os.read(os.Path(file, os.pwd))
+        try String(Files.readAllBytes(CliPath.absolute(file)), StandardCharsets.UTF_8)
         catch { case NonFatal(e) => err(s"Cannot read --import-map '$file': ${e.getMessage}") }
       ImportMap.fromJson(json, file) match {
         case Right(map) => ImportMapImporter(map, FileSystemImporter)
@@ -107,14 +108,14 @@ abstract class BaseCommand[T: {Parser, Help}] extends Command[T] {
       write(outStream)
       outStream.flush()
     } { value =>
-      val path = os.Path(value, os.pwd)
-      if (os.isDir(path) || value.endsWith("/") || value.endsWith(java.io.File.separator))
+      val path = CliPath.absolute(value)
+      if (Files.isDirectory(path) || value.endsWith("/") || value.endsWith(java.io.File.separator))
         err(
           s"--to $value is a directory, but this command writes a single file. Provide a file path.",
         )
-      val exists = os.exists(path, followLinks = false)
+      val exists = Files.exists(path, LinkOption.NOFOLLOW_LINKS)
       val temp =
-        if (exists && !os.isFile(path, followLinks = false)) null
+        if (exists && !Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) null
         else {
           try newTempFile(path)
           catch { case NonFatal(_) => null }
@@ -124,39 +125,38 @@ abstract class BaseCommand[T: {Parser, Help}] extends Command[T] {
         try {
           // A file system without POSIX permissions, as on Windows, can't copy them
           if (exists)
-            try os.perms.set(temp, os.perms(path))
+            try Files.setPosixFilePermissions(temp, Files.getPosixFilePermissions(path))
             catch { case _: UnsupportedOperationException => }
           writeTo(temp, write)
-          os.move(temp, path, replaceExisting = true)
+          Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING)
         } catch {
           case NonFatal(e) =>
-            try os.remove(temp)
+            try Files.deleteIfExists(temp)
             catch { case NonFatal(removeError) => e.addSuppressed(removeError) }
             throw e
         }
       }
     }
 
-  /** A new empty file next to `path`, with a unique name. It isn't made with `os.temp`, which makes
-    * a file that only its owner can read, so that a new output file gets the permissions that any
-    * new file gets.
+  /** A new empty file next to `path`, with a unique name. It isn't made with
+    * `Files.createTempFile`, which makes a file that only its owner can read, so that a new output
+    * file gets the permissions that any new file gets.
     */
-  private def newTempFile(path: os.Path): os.Path = {
-    val dir = path / os.up
-    var temp: os.Path = null
+  private def newTempFile(path: Path): Path = {
+    var temp: Path = null
     while (temp eq null) {
       val random = java.lang.Long.toUnsignedString(ThreadLocalRandom.current().nextLong(), 36)
-      val candidate = dir / ("." + path.last + "." + random + ".tmp")
+      val candidate = path.resolveSibling("." + path.getFileName + "." + random + ".tmp")
       try {
-        Files.createFile(candidate.toNIO)
+        Files.createFile(candidate)
         temp = candidate
       } catch { case _: FileAlreadyExistsException => }
     }
     temp
   }
 
-  private def writeTo(path: os.Path, write: OutputStream => Unit): Unit = {
-    val stream = os.write.over.outputStream(path)
+  private def writeTo(path: Path, write: OutputStream => Unit): Unit = {
+    val stream = Files.newOutputStream(path)
     try write(stream)
     finally stream.close()
   }

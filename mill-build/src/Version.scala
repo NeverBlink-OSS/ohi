@@ -8,4 +8,5 @@ object Version {
   val scalaNative = "0.5.14"
   val rdf4j = "6.1.0"
   val markdown = "0.4.9"
+  val osLib = "0.11.10"
 }

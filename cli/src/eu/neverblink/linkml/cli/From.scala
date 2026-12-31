@@ -17,6 +17,8 @@ import eu.neverblink.linkml.generator.shacl.ShaclImporter
 import eu.neverblink.linkml.metamodel.SchemaDefinition
 import eu.neverblink.linkml.schemaview.SchemaView
 
+import java.io.File
+import java.nio.file.Files
 import scala.util.control.NonFatal
 
 final case class FromOptions(
@@ -95,11 +97,11 @@ abstract class From[T <: HasFromOptions: {Parser, Help}, O <: SchemaOutputOption
   }
 
   private def importFile(options: T, input: String): (SchemaImporter[O], SchemaDefinition, O) = {
-    val path = os.Path(input, os.pwd)
-    if !os.exists(path) then err(s"No such file: $input")
+    val path = CliPath.absolute(input)
+    if !Files.exists(path) then err(s"No such file: $input")
     val imp = importer(options)
     val opts = importerOptions(options)
-    val in = os.read.inputStream(path)
+    val in = Files.newInputStream(path)
     val result =
       try imp.importWithWarnings(in, opts)
       catch { case NonFatal(e) => err(s"Cannot import $input", e) }
@@ -109,7 +111,7 @@ abstract class From[T <: HasFromOptions: {Parser, Help}, O <: SchemaOutputOption
         printLine(s"Not imported: $w", toStderr = true),
       )
     options.importReport.foreach { file =>
-      os.write.over(os.Path(file, os.pwd), Codec.toJson(result.report) + "\n", createFolders = true)
+      CliPath.write(CliPath.absolute(file), Codec.toJson(result.report) + "\n")
     }
     (imp, result.schema, opts)
   }
@@ -200,7 +202,11 @@ object FromOwl extends From[FromOwlOptions, OwlImporterOptions] {
 
   // Relative imports are relative to where the schema is written.
   override protected def importer(options: FromOwlOptions) =
-    OwlImporter(base = options.common.to.fold("")(to => (os.Path(to, os.pwd) / os.up).toString))
+    OwlImporter(base =
+      options.common.to.fold("")(to =>
+        CliPath.parent(CliPath.absolute(to)).toString.replace(File.separatorChar, '/'),
+      ),
+    )
 
   override protected def importerOptions(options: FromOwlOptions) =
     try options.importer.toOptions

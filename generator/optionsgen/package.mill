@@ -16,7 +16,10 @@ object `package` extends ScalaModule, ScalafmtModule, ScalafixModule {
 
   def moduleDeps = Seq(build.generator.jvm)
 
-  override def mvnDeps = Seq(mvn"com.lihaoyi::ujson:4.4.3")
+  override def mvnDeps = Seq(
+    mvn"com.lihaoyi::os-lib:${Version.osLib}",
+    mvn"com.lihaoyi::ujson:4.4.3",
+  )
 
   /** Write the generated sources of the part named in `args`: `cli` for the command line options,
     * which `./mill regenerate` writes and formats, `bindings` for the C, Python and Rust bindings,
