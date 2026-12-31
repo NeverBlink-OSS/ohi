@@ -1,0 +1,1043 @@
+# Text with a special meaning in strings or comments of some language: alone, first, last, and
+# next to a line break. The `escaping` model has such text only in the middle of longer texts.
+id: https://neverblink.eu/linkml/tests/escapingEdges/
+name: escapingEdges
+title: Special text at the edges
+prefixes:
+  linkml: https://w3id.org/linkml/
+  escapingEdges: https://neverblink.eu/linkml/tests/escapingEdges/
+default_prefix: escapingEdges
+default_range: string
+imports:
+  - linkml:types
+
+classes:
+  Thing:
+    tree_root: true
+    attributes:
+      a0:
+        rank: 1
+        description: "\""
+        comments: ["x\n}"]
+      a1:
+        rank: 2
+        description: "\"x"
+        comments: ["\""]
+      a2:
+        rank: 3
+        description: "x\""
+        comments: ["\"x"]
+      a3:
+        rank: 4
+        description: "\"\nx"
+        comments: ["x\""]
+      a4:
+        rank: 5
+        description: "x\n\""
+        comments: ["\"\nx"]
+      a5:
+        rank: 6
+        description: "\"\""
+        comments: ["x\n\""]
+      a6:
+        rank: 7
+        description: "\"\"x"
+        comments: ["\"\""]
+      a7:
+        rank: 8
+        description: "x\"\""
+        comments: ["\"\"x"]
+      a8:
+        rank: 9
+        description: "\"\"\nx"
+        comments: ["x\"\""]
+      a9:
+        rank: 10
+        description: "x\n\"\""
+        comments: ["\"\"\nx"]
+      a10:
+        rank: 11
+        description: "\"\"\""
+        comments: ["x\n\"\""]
+      a11:
+        rank: 12
+        description: "\"\"\"x"
+        comments: ["\"\"\""]
+      a12:
+        rank: 13
+        description: "x\"\"\""
+        comments: ["\"\"\"x"]
+      a13:
+        rank: 14
+        description: "\"\"\"\nx"
+        comments: ["x\"\"\""]
+      a14:
+        rank: 15
+        description: "x\n\"\"\""
+        comments: ["\"\"\"\nx"]
+      a15:
+        rank: 16
+        description: "\"\"\"\""
+        comments: ["x\n\"\"\""]
+      a16:
+        rank: 17
+        description: "\"\"\"\"x"
+        comments: ["\"\"\"\""]
+      a17:
+        rank: 18
+        description: "x\"\"\"\""
+        comments: ["\"\"\"\"x"]
+      a18:
+        rank: 19
+        description: "\"\"\"\"\nx"
+        comments: ["x\"\"\"\""]
+      a19:
+        rank: 20
+        description: "x\n\"\"\"\""
+        comments: ["\"\"\"\"\nx"]
+      a20:
+        rank: 21
+        description: "'"
+        comments: ["x\n\"\"\"\""]
+      a21:
+        rank: 22
+        description: "'x"
+        comments: ["'"]
+      a22:
+        rank: 23
+        description: "x'"
+        comments: ["'x"]
+      a23:
+        rank: 24
+        description: "'\nx"
+        comments: ["x'"]
+      a24:
+        rank: 25
+        description: "x\n'"
+        comments: ["'\nx"]
+      a25:
+        rank: 26
+        description: "'''"
+        comments: ["x\n'"]
+      a26:
+        rank: 27
+        description: "'''x"
+        comments: ["'''"]
+      a27:
+        rank: 28
+        description: "x'''"
+        comments: ["'''x"]
+      a28:
+        rank: 29
+        description: "'''\nx"
+        comments: ["x'''"]
+      a29:
+        rank: 30
+        description: "x\n'''"
+        comments: ["'''\nx"]
+      a30:
+        rank: 31
+        description: "`"
+        comments: ["x\n'''"]
+      a31:
+        rank: 32
+        description: "`x"
+        comments: ["`"]
+      a32:
+        rank: 33
+        description: "x`"
+        comments: ["`x"]
+      a33:
+        rank: 34
+        description: "`\nx"
+        comments: ["x`"]
+      a34:
+        rank: 35
+        description: "x\n`"
+        comments: ["`\nx"]
+      a35:
+        rank: 36
+        description: "\\"
+        comments: ["x\n`"]
+      a36:
+        rank: 37
+        description: "\\x"
+        comments: ["\\"]
+      a37:
+        rank: 38
+        description: "x\\"
+        comments: ["\\x"]
+      a38:
+        rank: 39
+        description: "\\\nx"
+        comments: ["x\\"]
+      a39:
+        rank: 40
+        description: "x\n\\"
+        comments: ["\\\nx"]
+      a40:
+        rank: 41
+        description: "\\\\"
+        comments: ["x\n\\"]
+      a41:
+        rank: 42
+        description: "\\\\x"
+        comments: ["\\\\"]
+      a42:
+        rank: 43
+        description: "x\\\\"
+        comments: ["\\\\x"]
+      a43:
+        rank: 44
+        description: "\\\\\nx"
+        comments: ["x\\\\"]
+      a44:
+        rank: 45
+        description: "x\n\\\\"
+        comments: ["\\\\\nx"]
+      a45:
+        rank: 46
+        description: "\\\""
+        comments: ["x\n\\\\"]
+      a46:
+        rank: 47
+        description: "\\\"x"
+        comments: ["\\\""]
+      a47:
+        rank: 48
+        description: "x\\\""
+        comments: ["\\\"x"]
+      a48:
+        rank: 49
+        description: "\\\"\nx"
+        comments: ["x\\\""]
+      a49:
+        rank: 50
+        description: "x\n\\\""
+        comments: ["\\\"\nx"]
+      a50:
+        rank: 51
+        description: "\\\"\"\""
+        comments: ["x\n\\\""]
+      a51:
+        rank: 52
+        description: "\\\"\"\"x"
+        comments: ["\\\"\"\""]
+      a52:
+        rank: 53
+        description: "x\\\"\"\""
+        comments: ["\\\"\"\"x"]
+      a53:
+        rank: 54
+        description: "\\\"\"\"\nx"
+        comments: ["x\\\"\"\""]
+      a54:
+        rank: 55
+        description: "x\n\\\"\"\""
+        comments: ["\\\"\"\"\nx"]
+      a55:
+        rank: 56
+        description: "\\N"
+        comments: ["x\n\\\"\"\""]
+      a56:
+        rank: 57
+        description: "\\Nx"
+        comments: ["\\N"]
+      a57:
+        rank: 58
+        description: "x\\N"
+        comments: ["\\Nx"]
+      a58:
+        rank: 59
+        description: "\\N\nx"
+        comments: ["x\\N"]
+      a59:
+        rank: 60
+        description: "x\n\\N"
+        comments: ["\\N\nx"]
+      a60:
+        rank: 61
+        description: "\\u002a/"
+        comments: ["x\n\\N"]
+      a61:
+        rank: 62
+        description: "\\u002a/x"
+        comments: ["\\u002a/"]
+      a62:
+        rank: 63
+        description: "x\\u002a/"
+        comments: ["\\u002a/x"]
+      a63:
+        rank: 64
+        description: "\\u002a/\nx"
+        comments: ["x\\u002a/"]
+      a64:
+        rank: 65
+        description: "x\n\\u002a/"
+        comments: ["\\u002a/\nx"]
+      a65:
+        rank: 66
+        description: "*"
+        comments: ["x\n\\u002a/"]
+      a66:
+        rank: 67
+        description: "*x"
+        comments: ["*"]
+      a67:
+        rank: 68
+        description: "x*"
+        comments: ["*x"]
+      a68:
+        rank: 69
+        description: "*\nx"
+        comments: ["x*"]
+      a69:
+        rank: 70
+        description: "x\n*"
+        comments: ["*\nx"]
+      a70:
+        rank: 71
+        description: "/"
+        comments: ["x\n*"]
+      a71:
+        rank: 72
+        description: "/x"
+        comments: ["/"]
+      a72:
+        rank: 73
+        description: "x/"
+        comments: ["/x"]
+      a73:
+        rank: 74
+        description: "/\nx"
+        comments: ["x/"]
+      a74:
+        rank: 75
+        description: "x\n/"
+        comments: ["/\nx"]
+      a75:
+        rank: 76
+        description: "*/"
+        comments: ["x\n/"]
+      a76:
+        rank: 77
+        description: "*/x"
+        comments: ["*/"]
+      a77:
+        rank: 78
+        description: "x*/"
+        comments: ["*/x"]
+      a78:
+        rank: 79
+        description: "*/\nx"
+        comments: ["x*/"]
+      a79:
+        rank: 80
+        description: "x\n*/"
+        comments: ["*/\nx"]
+      a80:
+        rank: 81
+        description: "/*"
+        comments: ["x\n*/"]
+      a81:
+        rank: 82
+        description: "/*x"
+        comments: ["/*"]
+      a82:
+        rank: 83
+        description: "x/*"
+        comments: ["/*x"]
+      a83:
+        rank: 84
+        description: "/*\nx"
+        comments: ["x/*"]
+      a84:
+        rank: 85
+        description: "x\n/*"
+        comments: ["/*\nx"]
+      a85:
+        rank: 86
+        description: "/*/"
+        comments: ["x\n/*"]
+      a86:
+        rank: 87
+        description: "/*/x"
+        comments: ["/*/"]
+      a87:
+        rank: 88
+        description: "x/*/"
+        comments: ["/*/x"]
+      a88:
+        rank: 89
+        description: "/*/\nx"
+        comments: ["x/*/"]
+      a89:
+        rank: 90
+        description: "x\n/*/"
+        comments: ["/*/\nx"]
+      a90:
+        rank: 91
+        description: "*/*"
+        comments: ["x\n/*/"]
+      a91:
+        rank: 92
+        description: "*/*x"
+        comments: ["*/*"]
+      a92:
+        rank: 93
+        description: "x*/*"
+        comments: ["*/*x"]
+      a93:
+        rank: 94
+        description: "*/*\nx"
+        comments: ["x*/*"]
+      a94:
+        rank: 95
+        description: "x\n*/*"
+        comments: ["*/*\nx"]
+      a95:
+        rank: 96
+        description: "//"
+        comments: ["x\n*/*"]
+      a96:
+        rank: 97
+        description: "//x"
+        comments: ["//"]
+      a97:
+        rank: 98
+        description: "x//"
+        comments: ["//x"]
+      a98:
+        rank: 99
+        description: "//\nx"
+        comments: ["x//"]
+      a99:
+        rank: 100
+        description: "x\n//"
+        comments: ["//\nx"]
+      a100:
+        rank: 101
+        description: "#"
+        comments: ["x\n//"]
+      a101:
+        rank: 102
+        description: "#x"
+        comments: ["#"]
+      a102:
+        rank: 103
+        description: "x#"
+        comments: ["#x"]
+      a103:
+        rank: 104
+        description: "#\nx"
+        comments: ["x#"]
+      a104:
+        rank: 105
+        description: "x\n#"
+        comments: ["#\nx"]
+      a105:
+        rank: 106
+        description: "@"
+        comments: ["x\n#"]
+      a106:
+        rank: 107
+        description: "@x"
+        comments: ["@"]
+      a107:
+        rank: 108
+        description: "x@"
+        comments: ["@x"]
+      a108:
+        rank: 109
+        description: "@\nx"
+        comments: ["x@"]
+      a109:
+        rank: 110
+        description: "x\n@"
+        comments: ["@\nx"]
+      a110:
+        rank: 111
+        description: "|"
+        comments: ["x\n@"]
+      a111:
+        rank: 112
+        description: "|x"
+        comments: ["|"]
+      a112:
+        rank: 113
+        description: "x|"
+        comments: ["|x"]
+      a113:
+        rank: 114
+        description: "|\nx"
+        comments: ["x|"]
+      a114:
+        rank: 115
+        description: "x\n|"
+        comments: ["|\nx"]
+      a115:
+        rank: 116
+        description: "<"
+        comments: ["x\n|"]
+      a116:
+        rank: 117
+        description: "<x"
+        comments: ["<"]
+      a117:
+        rank: 118
+        description: "x<"
+        comments: ["<x"]
+      a118:
+        rank: 119
+        description: "<\nx"
+        comments: ["x<"]
+      a119:
+        rank: 120
+        description: "x\n<"
+        comments: ["<\nx"]
+      a120:
+        rank: 121
+        description: "$"
+        comments: ["x\n<"]
+      a121:
+        rank: 122
+        description: "$x"
+        comments: ["$"]
+      a122:
+        rank: 123
+        description: "x$"
+        comments: ["$x"]
+      a123:
+        rank: 124
+        description: "$\nx"
+        comments: ["x$"]
+      a124:
+        rank: 125
+        description: "x\n$"
+        comments: ["$\nx"]
+      a125:
+        rank: 126
+        description: "${"
+        comments: ["x\n$"]
+      a126:
+        rank: 127
+        description: "${x"
+        comments: ["${"]
+      a127:
+        rank: 128
+        description: "x${"
+        comments: ["${x"]
+      a128:
+        rank: 129
+        description: "${\nx"
+        comments: ["x${"]
+      a129:
+        rank: 130
+        description: "x\n${"
+        comments: ["${\nx"]
+      a130:
+        rank: 131
+        description: "{"
+        comments: ["x\n${"]
+      a131:
+        rank: 132
+        description: "{x"
+        comments: ["{"]
+      a132:
+        rank: 133
+        description: "x{"
+        comments: ["{x"]
+      a133:
+        rank: 134
+        description: "{\nx"
+        comments: ["x{"]
+      a134:
+        rank: 135
+        description: "x\n{"
+        comments: ["{\nx"]
+      a135:
+        rank: 136
+        description: "}"
+        comments: ["x\n{"]
+      a136:
+        rank: 137
+        description: "}x"
+        comments: ["}"]
+      a137:
+        rank: 138
+        description: "x}"
+        comments: ["}x"]
+      a138:
+        rank: 139
+        description: "}\nx"
+        comments: ["x}"]
+      a139:
+        rank: 140
+        description: "x\n}"
+        comments: ["}\nx"]
+      choices:
+        rank: 141
+        range: Choice
+        multivalued: true
+  # An `ifabsent` can't have line breaks
+  Defaults:
+    attributes:
+      a0:
+        ifabsent: "string(\"\"\")"
+      a1:
+        ifabsent: "string(\"\"x\")"
+      a2:
+        ifabsent: "string(\"x\"\")"
+      a3:
+        ifabsent: "string(\"\"\"\")"
+      a4:
+        ifabsent: "string(\"\"\"x\")"
+      a5:
+        ifabsent: "string(\"x\"\"\")"
+      a6:
+        ifabsent: "string(\"\"\"\"\")"
+      a7:
+        ifabsent: "string(\"\"\"\"x\")"
+      a8:
+        ifabsent: "string(\"x\"\"\"\")"
+      a9:
+        ifabsent: "string(\"\"\"\"\"\")"
+      a10:
+        ifabsent: "string(\"\"\"\"\"x\")"
+      a11:
+        ifabsent: "string(\"x\"\"\"\"\")"
+      a12:
+        ifabsent: "string(\"'\")"
+      a13:
+        ifabsent: "string(\"'x\")"
+      a14:
+        ifabsent: "string(\"x'\")"
+      a15:
+        ifabsent: "string(\"'''\")"
+      a16:
+        ifabsent: "string(\"'''x\")"
+      a17:
+        ifabsent: "string(\"x'''\")"
+      a18:
+        ifabsent: "string(\"`\")"
+      a19:
+        ifabsent: "string(\"`x\")"
+      a20:
+        ifabsent: "string(\"x`\")"
+      a21:
+        ifabsent: "string(\"\\\")"
+      a22:
+        ifabsent: "string(\"\\x\")"
+      a23:
+        ifabsent: "string(\"x\\\")"
+      a24:
+        ifabsent: "string(\"\\\\\")"
+      a25:
+        ifabsent: "string(\"\\\\x\")"
+      a26:
+        ifabsent: "string(\"x\\\\\")"
+      a27:
+        ifabsent: "string(\"\\\"\")"
+      a28:
+        ifabsent: "string(\"\\\"x\")"
+      a29:
+        ifabsent: "string(\"x\\\"\")"
+      a30:
+        ifabsent: "string(\"\\\"\"\"\")"
+      a31:
+        ifabsent: "string(\"\\\"\"\"x\")"
+      a32:
+        ifabsent: "string(\"x\\\"\"\"\")"
+      a33:
+        ifabsent: "string(\"\\N\")"
+      a34:
+        ifabsent: "string(\"\\Nx\")"
+      a35:
+        ifabsent: "string(\"x\\N\")"
+      a36:
+        ifabsent: "string(\"\\u002a/\")"
+      a37:
+        ifabsent: "string(\"\\u002a/x\")"
+      a38:
+        ifabsent: "string(\"x\\u002a/\")"
+      a39:
+        ifabsent: "string(\"*\")"
+      a40:
+        ifabsent: "string(\"*x\")"
+      a41:
+        ifabsent: "string(\"x*\")"
+      a42:
+        ifabsent: "string(\"/\")"
+      a43:
+        ifabsent: "string(\"/x\")"
+      a44:
+        ifabsent: "string(\"x/\")"
+      a45:
+        ifabsent: "string(\"*/\")"
+      a46:
+        ifabsent: "string(\"*/x\")"
+      a47:
+        ifabsent: "string(\"x*/\")"
+      a48:
+        ifabsent: "string(\"/*\")"
+      a49:
+        ifabsent: "string(\"/*x\")"
+      a50:
+        ifabsent: "string(\"x/*\")"
+      a51:
+        ifabsent: "string(\"/*/\")"
+      a52:
+        ifabsent: "string(\"/*/x\")"
+      a53:
+        ifabsent: "string(\"x/*/\")"
+      a54:
+        ifabsent: "string(\"*/*\")"
+      a55:
+        ifabsent: "string(\"*/*x\")"
+      a56:
+        ifabsent: "string(\"x*/*\")"
+      a57:
+        ifabsent: "string(\"//\")"
+      a58:
+        ifabsent: "string(\"//x\")"
+      a59:
+        ifabsent: "string(\"x//\")"
+      a60:
+        ifabsent: "string(\"#\")"
+      a61:
+        ifabsent: "string(\"#x\")"
+      a62:
+        ifabsent: "string(\"x#\")"
+      a63:
+        ifabsent: "string(\"@\")"
+      a64:
+        ifabsent: "string(\"@x\")"
+      a65:
+        ifabsent: "string(\"x@\")"
+      a66:
+        ifabsent: "string(\"|\")"
+      a67:
+        ifabsent: "string(\"|x\")"
+      a68:
+        ifabsent: "string(\"x|\")"
+      a69:
+        ifabsent: "string(\"<\")"
+      a70:
+        ifabsent: "string(\"<x\")"
+      a71:
+        ifabsent: "string(\"x<\")"
+      a72:
+        ifabsent: "string(\"$\")"
+      a73:
+        ifabsent: "string(\"$x\")"
+      a74:
+        ifabsent: "string(\"x$\")"
+      a75:
+        ifabsent: "string(\"${\")"
+      a76:
+        ifabsent: "string(\"${x\")"
+      a77:
+        ifabsent: "string(\"x${\")"
+      a78:
+        ifabsent: "string(\"{\")"
+      a79:
+        ifabsent: "string(\"{x\")"
+      a80:
+        ifabsent: "string(\"x{\")"
+      a81:
+        ifabsent: "string(\"}\")"
+      a82:
+        ifabsent: "string(\"}x\")"
+      a83:
+        ifabsent: "string(\"x}\")"
+
+enums:
+  Choice:
+    # Only printable ASCII is allowed in names
+    permissible_values:
+      "v0\"":
+        description: "\""
+      "v1\"x":
+        description: "\"x"
+      "v2x\"":
+        description: "x\""
+      "v3":
+        description: "\"\nx"
+      "v4":
+        description: "x\n\""
+      "v5\"\"":
+        description: "\"\""
+      "v6\"\"x":
+        description: "\"\"x"
+      "v7x\"\"":
+        description: "x\"\""
+      "v8":
+        description: "\"\"\nx"
+      "v9":
+        description: "x\n\"\""
+      "v10\"\"\"":
+        description: "\"\"\""
+      "v11\"\"\"x":
+        description: "\"\"\"x"
+      "v12x\"\"\"":
+        description: "x\"\"\""
+      "v13":
+        description: "\"\"\"\nx"
+      "v14":
+        description: "x\n\"\"\""
+      "v15\"\"\"\"":
+        description: "\"\"\"\""
+      "v16\"\"\"\"x":
+        description: "\"\"\"\"x"
+      "v17x\"\"\"\"":
+        description: "x\"\"\"\""
+      "v18":
+        description: "\"\"\"\"\nx"
+      "v19":
+        description: "x\n\"\"\"\""
+      "v20'":
+        description: "'"
+      "v21'x":
+        description: "'x"
+      "v22x'":
+        description: "x'"
+      "v23":
+        description: "'\nx"
+      "v24":
+        description: "x\n'"
+      "v25'''":
+        description: "'''"
+      "v26'''x":
+        description: "'''x"
+      "v27x'''":
+        description: "x'''"
+      "v28":
+        description: "'''\nx"
+      "v29":
+        description: "x\n'''"
+      "v30`":
+        description: "`"
+      "v31`x":
+        description: "`x"
+      "v32x`":
+        description: "x`"
+      "v33":
+        description: "`\nx"
+      "v34":
+        description: "x\n`"
+      "v35\\":
+        description: "\\"
+      "v36\\x":
+        description: "\\x"
+      "v37x\\":
+        description: "x\\"
+      "v38":
+        description: "\\\nx"
+      "v39":
+        description: "x\n\\"
+      "v40\\\\":
+        description: "\\\\"
+      "v41\\\\x":
+        description: "\\\\x"
+      "v42x\\\\":
+        description: "x\\\\"
+      "v43":
+        description: "\\\\\nx"
+      "v44":
+        description: "x\n\\\\"
+      "v45\\\"":
+        description: "\\\""
+      "v46\\\"x":
+        description: "\\\"x"
+      "v47x\\\"":
+        description: "x\\\""
+      "v48":
+        description: "\\\"\nx"
+      "v49":
+        description: "x\n\\\""
+      "v50\\\"\"\"":
+        description: "\\\"\"\""
+      "v51\\\"\"\"x":
+        description: "\\\"\"\"x"
+      "v52x\\\"\"\"":
+        description: "x\\\"\"\""
+      "v53":
+        description: "\\\"\"\"\nx"
+      "v54":
+        description: "x\n\\\"\"\""
+      "v55\\N":
+        description: "\\N"
+      "v56\\Nx":
+        description: "\\Nx"
+      "v57x\\N":
+        description: "x\\N"
+      "v58":
+        description: "\\N\nx"
+      "v59":
+        description: "x\n\\N"
+      "v60\\u002a/":
+        description: "\\u002a/"
+      "v61\\u002a/x":
+        description: "\\u002a/x"
+      "v62x\\u002a/":
+        description: "x\\u002a/"
+      "v63":
+        description: "\\u002a/\nx"
+      "v64":
+        description: "x\n\\u002a/"
+      "v65*":
+        description: "*"
+      "v66*x":
+        description: "*x"
+      "v67x*":
+        description: "x*"
+      "v68":
+        description: "*\nx"
+      "v69":
+        description: "x\n*"
+      "v70/":
+        description: "/"
+      "v71/x":
+        description: "/x"
+      "v72x/":
+        description: "x/"
+      "v73":
+        description: "/\nx"
+      "v74":
+        description: "x\n/"
+      "v75*/":
+        description: "*/"
+      "v76*/x":
+        description: "*/x"
+      "v77x*/":
+        description: "x*/"
+      "v78":
+        description: "*/\nx"
+      "v79":
+        description: "x\n*/"
+      "v80/*":
+        description: "/*"
+      "v81/*x":
+        description: "/*x"
+      "v82x/*":
+        description: "x/*"
+      "v83":
+        description: "/*\nx"
+      "v84":
+        description: "x\n/*"
+      "v85/*/":
+        description: "/*/"
+      "v86/*/x":
+        description: "/*/x"
+      "v87x/*/":
+        description: "x/*/"
+      "v88":
+        description: "/*/\nx"
+      "v89":
+        description: "x\n/*/"
+      "v90*/*":
+        description: "*/*"
+      "v91*/*x":
+        description: "*/*x"
+      "v92x*/*":
+        description: "x*/*"
+      "v93":
+        description: "*/*\nx"
+      "v94":
+        description: "x\n*/*"
+      "v95//":
+        description: "//"
+      "v96//x":
+        description: "//x"
+      "v97x//":
+        description: "x//"
+      "v98":
+        description: "//\nx"
+      "v99":
+        description: "x\n//"
+      "v100#":
+        description: "#"
+      "v101#x":
+        description: "#x"
+      "v102x#":
+        description: "x#"
+      "v103":
+        description: "#\nx"
+      "v104":
+        description: "x\n#"
+      "v105@":
+        description: "@"
+      "v106@x":
+        description: "@x"
+      "v107x@":
+        description: "x@"
+      "v108":
+        description: "@\nx"
+      "v109":
+        description: "x\n@"
+      "v110|":
+        description: "|"
+      "v111|x":
+        description: "|x"
+      "v112x|":
+        description: "x|"
+      "v113":
+        description: "|\nx"
+      "v114":
+        description: "x\n|"
+      "v115<":
+        description: "<"
+      "v116<x":
+        description: "<x"
+      "v117x<":
+        description: "x<"
+      "v118":
+        description: "<\nx"
+      "v119":
+        description: "x\n<"
+      "v120$":
+        description: "$"
+      "v121$x":
+        description: "$x"
+      "v122x$":
+        description: "x$"
+      "v123":
+        description: "$\nx"
+      "v124":
+        description: "x\n$"
+      "v125${":
+        description: "${"
+      "v126${x":
+        description: "${x"
+      "v127x${":
+        description: "x${"
+      "v128":
+        description: "${\nx"
+      "v129":
+        description: "x\n${"
+      "v130{":
+        description: "{"
+      "v131{x":
+        description: "{x"
+      "v132x{":
+        description: "x{"
+      "v133":
+        description: "{\nx"
+      "v134":
+        description: "x\n{"
+      "v135}":
+        description: "}"
+      "v136}x":
+        description: "}x"
+      "v137x}":
+        description: "x}"
+      "v138":
+        description: "}\nx"
+      "v139":
+        description: "x\n}"
+
+functions:
+  look:
+    description: "x\"\"\""
+    parameters: Thing
+    returns: Defaults

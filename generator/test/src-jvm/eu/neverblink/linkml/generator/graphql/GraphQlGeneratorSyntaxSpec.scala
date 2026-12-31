@@ -462,6 +462,18 @@ class GraphQlGeneratorSyntaxSpec extends AnyWordSpec, Matchers, ModelCatalogueSp
       thing.fields.find(_.name == "name").flatMap(_.description).map(_.value) shouldBe Some(text)
     }
 
+    for entry <- Seq(ModelCatalogue.escapingEdges, ModelCatalogue.escapingCharacters) do
+      s"keep the descriptions of '${entry.name}'" in {
+        val doc =
+          QueryParser.parse(GraphQlGenerator(using entry.model).serialize(), ParserConfig()).get
+        val thing = doc.definitions.collectFirst {
+          case o: ast.ObjectTypeDefinition if o.name == "Thing" => o
+        }.get
+        thing.fields.map(f => f.name -> f.description.map(_.value)).toMap shouldBe
+          entry.model.root.classes("Thing").attributes.toMap
+            .map((name, a) => name -> a.description.map(_.plain))
+      }
+
     "generate the metamodel" in {
       val sv = SchemaIssues.orThrow(SchemaView.loadSchemaViewFromUri("linkml:meta"))
       val schema = {

@@ -34,7 +34,9 @@ object ClashingNames {
   ): Seq[Model] = {
     val kinds = if types then 4 else 3
     val seen = mutable.HashSet.empty[String]
-    ModelCatalogue.all.map(e => Code(e, generate(e.model), generated))
+    // `escapingEdges` would add more names than one constructor can have parameters
+    ModelCatalogue.all.filter(_.name != "escapingEdges")
+      .map(e => Code(e, generate(e.model), generated))
       .sortBy(c => (-c.shapes.size, c.entry.name))
       .map(c => (c, c.shapes.filter(seen.add).flatMap(typeName.findAllIn).filter(c.names)))
       .filter((_, names) => names.nonEmpty)

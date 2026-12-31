@@ -1,7 +1,13 @@
 package eu.neverblink.linkml.tests
 
 import eu.neverblink.linkml.schemaview.{SchemaIssues, SchemaView, yamlAs}
-import eu.neverblink.linkml.validation.{MissingRecommendedSlot, SchemaIssue}
+import eu.neverblink.linkml.validation.{
+  FlankingSeparator,
+  MissingRecommendedSlot,
+  NonStandardSeparator,
+  RepeatedSeparator,
+  SchemaIssue,
+}
 
 import scala.jdk.CollectionConverters.*
 
@@ -132,11 +138,14 @@ object ModelCatalogue extends ModelCatalogueEntries {
     }
 
   /** Lint problems of a schema, except missing recommended slots, as the test models don't describe
-    * all their elements.
+    * all their elements. `escapingEdges` also has enum values made of special characters, which are
+    * allowed but give warnings.
     */
   def lintProblemsExceptMissingRecommendedSlots(sv: SchemaView): Seq[SchemaIssue] =
     sv.lintProblems.filter {
       case _: MissingRecommendedSlot => false
+      case _: (NonStandardSeparator | FlankingSeparator | RepeatedSeparator) =>
+        sv.root.name != "escapingEdges"
       case _ => true
     }.map(_.infer())
 

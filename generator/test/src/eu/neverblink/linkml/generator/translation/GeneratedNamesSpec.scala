@@ -213,7 +213,9 @@ object GeneratedNamesSpec {
           ),
         )
         // Values are in the `IN` expression of an enum
-        names.copy(values = all("'((?:[^']|'')*)'", names.values.mkString("\n")))
+        names.copy(values =
+          all("'((?:[^']|'')*)'", names.values.mkString("\n")).map(_.replace("''", "'")),
+        )
       },
       // The class of a slot with a relationship of several roles only gives the roles
       hasClass = c => !OssieRelationships(using c.sv).held(c.name),

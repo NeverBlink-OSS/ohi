@@ -187,7 +187,7 @@ object DocsHtmlSpec {
     Tag.replaceAllIn(html.replace("<wbr>", ""), " ")
       .replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&amp;", "&")
       .replace("​", "")
-      .split("\\s+").filter(_.nonEmpty).mkString(" ")
+      .split("[\\s\u2028\u2029]+").filter(_.nonEmpty).mkString(" ")
 
   /** Returns the targets of the links in [[html]] that lead to other pages. URLs with a scheme and
     * links to a section are left out.

@@ -696,6 +696,20 @@ class PydanticGeneratorSpec extends AnyWordSpec, Matchers {
       py should include(this.py("    a: str | None = None\n    '''Ends with a \"quote\\\"'''\n"))
     }
 
+    "escape quotes and control characters in one-line docstrings" in {
+      for (text, docstring) <- Seq(
+          """x\"""" -> """x\"""",
+          """x\"\"\"""" -> """x\"\"\"""",
+          """\"\"\"x \"y\" z""" -> """\"\"\"x "y" z""",
+          """x\\\"""" -> """x\\\"""",
+          """x\u0000y""" -> """x\x00y""",
+        )
+      do {
+        val py = generate(s"classes:\n  C:\n    description: \"$text\"\n")
+        py should include(this.py(s"class C(LinkMLModel):\n    '''$docstring'''\n"))
+      }
+    }
+
     "fall back to another language in docstrings" in {
       val py = generate(
         """classes:

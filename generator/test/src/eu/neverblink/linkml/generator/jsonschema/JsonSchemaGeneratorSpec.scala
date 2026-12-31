@@ -1281,7 +1281,9 @@ class JsonSchemaGeneratorSpec extends AnyWordSpec, Matchers {
         s"model '${entry.model.root.name}'" in {
           skipModels.get(entry.model.root.name).foreach(cancel(_))
           val generator = JsonSchemaGenerator(using entry.model)
+          // Only circe escapes U+0085. JSON allows both.
           val expected = encoderSchema(generator.generate(JsonSchemaGeneratorOptions())).noSpaces
+            .replace("\\u0085", "\u0085")
           val result = generator.serialize(JsonSchemaGeneratorOptions(indentationStep = 0))
           result shouldBe expected
         }
