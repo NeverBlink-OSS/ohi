@@ -214,6 +214,7 @@ jobs:
           docker run --rm -v "$PWD:/work" -v "$RUNNER_TEMP/wheel:/wheel" -w /work \
             -e LINKML_SCALA_REPO=/work \
             -e COURSIER_MIRRORS=/work/.github/actions/mill-deps/mirror.properties \
+            -e "COURSIER_REPOSITORIES=ivy2Local|central|https://repo.maven.apache.org/maven2" \
             -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" \
             alpine:3.20 sh -c '
               set -e

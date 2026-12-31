@@ -35,9 +35,13 @@ runs:
       run: echo "retry = 6" >> ~/.curlrc
 
     # Everything else comes from Google's mirror of Maven Central, which doesn't rate-limit.
+    # The mirror can lack new releases. Those come from repo.maven.apache.org, another address of
+    # Maven Central that mirror.properties doesn't redirect.
     - name: Use a Maven Central mirror
       shell: bash
-      run: echo "COURSIER_MIRRORS=$GITHUB_ACTION_PATH/mirror.properties" >> "$GITHUB_ENV"
+      run: |
+        echo "COURSIER_MIRRORS=$GITHUB_ACTION_PATH/mirror.properties" >> "$GITHUB_ENV"
+        echo "COURSIER_REPOSITORIES=ivy2Local|central|https://repo.maven.apache.org/maven2" >> "$GITHUB_ENV"
 
     - name: Restore the dependencies
       uses: coursier/cache-action@v8
