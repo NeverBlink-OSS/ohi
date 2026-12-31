@@ -6,6 +6,7 @@ import eu.neverblink.linkml.schemaview.SchemaView
 import eu.neverblink.linkml.runtime.FastUtils.*
 
 import java.io.OutputStream
+import java.nio.file.{Files, Path}
 import scala.annotation.unused
 import scala.util.control.NonFatal
 
@@ -71,7 +72,7 @@ sealed abstract class Generate[T <: HasGenerateOptions: {Parser, Help}] extends 
         case g: ManyFilesGenerate[T @unchecked] =>
           val staleFiles = g
             .staleFile(options)
-            .mapFast(stale => (dir: os.Path) => os.list(dir).filter(p => os.isFile(p) && stale(p)))
+            .mapFast(stale => (dir: Path) => CliPath.filesIn(dir).filter(stale))
           writeManyFiles(to, g.generate(options)(using sv), staleFiles, Set.empty)
         case g: StreamGenerate[T @unchecked] =>
           writeToFileOrStdout(to, out => g.generate(options, out)(using sv))
@@ -90,7 +91,7 @@ sealed abstract class Generate[T <: HasGenerateOptions: {Parser, Help}] extends 
   private def writeManyFiles(
       to: Option[String],
       files: Iterable[(String, String)],
-      staleFiles: Option[os.Path => Iterable[os.Path]],
+      staleFiles: Option[Path => Iterable[Path]],
       writtenOnce: Set[String],
   ): Unit =
     if files.isEmpty then err("No files generated.")
@@ -101,12 +102,12 @@ sealed abstract class Generate[T <: HasGenerateOptions: {Parser, Help}] extends 
         printLine(v)
       })
     } { dir =>
-      val path = os.Path(dir, os.pwd)
-      os.makeDir.all(path)
-      staleFiles.foreach(stale => stale(path).foreach(os.remove))
+      val path = CliPath.absolute(dir)
+      CliPath.makeDirectories(path)
+      staleFiles.foreach(stale => stale(path).foreach(Files.deleteIfExists))
       files.foreach { (k, v) =>
-        val file = path / os.SubPath(k)
-        if !writtenOnce(k) || !os.exists(file) then os.write.over(file, v, createFolders = true)
+        val file = CliPath.inside(path, k)
+        if !writtenOnce(k) || !Files.exists(file) then CliPath.write(file, v)
       }
     }
 }
@@ -124,7 +125,7 @@ abstract class ManyFilesGenerate[T <: HasGenerateOptions: {Parser, Help}] extend
   /** Which files in the destination directory were left by an earlier run, to delete before
     * writing.
     */
-  protected[cli] def staleFile(options: T): Option[os.Path => Boolean] = None
+  protected[cli] def staleFile(options: T): Option[Path => Boolean] = None
 }
 
 /** A generate command that streams its single output straight to an [[OutputStream]], avoiding
@@ -156,7 +157,7 @@ abstract class SplitGenerate[T <: HasGenerateOptions: {Parser, Help}] extends Ge
   /** The files in the destination directory [[dir]] that an earlier run wrote, to delete before the
     * files of [[options]] are written. None by default.
     */
-  protected[cli] def staleFiles(options: T, dir: os.Path): Iterable[os.Path] = Nil
+  protected[cli] def staleFiles(options: T, dir: Path): Iterable[Path] = Nil
 
   /** The files of [[generateFiles]] that are meant to be changed by hand, so they are only written
     * when the destination directory doesn't have them yet. None by default.

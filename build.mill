@@ -124,7 +124,7 @@ object `package` extends Module {
 
     def moduleDeps = Seq(build.schemaview.jvm)
 
-    override def mvnDeps = Seq(mvn"com.lihaoyi::os-lib:0.11.10")
+    override def mvnDeps = Seq(mvn"com.lihaoyi::os-lib:${Version.osLib}")
 
     def generate() = Task.Command {
       runner().run(Seq(build.moduleDir.toString))
